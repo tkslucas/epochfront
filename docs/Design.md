@@ -1,0 +1,51 @@
+# Epochfront
+
+A real-time territory game built on OpenFront's engine, with Civilization's arc: ages, a tech tree, doctrines, districts, wonders and a world to discover. No turns.
+
+**Core kept from OpenFront:** click to expand, one troop pool, attack ratio, alliances, boats, trade, trains, nukes, deterministic lockstep simulation.
+
+## What a game feels like
+
+1. You pick a start on a parchment map: only coastlines are drawn.
+2. The ground around your land turns from paper into a 3D world as you grow. Villages, resources and natural wonders appear.
+3. Every technology adds one or two things to the build bar, which starts nearly empty. Strategic resources show up when you learn to use them, sometimes on someone else's land.
+4. Four technologies carry you into the next age. Your cities, ships and armies change with it, and you bank a golden age to call when it hurts most.
+5. You win by land (65%), by the star voyage (spaceport, three stages, a countdown everyone sees), or by heritage (hold 6 wonders for 3 minutes).
+
+## Data
+
+All content is data in `packages/engine-api/src/epoch/`: ages, techs, doctrines, wonders, civs, resources, landmarks, buildings. `State.ts` is what the engine tells the client (`GameUpdateType.Epoch`). Rules both sides compute live in `packages/engine-lib/src/epoch/`.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `packages/engine*` | Simulation. Deterministic: seeded PRNG, `DetMath`, no DOM, no dates |
+| `packages/engine-lib/src/worldgen` | Generated worlds from a seed |
+| `packages/shared/src/Protocol.ts` | Client and room messages, room settings |
+| `src/worker` | Cloudflare Worker and Durable Objects: rooms relay turns, they don't simulate |
+| `src/client/world` | 3D renderer (three.js) |
+| `src/client/world/models` | Procedural geometry |
+| `src/client/hud` | In-game interface (Lit) |
+| `src/client/home` | Home page and lobby |
+| `src/client/audio` | Generated music and cues |
+| `src/client/render` | OpenFront's 2D renderer, the "strategic view" |
+
+## Look
+
+A cartographer's map that comes alive: a warm, sunlit tabletop diorama, never grey or gritty.
+
+- **Unexplored:** parchment `#e6d5ae`, ink `#4a3423`, engraved coastlines.
+- **World:** stylised low-poly, flat-shaded, sun from the north-west, soft long shadows. Grass `#86a857`, dry grass `#c2ad66`, forest `#4b7747`, rock `#8e8579`, snow `#f4f1e8`, sand `#e7d3a1`, shallows `#55b5b4`, deep water `#1c4a66`.
+- **Ownership** reads at a glance: roofs, sails and banners in the owner's color, a bright ribbon on borders, territory tinted.
+- **Interface:** dark ink panels `rgba(17,23,27,.88)`, brass hairlines `#b08d57`, text `#f1e8d6`, muted `#b5a990`, good `#8fc27a`, bad `#e2705a`. The accent is the current age's (`AGES[].accent`).
+- **Type:** IM Fell English for titles and map names, Alegreya Sans for everything else, tabular numbers.
+- Icons are from game-icons.net (CC BY 3.0) by the names in the data files.
+
+## Conventions
+
+- Sentence case, no emojis, American spelling. No helper text under a label unless it says what the label can't.
+- Comments: at most two lines, only for what the code can't say.
+- World units are tiles: `x` east, `z` south, `y` up. Tile `(x, y)` is centered on `(x + 0.5, y + 0.5)`.
+- Troops are stored ×10; show them with `renderTroops`.
+- Check with `npx tsc --noEmit` and `npx vitest run <file>`. Never start long-running servers on ports 8787 or 5173 without stopping them.

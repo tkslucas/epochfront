@@ -1,3 +1,4 @@
+import type { ModKey } from "../epoch/Mods";
 import { GameMap, TileRef } from "./GameMap";
 import {
   Gold,
@@ -27,6 +28,10 @@ export interface PlayerLike {
   troops(): number;
   gold(): Gold;
   units(type: UnitType): readonly UnitLike[];
+  /** Sum of the player's bonuses of one kind (epoch/Mods.ts). */
+  mod(key: ModKey): number;
+  /** Index into AGES. */
+  age(): number;
 }
 
 export interface UnitLike {

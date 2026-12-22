@@ -1,0 +1,133 @@
+import type { TileRef } from "../game/GameMap";
+import type { Tick } from "../game/GameTypes";
+import type { CivId } from "./Civs";
+import type { DoctrineId, EdictId } from "./Doctrines";
+import type { LandmarkId } from "./Landmarks";
+import type { Mods } from "./Mods";
+import type { ResourceId } from "./Resources";
+import type { TechId } from "./Techs";
+import type { WonderId } from "./Wonders";
+
+/** What everyone can see of a player's progress. Sent when it changes. */
+export interface EpochPublic {
+  player: number; // smallID
+  civ: CivId;
+  age: number;
+  score: number;
+  techs: number;
+  wonders: WonderId[];
+  /** Sum of every bonus, so shared rules give the same answer on the client. */
+  mods: Mods;
+  edict: { id: EdictId; until: Tick } | null;
+  /** Voyage stages finished. */
+  voyage: number;
+}
+
+/** What only its owner needs. Sent for humans, twice a second. */
+export interface EpochPrivate {
+  player: number;
+  known: TechId[];
+  eurekas: TechId[];
+  /** What is being researched, then what follows. */
+  queue: TechId[];
+  /** Science put into each unfinished tech that has any. */
+  progress: Partial<Record<TechId, number>>;
+  /** What each unfinished tech costs this player now. */
+  costs: Partial<Record<TechId, number>>;
+  /** Eureka progress as [done, of] where it can be counted. */
+  eurekaProgress: Partial<Record<TechId, [number, number]>>;
+  science: number; // per second
+  culture: number; // per second
+  goldRate: number; // per second: workers, markets, resources
+  cultureStored: number;
+  cultureNext: number;
+  doctrines: DoctrineId[];
+  doctrinePoints: number;
+  /** Golden ages waiting to be called. */
+  goldenAges: number;
+  resources: Partial<Record<ResourceId, number>>;
+  /** Heritage victory: tick it lands at, while enough wonders are held. */
+  heritageAt: Tick | null;
+}
+
+export type FeatureKind = "village" | "resource" | "landmark";
+
+/** Something on the map that isn't a unit. */
+export interface Feature {
+  id: number;
+  kind: FeatureKind;
+  /** Resource or landmark; empty for a village. */
+  what: ResourceId | LandmarkId | "";
+  name: string;
+  tile: TileRef;
+  /** smallID of whoever holds the tile, 0 for nobody. */
+  owner: number;
+  /** A village that has been reached. */
+  gone: boolean;
+}
+
+export type VillageReward =
+  | "gold"
+  | "troops"
+  | "science"
+  | "culture"
+  | "eureka"
+  | "map";
+
+/** Things worth telling: feed, banners, sounds, and the final chronicle. */
+export type Moment =
+  | { kind: "age"; player: number; age: number; first: boolean }
+  | { kind: "tech"; player: number; tech: TechId }
+  | { kind: "eureka"; player: number; tech: TechId }
+  | { kind: "doctrine"; player: number; doctrine: DoctrineId }
+  | { kind: "edict"; player: number; edict: EdictId }
+  | {
+      kind: "village";
+      player: number;
+      tile: TileRef;
+      reward: VillageReward;
+      amount: number;
+      tech?: TechId;
+    }
+  | {
+      kind: "landmark";
+      player: number;
+      tile: TileRef;
+      landmark: LandmarkId;
+      name: string;
+    }
+  | { kind: "wonder_started"; player: number; wonder: WonderId; tile: TileRef }
+  | { kind: "wonder_built"; player: number; wonder: WonderId; tile: TileRef }
+  | {
+      kind: "wonder_lost"; // someone else finished it first
+      player: number;
+      wonder: WonderId;
+      refund: number;
+    }
+  | {
+      kind: "wonder_taken";
+      player: number;
+      from: number;
+      wonder: WonderId;
+      tile: TileRef;
+    }
+  | { kind: "wonder_fallen"; player: number; wonder: WonderId; tile: TileRef }
+  | { kind: "conquest"; player: number; loser: number }
+  | { kind: "voyage"; player: number; stage: number; tile: TileRef }
+  | { kind: "voyage_countdown"; player: number; at: Tick; tile: TileRef }
+  | { kind: "voyage_failed"; player: number }
+  | { kind: "heritage_countdown"; player: number; at: Tick }
+  | { kind: "heritage_failed"; player: number }
+  | { kind: "takeover"; player: number; name: string }
+  | { kind: "abandoned"; player: number; name: string };
+
+export type VictoryKind = "conquest" | "voyage" | "heritage" | "score";
+
+export interface EpochUpdate {
+  players?: EpochPublic[];
+  own?: EpochPrivate[];
+  /** Whole features: new ones, or ones whose owner or state changed. */
+  features?: Feature[];
+  moments?: (Moment & { tick: Tick })[];
+  victory?: { player: number; how: VictoryKind };
+}

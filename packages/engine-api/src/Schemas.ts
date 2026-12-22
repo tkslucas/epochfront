@@ -1,6 +1,10 @@
 import { zb } from "@openfront/zbin";
 import quickChatData from "resources/QuickChat.json";
 import { z } from "zod";
+import { CIV_IDS } from "./epoch/Civs";
+import { DOCTRINE_IDS, EDICT_IDS } from "./epoch/Doctrines";
+import { TECH_IDS } from "./epoch/Techs";
+import { WONDER_IDS } from "./epoch/Wonders";
 import {
   AllPlayers,
   CustomGameMap,
@@ -50,7 +54,12 @@ export type Intent =
   | ToggleGameStartTimer
   | SetLobbyScenarioIntent
   | CrowdControlIntent
-  | SetLobbyMapIntent;
+  | SetLobbyMapIntent
+  | ResearchIntent
+  | AdoptDoctrineIntent
+  | CallEdictIntent
+  | TakeoverIntent
+  | AbandonIntent;
 
 export type AttackIntent = z.infer<typeof AttackIntentSchema>;
 export type CancelAttackIntent = z.infer<typeof CancelAttackIntentSchema>;
@@ -92,6 +101,11 @@ export type SetLobbyScenarioIntent = z.infer<
 >;
 export type CrowdControlIntent = z.infer<typeof CrowdControlIntentSchema>;
 export type SetLobbyMapIntent = z.infer<typeof SetLobbyMapIntentSchema>;
+export type ResearchIntent = z.infer<typeof ResearchIntentSchema>;
+export type AdoptDoctrineIntent = z.infer<typeof AdoptDoctrineIntentSchema>;
+export type CallEdictIntent = z.infer<typeof CallEdictIntentSchema>;
+export type TakeoverIntent = z.infer<typeof TakeoverIntentSchema>;
+export type AbandonIntent = z.infer<typeof AbandonIntentSchema>;
 
 export type Turn = z.infer<typeof TurnSchema>;
 export type GameConfig = z.infer<typeof GameConfigSchema>;
@@ -279,6 +293,34 @@ export const ScenarioVersionSchema = z.object({
 
 export const MAX_BOTS = 1000;
 
+/** A generated world. Every client builds the same one from this. */
+export const WORLD_KINDS = [
+  "continents",
+  "pangaea",
+  "archipelago",
+  "inland_sea",
+  "highlands",
+] as const;
+export const WORLD_SIZES = ["duel", "small", "standard", "large"] as const;
+export type WorldKind = (typeof WORLD_KINDS)[number];
+export type WorldSize = (typeof WORLD_SIZES)[number];
+export const WorldConfigSchema = z.object({
+  seed: zb.uint({ max: 0xffff_ffff }),
+  kind: z.enum(WORLD_KINDS),
+  size: z.enum(WORLD_SIZES),
+});
+export type WorldConfig = z.infer<typeof WorldConfigSchema>;
+
+export const GAME_SPEEDS = ["blitz", "standard", "epic"] as const;
+export type GameSpeed = (typeof GAME_SPEEDS)[number];
+export const EpochConfigSchema = z.object({
+  /** How fast ages pass. */
+  speed: z.enum(GAME_SPEEDS).optional(),
+  /** The world starts as an unexplored parchment. On unless false. */
+  fog: z.boolean().optional(),
+});
+export type EpochConfig = z.infer<typeof EpochConfigSchema>;
+
 export const GameConfigSchema = z.compile(
   z.object({
     // Custom goes last, so the stock maps keep their zbin enum indices.
@@ -378,6 +420,9 @@ export const GameConfigSchema = z.compile(
     // Made by a matchmaking queue. Set on casual (unrated) 1v1/2v2 matches,
     // which have no rankedType but play by the ranked rules (MatchRules.ts).
     matchmade: z.boolean().optional(),
+    epoch: EpochConfigSchema.optional(),
+    /** Set with gameMap Custom: the map is generated, not fetched. */
+    world: WorldConfigSchema.optional(),
   }),
 );
 
@@ -526,6 +571,8 @@ export const BuildUnitIntentSchema = z.object({
   rocketDirectionUp: z.boolean().optional(),
   amount: zb.uint({ min: 1, max: MAX_UPGRADE_AMOUNT }).optional(),
   allowBetrayal: z.boolean().optional(),
+  /** Which wonder, when unit is Wonder. */
+  wonder: z.enum(WONDER_IDS).optional(),
 });
 
 export const UpgradeStructureIntentSchema = z.object({
@@ -721,6 +768,37 @@ export const CrowdControlIntentSchema = z.object({
     .optional(),
 });
 
+export const ResearchIntentSchema = z.object({
+  type: z.literal("research"),
+  /** Heads for this tech, taking what it needs on the way. */
+  tech: z.enum(TECH_IDS),
+  /** After what is queued, instead of now. */
+  append: z.boolean().optional(),
+});
+
+export const AdoptDoctrineIntentSchema = z.object({
+  type: z.literal("adopt_doctrine"),
+  doctrine: z.enum(DOCTRINE_IDS),
+});
+
+export const CallEdictIntentSchema = z.object({
+  type: z.literal("call_edict"),
+  edict: z.enum(EDICT_IDS),
+});
+
+// Server only: a late joiner takes command of an AI nation.
+export const TakeoverIntentSchema = z.object({
+  type: z.literal("takeover"),
+  username: UsernameSchema,
+  /** Their own nation, when they come back to it. */
+  player: z.string().max(64).optional(),
+});
+
+// Server only: a player who left hands their nation to the AI.
+export const AbandonIntentSchema = z.object({
+  type: z.literal("abandon"),
+});
+
 export const IntentSchema = z.compile(
   z.discriminatedUnion("type", [
     AttackIntentSchema,
@@ -751,6 +829,11 @@ export const IntentSchema = z.compile(
     SetLobbyScenarioIntentSchema,
     CrowdControlIntentSchema,
     SetLobbyMapIntentSchema,
+    ResearchIntentSchema,
+    AdoptDoctrineIntentSchema,
+    CallEdictIntentSchema,
+    TakeoverIntentSchema,
+    AbandonIntentSchema,
   ]),
 );
 
@@ -789,6 +872,8 @@ export const PlayerSchema = z.object({
   // game's team list). Feeds deterministic team assignment, so it must be
   // identical for every client (like clanTag/friends).
   teamIndex: zb.uint().optional(),
+  /** The civilization they lead; drawn by seed when absent. */
+  civ: z.enum(CIV_IDS).optional(),
 });
 
 // A purchased bot tribe name in use this game (active names are globally

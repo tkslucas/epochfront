@@ -2,20 +2,22 @@ import { zb, ZbEncodeError } from "@openfront/zbin";
 import { z } from "zod";
 import { UnitType } from "./game/GameTypes";
 
-export const bombUnits = ["abomb", "hbomb", "mirv", "mirvw"] as const;
+export const bombUnits = ["abomb", "hbomb", "mirv", "mirvw", "bombr"] as const;
 export const BombUnitSchema = z.enum(bombUnits);
 export type BombUnit = z.infer<typeof BombUnitSchema>;
 export type NukeType =
   | UnitType.AtomBomb
   | UnitType.HydrogenBomb
   | UnitType.MIRV
-  | UnitType.MIRVWarhead;
+  | UnitType.MIRVWarhead
+  | UnitType.Bomber;
 
 export const unitTypeToBombUnit = {
   [UnitType.AtomBomb]: "abomb",
   [UnitType.HydrogenBomb]: "hbomb",
   [UnitType.MIRV]: "mirv",
   [UnitType.MIRVWarhead]: "mirvw",
+  [UnitType.Bomber]: "bombr",
 } as const satisfies Record<NukeType, BombUnit>;
 
 export const boatUnits = ["trade", "trans"] as const;
@@ -36,6 +38,13 @@ export const otherUnits = [
   "silo",
   "saml",
   "fact",
+  "camp",
+  "monu",
+  "mark",
+  "sieg",
+  "airf",
+  "spac",
+  "wond",
 ] as const;
 export const OtherUnitSchema = z.enum(otherUnits);
 export type OtherUnit = z.infer<typeof OtherUnitSchema>;
@@ -46,7 +55,14 @@ export type OtherUnitType =
   | UnitType.Port
   | UnitType.SAMLauncher
   | UnitType.Warship
-  | UnitType.Factory;
+  | UnitType.Factory
+  | UnitType.Campus
+  | UnitType.Monument
+  | UnitType.Market
+  | UnitType.SiegeWorkshop
+  | UnitType.Airfield
+  | UnitType.Spaceport
+  | UnitType.Wonder;
 
 export const unitTypeToOtherUnit = {
   [UnitType.City]: "city",
@@ -56,6 +72,13 @@ export const unitTypeToOtherUnit = {
   [UnitType.SAMLauncher]: "saml",
   [UnitType.Warship]: "wshp",
   [UnitType.Factory]: "fact",
+  [UnitType.Campus]: "camp",
+  [UnitType.Monument]: "monu",
+  [UnitType.Market]: "mark",
+  [UnitType.SiegeWorkshop]: "sieg",
+  [UnitType.Airfield]: "airf",
+  [UnitType.Spaceport]: "spac",
+  [UnitType.Wonder]: "wond",
 } as const satisfies Record<OtherUnitType, OtherUnit>;
 
 // Attacks

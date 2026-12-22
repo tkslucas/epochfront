@@ -1,3 +1,4 @@
+import type { EpochUpdate } from "../epoch/State";
 import { AllPlayersStats, ClientID, Winner } from "../Schemas";
 import { TileRef } from "./GameMap";
 import {
@@ -125,6 +126,7 @@ export enum GameUpdateType {
   GamePaused,
   DonateEvent,
   NukeLaunchBlocked,
+  Epoch,
 }
 
 export type GameUpdate =
@@ -151,7 +153,8 @@ export type GameUpdate =
   | SpawnPhaseEndUpdate
   | GamePausedUpdate
   | DonateEventUpdate
-  | NukeLaunchBlockedUpdate;
+  | NukeLaunchBlockedUpdate
+  | EpochGameUpdate;
 
 export interface BonusEventUpdate {
   type: GameUpdateType.BonusEvent;
@@ -224,6 +227,8 @@ export interface UnitUpdate {
   trainType?: TrainType; // Only for trains
   loaded?: boolean; // Only for trains
   samUpgrade?: SamLauncherState;
+  /** Wonders: index into WONDERS. */
+  variant?: number;
 }
 
 export interface AttackUpdate {
@@ -408,4 +413,9 @@ export interface NukeLaunchBlockedUpdate {
   type: GameUpdateType.NukeLaunchBlocked;
   playerID: number;
   tile: TileRef;
+}
+
+/** Ages, research, map features and the moments worth telling. */
+export interface EpochGameUpdate extends EpochUpdate {
+  type: GameUpdateType.Epoch;
 }

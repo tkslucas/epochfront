@@ -57,6 +57,7 @@
     ]
   },
   "devDependencies": {
+    "@iconify-json/game-icons": "^1.2.4",
     "@lit-labs/virtualizer": "^2.1.1",
     "@tailwindcss/vite": "^4.2.4",
     "@types/benchmark": "^2.1.5",
@@ -68,6 +69,7 @@
     "@types/msgpack5": "^3.4.6",
     "@types/node": "^24.12.0",
     "@types/pg": "^8.20.0",
+    "@types/three": "^0.187.0",
     "@types/ws": "^8.18.1",
     "@vitest/coverage-v8": "^4.1.11",
     "@vitest/ui": "^4.1.11",
@@ -88,14 +90,20 @@
     "oxlint": "^1.88.0",
     "oxlint-plugin-eslint": "^1.88.0",
     "oxlint-tsgolint": "^7.0.2004",
+    "playwright-core": "^1.60.0",
     "tailwindcss": "^4.2.4",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vite-plugin-html": "^3.2.2",
     "vitest": "^4.1.11",
-    "vitest-canvas-mock": "^1.1.4"
+    "vitest-canvas-mock": "^1.1.4",
+    "wrangler": "^4.173.1"
   },
   "dependencies": {
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/alegreya-sans-sc": "^5.3.1",
+    "@fontsource/im-fell-english": "^5.3.1",
+    "@fontsource/im-fell-english-sc": "^5.3.1",
     "@grafana/faro-web-sdk": "^2.12.0",
     "@openfront/engine": "0.0.0",
     "@openfront/engine-api": "0.0.0",
@@ -129,6 +137,7 @@
     "nanoid": "^5.1.16",
     "node-html-parser": "^7.1.0",
     "obscenity": "^0.4.6",
+    "three": "^0.187.0",
     "tsx": "^4.22.4",
     "winston": "^3.19.0",
     "ws": "^8.23.1",
