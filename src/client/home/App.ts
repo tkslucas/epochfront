@@ -413,6 +413,7 @@ export class App extends LitElement {
               .solo=${this.solo}
               .busy=${this.busy}
               .hint=${this.sheet === null ? this.hint : ""}
+              .covered=${this.sheet !== null}
               @hm-name=${(e: CustomEvent<string>) => this.setName(e.detail)}
               @hm-play=${() => {
                 this.moved = false;

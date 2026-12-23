@@ -1,7 +1,13 @@
 import { AGES } from "@openfront/engine-api/epoch/Ages";
 import type { CivId } from "@openfront/engine-api/epoch/Civs";
 import type { RoomInfo, RoomSettings } from "@openfront/shared/Protocol";
-import { html, LitElement, nothing, type TemplateResult } from "lit";
+import {
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { all, on, whileConnected } from "../Lifecycle";
@@ -15,7 +21,7 @@ import { loadGame } from "./Play";
 import { clock, openRooms } from "./rooms";
 import { describeSettings } from "./worlds";
 
-const LOOK_EVERY_MS = 4000;
+const LOOK_EVERY_MS = 10_000;
 
 /** The title, who you are, and the ways in. */
 @customElement("hm-home")
@@ -25,28 +31,62 @@ export class HomePage extends LitElement {
   @property({ attribute: false }) solo: RoomSettings;
   @property({ attribute: false }) busy: "play" | "private" | null = null;
   @property({ attribute: false }) hint = "";
+  /** A sheet lies over the page. */
+  @property({ attribute: false }) covered = false;
   /** Undefined until the first answer, null when there is none. */
   @state() private rooms: RoomInfo[] | null | undefined;
   @state() private shown: AgeShown | null = null;
   private seenAt = 0;
+  private inView = false;
+  private watching = false;
+  /** Looks at the rooms now and keeps looking, or stops. */
+  private watchRooms: (() => void) | null = null;
 
   constructor() {
     super();
     whileConnected(this, () => {
-      const stop = new AbortController();
-      const look = async () => {
-        if (document.hidden) return;
-        const rooms = await openRooms(stop.signal);
-        if (stop.signal.aborted) return;
+      let stop = new AbortController();
+      let timer = 0;
+      const look = async (signal: AbortSignal) => {
+        const rooms = await openRooms(signal);
+        if (signal.aborted) return;
         this.seenAt = performance.now();
         this.rooms = rooms;
+        // A lobby about to start is gone before the next look: be there for it.
+        const startsIn = rooms?.find((r) => r.phase === "lobby")?.startsIn ?? 0;
+        const wait = startsIn > 0 ? startsIn + 500 : LOOK_EVERY_MS;
+        timer = window.setTimeout(
+          () => void look(signal),
+          Math.min(wait, LOOK_EVERY_MS),
+        );
       };
-      void look();
-      const timer = setInterval(look, LOOK_EVERY_MS);
+      const halt = () => {
+        this.watching = false;
+        stop.abort();
+        clearTimeout(timer);
+      };
+      this.watchRooms = () => {
+        const wanted = this.inView && !this.covered && !document.hidden;
+        if (wanted === this.watching) return;
+        halt();
+        if (!wanted) return;
+        this.watching = true;
+        stop = new AbortController();
+        void look(stop.signal);
+      };
+      const watch = this.watchRooms;
+      const view = new IntersectionObserver((entries) => {
+        this.inView = entries.at(-1)?.isIntersecting ?? false;
+        watch();
+      });
+      void this.updateComplete.then(() => {
+        const list = this.querySelector(".hm-present");
+        if (this.isConnected && list !== null) view.observe(list);
+      });
       return all(
-        () => stop.abort(),
-        () => clearInterval(timer),
-        on(document, "visibilitychange", look),
+        halt,
+        () => view.disconnect(),
+        on(document, "visibilitychange", watch),
         on(document, "ef-age", (e: CustomEvent<AgeShown>) => {
           this.shown = e.detail;
         }),
@@ -56,6 +96,10 @@ export class HomePage extends LitElement {
 
   protected createRenderRoot() {
     return this;
+  }
+
+  protected updated(changed: PropertyValues<this>): void {
+    if (changed.has("covered")) this.watchRooms?.();
   }
 
   private tell(type: string, detail?: unknown): void {
