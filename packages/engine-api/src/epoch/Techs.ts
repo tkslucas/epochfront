@@ -43,7 +43,7 @@ export interface TechDef {
 
 /** Science a tech of each age costs, before speed and eurekas. */
 export const TECH_BASE_COST = [
-  130, 360, 1000, 2200, 4200, 7500, 12_000, 17_000,
+  130, 360, 1050, 2900, 6500, 11_500, 18_000, 26_000,
 ];
 
 /** Share of a tech's cost its eureka pays. */
