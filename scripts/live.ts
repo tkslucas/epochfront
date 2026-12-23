@@ -1,9 +1,20 @@
-/** Real browsers against a running server: npm run live -- <check> <address>. */
+/**
+ * Real browsers against a running server: npm run live -- <check> <address>.
+ * A third word, webkit or firefox, has the second player use that one.
+ */
 import type { RoomSettings } from "@openfront/shared/Protocol";
 import fs from "node:fs";
-import { type BrowserContext, chromium, type Page } from "playwright-core";
+import {
+  type Browser,
+  type BrowserContext,
+  chromium,
+  firefox,
+  type Page,
+  webkit,
+} from "playwright-core";
 
-const [check = "meet", base = "http://localhost:5173"] = process.argv.slice(2);
+const [check = "meet", base = "http://localhost:5173", other = "chrome"] =
+  process.argv.slice(2);
 const OUT = "out/live";
 const LIMIT_S = 240;
 const DUEL: RoomSettings = {
@@ -57,6 +68,14 @@ const browser = await chromium.launch({
     "--disable-audio-output",
   ],
 });
+const second: Browser =
+  other === "webkit"
+    ? await webkit.launch()
+    : other === "firefox"
+      ? await firefox.launch({
+          firefoxUserPrefs: { "webgl.force-enabled": true },
+        })
+      : browser;
 
 async function join(room: string): Promise<Player[]> {
   // The first one in is the host.
@@ -68,7 +87,7 @@ async function join(room: string): Promise<Player[]> {
 }
 
 async function open(name: string, path = "/"): Promise<Player> {
-  const context = await browser.newContext({
+  const context = await (name === "Ada" ? browser : second).newContext({
     viewport: { width: 1100, height: 700 },
   });
   const page = await context.newPage();
@@ -128,7 +147,7 @@ const tickOver = (p: Player, tick: number, seconds: number) =>
 async function agree(a: Player, b: Player, times = 4): Promise<void> {
   const seen: World[][] = [[], []];
   let same = 0;
-  await until(`${times} equal ticks`, 60, async () => {
+  await until(`${times} equal ticks`, 30 + times * 3, async () => {
     const now = await Promise.all([world(a), world(b)]);
     now.forEach((w, i) => w && seen[i].push(w));
     for (const x of seen[0]) {
@@ -172,7 +191,7 @@ const checks: Record<string, () => Promise<void>> = {
     await Promise.all([inGame(a), inGame(b)]);
     await settle(a, 0);
     await settle(b, 1);
-    await agree(a, b);
+    await agree(a, b, other === "chrome" ? 4 : 40);
     await picture(b, "game");
   },
   /** A lost connection comes back by itself, with nothing missed. */
@@ -275,7 +294,9 @@ try {
 } catch (e) {
   failed = true;
   say(check, "FAILED:", (e as Error).message.slice(0, 600));
-  const pages = browser.contexts().flatMap((c) => c.pages());
+  const pages = [...new Set([browser, second])]
+    .flatMap((b) => b.contexts())
+    .flatMap((c) => c.pages());
   for (const [i, page] of pages.entries()) {
     await page
       .screenshot({ path: `${OUT}/${check}-failed-${i}.png`, timeout: 20_000 })
@@ -284,5 +305,8 @@ try {
 }
 for (const [text, times] of problems) say(`${times}x`, text);
 clearTimeout(giveUp);
-await Promise.race([browser.close(), wait(3000)]);
+await Promise.race([
+  Promise.all([browser.close(), second.close()]),
+  wait(3000),
+]);
 process.exit(failed ? 1 : 0);
