@@ -298,7 +298,7 @@ describe("scouts", () => {
     expect(w.a.gold()).toBe(gold);
     w.run(100);
     expect(w.epoch.allFeatures()[0].gone).toBe(true);
-    w.run(500);
+    w.run(1200);
     expect(w.epoch.scoutsOf(w.a)).toBe(0);
     expect(w.epoch.of(w.a)!.deeds).toMatchObject({ villages: 1, landmarks: 1 });
     expect(w.epoch.of(w.b)!.deeds).toMatchObject({ villages: 0, landmarks: 0 });
@@ -309,7 +309,7 @@ describe("scouts", () => {
       const w = await world(["rome", "greece"], placed);
       w.epoch.sendScout(w.a, w.game.ref(90, 50));
       let ticks = 0;
-      while (w.epoch.scoutsOf(w.a) > 0 && ticks < 2000) {
+      while (w.epoch.scoutsOf(w.a) > 0 && ticks < 4000) {
         w.run(5);
         ticks += 5;
       }
@@ -319,9 +319,9 @@ describe("scouts", () => {
     const rich = await out((game) => [village(game, 115, 70)]);
     expect(bare.villages).toBe(0);
     expect(rich.villages).toBe(1);
-    // About 20 seconds, and the walk out of sight; finds add to it.
-    expect(bare.ticks).toBeGreaterThan(200);
-    expect(bare.ticks).toBeLessThan(300);
+    // About a minute, and the walk out of sight; finds add to it.
+    expect(bare.ticks).toBeGreaterThan(600);
+    expect(bare.ticks).toBeLessThan(700);
     expect(rich.ticks).toBeGreaterThan(bare.ticks);
   });
 
@@ -334,7 +334,7 @@ describe("scouts", () => {
         expect(w.a.isAlliedWith(w.b)).toBe(true);
       }
       w.epoch.sendScout(w.a, w.game.ref(170, 60));
-      w.run(500);
+      w.run(1200);
       return w.epoch.scoutsOf(w.a);
     };
     expect(await out("own")).toBe(1);
@@ -396,7 +396,7 @@ describe("scouts", () => {
     expect(w.epoch.scoutsOf(w.a)).toBe(3);
     // Cheaper again once they are gone.
     expect(w.epoch.priceOfScout(w.a)).toBe(50_000);
-    w.run(500);
+    w.run(1200);
     expect(w.epoch.scoutsOf(w.a)).toBe(0);
     expect(w.epoch.priceOfScout(w.a)).toBe(20_000);
   });

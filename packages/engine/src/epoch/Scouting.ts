@@ -21,7 +21,7 @@ import type { Game, Player } from "../game/Game";
 import type { Spying } from "./Spying";
 
 /** What a find adds to the supplies, up to what they set out with. */
-const RESUPPLY = 100;
+const RESUPPLY = 300;
 /** The longest stretch before looking around again, once wandering. */
 const STRETCH = 150;
 /** Places considered for the next stretch, and how far off. */

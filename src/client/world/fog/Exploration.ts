@@ -9,6 +9,8 @@ export const FOG_CELL = 4;
 const SIGHT = 30;
 /** Tiles over which the seen turns into the unseen. */
 const FEATHER = 18;
+/** How far past the land of someone we have met. */
+const MET_SIGHT = 10;
 const BOAT_SIGHT = 22;
 const VILLAGE_SIGHT = 110;
 /** Tiles a second a new sight spreads at. */
@@ -51,7 +53,13 @@ export class Exploration {
   private readonly fresh: Float32Array;
   private readonly live: Uint8Array;
   private active: number[] = [];
+  /** We and our allies. */
   private readonly watchers = new Map<number, Watcher>();
+  /** Those whose land one of us has seen: all of it shows from then on. */
+  private readonly met = new Map<number, Watcher>();
+  /** Cells one of us has seen, not only as part of someone's land. */
+  private readonly ours: Uint8Array;
+  private fresher: number[] = [];
   private readonly waves: Wave[] = [];
   private everything = false;
   private readonly fog: boolean;
@@ -70,6 +78,7 @@ export class Exploration {
     this.goal = new Float32Array(n);
     this.fresh = new Float32Array(n);
     this.live = new Uint8Array(n);
+    this.ours = new Uint8Array(n);
     if (!fog) {
       this.now.fill(1);
       this.goal.fill(1);
@@ -95,12 +104,17 @@ export class Exploration {
     for (const ally of me.allies()) this.watch(game, ally);
 
     for (const tile of game.recentlyUpdatedTiles()) {
-      const w = this.watchers.get(game.tileState(tile) & OWNER);
-      if (w === undefined) continue;
+      const id = game.tileState(tile) & OWNER;
       const cell = this.cellOf(game.x(tile), game.y(tile));
+      const mine = this.watchers.get(id);
+      const w = mine ?? this.met.get(id);
+      if (w === undefined) {
+        if (this.ours[cell] === 1) this.meet(game, id);
+        continue;
+      }
       if (w.cells.has(cell)) continue;
       w.cells.add(cell);
-      this.stampCell(cell, w.radius);
+      this.stampCell(cell, w.radius, mine !== undefined);
     }
     const boats = [UnitType.Warship, UnitType.TransportShip] as const;
     for (const id of this.watchers.keys()) {
@@ -121,6 +135,21 @@ export class Exploration {
       if (!this.watchers.has(m.player)) continue;
       this.reveal(game.x(m.tile), game.y(m.tile), VILLAGE_SIGHT);
     }
+    const seen = this.fresher;
+    this.fresher = [];
+    for (const cell of seen) {
+      const x = (cell % this.cols) * FOG_CELL + FOG_CELL / 2;
+      const y = Math.floor(cell / this.cols) * FOG_CELL + FOG_CELL / 2;
+      if (!game.isValidCoord(x, y)) continue;
+      this.meet(game, game.tileState(game.ref(x, y)) & OWNER);
+    }
+  }
+
+  /** Shows all the land of someone, now and as it grows. */
+  private meet(game: GameView, id: number): void {
+    if (id === 0 || this.met.has(id) || this.watchers.has(id)) return;
+    const cells = this.cellsOf(game, id);
+    this.met.set(id, { radius: 2, goal: MET_SIGHT, stamped: -1, cells });
   }
 
   /** Spreads a circle of sight outward from a point. */
@@ -136,13 +165,8 @@ export class Exploration {
 
   /** Moves the edges; `dt` in seconds. */
   frame(dt: number): void {
-    for (const w of this.watchers.values()) {
-      if (w.radius >= w.goal) continue;
-      w.radius = Math.min(w.goal, w.radius + SPREAD * dt);
-      if (w.radius < w.goal && w.radius - w.stamped < 3) continue;
-      w.stamped = w.radius;
-      for (const cell of w.cells) this.stampCell(cell, w.radius);
-    }
+    this.spread(this.watchers, true, dt);
+    this.spread(this.met, false, dt);
     for (let i = this.waves.length - 1; i >= 0; i--) {
       const wave = this.waves[i];
       wave.radius = Math.min(wave.goal, wave.radius + 2.4 * SPREAD * dt);
@@ -166,6 +190,20 @@ export class Exploration {
     active.length = kept;
     this.version++;
     if (this.everything && kept === 0) this.complete = true;
+  }
+
+  private spread(
+    who: ReadonlyMap<number, Watcher>,
+    ours: boolean,
+    dt: number,
+  ): void {
+    for (const w of who.values()) {
+      if (w.radius >= w.goal) continue;
+      w.radius = Math.min(w.goal, w.radius + SPREAD * dt);
+      if (w.radius < w.goal && w.radius - w.stamped < 3) continue;
+      w.stamped = w.radius;
+      for (const cell of w.cells) this.stampCell(cell, w.radius, ours);
+    }
   }
 
   /** As drawn right now: 0 unseen to 1 seen, half at the paper's edge. */
@@ -193,6 +231,12 @@ export class Exploration {
     const known = this.watchers.get(id);
     if (known?.goal === goal) return;
     if (known !== undefined && goal < known.goal) return;
+    const cells = this.cellsOf(game, id);
+    const radius = known?.radius ?? 5;
+    this.watchers.set(id, { radius, goal, stamped: radius - 3, cells });
+  }
+
+  private cellsOf(game: GameView, id: number): Set<number> {
     const cells = new Set<number>();
     const state = game.tileStateBuffer();
     for (let i = 0; i < state.length; i++) {
@@ -200,21 +244,20 @@ export class Exploration {
         cells.add(this.cellOf(i % this.width, (i / this.width) | 0));
       }
     }
-    const radius = known?.radius ?? 5;
-    this.watchers.set(id, { radius, goal, stamped: radius - 3, cells });
+    return cells;
   }
 
   private cellOf(x: number, y: number): number {
     return ((y / FOG_CELL) | 0) * this.cols + ((x / FOG_CELL) | 0);
   }
 
-  private stampCell(cell: number, radius: number): void {
+  private stampCell(cell: number, radius: number, ours: boolean): void {
     const x = (cell % this.cols) + 0.5;
     const y = Math.floor(cell / this.cols) + 0.5;
-    this.stamp(x * FOG_CELL, y * FOG_CELL, radius);
+    this.stamp(x * FOG_CELL, y * FOG_CELL, radius, ours);
   }
 
-  private stamp(x: number, z: number, radius: number): void {
+  private stamp(x: number, z: number, radius: number, ours = true): void {
     const { cols, rows, goal } = this;
     const reach = radius + FEATHER / 2;
     const x0 = Math.max(0, Math.floor((x - reach) / FOG_CELL));
@@ -224,9 +267,14 @@ export class Exploration {
     for (let j = z0; j <= z1; j++) {
       const dz = (j + 0.5) * FOG_CELL - z;
       for (let i = x0, c = j * cols + x0; i <= x1; i++, c++) {
-        if (goal[c] >= 1) continue;
+        const known = !ours || this.ours[c] === 1;
+        if (known && goal[c] >= 1) continue;
         const dx = (i + 0.5) * FOG_CELL - x;
         const v = (reach - Math.sqrt(dx * dx + dz * dz)) / FEATHER;
+        if (!known && v > 0.5) {
+          this.ours[c] = 1;
+          this.fresher.push(c);
+        }
         if (v > goal[c]) this.raise(c, v > 1 ? 1 : v);
       }
     }
