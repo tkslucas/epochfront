@@ -171,6 +171,8 @@ ef-feed {
   flex-direction: column;
   gap: 0.5rem;
 }
+/* The world is on show then, and nothing of it known yet. */
+.hud[data-phase="spawn"] ef-minimap,
 .hud[data-phase="spawn"] .hud-cards,
 .hud[data-phase="watch"] .hud-cards {
   display: none;
@@ -468,8 +470,11 @@ button.hud-row:hover {
 }
 .hud-key {
   position: absolute;
-  top: 0.2rem;
-  left: 0.3rem;
+  top: 0.15rem;
+  left: 0.2rem;
+  padding: 0.1rem 0.15rem;
+  border-radius: 4px;
+  background: rgb(11 16 19 / 0.75);
   font-size: 0.7rem;
   font-weight: 700;
   line-height: 1;

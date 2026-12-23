@@ -31,7 +31,6 @@ import { icon } from "../ui/Icon";
 import type { PlayerView, UnitView } from "../view";
 import { ageOf, civOf, emblem, isTribe, small, wait } from "./format";
 import { HudElement } from "./HudElement";
-import { seenAt } from "./Minimap";
 import type { OwnerGrid } from "./OwnerGrid";
 
 /** How close the cursor must be to a thing on the map, in screen pixels. */
@@ -108,7 +107,7 @@ export class HoverCard extends HudElement {
     const { transform } = this.context.stage;
     const cell = transform.screenToWorldCoordinates(pointer.x, pointer.y);
     if (!game.isValidCoord(cell.x, cell.y)) return null;
-    if (seenAt(this.context.stage, cell.x, cell.y) < 0.5) return null;
+    if (this.context.stage.seen(cell.x, cell.y) < 0.5) return null;
     const tile = game.ref(cell.x, cell.y);
     const owner = game.owner(tile);
     const found: Under = {

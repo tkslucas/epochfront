@@ -1,6 +1,5 @@
 import { html } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import type { Stage } from "../Stage";
 import { GoToPositionEvent } from "../TransformHandler";
 import { icon } from "../ui/Icon";
 import { HudElement } from "./HudElement";
@@ -10,12 +9,6 @@ type Rgb = readonly [number, number, number];
 const PARCHMENT: Rgb = [230, 213, 174];
 const WATER: Rgb = [33, 78, 98];
 const LAND: Rgb = [146, 150, 104];
-
-/** How well a tile is known, 0 to 1; everything where there is no fog. */
-export function seenAt(stage: Stage, x: number, y: number): number {
-  const fog = stage as Stage & { seen?(x: number, y: number): number };
-  return fog.seen?.(x, y) ?? 1;
-}
 
 /** The world in a corner: who holds what, and where the camera looks. */
 @customElement("ef-minimap")
@@ -72,7 +65,7 @@ export class Minimap extends HudElement {
     for (let y = 0, i = 0; y < height; y++) {
       for (let x = 0; x < width; x++, i++) {
         const isLand = grid.land[i] === 1;
-        const seen = seenAt(stage, (x + 0.5) * step, (y + 0.5) * step);
+        const seen = stage.seen((x + 0.5) * step, (y + 0.5) * step);
         const right = x + 1 < width ? i + 1 : i;
         const below = y + 1 < height ? i + width : i;
         let color: Rgb;
