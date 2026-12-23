@@ -313,9 +313,9 @@ export const WAR_PACE = [0.32, 0.37, 0.44, 0.53, 0.65, 0.8, 0.95, 1.05];
 /** The defender's natural edge, by the attacker's age. */
 export const HOME_GROUND = [3.4, 3, 2.6, 2.2, 1.8, 1.45, 1.15, 1];
 /** How many fair shares of the world an empire can hold, by age. */
-const REACH_SHARES = [1.5, 1.8, 2.2, 2.7, 3.4, 4.5, 6.5, 100];
+export const REACH_SHARES = [1.5, 1.8, 2.2, 2.7, 3.4, 4.5, 6.5, 100];
 /** Floors that keep conquest possible with many rivals. */
-const REACH_FLOOR = [0, 0, 0.1, 0.15, 0.25, 0.38, 0.6, 1];
+export const REACH_FLOOR = [0, 0, 0.1, 0.15, 0.25, 0.38, 0.6, 1];
 
 /** Tiles a civilization can hold without strain. */
 export function reach(land: number, civs: number, age: number): number {

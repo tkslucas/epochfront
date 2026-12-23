@@ -1,6 +1,7 @@
 /** Plays a game with only AI nations and prints how it went, for balancing. */
 import { AGES } from "@openfront/engine-api/epoch/Ages";
 import type { Moment } from "@openfront/engine-api/epoch/State";
+import { TECH_BASE_COST } from "@openfront/engine-api/epoch/Techs";
 import {
   CustomGameMap,
   Difficulty,
@@ -13,6 +14,12 @@ import {
 import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
 import type { MapFiles } from "@openfront/engine-api/game/MapFiles";
 import type { GameStartInfo, WorldKind, WorldSize } from "@openfront/engine-api/Schemas";
+import {
+  HOME_GROUND,
+  REACH_FLOOR,
+  REACH_SHARES,
+  WAR_PACE,
+} from "@openfront/engine-lib/epoch/Rules";
 import { generateWorld } from "@openfront/engine-lib/worldgen/index";
 import { createGameRunner } from "@openfront/engine/GameRunner";
 import { defaultRoomSettings, toGameConfig, WORLD_CROWD } from "@openfront/shared/Protocol";
@@ -35,9 +42,21 @@ const { values: arg } = parseArgs({
     rows: { type: "string", default: "5" },
     moments: { type: "boolean", default: false },
     json: { type: "boolean", default: false },
+    /** Rule tables to try, as JSON: {"WAR_PACE": [...]}. */
+    tune: { type: "string", default: "{}" },
   },
 });
 const log = console.log;
+const tables: Record<string, number[]> = {
+  TECH_BASE_COST: TECH_BASE_COST as unknown as number[],
+  WAR_PACE,
+  HOME_GROUND,
+  REACH_SHARES,
+  REACH_FLOOR,
+};
+for (const [table, row] of Object.entries(JSON.parse(arg.tune) as object)) {
+  Object.assign(tables[table], row);
+}
 console.log = console.warn = console.debug = () => {};
 
 function realMap(name: string): MapFiles {

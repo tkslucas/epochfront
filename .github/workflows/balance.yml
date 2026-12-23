@@ -6,20 +6,26 @@ on:
       args:
         description: Options for scripts/play.ts
         default: "--size small --minutes 45 --every 5"
+      tunes:
+        description: Rule tables to compare, a JSON list of --tune values
+        default: '["{}"]'
 permissions:
   contents: read
 jobs:
   match:
+    name: match ${{ strategy.job-index }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        tune: ${{ fromJSON(inputs.tunes) }}
         seed: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npx tsx scripts/play.ts --seed ${{ matrix.seed }} --budget 600 --moments $ARGS
+      - run: npx tsx scripts/play.ts --seed ${{ matrix.seed }} --budget 600 --moments --tune "$TUNE" $ARGS
         env:
           ARGS: ${{ inputs.args }}
+          TUNE: ${{ matrix.tune }}
