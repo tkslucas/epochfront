@@ -1,0 +1,303 @@
+import {
+  BUILDINGS,
+  type BuildingDef,
+  buildingDef,
+  buildingName,
+  VOYAGE,
+} from "@openfront/engine-api/epoch/Structures";
+import {
+  techDef,
+  techFor,
+  type TechId,
+} from "@openfront/engine-api/epoch/Techs";
+import { WONDERS } from "@openfront/engine-api/epoch/Wonders";
+import {
+  BuildMenus,
+  type PlayerBuildableUnitType,
+  UnitType,
+} from "@openfront/engine-api/game/GameTypes";
+import { renderNumber } from "@openfront/engine-lib/Format";
+import { html, nothing, type TemplateResult } from "lit";
+import { customElement, state } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
+import {
+  highlightTypesForUnit,
+  ToggleStructureEvent,
+  TogglePanelEvent,
+  TouchGhostPlacementSelectEvent,
+} from "../InputHandler";
+import { icon } from "../ui/Icon";
+import type { GameView, PlayerView } from "../view";
+import { wait, withArticle } from "./format";
+import { HudElement } from "./HudElement";
+import { BUILD_ACTION, keyFor } from "./keys";
+import { tip, tipCard } from "./Tooltip";
+
+/** What must stand before a unit can be used. */
+export const NEEDS: Partial<Record<UnitType, UnitType>> = {
+  [UnitType.Warship]: UnitType.Port,
+  [UnitType.Bomber]: UnitType.Airfield,
+  [UnitType.AtomBomb]: UnitType.MissileSilo,
+  [UnitType.HydrogenBomb]: UnitType.MissileSilo,
+  [UnitType.MIRV]: UnitType.MissileSilo,
+};
+
+export function isUnlocked(game: GameView, type: UnitType): boolean {
+  if (game.config().isUnitDisabled(type)) return false;
+  const tech = techFor(type);
+  return tech === null || game.epoch.knows(tech);
+}
+
+/** On the bar: known, and for strikes, with something to launch them. */
+export function isOffered(
+  game: GameView,
+  me: PlayerView,
+  def: BuildingDef,
+): boolean {
+  if (!isUnlocked(game, def.type)) return false;
+  return def.group !== "strike" || me.totalUnitLevels(NEEDS[def.type]!) > 0;
+}
+
+const GLINT_MS = 9000;
+const COST_EVERY_MS = 900;
+
+/** Everything the player can put on the map, in one row that grows. */
+@customElement("ef-build-bar")
+export class BuildBar extends HudElement {
+  @state() private costs = new Map<UnitType, number>();
+  private costsAt = 0;
+  private asking = false;
+  /** When each building first showed up here. */
+  private readonly since = new Map<string, number>();
+
+  tick(): void {
+    const { me } = this;
+    if (me !== null && !this.asking) {
+      const now = performance.now();
+      if (now - this.costsAt > COST_EVERY_MS) {
+        this.costsAt = now;
+        this.asking = true;
+        me.buildables(undefined, BuildMenus.types)
+          .then((list) => {
+            this.costs = new Map(list.map((b) => [b.type, Number(b.cost)]));
+          })
+          .catch((e: unknown) => console.warn(e))
+          .finally(() => (this.asking = false));
+      }
+    }
+    super.tick();
+  }
+
+  private select(type: PlayerBuildableUnitType, touch: boolean): void {
+    const { uiState, input } = this.context;
+    if (uiState.ghostStructure === type) {
+      input.setGhostStructure(null);
+    } else {
+      uiState.ghostWonder = null;
+      input.setGhostStructure(type, "GUIclick");
+      this.emit(new ToggleStructureEvent([...highlightTypesForUnit(type)]));
+      if (touch) this.emit(new TouchGhostPlacementSelectEvent());
+      // Later presses of the same key belong to the map, not to this button.
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+    this.requestUpdate();
+  }
+
+  private highlight(type: PlayerBuildableUnitType | null): void {
+    if (this.context.uiState.ghostStructure !== null) return;
+    this.emit(
+      new ToggleStructureEvent(
+        type === null ? null : [...highlightTypesForUnit(type)],
+      ),
+    );
+  }
+
+  /** The unlock that is nearest: being researched, or the cheapest left. */
+  private next(): { def: BuildingDef; tech: TechId } | null {
+    const { game } = this;
+    const own = game.epoch.own;
+    if (own === null) return null;
+    let best: { def: BuildingDef; tech: TechId } | null = null;
+    let least = Infinity;
+    for (const def of BUILDINGS) {
+      const tech = techFor(def.type);
+      if (tech === null || game.config().isUnitDisabled(def.type)) continue;
+      if (game.epoch.knows(tech)) continue;
+      const queued = own.queue.indexOf(tech);
+      const rank =
+        queued >= 0
+          ? queued - 100
+          : techDef(tech).age * 10 + techDef(tech).row / 10;
+      if (rank < least) {
+        least = rank;
+        best = { def, tech };
+      }
+    }
+    return best;
+  }
+
+  /** New to the bar, but not when it is all new: a game just loaded. */
+  private glints(key: string, first: boolean): boolean {
+    let at = this.since.get(key);
+    if (at === undefined) {
+      at = first ? -Infinity : performance.now();
+      this.since.set(key, at);
+    }
+    return performance.now() - at < GLINT_MS;
+  }
+
+  render() {
+    const { me, game } = this;
+    if (me === null) return nothing;
+    const first = this.since.size === 0 && game.epoch.own !== null;
+    if (game.epoch.own === null) return nothing;
+    const offered = BUILDINGS.filter((b) => isOffered(game, me, b));
+    const districts = offered.filter((b) => b.group === "district");
+    const military = offered.filter((b) => b.group === "military");
+    const strikes = offered.filter((b) => b.group === "strike");
+    const wonders = WONDERS.some((w) => game.epoch.knows(w.tech));
+    const next = this.next();
+    const slots = offered.length + (wonders ? 1 : 0) + (next === null ? 0 : 1);
+    const group = (defs: readonly BuildingDef[], extra?: unknown) =>
+      defs.length === 0 && extra === undefined
+        ? nothing
+        : html`<div class="hud-group" role="group">
+            ${repeat(
+              defs,
+              (d) => d.type,
+              (d) => this.item(me, d, first),
+            )}${extra ?? nothing}
+          </div>`;
+    return html`<div
+      class="hud-build scroll-thin ${slots > 11 ? "hud-build-tall" : ""}"
+      role="toolbar"
+      aria-label="Build"
+    >
+      ${group(districts, wonders ? this.wonders(first) : undefined)}
+      ${group(military)} ${group(strikes)}
+      ${next === null ? nothing : this.silhouette(next.def, next.tech)}
+    </div>`;
+  }
+
+  private item(
+    me: PlayerView,
+    def: BuildingDef,
+    first: boolean,
+  ): TemplateResult {
+    const type = def.type as PlayerBuildableUnitType;
+    const name = buildingName(type, me.age());
+    const cost = this.costs.get(type);
+    const gold = Number(me.gold());
+    const needs = NEEDS[type];
+    const missing = needs !== undefined && me.totalUnitLevels(needs) === 0;
+    const short = cost !== undefined && gold < cost;
+    const rate = this.game.epoch.own?.goldRate ?? 0;
+    const seconds = short && rate > 0 ? (cost - gold) / rate : null;
+    const done = type === UnitType.Spaceport && this.voyageDone(me);
+    const disabled = short || missing || done || cost === undefined;
+    const levels = def.group === "strike" ? 0 : me.totalUnitLevels(type);
+    const selected = this.context.uiState.ghostStructure === type;
+    const key = keyFor(this.context.settings, BUILD_ACTION[type] ?? "");
+    const stage =
+      type === UnitType.Spaceport && !done
+        ? VOYAGE[Math.min(levels, VOYAGE.length - 1)]
+        : null;
+    return html`<button
+      class="hud-slot ${selected ? "on" : ""} ${
+        this.glints(type, first) ? "hud-new" : ""
+      }"
+      aria-disabled=${disabled}
+      aria-pressed=${selected}
+      aria-label="${name}${
+        cost === undefined ? "" : `, ${renderNumber(cost)} gold`
+      }"
+      @pointerup=${(e: PointerEvent) => {
+        if (e.pointerType === "touch" && !disabled) {
+          e.preventDefault();
+          this.touched = true;
+        }
+      }}
+      @click=${() => {
+        const { touched } = this;
+        this.touched = false;
+        if (!disabled || selected) this.select(type, touched);
+      }}
+      @mouseenter=${() => this.highlight(type)}
+      @mouseleave=${() => this.highlight(null)}
+      ${tip(() =>
+        tipCard(
+          name,
+          [
+            stage === null ? def.does : `${stage.name}. ${def.does}`,
+            cost === undefined
+              ? nothing
+              : html`<span class="text-gold">${renderNumber(cost)} gold</span
+                  >${seconds === null ? "" : `, in ${wait(seconds)}`}`,
+            missing
+              ? `Needs ${withArticle(buildingName(needs, me.age()))}`
+              : "",
+          ],
+          key,
+        ),
+      )}
+    >
+      ${key === "" ? nothing : html`<span class="hud-key">${key}</span>`}
+      ${levels > 0 ? html`<span class="hud-count">${levels}</span>` : nothing}
+      ${icon(def.icon, "size-7")}
+      <span class="hud-cost"
+        >${cost === undefined ? "" : renderNumber(cost)}</span
+      >
+      ${
+        short
+          ? html`${
+                seconds === null
+                  ? nothing
+                  : html`<span class="hud-wait">${wait(seconds)}</span>`
+              }<span class="hud-saving"
+                ><i style="transform:scaleX(${(gold / cost).toFixed(3)})"></i
+              ></span>`
+          : nothing
+      }
+    </button>`;
+  }
+  private touched = false;
+
+  private voyageDone(me: PlayerView): boolean {
+    return me.totalUnitLevels(UnitType.Spaceport) >= VOYAGE.length;
+  }
+
+  private wonders(first: boolean): TemplateResult {
+    const held = this.me?.epoch()?.wonders.length ?? 0;
+    const key = keyFor(this.context.settings, "openWonders");
+    return html`<button
+      class="hud-slot ${this.glints("wonders", first) ? "hud-new" : ""}"
+      aria-label="Wonders"
+      @click=${() => this.emit(new TogglePanelEvent("wonders"))}
+      ${tip(() => tipCard("Wonders", ["One of each in the world"], key))}
+    >
+      ${key === "" ? nothing : html`<span class="hud-key">${key}</span>`}
+      ${held > 0 ? html`<span class="hud-count">${held}</span>` : nothing}
+      ${icon("great-pyramid", "size-7 text-brass-light")}
+      <span class="hud-cost !text-paper-dim">Wonders</span>
+    </button>`;
+  }
+
+  private silhouette(def: BuildingDef, tech: TechId): TemplateResult {
+    const { name, age } = techDef(tech);
+    const title = buildingName(def.type, Math.max(def.from, age));
+    return html`<button
+      class="hud-slot hud-next"
+      aria-label="Next: ${title}, with ${name}"
+      @click=${() => this.emit(new TogglePanelEvent("research"))}
+      ${tip(() =>
+        tipCard(title, [
+          buildingDef(def.type)?.does ?? "",
+          html`Comes with <span class="text-science">${name}</span>`,
+        ]),
+      )}
+    >
+      ${icon(def.icon, "size-7")}
+      <span class="hud-cost">${icon("padlock", "size-3")}</span>
+    </button>`;
+  }
+}

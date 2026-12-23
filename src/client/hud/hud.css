@@ -1,0 +1,950 @@
+/* Where the pieces of the in-game interface go. Their look is in ui/theme.css. */
+
+.hud {
+  --edge: 0.75rem;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  grid-template:
+    "top top top" auto
+    "left . right" minmax(0, 1fr)
+    "left dock right" auto / minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--edge);
+  padding: 0 calc(var(--edge) + env(safe-area-inset-right))
+    calc(var(--edge) + env(safe-area-inset-bottom))
+    calc(var(--edge) + env(safe-area-inset-left));
+}
+.hud-over {
+  --edge: 0.75rem;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+.hud,
+.hud-over,
+.hud-tooltip {
+  pointer-events: none;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+:is(.hud, .hud-over) :is(button, input, .panel, .hud-row) {
+  pointer-events: auto;
+}
+.hud [hidden] {
+  display: none;
+}
+
+/* ---- Top bar ---- */
+
+.hud-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 3.25rem;
+  margin: 0 calc(-1 * var(--edge) - env(safe-area-inset-right)) 0
+    calc(-1 * var(--edge) - env(safe-area-inset-left));
+  padding: 0 calc(0.5rem + env(safe-area-inset-right)) 0
+    calc(0.75rem + env(safe-area-inset-left));
+  background: linear-gradient(rgb(17 23 27 / 0.97), rgb(17 23 27 / 0.92));
+  border-bottom: 1px solid rgb(176 141 87 / 0.38);
+  box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.6);
+  /* No backdrop-filter: it would trap the fixed dialog inside. */
+  pointer-events: auto;
+}
+ef-top-bar {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 1.25rem;
+}
+ef-game-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.hud-paused {
+  border-color: var(--color-age);
+  color: var(--color-age);
+  animation: glow 2.2s ease-in-out infinite;
+}
+.hud-link {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  color: var(--color-warn);
+}
+.hud-who {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 13rem;
+  align-items: center;
+  gap: 0.6rem;
+}
+.hud-yields {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: center;
+  gap: 1.5rem;
+}
+.hud-standing {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1.1rem;
+}
+.hud-figure {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.25rem;
+  white-space: nowrap;
+}
+.hud-value {
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+.hud-rate {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--color-paper-dim);
+}
+.hud-clock {
+  min-width: 3rem;
+  text-align: right;
+  color: var(--color-paper-dim);
+}
+/* How full the army is, with the stretch where it grows fastest marked. */
+.hud-cap {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    rgb(255 240 210 / 0.13) 30%,
+    rgb(143 194 122 / 0.42) 30% 60%,
+    rgb(255 240 210 / 0.13) 60%
+  );
+  overflow: hidden;
+}
+.hud-cap > i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transform-origin: left;
+  transition: transform 0.2s linear;
+}
+
+/* ---- Side columns ---- */
+
+.hud-left,
+.hud-right {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--edge);
+  min-height: 0;
+}
+.hud-left {
+  grid-area: left;
+  align-items: flex-start;
+}
+.hud-right {
+  grid-area: right;
+  align-items: flex-end;
+}
+.hud-cards,
+ef-feed {
+  width: 17rem;
+  max-width: 100%;
+}
+.hud-cards {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.hud[data-phase="spawn"] .hud-cards,
+.hud[data-phase="watch"] .hud-cards {
+  display: none;
+}
+.hud-corner {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  max-width: 100%;
+}
+
+.hud-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  padding: 0 0.65rem;
+}
+
+.hud-board {
+  width: 15rem;
+  overflow: hidden;
+}
+.hud-board-wide {
+  width: 30rem;
+}
+.hud-board table {
+  border-collapse: collapse;
+  table-layout: auto;
+}
+.hud-board td,
+.hud-board th {
+  padding: 0.22rem 0.35rem;
+  text-align: right;
+  white-space: nowrap;
+}
+.hud-board th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-ink-900);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--color-paper-dim);
+}
+.hud-board td:first-child {
+  width: 1.7rem;
+  padding-left: 0.65rem;
+}
+.hud-board td:nth-child(2) {
+  width: 100%;
+  max-width: 0;
+}
+.hud-board td:last-child,
+.hud-board th:last-child {
+  padding-right: 0.75rem;
+}
+.hud-board tbody tr {
+  cursor: pointer;
+}
+.hud-board tbody tr:hover {
+  background: rgb(255 240 210 / 0.07);
+}
+.hud-board .hud-mine {
+  background: color-mix(in srgb, var(--color-age) 17%, transparent);
+}
+.hud-board .hud-apart td {
+  border-top: 1px solid rgb(176 141 87 / 0.3);
+}
+.hud-more {
+  flex: 1;
+  height: 1.85rem;
+  font-size: 0.85rem;
+  color: var(--color-paper-dim);
+}
+.hud-more:hover {
+  background: rgb(255 240 210 / 0.06);
+  color: var(--color-paper);
+}
+
+.hud-hover {
+  width: 17rem;
+  max-width: 100%;
+  padding: 0.7rem 0.85rem;
+  /* It follows the cursor's subject: it must never take the cursor. */
+  pointer-events: none !important;
+}
+
+.hud-minimap {
+  padding: 4px;
+}
+.hud-map {
+  position: relative;
+  width: 14rem;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+}
+.hud-map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hud-fold {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 5px;
+  background: rgb(11 16 19 / 0.65);
+  opacity: 0;
+}
+.hud-minimap:hover .hud-fold,
+.hud-fold:focus-visible {
+  opacity: 1;
+}
+
+/* ---- Feed ---- */
+
+ef-feed {
+  display: flex;
+  flex: 0 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  overflow: hidden;
+}
+.hud-rows {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+.hud-rows:empty {
+  display: none;
+}
+.hud-row {
+  display: flex;
+  max-width: 100%;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 7px;
+  background: rgb(17 23 27 / 0.86);
+  box-shadow: 0 2px 8px -2px rgb(0 0 0 / 0.5);
+  text-align: left;
+  line-height: 1.2;
+}
+button.hud-row:hover {
+  background: rgb(39 51 58 / 0.95);
+}
+[aria-label="Fighting"] .hud-row,
+.hud-ask {
+  width: 100%;
+}
+.hud-row:has(> .hud-act) {
+  padding-right: 0.2rem;
+}
+.hud-ask {
+  min-height: 2.6rem;
+  border: 1px solid rgb(143 194 122 / 0.45);
+}
+.hud-danger {
+  background: linear-gradient(
+    90deg,
+    rgb(122 40 30 / 0.92),
+    rgb(38 24 24 / 0.92)
+  );
+}
+.hud-act {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 1.75rem;
+  border-radius: 5px;
+}
+.hud-act:hover:not(:disabled) {
+  background: rgb(255 240 210 / 0.12);
+}
+.hud-act:disabled {
+  opacity: 0.4;
+}
+
+/* ---- Dock: attack ratio and build bar ---- */
+
+.hud-dock {
+  grid-area: dock;
+  align-self: end;
+  justify-self: center;
+  max-width: 100%;
+  padding: 0.45rem 0.55rem 0.5rem;
+}
+.hud:not([data-phase="play"]) .hud-dock {
+  display: none;
+}
+.hud-ratio {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 26rem;
+  height: 1.9rem;
+  padding: 0 0.2rem;
+}
+.hud-build {
+  display: flex;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 0.4rem;
+}
+.hud-build-tall {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: start;
+}
+.hud-build-tall .hud-group:first-child {
+  grid-column: 1 / -1;
+}
+.hud-group {
+  display: flex;
+  gap: 0.25rem;
+}
+.hud-group + .hud-group {
+  padding-left: 0.45rem;
+  border-left: 1px solid rgb(176 141 87 / 0.28);
+}
+.hud-build-tall .hud-group:nth-child(2) {
+  padding-left: 0;
+  border-left: 0;
+}
+.hud-slot {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.15rem;
+  width: 3.35rem;
+  height: 3.6rem;
+  padding-bottom: 0.25rem;
+  border-radius: 7px;
+  border: 1px solid rgb(176 141 87 / 0.24);
+  background: rgb(39 51 58 / 0.55);
+  overflow: hidden;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+}
+.hud-slot:hover {
+  background: rgb(56 70 78 / 0.85);
+  border-color: rgb(220 192 138 / 0.65);
+}
+.hud-slot.on {
+  border-color: var(--color-age);
+  background: color-mix(in srgb, var(--color-age) 28%, var(--color-ink-800));
+}
+.hud-slot[aria-disabled="true"] {
+  cursor: default;
+}
+.hud-slot[aria-disabled="true"] > .ef-icon {
+  opacity: 0.3;
+}
+.hud-cost {
+  height: 0.85rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 0.85rem;
+  color: var(--color-gold);
+}
+.hud-slot[aria-disabled="true"] > .hud-cost {
+  color: var(--color-paper-dim);
+}
+/* Counts down over the icon, as ability cooldowns do. */
+.hud-wait {
+  position: absolute;
+  inset: 1rem 0 auto;
+  font-size: 0.98rem;
+  font-weight: 800;
+  text-align: center;
+  text-shadow:
+    0 0 4px var(--color-ink-950),
+    0 0 8px var(--color-ink-950);
+}
+.hud-key {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-paper-dim);
+}
+.hud-count {
+  position: absolute;
+  top: 0.15rem;
+  right: 0.2rem;
+  min-width: 1rem;
+  padding: 0.1rem 0.2rem;
+  border-radius: 4px;
+  background: rgb(11 16 19 / 0.75);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+}
+.hud-saving {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+}
+.hud-saving > i {
+  display: block;
+  height: 100%;
+  background: var(--color-gold);
+  transform-origin: left;
+  transition: transform 0.2s linear;
+}
+.hud-next {
+  border-style: dashed;
+  background: transparent;
+}
+.hud-next > .ef-icon {
+  color: var(--color-paper-faint);
+  opacity: 0.5;
+}
+.hud-next .hud-cost {
+  color: var(--color-paper-faint);
+}
+.hud-new {
+  border-color: var(--color-age);
+  animation: glow 2.2s ease-in-out 4;
+}
+.hud-new::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgb(255 246 220 / 0.5) 50%,
+    transparent 65%
+  );
+  animation: hud-glint 2.2s ease-in-out 4 both;
+}
+@keyframes hud-glint {
+  from {
+    transform: translateX(-110%);
+  }
+  60%,
+  to {
+    transform: translateX(110%);
+  }
+}
+
+/* ---- Over the map ---- */
+
+.hud-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  max-width: 16rem;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.9rem;
+  pointer-events: none !important;
+}
+.hud-confirm {
+  position: fixed;
+  right: 0.5rem;
+  bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  left: 0.5rem;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 40rem;
+  /* As tall as the build bar it stands in for. */
+  min-height: calc(var(--hud-bottom) - 0.5rem - env(safe-area-inset-bottom));
+  margin: 0 auto;
+  padding: 0.6rem;
+}
+.hud-pins {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+.hud-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: -2.5rem 0 0 -1.25rem;
+  color: #a8322a;
+}
+.hud-pin > .ef-icon {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 1.5px #1b1510) drop-shadow(0 2px 3px rgb(0 0 0 / 0.5));
+  transition: transform 0.15s;
+  transform-origin: bottom;
+}
+.hud-pin:hover > .ef-icon {
+  transform: scale(1.2);
+}
+.hud-pin > span {
+  position: absolute;
+  bottom: 2.9rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.15rem 0.55rem;
+  border-radius: 6px;
+  background: rgb(17 23 27 / 0.9);
+  color: var(--color-paper);
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.hud-pin:hover > span,
+.hud-pin:focus-visible > span {
+  opacity: 1;
+}
+.hud-prompt {
+  position: fixed;
+  top: calc(var(--hud-top) + 1rem);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.7rem 1.4rem 0.8rem;
+  text-align: center;
+  translate: -50% 0;
+}
+
+/* Not a grid item: it only catches what would have gone to the map. */
+.hud-radial-back {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: auto;
+}
+.hud-radial {
+  position: fixed;
+  z-index: 10;
+  width: 0;
+  height: 0;
+}
+.hud-radial > svg {
+  position: absolute;
+  overflow: visible;
+  translate: -50% -50%;
+  animation: hud-bloom 0.13s ease-out;
+  filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.45));
+}
+@keyframes hud-bloom {
+  from {
+    opacity: 0;
+    scale: 0.86;
+  }
+}
+.hud-radial-bed {
+  fill: rgb(11 16 19 / 0.72);
+}
+.hud-slice {
+  cursor: pointer;
+  outline: none;
+  pointer-events: auto;
+}
+.hud-slice > path,
+.hud-slice > circle {
+  fill: rgb(17 23 27 / 0.93);
+  stroke: rgb(176 141 87 / 0.5);
+  stroke-width: 1;
+  transition: fill 0.1s;
+}
+.hud-slice:hover > path,
+.hud-slice:hover > circle,
+.hud-slice:focus-visible > path,
+.hud-slice:focus-visible > circle {
+  fill: rgb(56 70 78 / 0.97);
+  stroke: var(--color-brass-light);
+}
+.hud-slice > text {
+  fill: var(--color-paper);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.hud-slice > svg {
+  pointer-events: none;
+}
+.hud-slice.sure > path {
+  fill: #7a281e;
+}
+.hud-slice.off {
+  cursor: default;
+}
+.hud-slice.off > svg,
+.hud-slice.off > text {
+  opacity: 0.38;
+}
+.hud-slice.off:hover > path,
+.hud-slice.off:hover > circle {
+  fill: rgb(17 23 27 / 0.93);
+  stroke: rgb(176 141 87 / 0.5);
+}
+.hud-radial-name {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  translate: -50% 0;
+  pointer-events: none !important;
+}
+
+.hud-side {
+  position: fixed;
+  top: calc(var(--hud-top) + var(--edge));
+  right: calc(0.75rem + env(safe-area-inset-right));
+  z-index: 12;
+  width: 21.5rem;
+  max-height: calc(100dvh - 5rem);
+  padding: 0.95rem;
+  overflow-y: auto;
+}
+.hud-compare {
+  width: 100%;
+}
+.hud-compare th {
+  padding: 0.22rem 0;
+  font-weight: 500;
+  text-align: left;
+  color: var(--color-paper-dim);
+}
+.hud-compare td {
+  width: 32%;
+  text-align: right;
+  font-weight: 700;
+}
+.hud-compare thead td {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--color-paper-dim);
+}
+.hud-compare tbody tr {
+  border-top: 1px solid rgb(176 141 87 / 0.18);
+}
+
+.hud-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  pointer-events: auto;
+}
+.hud-modal-dim {
+  background: rgb(11 16 19 / 0.5);
+}
+.hud-emojis {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.2rem;
+}
+.hud-emoji {
+  position: relative;
+  height: 3.1rem;
+  border-radius: 7px;
+  font-size: 1.7rem;
+  line-height: 1;
+}
+.hud-emoji:hover {
+  background: rgb(255 240 210 / 0.1);
+}
+
+.hud-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+}
+
+/* ---- Narrow desktops ---- */
+
+@media (width < 80rem) {
+  ef-top-bar {
+    gap: 0.9rem;
+  }
+  .hud-yields {
+    gap: 1.1rem;
+  }
+  .hud-map {
+    width: 12.5rem;
+  }
+  .hud-board-wide {
+    width: 27rem;
+  }
+}
+
+/* ---- Phones, both ways up ---- */
+
+@media (width < 48rem), (height < 30rem) {
+  .hud {
+    --edge: 0.5rem;
+    grid-template:
+      "top top" auto
+      "left right" minmax(0, 1fr)
+      "dock dock" auto / minmax(0, 1fr) auto;
+  }
+  .hud-max,
+  .hud-key,
+  .hud-quick,
+  /* Wonders and score: the diplomacy panel has them. */
+  .hud-board-wide :is(td, th):is(:nth-child(4), :nth-child(6)) {
+    display: none;
+  }
+  .hud-cards {
+    width: auto;
+    align-items: flex-start;
+  }
+  .hud-dock {
+    width: 100%;
+    max-width: 40rem;
+    padding: 0.35rem 0.45rem 0.45rem;
+  }
+  .hud-confirm {
+    max-width: none;
+  }
+  .hud-ratio {
+    min-width: 0;
+    height: 2.25rem;
+  }
+  .hud-build,
+  .hud-build-tall {
+    display: flex;
+    justify-content: flex-start;
+    margin: 0.3rem -0.45rem 0;
+    padding: 0 0.45rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .hud-build-tall .hud-group:nth-child(2) {
+    padding-left: 0.45rem;
+    border-left: 1px solid rgb(176 141 87 / 0.28);
+  }
+  .hud-rows > :nth-last-child(n + 4) {
+    display: none;
+  }
+  .hud-map {
+    width: 11rem;
+  }
+  .hud-fold {
+    opacity: 1;
+  }
+  .hud-hover {
+    display: none;
+  }
+  .hud-board,
+  .hud-board-wide {
+    width: min(20rem, calc(100vw - 1rem));
+  }
+  .hud-side {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-width: 30rem;
+    max-height: 72dvh;
+    margin: 0 auto;
+    padding-bottom: calc(0.95rem + env(safe-area-inset-bottom));
+    border-radius: 14px 14px 0 0;
+  }
+}
+
+/* Upright: the yields get a line of their own. */
+@media (width < 48rem) and (height >= 30rem) {
+  .hud-top {
+    height: auto;
+    padding-top: calc(0.35rem + env(safe-area-inset-top));
+    padding-bottom: 0.35rem;
+    align-items: flex-start;
+    gap: 0;
+  }
+  ef-top-bar {
+    flex-wrap: wrap;
+    gap: 0.1rem 0.75rem;
+  }
+  .hud-who {
+    flex: 1;
+  }
+  .hud-standing {
+    gap: 0.75rem;
+  }
+  .hud-yields {
+    order: 3;
+    flex: none;
+    width: calc(100vw - 1.75rem);
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .hud-value {
+    font-size: 1rem;
+  }
+  .hud-rate {
+    font-size: 0.8rem;
+  }
+}
+
+/* On its side: one low line at the top and one at the bottom. */
+@media (height < 30rem) {
+  .hud-top {
+    height: 2.5rem;
+  }
+  .hud-who .seal {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+  .hud-dock {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    max-width: 100%;
+  }
+  .hud-ratio {
+    width: 15rem;
+  }
+  ef-build-bar {
+    flex: 1;
+    min-width: 0;
+  }
+  .hud-build,
+  .hud-build-tall {
+    margin: 0 -0.45rem 0 0;
+    padding: 0 0.45rem 0 0;
+  }
+  .hud-slot {
+    width: 3rem;
+    height: 3rem;
+  }
+  .hud-wait {
+    top: 0.65rem;
+  }
+  .hud-slot > .ef-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .hud-side {
+    top: 0;
+    right: 0;
+    left: auto;
+    width: 22rem;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .hud-map {
+    width: 9rem;
+  }
+}

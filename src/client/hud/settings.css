@@ -1,0 +1,27 @@
+.hud-setting {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0;
+}
+.hud-setting + .hud-setting {
+  border-top: 1px solid rgb(176 141 87 / 0.16);
+}
+.hud-bind {
+  min-width: 5.5rem;
+  height: 2rem;
+  padding: 0 0.7rem;
+  border-radius: 6px;
+  border: 1px solid rgb(255 240 210 / 0.2);
+  background: rgb(0 0 0 / 0.3);
+  font-weight: 700;
+}
+.hud-bind:hover {
+  border-color: var(--color-brass-light);
+}
+.hud-bind.on {
+  border-color: var(--color-age);
+  color: var(--color-age);
+}

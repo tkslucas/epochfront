@@ -1,0 +1,368 @@
+import {
+  landmarkDef,
+  type LandmarkId,
+} from "@openfront/engine-api/epoch/Landmarks";
+import { describeMods } from "@openfront/engine-api/epoch/Mods";
+import {
+  resourceDef,
+  type ResourceId,
+} from "@openfront/engine-api/epoch/Resources";
+import type { Feature } from "@openfront/engine-api/epoch/State";
+import {
+  buildingDef,
+  buildingName,
+} from "@openfront/engine-api/epoch/Structures";
+import { techDef, type TechId } from "@openfront/engine-api/epoch/Techs";
+import { WONDERS, type WonderDef } from "@openfront/engine-api/epoch/Wonders";
+import type { TileRef } from "@openfront/engine-api/game/GameMap";
+import {
+  Cell,
+  PlayerType,
+  Relation,
+  Structures,
+  UnitType,
+} from "@openfront/engine-api/game/GameTypes";
+import { districtYield } from "@openfront/engine-lib/epoch/Rules";
+import { renderNumber, renderTroops } from "@openfront/engine-lib/Format";
+import { html, nothing, type TemplateResult } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { on } from "../Lifecycle";
+import { icon } from "../ui/Icon";
+import type { PlayerView, UnitView } from "../view";
+import { ageOf, civOf, emblem, isTribe, small, wait } from "./format";
+import { HudElement } from "./HudElement";
+import { seenAt } from "./Minimap";
+import type { OwnerGrid } from "./OwnerGrid";
+
+/** How close the cursor must be to a thing on the map, in screen pixels. */
+const REACH_PX = 20;
+const HOVERED_TYPES = [...Structures.types, UnitType.Warship] as const;
+const KINDS = {
+  bonus: "Resource",
+  luxury: "Luxury",
+  strategic: "Strategic resource",
+};
+const MOODS: Record<Relation, readonly [string, string]> = {
+  [Relation.Hostile]: ["Hostile to you", "text-bad"],
+  [Relation.Distrustful]: ["Wary of you", "text-warn"],
+  [Relation.Neutral]: ["Neutral", "text-paper-dim"],
+  [Relation.Friendly]: ["Well disposed", "text-good"],
+};
+
+interface Under {
+  owner: PlayerView | null;
+  unit: UnitView | null;
+  feature: Feature | null;
+}
+
+/** Where two players stand, in a few words and a color. */
+export function relation(
+  me: PlayerView | null,
+  other: PlayerView,
+  mood: Relation | null,
+): readonly [string, string] {
+  if (me === null || me === other) return ["", ""];
+  if (me.isOnSameTeam(other)) return ["Teammate", "text-good"];
+  if (me.isAlliedWith(other)) return ["Allied", "text-good"];
+  const fights = (p: PlayerView, q: PlayerView) =>
+    p.outgoingAttacks().some((a) => a.targetID === q.smallID());
+  if (fights(other, me)) return ["Attacking you", "text-bad"];
+  if (fights(me, other)) return ["Under your attack", "text-warn"];
+  if (other.isTraitor()) return ["Traitor", "text-bad"];
+  if (me.hasEmbargo(other)) return ["Embargo", "text-warn"];
+  if (mood !== null && other.type() === PlayerType.Nation) return MOODS[mood];
+  return ["", ""];
+}
+
+/** What is under the cursor. */
+@customElement("ef-hover-card")
+export class HoverCard extends HudElement {
+  @property({ attribute: false }) grid: OwnerGrid;
+  @state() private under: Under | null = null;
+  private pointer: { x: number; y: number } | null = null;
+  private readonly moods = new Map<number, { at: number; mood: Relation }>();
+
+  protected start(): void {
+    this.keep(
+      on(window, "pointermove", (e) => {
+        const overMap =
+          e.pointerType !== "touch" &&
+          (e.target as Element | null)?.id === "game-input-overlay";
+        this.pointer = overMap ? { x: e.clientX, y: e.clientY } : null;
+      }),
+    );
+  }
+
+  tick(): void {
+    this.under = this.find();
+    const owner = this.under?.owner;
+    if (owner !== null && owner !== undefined) this.askMood(owner);
+    this.requestUpdate();
+  }
+
+  private find(): Under | null {
+    const { pointer, game } = this;
+    if (pointer === null || this.context.uiState.ghostStructure !== null) {
+      return null;
+    }
+    const { transform } = this.context.stage;
+    const cell = transform.screenToWorldCoordinates(pointer.x, pointer.y);
+    if (!game.isValidCoord(cell.x, cell.y)) return null;
+    if (seenAt(this.context.stage, cell.x, cell.y) < 0.5) return null;
+    const tile = game.ref(cell.x, cell.y);
+    const owner = game.owner(tile);
+    const found: Under = {
+      owner: owner.isPlayer() ? (owner as PlayerView) : null,
+      unit: this.unitNear(tile, pointer),
+      feature: null,
+    };
+    if (found.unit !== null) found.owner = found.unit.owner();
+    else found.feature = this.featureNear(pointer);
+    if (found.unit === null && found.owner === this.me) found.owner = null;
+    return found.owner === null && found.feature === null ? null : found;
+  }
+
+  private distance(tile: TileRef, p: { x: number; y: number }): number {
+    const at = this.context.stage.transform.worldToScreenCoordinates(
+      new Cell(this.game.x(tile) + 0.5, this.game.y(tile) + 0.5),
+    );
+    return Math.hypot(at.x - p.x, at.y - p.y);
+  }
+
+  private unitNear(
+    tile: TileRef,
+    p: { x: number; y: number },
+  ): UnitView | null {
+    let best: UnitView | null = null;
+    let least = REACH_PX;
+    for (const { unit } of this.game.nearbyUnits(tile, 24, HOVERED_TYPES)) {
+      const d = this.distance(unit.tile(), p);
+      if (d < least) {
+        least = d;
+        best = unit;
+      }
+    }
+    return best;
+  }
+
+  private featureNear(p: { x: number; y: number }): Feature | null {
+    let best: Feature | null = null;
+    let least = REACH_PX;
+    for (const f of this.game.epoch.features.values()) {
+      if (!this.game.epoch.shows(f)) continue;
+      const d = this.distance(f.tile, p);
+      if (d < least) {
+        least = d;
+        best = f;
+      }
+    }
+    return best;
+  }
+
+  private askMood(p: PlayerView): void {
+    const { me } = this;
+    if (me === null || p === me || p.type() !== PlayerType.Nation) return;
+    const now = performance.now();
+    const known = this.moods.get(p.smallID());
+    if (known !== undefined && now - known.at < 2000) return;
+    const mood = known?.mood ?? Relation.Neutral;
+    this.moods.set(p.smallID(), { at: now, mood });
+    p.profile()
+      .then(({ relations }) =>
+        this.moods.set(p.smallID(), {
+          at: now,
+          mood: relations[me.smallID()] ?? Relation.Neutral,
+        }),
+      )
+      .catch((e: unknown) => console.warn(e));
+  }
+
+  render() {
+    if (this.under === null || this.game.inSpawnPhase()) return nothing;
+    const { unit, feature, owner } = this.under;
+    return html`<section class="panel hud-hover" aria-live="off">
+      ${
+        unit !== null
+          ? this.building(unit)
+          : feature !== null
+            ? this.feature(feature)
+            : nothing
+      }
+      ${
+        owner === null
+          ? nothing
+          : html`${
+              unit !== null || feature !== null
+                ? html`<div class="hairline my-2"></div>`
+                : nothing
+            }${this.player(owner)}`
+      }
+    </section>`;
+  }
+
+  private player(p: PlayerView): TemplateResult {
+    const civ = civOf(p);
+    const tribe = isTribe(p);
+    const [words, tone] = relation(
+      this.me,
+      p,
+      this.moods.get(p.smallID())?.mood ?? null,
+    );
+    const borders = [...this.grid.neighborsOf(p.smallID())]
+      .map((id) => this.game.playerBySmallID(id))
+      .filter((o): o is PlayerView => o.isPlayer() && !isTribe(o as PlayerView))
+      .sort((a, b) => +b.isMe() - +a.isMe());
+    return html`
+      <div class="flex items-center gap-2.5">
+        ${emblem(p, "md")}
+        <div class="min-w-0 flex-1 leading-tight">
+          <div class="truncate font-title text-lg leading-tight">
+            ${p.displayName()}
+          </div>
+          <div class="truncate text-[0.8rem] text-paper-dim">
+            ${
+              tribe || civ === null
+                ? "Tribe"
+                : html`<span class="font-bold" style="color:${ageOf(p).accent}"
+                      >${ageOf(p).name}</span
+                    >, ${civ.trait}`
+            }
+          </div>
+        </div>
+      </div>
+      <div class="mt-2 flex items-center gap-4">
+        <span class="flex items-center gap-1.5"
+          >${icon("person", "size-4 text-troops")}<b
+            >${renderTroops(p.troops())}</b
+          ></span
+        >
+        <span class="flex items-center gap-1.5"
+          >${icon("two-coins", "size-4 text-gold")}<b
+            >${renderNumber(p.gold())}</b
+          ></span
+        >
+        ${
+          words === ""
+            ? nothing
+            : html`<span class="ml-auto truncate text-sm font-bold ${tone}"
+                >${words}</span
+              >`
+        }
+      </div>
+      ${
+        borders.length === 0 || tribe
+          ? nothing
+          : html`<div
+              class="mt-2 flex items-center gap-1.5 text-[0.8rem] text-paper-dim"
+            >
+              Borders
+              ${borders
+                .slice(0, 6)
+                .map((o) =>
+                  o.isMe()
+                    ? html`<b class="text-paper">you</b>`
+                    : emblem(o, "xs"),
+                )}
+              ${borders.length > 6 ? `+${borders.length - 6}` : nothing}
+            </div>`
+      }
+    `;
+  }
+
+  private heading(
+    glyph: string,
+    color: string,
+    title: string,
+    kind: string,
+  ): TemplateResult {
+    return html`<div class="flex items-center gap-2.5">
+      <span class="seal size-9" style="color:${color}"
+        >${icon(glyph, "size-5.5")}</span
+      >
+      <div class="min-w-0 leading-tight">
+        <div class="truncate font-title text-lg leading-tight">${title}</div>
+        <div class="text-[0.8rem] text-paper-dim">${kind}</div>
+      </div>
+    </div>`;
+  }
+
+  private lines(lines: readonly string[]): TemplateResult {
+    return html`<div class="mt-1.5 text-sm leading-snug">
+      ${lines.map((l) => html`<div>${l}</div>`)}
+    </div>`;
+  }
+
+  private feature(f: Feature): TemplateResult {
+    if (f.kind === "village") {
+      return html`${this.heading("huts-village", "#e6d5ae", f.name || "Village", "Village")}
+      ${this.lines(["A gift for whoever reaches it first"])}`;
+    }
+    if (f.kind === "landmark") {
+      const def = landmarkDef(f.what as LandmarkId);
+      return html`${this.heading(def.icon, "#dcc08a", f.name, "Natural wonder")}
+      ${this.lines(describeMods(def.mods))}`;
+    }
+    const def = resourceDef(f.what as ResourceId);
+    const tech = def.revealedBy;
+    return html`${this.heading(
+      def.icon,
+      def.color,
+      def.name,
+      tech === undefined
+        ? KINDS[def.kind]
+        : `${KINDS[def.kind]}, ${techDef(tech as TechId).name}`,
+    )}
+    ${this.lines(describeMods(def.mods))}`;
+  }
+
+  private building(unit: UnitView): TemplateResult {
+    const type = unit.type();
+    const owner = unit.owner();
+    if (type === UnitType.Wonder) {
+      const def = WONDERS[unit.variant() ?? 0] as WonderDef;
+      return html`${this.heading(def.icon, "#dcc08a", def.name, "Wonder")}
+      ${this.lines(
+        [...describeMods(def.mods), def.effect ?? ""].filter((l) => l !== ""),
+      )}
+      ${this.progress(unit)}`;
+    }
+    const def = buildingDef(type);
+    const level = unit.level();
+    const adjacent = this.game.epoch.own?.adjacency[unit.id()] ?? 0;
+    const y = districtYield(type, level, adjacent);
+    const makes =
+      owner !== this.me
+        ? []
+        : [
+            y.science > 0 ? `+${small(y.science)} science per second` : "",
+            y.culture > 0 ? `+${small(y.culture)} culture per second` : "",
+            y.gold > 0 ? `+${renderNumber(y.gold)} gold per second` : "",
+          ].filter((l) => l !== "");
+    return html`${this.heading(
+      def?.icon ?? "help",
+      "#f1e8d6",
+      buildingName(type, owner.age()),
+      type === UnitType.Warship ? "Warship" : `Level ${level}`,
+    )}
+    ${this.lines(makes.length > 0 ? makes : [def?.does ?? ""])}
+    ${this.progress(unit)}`;
+  }
+
+  private progress(unit: UnitView): TemplateResult | typeof nothing {
+    const { constructionStartTick: from } = unit.state;
+    const total =
+      unit.state.buildTicks ??
+      this.game.unitInfo(unit.type()).constructionDuration ??
+      0;
+    if (!unit.isUnderConstruction() || from === null || total === 0) {
+      return nothing;
+    }
+    const done = Math.min(1, (this.game.ticks() - from) / total);
+    return html`<div class="mt-2 flex items-center gap-2 text-sm">
+      <span class="meter flex-1"
+        ><i class="bg-age" style="width:${Math.round(done * 100)}%"></i
+      ></span>
+      ${wait(((1 - done) * total) / 10)}
+    </div>`;
+  }
+}
