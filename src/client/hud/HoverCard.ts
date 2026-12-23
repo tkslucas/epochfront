@@ -40,13 +40,17 @@ import { income, upgradeGains } from "./upgrades";
  * tiles once they are bigger. */
 const REACH_PX = 20;
 const REACH_TILES = 4.5;
-const WARSHIP_REACH = 7;
+/** Those drawn larger than life can be pointed at from further. */
+const SHIP_REACH = new Map([
+  [UnitType.Warship, 7],
+  [UnitType.TransportShip, 5.5],
+]);
 const ASIDE_PX = 18;
 /** Land is everywhere: its owner shows only once the cursor rests. */
 const REST_MS = 350;
 const STIR_PX = 24;
 const LOOK_MS = 60;
-const HOVERED_TYPES = [...Structures.types, UnitType.Warship] as const;
+const HOVERED_TYPES = [...Structures.types, ...SHIP_REACH.keys()];
 const KINDS = {
   bonus: "Resource",
   luxury: "Luxury",
@@ -223,18 +227,21 @@ export class HoverCard extends HudElement {
     let best: UnitView | null = null;
     // Of how far each kind reaches, the smallest share.
     let least = 1;
-    const reach = this.reach(p);
-    const ship = this.reach(p, WARSHIP_REACH);
     for (const { unit } of this.game.nearbyUnits(tile, 24, HOVERED_TYPES)) {
-      const d =
-        this.distance(unit.tile(), p) /
-        (unit.type() === UnitType.Warship ? ship : reach);
+      const ship = SHIP_REACH.get(unit.type());
+      if (ship !== undefined && !this.sees(unit.tile())) continue;
+      const d = this.distance(unit.tile(), p) / this.reach(p, ship);
       if (d < least) {
         least = d;
         best = unit;
       }
     }
     return best;
+  }
+
+  private sees(tile: TileRef): boolean {
+    const { game } = this;
+    return this.context.stage.seen(game.x(tile), game.y(tile)) >= 0.5;
   }
 
   private featureNear(p: { x: number; y: number }): Feature | null {
@@ -279,11 +286,13 @@ export class HoverCard extends HudElement {
           ? this.scout(scout)
           : unit?.type() === UnitType.Warship
             ? this.warship(unit)
-            : unit !== null
-              ? this.building(unit)
-              : feature !== null
-                ? this.feature(feature)
-                : nothing
+            : unit?.type() === UnitType.TransportShip
+              ? this.boat(unit)
+              : unit !== null
+                ? this.building(unit)
+                : feature !== null
+                  ? this.feature(feature)
+                  : nothing
       }
       ${
         owner === null
@@ -425,6 +434,42 @@ export class HoverCard extends HudElement {
         ? "Takes gold or science, or stops a fort. Your own forts catch it"
         : "Looks for villages and natural wonders. It can't attack",
     ])}`;
+  }
+
+  private boat(unit: UnitView): TemplateResult {
+    const [words, tone] = this.bound(unit);
+    return html`${this.heading("trireme", "#f1e8d6", "Boat", "Carries troops")}
+      <div class="mt-2 flex items-center gap-1.5">
+        ${icon("person", "size-4 text-troops")}
+        <b>${renderTroops(unit.troops())}</b> aboard
+        ${
+          words === ""
+            ? nothing
+            : html`<span class="ml-auto truncate pl-3 text-sm font-bold ${tone}"
+                >${words}</span
+              >`
+        }
+      </div>`;
+  }
+
+  /** Where a boat is headed, if we can see that shore. */
+  private bound(unit: UnitView): readonly [string, string] {
+    const { me } = this;
+    if (unit.transportShipState().isRetreating)
+      return ["Turning back", "text-paper-dim"];
+    const to = unit.targetTile();
+    if (to === undefined) return ["", ""];
+    const land = this.game.owner(to);
+    if (land === me) {
+      return [
+        "To your land",
+        unit.owner() === me ? "text-paper-dim" : "text-bad",
+      ];
+    }
+    if (!this.sees(to)) return ["", ""];
+    return land.isPlayer()
+      ? [`To ${(land as PlayerView).displayName()}`, "text-paper-dim"]
+      : ["To free land", "text-paper-dim"];
   }
 
   private warship(unit: UnitView): TemplateResult {

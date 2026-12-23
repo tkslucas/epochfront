@@ -427,11 +427,11 @@ export class Units {
     if (show <= 0) return false;
     const { badges, env } = this.kit;
     if (t.type === UnitType.TransportShip) {
-      badges.badge(t.x, 0, t.z, 0, 14, Shape.Round, TROOPS, color, show * env.seenAt(t.x, t.z), 0, 0, -1, Progress.Building, 1);
+      badges.badge(t.x, 0, t.z, 0, 19, Shape.Round, TROOPS, color, show * env.seenAt(t.x, t.z), 0, 0, -1, Progress.Building, 1);
       return show >= 1;
     }
     const health = t.health / maxHealthWithVeterancy(this.warshipHealth, t.state.veterancy, this.rankBonus);
-    const size = this.selected.includes(t.id) ? 19 : 15;
+    const size = this.selected.includes(t.id) ? 23 : 19;
     badges.badge(t.x, 0, t.z, 0, size, Shape.Round, SHIP, color, show * env.seenAt(t.x, t.z), 0, 0, health < 0.995 ? health : -1, Progress.Building, 1);
     return show >= 1;
   }
