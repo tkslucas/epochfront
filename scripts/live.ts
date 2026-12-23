@@ -70,7 +70,7 @@ const browser = await chromium.launch({
 });
 const second: Browser =
   other === "webkit"
-    ? await webkit.launch()
+    ? await webkit.launch({ executablePath: process.env.WEBKIT })
     : other === "firefox"
       ? await firefox.launch({
           firefoxUserPrefs: { "webgl.force-enabled": true },
@@ -135,8 +135,15 @@ const press = ({ page }: Player, name: string | RegExp) =>
   page.getByRole("button", { name, exact: true }).click();
 const inGame = (p: Player) =>
   until(`${p.name}'s game`, 90, async () => (await world(p)) !== null);
-const settle = async (p: Player, pin = 0) =>
-  p.page.locator(".hud-pin").nth(pin).click();
+/** Pins go as others settle, too fast for a pointer on a slow machine. */
+const settle = (p: Player, pin = 0) =>
+  until("a place to settle", 30, () =>
+    p.page.evaluate((n) => {
+      const pins = document.querySelectorAll<HTMLElement>(".hud-pin");
+      pins[Math.min(n, pins.length - 1)]?.click();
+      return (window as any).session.game.myPlayer()?.hasSpawned() === true;
+    }, pin),
+  );
 const tickOver = (p: Player, tick: number, seconds: number) =>
   until(`tick ${tick}`, seconds, async () => {
     const now = await world(p);
@@ -191,7 +198,9 @@ const checks: Record<string, () => Promise<void>> = {
     await Promise.all([inGame(a), inGame(b)]);
     await settle(a, 0);
     await settle(b, 1);
-    await agree(a, b, other === "chrome" ? 4 : 40);
+    // Another engine is only tested by what nations do once they are at it.
+    if (other !== "chrome") await tickOver(a, 900, 120);
+    await agree(a, b, other === "chrome" ? 4 : 12);
     await picture(b, "game");
   },
   /** A lost connection comes back by itself, with nothing missed. */
