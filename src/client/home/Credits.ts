@@ -1,8 +1,7 @@
 import { html, type TemplateResult } from "lit";
 import { sheet } from "./modal";
 
-export const SOURCE =
-  "https://github.com/tkslucas/epochfront/tree/three-paths";
+export const SOURCE = "https://github.com/tkslucas/epochfront/tree/three-paths";
 
 const link = (href: string, text: string) =>
   html`<a class="hm-link" href=${href} target="_blank" rel="noopener"
@@ -42,7 +41,10 @@ export function credits(close: () => void): TemplateResult {
       ${row(
         "Type",
         html`IM Fell English by Igino Marini and Alegreya Sans by Juan Pablo del
-        Peral, ${link("https://openfontlicense.org", "Open Font License")}`,
+        Peral, with Caesar Dressing, Cinzel, Pirata One, Oswald, Righteous and
+        Orbitron, all under the
+        ${link("https://openfontlicense.org", "Open Font License")}. Ultra by
+        Astigmatic, Apache License 2.0`,
       )}
     </dl>`,
   });

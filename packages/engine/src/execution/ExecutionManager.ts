@@ -136,6 +136,11 @@ export class Executor {
           do: "edict",
           edict: intent.edict,
         });
+      case "scout":
+        return new EpochOrderExecution(player, {
+          do: "scout",
+          tile: intent.tile,
+        });
       case "abandon":
         return new AbandonExecution(player, this.gameID_);
       case "build_unit":

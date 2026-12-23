@@ -150,7 +150,8 @@ export class HoverCard extends HudElement {
 
   private find(): Under | null {
     const { pointer, game } = this;
-    if (pointer === null || this.context.uiState.ghostStructure !== null) {
+    const { uiState } = this.context;
+    if (pointer === null || uiState.aiming || uiState.ghostStructure !== null) {
       return null;
     }
     const { transform } = this.context.stage;
@@ -344,7 +345,7 @@ export class HoverCard extends HudElement {
 
   private feature(f: Feature): TemplateResult {
     if (f.kind === "village") {
-      return html`${this.heading("huts-village", "#e6d5ae", f.name || "Village", "Village")}
+      return html`${this.heading("house", "#e6d5ae", f.name || "Village", "Village")}
       ${this.lines(["A gift for whoever reaches it first"])}`;
     }
     if (f.kind === "landmark") {

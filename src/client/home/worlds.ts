@@ -7,10 +7,12 @@ import {
 import type { RoomSettings } from "@openfront/shared/Protocol";
 import {
   defaultRoomSettings,
+  isTwist,
   KIND_NAMES,
   mapName,
   REAL_MAPS,
   type RealMap,
+  twistsOf,
   WORLD_CROWD,
   worldName,
 } from "@openfront/shared/RoomDefaults";
@@ -61,7 +63,7 @@ export function describeSettings(s: RoomSettings): string {
       ? []
       : [DIFFICULTY_NAMES[s.difficulty].toLowerCase()]),
     ...(s.speed === "standard" ? [] : [SPEED_NAMES[s.speed].toLowerCase()]),
-    ...(s.fog ? [] : ["no fog"]),
+    ...twistsOf(s).map((t) => t.name.toLowerCase()),
   ].join(", ");
 }
 
@@ -78,7 +80,8 @@ export function savedSolo(): RoomSettings {
       s.world.kind in KIND_NAMES &&
       s.world.size in SIZE_NAMES &&
       s.speed in SPEED_NAMES &&
-      s.difficulty in DIFFICULTY_NAMES;
+      s.difficulty in DIFFICULTY_NAMES &&
+      s.twists.every(isTwist);
     return known ? s : base;
   } catch {
     return base;

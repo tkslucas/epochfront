@@ -183,6 +183,18 @@ export class TouchGhostPlacementDragStartEvent implements GameEvent {
   ) {}
 }
 
+/** Starts or stops choosing where a scout goes. */
+export class AimScoutEvent implements GameEvent {}
+
+/** A click on the map while `uiState.aiming`; no other kind of click then. */
+export class AimedEvent implements GameEvent {
+  constructor(
+    public readonly x: number,
+    public readonly y: number,
+    public readonly touch: boolean,
+  ) {}
+}
+
 /** Opens a panel, or closes it when it is the one open. */
 export class TogglePanelEvent implements GameEvent {
   constructor(public readonly panel: "research" | "wonders") {}
@@ -597,6 +609,9 @@ export class InputHandler {
     });
     this.addKeybindAndEvent(this.keybinds.retaliateAttack, () => {
       this.eventBus.emit(new DoRetaliateAttackEvent());
+    });
+    this.addKeybindAndEvent(this.keybinds.sendScout, () => {
+      this.eventBus.emit(new AimScoutEvent());
     });
     for (const [key, panel] of [
       [this.keybinds.openResearch, "research"],
@@ -1447,7 +1462,9 @@ export class InputHandler {
           event.preventDefault();
           return;
         }
-        if (this.uiState.ghostStructure !== null) {
+        if (this.uiState.aiming) {
+          this.eventBus.emit(new AimedEvent(event.x, event.y, true));
+        } else if (this.uiState.ghostStructure !== null) {
           this.eventBus.emit(new TouchGhostPlacementEvent(event.x, event.y));
         } else {
           this.eventBus.emit(new TouchEvent(event.x, event.y));
@@ -1456,7 +1473,11 @@ export class InputHandler {
         return;
       }
 
-      this.eventBus.emit(new MouseUpEvent(event.x, event.y));
+      this.eventBus.emit(
+        this.uiState.aiming
+          ? new AimedEvent(event.x, event.y, false)
+          : new MouseUpEvent(event.x, event.y),
+      );
       return;
     }
 
@@ -1656,6 +1677,10 @@ export class InputHandler {
     if (this.gameView.inSpawnPhase()) {
       return;
     }
+    if (this.uiState.aiming) {
+      this.eventBus.emit(new AimScoutEvent());
+      return;
+    }
     if (this.uiState.ghostStructure !== null) {
       this.setGhostStructure(null);
       return;
@@ -1674,6 +1699,7 @@ export class InputHandler {
     source: "increase" | "decrease" | "GUIclick" | "hotkey" = "hotkey",
   ) {
     const previousGhostStructure = this.uiState.ghostStructure;
+    if (ghostStructure !== null) this.uiState.aiming = false;
     if (source === "GUIclick" && previousGhostStructure !== ghostStructure) {
       this.eventBus.emit(new CloseViewEvent());
     }

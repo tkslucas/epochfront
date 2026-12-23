@@ -24,7 +24,7 @@ const DUEL: RoomSettings = {
   tribes: 8,
   difficulty: "Medium",
   speed: "blitz",
-  fog: true,
+  twists: [],
 } as RoomSettings;
 
 type Player = { name: string; page: Page; context: BrowserContext };
@@ -137,15 +137,30 @@ const press = ({ page }: Player, name: string | RegExp) =>
   page.getByRole("button", { name, exact: true }).click();
 const inGame = (p: Player) =>
   until(`${p.name}'s game`, 90, async () => (await world(p)) !== null);
-/** Pins go as others settle, too fast for a pointer on a slow machine. */
-const settle = (p: Player, pin = 0) =>
-  until("a place to settle", 30, () =>
-    p.page.evaluate((n) => {
-      const pins = document.querySelectorAll<HTMLElement>(".hud-pin");
-      pins[Math.min(n, pins.length - 1)]?.click();
-      return (window as any).session.game.myPlayer()?.hasSpawned() === true;
-    }, pin),
-  );
+/** Clicks one of the good places to begin, as a person would on the map. */
+const settle = (p: Player, place = 0) =>
+  until("a place to settle", 30, async () => {
+    const at = await p.page.evaluate((n) => {
+      const { game, stage } = (window as any).session;
+      if (game.myPlayer()?.hasSpawned() === true) return "settled";
+      const near = game.epoch.starts
+        .map((t: number) =>
+          stage.transform.worldToScreenCoordinates({
+            x: game.x(t),
+            y: game.y(t),
+          }),
+        )
+        .filter(
+          (s: { x: number; y: number }) =>
+            Math.abs(s.x - innerWidth / 2) < innerWidth * 0.4 &&
+            Math.abs(s.y - innerHeight / 2) < innerHeight * 0.25,
+        );
+      return near[Math.min(n, near.length - 1)] ?? null;
+    }, place);
+    if (at === "settled") return true;
+    if (at !== null) await p.page.mouse.click(at.x, at.y);
+    return false;
+  });
 const tickOver = (p: Player, tick: number, seconds: number) =>
   until(`tick ${tick}`, seconds, async () => {
     const now = await world(p);

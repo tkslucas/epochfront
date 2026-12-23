@@ -210,10 +210,11 @@ export class Moments extends PanelElement {
       }`;
   }
 
-  /** On a phone the cards share the top: the news goes under them. */
+  /** The news goes under a golden age to pick, and a phone's cards. */
   private below(): string {
-    if (innerWidth > 640) return "";
-    const card = document.querySelector(".hud-cards");
+    const card =
+      document.querySelector(".ef-golden") ??
+      (innerWidth > 640 ? null : document.querySelector(".hud-cards"));
     const y = card?.getBoundingClientRect().bottom ?? 0;
     return y > 0 && y < innerHeight / 2 ? `--news:${Math.round(y) + 8}px` : "";
   }

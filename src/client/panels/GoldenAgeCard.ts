@@ -13,7 +13,7 @@ import { icon } from "../ui/Icon";
 import { PanelElement } from "./PanelElement";
 import { clock } from "./research";
 
-/** The golden age to pick, or running. */
+/** The golden age to pick, at the top of the map, or running, with the cards. */
 @customElement("ef-golden-age-card")
 export class GoldenAgeCard extends PanelElement {
   @property({ type: Boolean }) compact = false;
@@ -51,7 +51,6 @@ export class GoldenAgeCard extends PanelElement {
 
   private choose(by: number): TemplateResult {
     const hub = this.hub!;
-    const { compact } = this;
     const left = Math.max(0, by - hub.context.game.ticks());
     const { mine } = hub;
     const own = mine === undefined ? undefined : edictOf(civDef(mine.civ).path);
@@ -61,12 +60,9 @@ export class GoldenAgeCard extends PanelElement {
       aria-label="Pick a golden age"
     >
       <div class="ef-gilded ef-golden-head">
-        ${icon("sun-radiations", compact ? "size-4" : "size-5")}
-        <span
-          class="flex-1 truncate font-title ${
-            compact ? "text-base" : "text-lg"
-          } leading-6"
-          >${compact ? "Golden age" : "Pick a golden age"}</span
+        ${icon("sun-radiations", "size-5")}
+        <span class="flex-1 font-title text-xl leading-7"
+          >Pick a golden age</span
         >
         <span class="font-bold">${clock(left / 10)}</span>
       </div>
@@ -80,13 +76,9 @@ export class GoldenAgeCard extends PanelElement {
               aria-label="${e.name}: ${describeMods(e.mods).join(", ")}"
               @click=${() => hub.callEdict(e.id)}
             >
-              ${icon(e.icon, compact ? "size-6" : "size-7")}
-              ${
-                compact
-                  ? nothing
-                  : html`<span class="font-title text-base">${e.name}</span>`
-              }
-              <span class="text-xs ${compact ? "" : "text-paper-dim"}"
+              ${icon(e.icon, "size-8")}
+              <span class="font-title text-lg">${e.name}</span>
+              <span class="text-sm text-paper-dim"
                 >${pathDef(e.path).name}</span
               >
               ${

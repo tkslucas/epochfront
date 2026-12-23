@@ -16,7 +16,7 @@ export interface BuildingDef {
 export const BUILDINGS: readonly BuildingDef[] = [
   {
     type: UnitType.City,
-    icon: "huts-village",
+    icon: "house",
     from: 0,
     names: [
       "Village",
@@ -33,7 +33,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
   },
   {
     type: UnitType.Campus,
-    icon: "bookshelf",
+    icon: "open-book",
     from: 0,
     names: [
       "Elders' hall",
@@ -50,7 +50,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
   },
   {
     type: UnitType.Market,
-    icon: "scales",
+    icon: "two-coins",
     from: 1,
     names: [
       "Agora",
@@ -90,7 +90,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
   },
   {
     type: UnitType.DefensePost,
-    icon: "watchtower",
+    icon: "white-tower",
     from: 0,
     names: [
       "Palisade",
@@ -107,7 +107,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
   },
   {
     type: UnitType.SiegeWorkshop,
-    icon: "catapult",
+    icon: "cannon",
     from: 1,
     names: [
       "Catapults",
@@ -131,7 +131,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
   },
   {
     type: UnitType.Airfield,
-    icon: "airplane-departure",
+    icon: "commercial-airplane",
     from: 5,
     names: ["Airfield", "Air base", "Drone base"],
     does: "Launches air strikes",
@@ -139,7 +139,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
   },
   {
     type: UnitType.SAMLauncher,
-    icon: "missile-launcher",
+    icon: "radar-dish",
     from: 5,
     names: ["Flak battery", "Missile battery", "Laser battery"],
     does: "Shoots down air strikes and missiles",
@@ -147,7 +147,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
   },
   {
     type: UnitType.MissileSilo,
-    icon: "missile-pod",
+    icon: "falling-bomb",
     from: 6,
     names: ["Missile silo"],
     does: "Launches nuclear missiles",

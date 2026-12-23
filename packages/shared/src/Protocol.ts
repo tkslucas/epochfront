@@ -21,7 +21,7 @@ import {
 } from "@openfront/engine-api/Schemas";
 import { zb, ZbContext } from "@openfront/zbin";
 import { z } from "zod";
-import { REAL_MAPS } from "./RoomDefaults";
+import { REAL_MAPS, type Twist, TWIST_IDS } from "./RoomDefaults";
 
 export * from "./RoomDefaults";
 
@@ -39,7 +39,7 @@ export const RoomSettingsSchema = z.object({
   tribes: zb.uint({ max: 200 }),
   difficulty: z.enum(Difficulty),
   speed: z.enum(GAME_SPEEDS),
-  fog: z.boolean(),
+  twists: z.enum(TWIST_IDS).array().max(TWIST_IDS.length),
 });
 export type RoomSettings = z.infer<typeof RoomSettingsSchema>;
 
@@ -47,6 +47,7 @@ export type RoomSettings = z.infer<typeof RoomSettingsSchema>;
 const CONQUEST_TENTHS = 650;
 
 export function toGameConfig(s: RoomSettings, type: GameType): GameConfig {
+  const has = (twist: Twist) => s.twists.includes(twist);
   return {
     gameMap: s.map === "generated" ? CustomGameMap : s.map,
     world: s.map === "generated" ? s.world : undefined,
@@ -58,13 +59,15 @@ export function toGameConfig(s: RoomSettings, type: GameType): GameConfig {
     bots: s.tribes,
     donateGold: true,
     donateTroops: true,
-    infiniteGold: false,
-    infiniteTroops: false,
-    instantBuild: false,
-    randomSpawn: false,
-    startingGold: 60_000,
+    infiniteGold: has("endless_gold"),
+    infiniteTroops: has("endless_troops"),
+    instantBuild: has("instant"),
+    randomSpawn: has("random"),
+    disableAlliances: has("no_alliances"),
+    goldMultiplier: has("double_gold") ? 2 : 1,
+    startingGold: has("rich") ? 1_000_000 : 60_000,
     winThresholdTenths: CONQUEST_TENTHS,
-    epoch: { speed: s.speed, fog: s.fog },
+    epoch: { speed: s.speed, fog: !has("revealed") },
   };
 }
 

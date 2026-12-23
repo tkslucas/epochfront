@@ -162,6 +162,15 @@ export const HINTS: readonly HintRule[] = [
         : null,
   },
   {
+    id: "scout",
+    when: (hub) =>
+      hub.own?.scoutPrice === 0
+        ? {
+            text: `Send a scout into the unknown${key(hub, "sendScout")}. They collect what villages on their way give, and the first is free.`,
+          }
+        : null,
+  },
+  {
     id: "strong",
     when: (hub, recorder) => {
       const them = neighbor(hub, recorder, (ratio) => ratio > 1.7);

@@ -1,5 +1,9 @@
 import { GameType } from "@openfront/engine-api/game/GameTypes";
-import { defaultRoomSettings, MAX_HUMANS } from "@openfront/shared/Protocol";
+import {
+  defaultRoomSettings,
+  MAX_HUMANS,
+  type RoomSettings,
+} from "@openfront/shared/Protocol";
 import {
   ABANDON_MS,
   COUNTDOWN_MS,
@@ -74,7 +78,11 @@ describe("lobby", () => {
     const host = new Host(false);
     const ana = host.join(new FakeClient("Ana"));
     const bo = host.join(new FakeClient("Bob"));
-    const settings = { ...defaultRoomSettings(9), nations: 0, fog: false };
+    const settings: RoomSettings = {
+      ...defaultRoomSettings(9),
+      nations: 0,
+      twists: ["revealed", "rich"],
+    };
     host.send(bo, { type: "settings", settings });
     host.send(bo, { type: "begin" });
     expect(ana.lobby.settings.world.seed).toBe(7);
@@ -85,6 +93,8 @@ describe("lobby", () => {
     expect(start.info.config).toMatchObject({
       gameType: GameType.Private,
       nations: "disabled",
+      startingGold: 1_000_000,
+      randomSpawn: false,
       epoch: { fog: false },
     });
     expect(start.info.players.map((p) => p.username)).toEqual(["Ana", "Bob"]);

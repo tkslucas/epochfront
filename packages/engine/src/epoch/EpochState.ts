@@ -27,6 +27,7 @@ export const PlayerEpochSchema = z.object({
   banked: zFinite(),
   goldenAges: zInt(),
   chooseBy: zInt().nullable(),
+  scoutsSent: zInt(),
   edict: z.object({ id: z.enum(EDICT_IDS), until: zInt() }).nullable(),
   deeds: z.object({
     villages: zInt(),
@@ -79,6 +80,15 @@ export const EpochStateSchema = z.object({
   holders: z.tuple([Tech, zInt()]).array(),
   adjacencyAt: z.tuple([zInt(), zInt()]).array(),
   left: z.tuple([z.string(), zInt()]).array(),
+  scouts: z
+    .object({
+      id: zInt(),
+      player: zInt(),
+      path: zInt().array(),
+      from: zInt(),
+      until: zInt(),
+    })
+    .array(),
   players: PlayerEpochSchema.array(),
 });
 export type EpochState = z.infer<typeof EpochStateSchema>;

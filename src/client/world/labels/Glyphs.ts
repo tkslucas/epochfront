@@ -1,14 +1,19 @@
 import { CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, RedFormat, SRGBColorSpace, UnsignedByteType } from "three";
+import type { AgeFace } from "./ageFaces";
 import { type Mark, MARKS } from "./Marks";
 
-export type Face = "roman" | "italic";
+/** The two plain ones, or an age's own. */
+export type Face = "roman" | "italic" | AgeFace;
+export const ROMAN = '"IM Fell English", "Alegreya Sans", serif';
+const faceKey = (face: Face): string => (typeof face === "string" ? face : face.id);
+const fontOf = (face: Face): string => (typeof face === "string" ? `${face === "italic" ? "italic " : ""}${EM}px ${ROMAN}` : face.font(EM));
 
 /** Pixels an em takes in the atlas, and the field's reach around a glyph. */
 const EM = 56;
 const PAD = 9;
 /** Pixels between the field's two ends. */
 export const FIELD = PAD * 2;
-const SIZE = 1024;
+const SIZE = 2048;
 const EMOJI = 128;
 const FAR = 1e20;
 
@@ -68,7 +73,7 @@ export class Glyphs {
   private row = 0;
   private emojis = 0;
 
-  constructor(private readonly fonts: Record<Face, string>) {
+  constructor() {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = EM * 3;
     this.context = canvas.getContext("2d", { willReadFrequently: true })!;
@@ -88,11 +93,11 @@ export class Glyphs {
   }
 
   letter(char: string, face: Face): Glyph {
-    const key = face + char;
+    const key = `${faceKey(face)}:${char}`;
     let g = this.known.get(key);
     if (g === undefined) {
       const c = this.context;
-      c.font = `${EM}px ${this.fonts[face]}`;
+      c.font = fontOf(face);
       c.textBaseline = "alphabetic";
       const m = c.measureText(char);
       const left = Math.floor(-m.actualBoundingBoxLeft);
@@ -150,11 +155,11 @@ export class Glyphs {
 
   /** Space to add between two letters, in ems. */
   kern(a: string, b: string, face: Face): number {
-    const key = face + a + b;
+    const key = `${faceKey(face)}:${a}${b}`;
     let k = this.kerns.get(key);
     if (k === undefined) {
       const c = this.context;
-      c.font = `${EM}px ${this.fonts[face]}`;
+      c.font = fontOf(face);
       k = (c.measureText(a + b).width - c.measureText(a).width - c.measureText(b).width) / EM;
       this.kerns.set(key, k);
     }

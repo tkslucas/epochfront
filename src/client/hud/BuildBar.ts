@@ -22,6 +22,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
+  AimScoutEvent,
   highlightTypesForUnit,
   ToggleStructureEvent,
   TogglePanelEvent,
@@ -33,6 +34,7 @@ import type { GameView, PlayerView } from "../view";
 import { wait, withArticle } from "./format";
 import { HudElement } from "./HudElement";
 import { BUILD_ACTION, keyFor } from "./keys";
+import { priceWords, scoutState } from "./ScoutAim";
 import { tip, tipCard } from "./Tooltip";
 
 /** What must stand before a unit can be used. */
@@ -159,7 +161,8 @@ export class BuildBar extends HudElement {
     const strikes = offered.filter((b) => b.group === "strike");
     const wonders = WONDERS.some((w) => game.epoch.knows(w.tech));
     const next = this.next();
-    const slots = offered.length + (wonders ? 1 : 0) + (next === null ? 0 : 1);
+    const slots =
+      offered.length + 1 + (wonders ? 1 : 0) + (next === null ? 0 : 1);
     const group = (defs: readonly BuildingDef[], extra?: unknown) =>
       defs.length === 0 && extra === undefined
         ? nothing
@@ -175,6 +178,7 @@ export class BuildBar extends HudElement {
       role="toolbar"
       aria-label="Build"
     >
+      <div class="hud-group" role="group">${this.scout(me, first)}</div>
       ${group(districts, wonders ? this.wonders(first) : undefined)}
       ${group(military)} ${group(strikes)}
       ${next === null ? nothing : this.silhouette(next.def, next.tech)}
@@ -264,6 +268,43 @@ export class BuildBar extends HudElement {
     </button>`;
   }
   private touched = false;
+
+  private scout(me: PlayerView, first: boolean): TemplateResult {
+    const { out, price, why } = scoutState(this.game, me);
+    const key = keyFor(this.context.settings, "sendScout");
+    const { aiming } = this.context.uiState;
+    return html`<button
+      class="hud-slot ${aiming ? "on" : ""} ${
+        this.glints("scout", first) ? "hud-new" : ""
+      }"
+      aria-disabled=${why !== "" && !aiming}
+      aria-pressed=${!!aiming}
+      aria-label="Scout, ${priceWords(price)}"
+      @click=${() => {
+        this.emit(new AimScoutEvent());
+        (document.activeElement as HTMLElement | null)?.blur();
+        this.requestUpdate();
+      }}
+      ${tip(() =>
+        tipCard(
+          "Scout",
+          [
+            "Explores where you send them and collects what villages give",
+            html`<span class="text-gold"
+              >${price === 0 ? "The first is free" : `${renderNumber(price)} gold`}</span
+            >`,
+            why,
+          ],
+          key,
+        ),
+      )}
+    >
+      ${key === "" ? nothing : html`<span class="hud-key">${key}</span>`}
+      ${out > 0 ? html`<span class="hud-count">${out}</span>` : nothing}
+      ${icon("spyglass", "size-7")}
+      <span class="hud-cost">${priceWords(price)}</span>
+    </button>`;
+  }
 
   private voyageDone(me: PlayerView): boolean {
     return me.totalUnitLevels(UnitType.Spaceport) >= VOYAGE.length;

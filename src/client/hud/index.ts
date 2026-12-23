@@ -18,6 +18,7 @@ import "./LinkStatus";
 import "./Minimap";
 import { OwnerGrid } from "./OwnerGrid";
 import "./RadialMenu";
+import "./ScoutAim";
 import "./SpawnPrompt";
 import "./Standing";
 import type { Tooltip } from "./Tooltip";
@@ -95,6 +96,7 @@ export function mountHud(context: GameContext): {
   add(root, "ef-spawn-prompt");
   add(over, "ef-hover-card", { grid } as object);
   add(over, "ef-ghost-card");
+  add(over, "ef-scout-aim");
   add(over, "ef-radial-menu", { backdrop } as object);
   for (const tag of ["ef-diplomacy", "ef-emoji-picker", "ef-game-menu"]) {
     add(over, tag);
@@ -134,7 +136,9 @@ export function mountHud(context: GameContext): {
   // On a phone the tips stand above the dock: the corners make room.
   let hint = 0;
   const makeRoom = () => {
-    const box = compact.matches ? document.querySelector(".ef-gameplay-tips") : null;
+    const box = compact.matches
+      ? document.querySelector(".ef-gameplay-tips")
+      : null;
     const height = box === null ? 0 : (box as HTMLElement).offsetHeight + 12;
     if (height === hint) return;
     hint = height;

@@ -24,6 +24,7 @@ import { UpgradeStructureExecution } from "../execution/UpgradeStructureExecutio
 import { nearestTileDistCapped } from "../execution/Util";
 import type { Game, Player } from "../game/Game";
 import { WonderExecution } from "./EpochExecutions";
+import type { EpochSystem } from "./EpochSystem";
 import type { PlayerEpoch } from "./PlayerEpoch";
 
 /** What a nation leans toward, 0.6 to 1.4 each and more on its own path. */
@@ -136,6 +137,7 @@ export class NationEpoch {
     if (e.goldenAges > 0 && e.edict === null) {
       epoch.callEdict(this.player, this.pickEdict());
     }
+    if (e.scoutsSent === 0) this.scout(epoch);
     if (this.threatened()) {
       this.maybeStrike();
       return false;
@@ -169,6 +171,22 @@ export class NationEpoch {
     if (best !== null) {
       epoch.research(this.player, best.id as TechId, "first");
     }
+  }
+
+  /** The first scout is free: off to the nearest village. */
+  private scout(epoch: EpochSystem): void {
+    const home = this.player.spawnTile();
+    if (home === undefined || !this.random.chance(6)) return;
+    let best: TileRef | null = null;
+    let least = Infinity;
+    for (const f of epoch.allFeatures()) {
+      if (f.kind !== "village" || f.gone) continue;
+      const d = this.game.euclideanDistSquared(home, f.tile);
+      if (d >= least) continue;
+      least = d;
+      best = f.tile;
+    }
+    if (best !== null) epoch.sendScout(this.player, best);
   }
 
   private pickEdict(): EdictId {

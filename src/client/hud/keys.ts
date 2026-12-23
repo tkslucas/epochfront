@@ -41,6 +41,7 @@ export const KEY_GROUPS: readonly {
   {
     title: "Troops",
     keys: [
+      ["sendScout", "Send a scout"],
       ["attackRatioDown", "Send fewer troops"],
       ["attackRatioUp", "Send more troops"],
       ["groundAttack", "Attack under the cursor"],

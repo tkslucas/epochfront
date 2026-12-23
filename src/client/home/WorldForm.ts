@@ -1,5 +1,6 @@
 import type { WorldKind } from "@openfront/engine-api/Schemas";
 import type { RoomSettings } from "@openfront/shared/Protocol";
+import { type Twist, TWISTS } from "@openfront/shared/RoomDefaults";
 import { html, LitElement, nothing, svg, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
@@ -52,6 +53,39 @@ export class WorldForm extends LitElement {
   private setWorld(change: Partial<RoomSettings["world"]>): void {
     const world = { ...this.value.world, ...change };
     this.set({ world, ...(change.size && WORLD_CROWD[change.size]) });
+  }
+
+  private toggle(twist: Twist): void {
+    const { twists } = this.value;
+    const others = twists.filter((t) => t !== twist);
+    this.set({
+      twists: others.length < twists.length ? others : [...others, twist],
+    });
+  }
+
+  private slider(
+    key: "nations" | "tribes",
+    label: string,
+    max: number,
+  ): TemplateResult {
+    const value = this.value[key];
+    return html`<section>
+      <div class="flex items-baseline justify-between">
+        <label class="hm-label" for="hm-${key}">${label}</label>
+        <output class="font-bold">${value}</output>
+      </div>
+      <input
+        id="hm-${key}"
+        type="range"
+        class="hm-range"
+        min="0"
+        max=${max}
+        style="--at:${(value / max) * 100}%"
+        .value=${live(String(value))}
+        @input=${(e: Event) =>
+          this.set({ [key]: Number((e.target as HTMLInputElement).value) })}
+      />
+    </section>`;
   }
 
   render() {
@@ -113,22 +147,24 @@ export class WorldForm extends LitElement {
             </div>`
           : null
       }
+      <div class="grid gap-5 sm:grid-cols-2">
+        ${this.slider("nations", "Rival nations", 40)}
+        ${this.slider("tribes", "Tribes", 100)}
+      </div>
       <section>
-        <div class="flex items-baseline justify-between">
-          <label class="hm-label" for="hm-rivals">Rival nations</label>
-          <output class="font-bold">${s.nations}</output>
+        <h3 class="hm-label mb-1.5">Twists</h3>
+        <div class="grid gap-2 sm:grid-cols-2">
+          ${TWISTS.map(
+            ({ id, name, does }) =>
+              html`<button
+                class="hm-twist"
+                aria-pressed=${s.twists.includes(id)}
+                @click=${() => this.toggle(id)}
+              >
+                <b>${name}</b><small>${does}</small>
+              </button>`,
+          )}
         </div>
-        <input
-          id="hm-rivals"
-          type="range"
-          class="hm-range"
-          min="0"
-          max="40"
-          style="--at:${(s.nations / 40) * 100}%"
-          .value=${live(String(s.nations))}
-          @input=${(e: Event) =>
-            this.set({ nations: Number((e.target as HTMLInputElement).value) })}
-        />
       </section>
       <section>
         <h3 class="hm-label mb-1.5">Difficulty</h3>
@@ -139,7 +175,7 @@ export class WorldForm extends LitElement {
           "Difficulty",
         )}
       </section>
-      <div class="grid gap-5 sm:grid-cols-2">
+      <div>
         <section>
           <h3 class="hm-label mb-1.5">Speed</h3>
           ${segments(
@@ -157,15 +193,6 @@ export class WorldForm extends LitElement {
                   : "Ages pass at the usual pace"
             }
           </p>
-        </section>
-        <section>
-          <h3 class="hm-label mb-1.5">Map</h3>
-          ${segments(
-            { fog: "Unexplored", clear: "Revealed" },
-            s.fog ? "fog" : "clear",
-            (v) => this.set({ fog: v === "fog" }),
-            "Map at the start",
-          )}
         </section>
       </div>
     </div>`;

@@ -574,6 +574,22 @@ ef-feed {
   font-size: 0.9rem;
   pointer-events: none !important;
 }
+.hud-aim {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.75rem 0.35rem 0.55rem;
+  font-weight: 700;
+  pointer-events: none !important;
+}
+.hud-aim-touch {
+  top: 38%;
+  left: 50%;
+  transform: translateX(-50%);
+}
 .hud-confirm {
   position: fixed;
   right: 0.5rem;
@@ -588,48 +604,6 @@ ef-feed {
   min-height: calc(var(--hud-bottom) - 0.5rem - env(safe-area-inset-bottom));
   margin: 0 auto;
   padding: 0.6rem;
-}
-.hud-pins {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-}
-.hud-pin {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 2.5rem;
-  height: 2.5rem;
-  margin: -2.5rem 0 0 -1.25rem;
-  color: #a8322a;
-}
-.hud-pin > .ef-icon {
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 0 1.5px #1b1510) drop-shadow(0 2px 3px rgb(0 0 0 / 0.5));
-  transition: transform 0.15s;
-  transform-origin: bottom;
-}
-.hud-pin:hover > .ef-icon {
-  transform: scale(1.2);
-}
-.hud-pin > span {
-  position: absolute;
-  bottom: 2.9rem;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0.15rem 0.55rem;
-  border-radius: 6px;
-  background: rgb(17 23 27 / 0.9);
-  color: var(--color-paper);
-  font-weight: 700;
-  white-space: nowrap;
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-.hud-pin:hover > span,
-.hud-pin:focus-visible > span {
-  opacity: 1;
 }
 .hud-prompt {
   position: fixed;

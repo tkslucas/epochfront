@@ -3,6 +3,7 @@ import type { AttackTroopLabel } from "../../render/gl/passes/WorldTextPass";
 import type { NameEntry, PlayerState, PlayerStatusData } from "../../render/types";
 import type { GameView } from "../../view";
 import type { Field } from "../terrain/Field";
+import { type AgeFace, ageFace } from "./ageFaces";
 import { Label, type Lettering, type Rgb } from "./Lettering";
 import type { Mark } from "./Marks";
 
@@ -35,6 +36,7 @@ interface Name {
   troops: string;
   marks: string;
   emoji: string;
+  face: AgeFace | null;
   goalX: number;
   goalZ: number;
   goalSize: number;
@@ -46,6 +48,7 @@ export interface NamesView {
   heightAt(x: number, z: number): number;
   seenAt(x: number, z: number): number;
   localPlayer(): number;
+  ageOf(smallID: number): number;
 }
 
 /** Everything written on the map: players, wonders, attacks, the unknown. */
@@ -87,6 +90,7 @@ export class Names {
           troops: "",
           marks: "?",
           emoji: "",
+          face: null,
           goalX: entry.x,
           goalZ: entry.y,
           goalSize: entry.size,
@@ -136,7 +140,10 @@ export class Names {
         break;
       }
     }
+    // The one before stays until the new age's letters are here.
+    const face = ageFace(this.view.ageOf(name.id)) ?? name.face;
     if (
+      name.face === face &&
       name.troops === troops &&
       name.marks === row &&
       name.emoji === emoji &&
@@ -145,11 +152,11 @@ export class Names {
     ) {
       return;
     }
-    Object.assign(name, { text, troops, marks: row, emoji, own });
+    Object.assign(name, { text, troops, marks: row, emoji, own, face });
     const { label } = name;
     const { glyphs } = this.lettering;
     label.clear();
-    label.line(glyphs, text, "roman", 0.02, 1, own ? GOLD : CREAM);
+    label.line(glyphs, text, face ?? "roman", 0.02, face?.scale ?? 1, own ? GOLD : CREAM);
     label.line(glyphs, troops, "roman", -0.76, 0.78, TROOPS);
     let x = (-(marks.length - 1) * 0.72) / 2;
     for (const m of marks) {

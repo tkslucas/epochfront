@@ -62,8 +62,8 @@ const TONES: Record<Tone, string> = {
 };
 const LOOK: Partial<Record<MessageType, readonly [string, Tone]>> = {
   [MessageType.CONQUERED_PLAYER]: ["skull-crossed-bones", "good"],
-  [MessageType.SAM_HIT]: ["missile-launcher", "good"],
-  [MessageType.SAM_MISS]: ["missile-launcher", "warn"],
+  [MessageType.SAM_HIT]: ["radar-dish", "good"],
+  [MessageType.SAM_MISS]: ["radar-dish", "warn"],
   [MessageType.CAPTURED_ENEMY_UNIT]: ["galley", "good"],
   [MessageType.UNIT_DESTROYED]: ["broken-shield", "bad"],
   [MessageType.ALLIANCE_ACCEPTED]: ["shaking-hands", "good"],

@@ -29,7 +29,9 @@ import { ConstructionExecution } from "@openfront/engine/execution/ConstructionE
 import { SpawnExecution } from "@openfront/engine/execution/SpawnExecution";
 import { UpgradeStructureExecution } from "@openfront/engine/execution/UpgradeStructureExecution";
 import type { Game, Player } from "@openfront/engine/game/Game";
+import { snapshotGame } from "@openfront/engine/snapshot/GameSnapshot";
 import { setup } from "../util/Setup";
+import { diffSnapshots, roundTrip } from "../util/Snapshot";
 
 const info = (id: string, type = PlayerType.Human) =>
   new PlayerInfo(id, type, type === PlayerType.Human ? id : null, id);
@@ -238,6 +240,75 @@ describe("the map", () => {
     teach(w, w.a, "bronze_working");
     w.run(20);
     expect(w.a.mod("attack") - before).toBeCloseTo(0.08 + 0.06);
+  });
+});
+
+describe("scouts", () => {
+  const village = (game: Game, x: number, y: number): PlacedFeature => ({
+    kind: "village",
+    what: "",
+    name: "Ur",
+    tile: game.ref(x, y),
+  });
+
+  test("the first is free, and collects what it passes", async () => {
+    const w = await world(["rome", "greece"], (game) => [
+      village(game, 90, 52),
+      village(game, 60, 120),
+      {
+        kind: "landmark",
+        what: "volcano",
+        name: "Etna",
+        tile: game.ref(120, 50),
+      },
+    ]);
+    const gold = w.a.gold();
+    expect(w.epoch.priceOfScout(w.a)).toBe(0);
+    w.epoch.sendScout(w.a, w.game.ref(130, 50));
+    expect(w.epoch.scoutsOf(w.a)).toBe(1);
+    expect(w.a.gold()).toBe(gold);
+    w.run(240);
+    expect(w.epoch.scoutsOf(w.a)).toBe(0);
+    const [near, far] = w.epoch.allFeatures();
+    expect([near.gone, far.gone]).toEqual([true, false]);
+    expect(w.epoch.of(w.a)!.deeds).toMatchObject({ villages: 1, landmarks: 1 });
+    expect(w.epoch.of(w.b)!.deeds).toMatchObject({ villages: 0, landmarks: 0 });
+  });
+
+  test("a game saved while one is out goes on the same", async () => {
+    const w = await world(["rome", "greece"], (game) => [
+      village(game, 90, 52),
+    ]);
+    w.epoch.sendScout(w.a, w.game.ref(130, 50));
+    w.run(20);
+    const { bytes, restored, again } = await roundTrip(w.game, "big_plains");
+    expect(diffSnapshots(bytes, again)).toEqual([]);
+    for (let i = 0; i < 100; i++) {
+      w.game.executeNextTick();
+      restored.executeNextTick();
+    }
+    const [a, b] = [snapshotGame(w.game), snapshotGame(restored)];
+    expect(diffSnapshots(a, b)).toEqual([]);
+    expect(w.epoch.allFeatures()[0].gone).toBe(true);
+    expect(restored.epoch()!.allFeatures()[0].gone).toBe(true);
+  });
+
+  test("two at a time, paid for, and none for nonsense", async () => {
+    const w = await world();
+    w.epoch.sendScout(w.a, 0.5);
+    w.epoch.sendScout(w.a, -4);
+    expect(w.epoch.scoutsOf(w.a)).toBe(0);
+    w.epoch.sendScout(w.a, w.game.ref(120, 50));
+    w.a.removeGold(w.a.gold());
+    w.epoch.sendScout(w.a, w.game.ref(50, 120));
+    expect(w.epoch.scoutsOf(w.a)).toBe(1);
+    w.a.addGold(100_000n);
+    w.epoch.sendScout(w.a, w.game.ref(50, 120));
+    expect(w.epoch.scoutsOf(w.a)).toBe(2);
+    expect(w.a.gold()).toBe(70_000n);
+    w.epoch.sendScout(w.a, w.game.ref(10, 10));
+    expect(w.epoch.scoutsOf(w.a)).toBe(2);
+    expect(w.a.gold()).toBe(70_000n);
   });
 });
 

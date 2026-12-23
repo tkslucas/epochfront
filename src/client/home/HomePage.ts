@@ -5,6 +5,7 @@ import {
   OPEN_GAMES,
   openGame,
   openSettings,
+  twistsOf,
 } from "@openfront/shared/RoomDefaults";
 import {
   html,
@@ -186,6 +187,13 @@ export class HomePage extends LitElement {
         room === null ? this.tell("solo", s) : this.tell("room", room.id)}
     >
       ${worldPicture(s)}
+      ${
+        s.twists.length === 0
+          ? nothing
+          : html`<span class="hm-game-tags">
+              ${twistsOf(s).map((t) => html`<span>${t.tag}</span>`)}
+            </span>`
+      }
       ${
         people.length === 0
           ? nothing

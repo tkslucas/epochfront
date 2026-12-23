@@ -1,0 +1,127 @@
+import type { GameMap, TileRef } from "@openfront/engine-api/game/GameMap";
+
+/** Scouts one civilization can have out at once. */
+export const MAX_SCOUTS = 2;
+/** How near a village or natural wonder must be for a scout to reach it. */
+export const SCOUT_REACH = 14;
+
+/** Tiles between two places a scout steps to. */
+const STEP = 4;
+/** Ticks for a step straight ahead, and for one across. */
+const STRAIGHT = 7;
+const ACROSS = 10;
+const WAYS = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+  [1, 1],
+  [-1, 1],
+  [-1, -1],
+  [1, -1],
+] as const;
+
+/** Free the first time; then dearer with every age, as villages give more. */
+export const scoutPrice = (sent: number, age: number): number =>
+  sent === 0 ? 0 : 30_000 + 21_000 * age;
+
+/** How long a scout walks before the trail ends. */
+export const scoutTicks = (age: number): number => 450 + 60 * age;
+
+const middle = (map: GameMap, x: number, y: number): TileRef | null => {
+  const tx = x * STEP + STEP / 2;
+  const ty = y * STEP + STEP / 2;
+  return map.isValidCoord(tx, ty) ? map.ref(tx, ty) : null;
+};
+
+/**
+ * The shortest walk to a tile, or toward it: as near as the time allows and
+ * the land goes. Water is only crossed by those who can sail.
+ */
+export function scoutPath(
+  map: GameMap,
+  from: TileRef,
+  to: TileRef,
+  ticks: number,
+  sails: boolean,
+): TileRef[] {
+  const columns = Math.ceil(map.width() / STEP);
+  const rows = Math.ceil(map.height() / STEP);
+  const cell = (t: TileRef) =>
+    Math.floor(map.y(t) / STEP) * columns + Math.floor(map.x(t) / STEP);
+  const goal = cell(to);
+  const [gx, gy] = [goal % columns, Math.floor(goal / columns)];
+  const start = cell(from);
+  const came = new Map<number, number>([[start, -1]]);
+  const cost = new Map<number, number>([[start, 0]]);
+  // One bucket a tick: whole costs need no heap.
+  const buckets: number[][] = Array.from({ length: ticks + 1 }, () => []);
+  buckets[0].push(start);
+  let best = start;
+  let least = Infinity;
+  search: for (let now = 0; now <= ticks; now++) {
+    const bucket = buckets[now];
+    for (let i = 0; i < bucket.length; i++) {
+      const at = bucket[i];
+      if (cost.get(at) !== now) continue;
+      const x = at % columns;
+      const y = Math.floor(at / columns);
+      const left = (x - gx) * (x - gx) + (y - gy) * (y - gy);
+      if (left < least) {
+        least = left;
+        best = at;
+        if (at === goal) break search;
+      }
+      for (let w = 0; w < WAYS.length; w++) {
+        const nx = x + WAYS[w][0];
+        const ny = y + WAYS[w][1];
+        if (nx < 0 || ny < 0 || nx >= columns || ny >= rows) continue;
+        const tile = middle(map, nx, ny);
+        if (tile === null || map.isImpassable(tile)) continue;
+        if (!sails && !map.isLand(tile)) continue;
+        const next = ny * columns + nx;
+        const then = now + (w < 4 ? STRAIGHT : ACROSS);
+        if (then > ticks || then >= (cost.get(next) ?? Infinity)) continue;
+        cost.set(next, then);
+        came.set(next, at);
+        buckets[then].push(next);
+      }
+    }
+  }
+  const path: TileRef[] = [];
+  for (let at = best; at !== start; at = came.get(at)!) {
+    path.push(middle(map, at % columns, Math.floor(at / columns))!);
+  }
+  path.push(from);
+  return path.reverse();
+}
+
+/** Ticks between two neighbors on a scout's path. */
+function stepTicks(width: number, a: TileRef, b: TileRef): number {
+  const straight =
+    a % width === b % width || Math.floor(a / width) === Math.floor(b / width);
+  return straight ? STRAIGHT : ACROSS;
+}
+
+export function pathTicks(width: number, path: readonly TileRef[]): number {
+  let total = 0;
+  for (let i = 1; i < path.length; i++) {
+    total += stepTicks(width, path[i - 1], path[i]);
+  }
+  return total;
+}
+
+/** The last place it passed, and how far it is toward the next, 0 to 1. */
+export function scoutAt(
+  width: number,
+  path: readonly TileRef[],
+  elapsed: number,
+): { index: number; toward: number } {
+  let left = Math.max(0, elapsed);
+  for (let i = 1; i < path.length; i++) {
+    const step = stepTicks(width, path[i - 1], path[i]);
+    if (left < step) return { index: i - 1, toward: left / step };
+    left -= step;
+  }
+  return { index: path.length - 1, toward: 0 };
+}

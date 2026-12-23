@@ -31,6 +31,7 @@ export function getDefaultKeybinds(isMac: boolean): Record<string, string> {
     buildMIRV: "Shift+Digit0",
     openResearch: "KeyT",
     openWonders: "KeyV",
+    sendScout: "KeyG",
     attackRatioDown: "KeyZ",
     attackRatioUp: "KeyX",
     boatAttack: "KeyB",

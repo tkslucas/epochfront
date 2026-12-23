@@ -22,6 +22,7 @@ import {
   SendBreakAllianceIntentEvent,
   SendDeleteUnitIntentEvent,
   SendEmbargoIntentEvent,
+  SendScoutEvent,
   SendTargetPlayerIntentEvent,
   SendUpgradeStructureIntentEvent,
 } from "../Transport";
@@ -29,6 +30,7 @@ import type { PlayerView, UnitView } from "../view";
 import { isOffered } from "./BuildBar";
 import { OpenDiplomacyEvent, PickEmojiEvent } from "./events";
 import { isTribe, nameOf } from "./format";
+import { priceWords, scoutState } from "./ScoutAim";
 
 export type Tone = "plain" | "good" | "bad" | "gold";
 export interface RadialItem {
@@ -121,8 +123,8 @@ export function rootItems(t: RadialTarget): RadialItem[] {
   if (owner !== null) {
     items.push({
       id: "about",
-      label: "Diplomacy",
-      icon: "tied-scroll",
+      label: "Info",
+      icon: "info",
       run: new OpenDiplomacyEvent(owner),
     });
   }
@@ -192,6 +194,16 @@ export function rootItems(t: RadialTarget): RadialItem[] {
       run: new SendBoatAttackIntentEvent(tile, sending(t)),
     });
   }
+  const scout = scoutState(context.game, me);
+  items.push({
+    id: "scout",
+    label: "Scout",
+    icon: "spyglass",
+    detail:
+      scout.why === "" ? `Explore here: ${priceWords(scout.price)}` : scout.why,
+    disabled: scout.why !== "",
+    run: new SendScoutEvent(tile),
+  });
   if (strikeItems(t).length > 0 && (owner === null || !me.isFriendly(owner))) {
     items.push({
       id: "strike",

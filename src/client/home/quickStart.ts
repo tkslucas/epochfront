@@ -1,11 +1,12 @@
 import { PLAYER_CIVS } from "@openfront/engine-api/epoch/Civs";
 import {
   defaultRoomSettings,
+  isTwist,
   RoomSettingsSchema,
 } from "@openfront/shared/Protocol";
 import { openSession, soloSeat } from "./game";
 
-/** Development shortcut: /?solo&size=small&seed=7&speed=blitz&civ=brazil */
+/** Development shortcut: /?solo&size=small&seed=7&twists=random,rich&civ=rome */
 export function quickStart(query: URLSearchParams): void {
   const seed = Number(query.get("seed") ?? Math.floor(Math.random() * 2 ** 31));
   const base = defaultRoomSettings(seed);
@@ -16,7 +17,7 @@ export function quickStart(query: URLSearchParams): void {
     tribes: Number(query.get("tribes") ?? base.tribes),
     difficulty: query.get("difficulty") ?? base.difficulty,
     speed: query.get("speed") ?? base.speed,
-    fog: query.get("fog") !== "off",
+    twists: (query.get("twists") ?? "").split(",").filter(isTwist),
     world: {
       seed,
       kind: query.get("kind") ?? base.world.kind,

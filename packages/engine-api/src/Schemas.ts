@@ -61,6 +61,7 @@ export type Intent =
   | SetLobbyMapIntent
   | ResearchIntent
   | CallEdictIntent
+  | ScoutIntent
   | TakeoverIntent
   | AbandonIntent;
 
@@ -106,6 +107,7 @@ export type CrowdControlIntent = z.infer<typeof CrowdControlIntentSchema>;
 export type SetLobbyMapIntent = z.infer<typeof SetLobbyMapIntentSchema>;
 export type ResearchIntent = z.infer<typeof ResearchIntentSchema>;
 export type CallEdictIntent = z.infer<typeof CallEdictIntentSchema>;
+export type ScoutIntent = z.infer<typeof ScoutIntentSchema>;
 export type TakeoverIntent = z.infer<typeof TakeoverIntentSchema>;
 export type AbandonIntent = z.infer<typeof AbandonIntentSchema>;
 
@@ -751,6 +753,11 @@ export const CallEdictIntentSchema = z.object({
   edict: z.enum(EDICT_IDS),
 });
 
+export const ScoutIntentSchema = z.object({
+  type: z.literal("scout"),
+  tile: zb.uint(),
+});
+
 // Server only: a late joiner takes command of an AI nation.
 export const TakeoverIntentSchema = z.object({
   type: z.literal("takeover"),
@@ -798,6 +805,7 @@ export const IntentSchema = z.compile(
     CallEdictIntentSchema,
     TakeoverIntentSchema,
     AbandonIntentSchema,
+    ScoutIntentSchema,
   ]),
 );
 

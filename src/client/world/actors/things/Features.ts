@@ -76,7 +76,7 @@ export class Features {
       geometry,
       radius,
       height,
-      icon: iconCell(resource?.icon ?? landmark?.icon ?? "huts-village"),
+      icon: iconCell(resource?.icon ?? landmark?.icon ?? "house"),
       color: resource !== undefined ? new Color(resource.color) : landmark !== undefined ? STONE : TAN,
       shown: env.tick > 5 ? env.time : -10,
       gone: Infinity,
@@ -121,9 +121,10 @@ export class Features {
       // Up close the model speaks for itself.
       const badge = s.covered ? smooth(1.2, 1.8, px) * (1 - smooth(14, 20, px)) : show;
       if (badge > 0.02) {
-        const size = Math.min(21, Math.max(10, px * 11)) * (landmark ? 1.3 : 1);
+        // The more it matters, the bigger: wonders lead, in Structures.
+        const size = Math.min(21, Math.max(10, px * 11)) * (landmark ? 1.45 : kind === "village" ? 1.35 : 0.9);
         const aside = s.covered ? size * 0.9 : 0;
-        const far = kind === "resource" || kind === "village" ? smooth(0.55, 0.95, px) : 1;
+        const far = kind === "resource" ? smooth(0.6, 1, px) : kind === "village" ? smooth(0.3, 0.5, px) : 1;
         badges.badge(s.x, s.y, s.z, -aside, size, landmark ? Shape.Golden : kind === "resource" ? Shape.Tilted : Shape.Round, s.icon, s.color, badge * far, 0, 0, -1, Progress.Building, here);
       }
       if (landmark) {

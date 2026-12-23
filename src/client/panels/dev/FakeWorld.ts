@@ -482,6 +482,7 @@ export class FakeWorld {
       goldRate: 1200,
       tradeRate: 0,
       chooseBy: this.chooseBy,
+      scoutPrice: 0,
       resources: {},
       heritageAt: null,
       adjacency: {},
@@ -501,6 +502,7 @@ export class FakeWorld {
         } as EpochGameUpdate,
       ],
       1,
+      this.now,
     );
   }
 

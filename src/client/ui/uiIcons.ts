@@ -48,6 +48,7 @@ export const UI_ICONS = [
   "gold-stack",
   "conversation",
   "treasure-map",
+  "spyglass",
   "dice-six-faces-five",
   "perspective-dice-six-faces-random",
   "help",

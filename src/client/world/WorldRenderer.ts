@@ -49,7 +49,7 @@ import { type Exploration, FOG_CELL } from "./fog/Exploration";
 import { chartFrame } from "./fog/Frame";
 import { type FlagAt, Flags } from "./fog/Flags";
 import { Ornaments } from "./fog/Ornaments";
-import { Glyphs } from "./labels/Glyphs";
+import { Glyphs, ROMAN } from "./labels/Glyphs";
 import { Lettering } from "./labels/Lettering";
 import { Names } from "./labels/Names";
 import { Quality } from "./Quality";
@@ -66,11 +66,6 @@ const OWNER = 0xfff;
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
-};
-
-const FACES = {
-  roman: '"IM Fell English", "Alegreya Sans", serif',
-  italic: 'italic "IM Fell English", "Alegreya Sans", serif',
 };
 
 /** The map's letters are drawn once into an atlas, so fonts come first. */
@@ -232,9 +227,9 @@ export class WorldRenderer implements MapView, WorldContext {
     this.scene.add(this.forest.group);
     const frame = chartFrame(this.uniforms, this.width, this.height);
     this.scene.add(frame);
-    this.ornaments = new Ornaments(this.uniforms, this.field, FACES.roman);
+    this.ornaments = new Ornaments(this.uniforms, this.field, ROMAN);
     this.flags = new Flags(this.uniforms);
-    this.lettering = new Lettering(new Glyphs(FACES));
+    this.lettering = new Lettering(new Glyphs());
     this.names = new Names(this.lettering, this, game);
     if (!exploration.complete) this.names.nameTheUnknown(this.field);
     this.scene.add(this.ornaments.mesh, this.flags.mesh, this.lettering.mesh);

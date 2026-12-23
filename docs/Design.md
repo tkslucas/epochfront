@@ -8,13 +8,17 @@ A real-time territory game built on OpenFront's engine, with Civilization's arc:
 
 1. You pick a start on a parchment map: only coastlines are drawn.
 2. The ground around your land turns from paper into a 3D world as you grow. Villages, resources and natural wonders appear.
-3. Every technology adds one or two things to the build bar, which starts nearly empty. Strategic resources show up when you learn to use them, sometimes on someone else's land.
+3. Every technology adds one or two things to the build bar, which starts nearly empty. Strategic resources show up when you learn to use them, sometimes on someone else's land. Scouts (the first is free, two at most) lift the paper where you send them and collect what villages on their way give.
 4. Two of an age's three technologies carry you into the next. Your cities, ships and armies change with it, and it brings a golden age: pick which within 15 seconds, or your path picks.
 5. You win by land (65%), by the star voyage (spaceport, three stages, a countdown everyone sees), or by heritage (hold 8 wonders for 3 minutes).
 
 ## Three paths
 
 Attack, gold and science (`Paths.ts`) run through everything: the three countries to choose from (Rome, Britain, Greece), the three rows of the tech tree and the three golden ages. The other countries lead rivals, each on one of the paths. There are two currencies, gold and science, no culture and no doctrines.
+
+## Twists
+
+The usual rules are one card on the first screen; the other two carry twists such as Random start or Double gold, tagged on their map. `TWISTS` in `packages/shared/src/RoomDefaults.ts` lists them, `toGameConfig` in `Protocol.ts` says what each does, and solo games and private rooms can combine any.
 
 ## Data
 
@@ -37,6 +41,8 @@ All content is data in `packages/engine-api/src/epoch/`: paths, ages, techs, gol
 | `src/client/render` | OpenFront's 2D renderer, for machines without a graphics card |
 
 ## Look
+
+The more something matters, the bigger its symbol on the map: resources, buildings, villages, natural wonders, wonders. Each age has its own lettering for the names of its countries (`world/labels/ageFaces.ts`).
 
 A cartographer's map that comes alive: a warm, sunlit tabletop diorama, never grey or gritty.
 

@@ -426,6 +426,7 @@ export class GameView implements GameLike {
     this.epoch.update(
       gu.updates[GameUpdateType.Epoch],
       this._myPlayer?.smallID() ?? null,
+      gu.tick,
     );
 
     this.populateFrame(gu);

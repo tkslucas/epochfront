@@ -50,9 +50,79 @@ export function defaultRoomSettings(seed: number): RoomSettings {
     ...WORLD_CROWD.small,
     difficulty: Difficulty.Medium,
     speed: "standard",
-    fog: true,
+    twists: [],
   };
 }
+
+/** What can make a game unlike the usual one. */
+export const TWISTS = [
+  {
+    id: "random",
+    tag: "Random",
+    name: "Random start",
+    does: "The world picks where everyone begins",
+  },
+  {
+    id: "revealed",
+    tag: "Revealed",
+    name: "Revealed map",
+    does: "Everything is explored from the start",
+  },
+  {
+    id: "rich",
+    tag: "Rich start",
+    name: "Rich start",
+    does: "Everyone begins with 1M gold",
+  },
+  {
+    id: "double_gold",
+    tag: "Double gold",
+    name: "Double gold",
+    does: "Gold comes in twice as fast",
+  },
+  {
+    id: "instant",
+    tag: "Instant building",
+    name: "Instant building",
+    does: "Buildings stand at once",
+  },
+  {
+    id: "no_alliances",
+    tag: "No alliances",
+    name: "No alliances",
+    does: "Everyone for themselves",
+  },
+  {
+    id: "endless_gold",
+    tag: "Endless gold",
+    name: "Endless gold",
+    does: "Nothing costs you anything",
+  },
+  {
+    id: "endless_troops",
+    tag: "Endless troops",
+    name: "Endless troops",
+    does: "Your army never runs out",
+  },
+] as const;
+export type Twist = (typeof TWISTS)[number]["id"];
+export const TWIST_IDS = TWISTS.map((t) => t.id) as [Twist, ...Twist[]];
+export const isTwist = (id: unknown): id is Twist =>
+  TWIST_IDS.includes(id as Twist);
+/** The chosen ones, always in the same order. */
+export const twistsOf = (s: RoomSettings) =>
+  TWISTS.filter((t) => s.twists.includes(t.id));
+
+/** Changes how you see or enter the world, not how strong anyone gets. */
+const LIGHT: readonly Twist[] = ["random", "revealed"];
+/** Never one of those, so two games side by side differ. */
+const PAIRS: readonly Twist[][] = [
+  ["rich", "instant"],
+  ["double_gold", "no_alliances"],
+  ["rich", "no_alliances"],
+  ["double_gold", "instant"],
+  ["instant", "no_alliances"],
+];
 
 export const KIND_NAMES: Record<WorldKind, string> = {
   continents: "Continents",
@@ -83,19 +153,29 @@ const CLOSE: readonly RealMap[] = [
   GameMapType.FourIslands,
 ];
 
-/** Games open to everyone at any time: a new world, a wide place, a close one. */
+/**
+ * Games open to everyone at any time: a new world by the usual rules, a wide
+ * place with one twist, a close one with two.
+ */
 export const OPEN_GAMES = [0, 1, 2] as const;
 export type OpenGame = (typeof OPEN_GAMES)[number];
 
 export function openSettings(game: OpenGame, seed: number): RoomSettings {
   const base = defaultRoomSettings(seed);
   const one = <T>(of: readonly T[]) => of[seed % of.length];
+  // Not the digits that chose the map, or the two would go together.
+  const next = <T>(of: readonly T[]) => of[Math.floor(seed / 16) % of.length];
   if (game === 0) {
     return { ...base, world: { ...base.world, kind: one(WORLD_KINDS) } };
   }
   return game === 1
-    ? { ...base, ...WORLD_CROWD.standard, map: one(WIDE) }
-    : { ...base, map: one(CLOSE) };
+    ? {
+        ...base,
+        ...WORLD_CROWD.standard,
+        map: one(WIDE),
+        twists: [next(LIGHT)],
+      }
+    : { ...base, map: one(CLOSE), twists: next(PAIRS) };
 }
 
 /** Which of the open games a room is. */

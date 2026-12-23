@@ -134,7 +134,7 @@ export class Structures {
       geometry: null!,
       radius: 1,
       height: 1,
-      icon: iconCell(wonder?.icon ?? buildingDef(type)?.icon ?? "huts-village"),
+      icon: iconCell(wonder?.icon ?? buildingDef(type)?.icon ?? "house"),
       wonder: wonder?.name ?? null,
       color: env.context.colorOf(u.ownerID).fill.clone(),
       born: this.started ? env.time : -10,
@@ -406,7 +406,7 @@ export class Structures {
       const dim = lit < 0 ? 0.35 : 1;
       const mid = smooth(4, 5.5, px);
       if (show > 0.01 && !(wonder && show < 0.2)) {
-        const size = Math.min(25, Math.max(11, px * 12)) * (0.55 + 0.45 * show) * (wonder ? 1.35 : 1) * (1 + s.hover * 0.12 + (lit > 0 ? 0.2 : 0));
+        const size = Math.min(25, Math.max(11, px * 12)) * (0.55 + 0.45 * show) * (wonder ? 1.8 : 1) * (1 + s.hover * 0.12 + (lit > 0 ? 0.2 : 0));
         const flash = Math.max(0, 1 - (now - Math.max(s.taken, s.formed)) / 0.6);
         badges.badge(s.x, s.y, s.z, wonder && show < 1 ? s.height * big * px + 14 : 0, size * (1 + flash * 0.35), wonder ? Shape.Golden : Shape.Round, s.icon, s.color, show, s.level, show * smooth(13, 17, size), progress.value, progress.kind, dim * reveal);
       } else {

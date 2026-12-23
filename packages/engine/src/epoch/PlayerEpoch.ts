@@ -41,6 +41,7 @@ export class PlayerEpoch {
   goldenAges = 0;
   /** When the next one is picked for the player, once on offer. */
   chooseBy: Tick | null = null;
+  scoutsSent = 0;
   edict: { id: EdictId; until: Tick } | null = null;
 
   deeds: Deeds = {
@@ -91,6 +92,7 @@ export class PlayerEpoch {
       banked: this.banked,
       goldenAges: this.goldenAges,
       chooseBy: this.chooseBy,
+      scoutsSent: this.scoutsSent,
       edict: this.edict === null ? null : { ...this.edict },
       deeds: { ...this.deeds },
       heritageAt: this.heritageAt,
@@ -119,6 +121,7 @@ export class PlayerEpoch {
     e.banked = s.banked;
     e.goldenAges = s.goldenAges;
     e.chooseBy = s.chooseBy;
+    e.scoutsSent = s.scoutsSent;
     e.edict = s.edict;
     e.deeds = s.deeds;
     e.heritageAt = s.heritageAt;

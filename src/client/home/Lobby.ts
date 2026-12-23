@@ -1,13 +1,12 @@
-import { pathDef } from "@openfront/engine-api/epoch/Paths";
 import type {
   Member,
   RoomInfo,
   RoomSettings,
 } from "@openfront/shared/Protocol";
-import { MAX_HUMANS } from "@openfront/shared/RoomDefaults";
+import { MAX_HUMANS, twistsOf } from "@openfront/shared/RoomDefaults";
 import { html, nothing, type TemplateResult } from "lit";
 import type { Sheet } from "./App";
-import { civById, civEffects, civSeal } from "./civs";
+import { civById, civSeal } from "./civs";
 import "./CopyLink";
 import "./Countdown";
 import { icon } from "./icon";
@@ -144,17 +143,13 @@ function memberRow(
             : nothing
         }
       </span>
-      <span class="block truncate text-sm text-paper-dim">
-        ${
-          !m.connected
-            ? "Reconnecting"
-            : civ === null
-              ? "Choosing a country"
-              : mine
-                ? `${civ.name}: ${civEffects(civ).join(", ")}`
-                : `${civ.name}, ${pathDef(civ.path).name.toLowerCase()}`
-        }
-      </span>
+      ${
+        m.connected && civ !== null
+          ? nothing
+          : html`<span class="block truncate text-sm text-paper-dim">
+              ${m.connected ? "Choosing a country" : "Reconnecting"}
+            </span>`
+      }
     </span>`;
   return mine
     ? html`<li>
@@ -173,7 +168,7 @@ function world(s: RoomSettings, change: (() => void) | null): TemplateResult {
     ...(made ? [SIZE_NAMES[s.world.size]] : []),
     DIFFICULTY_NAMES[s.difficulty],
     `${SPEED_NAMES[s.speed]} speed`,
-    s.fog ? "Unexplored" : "Revealed",
+    ...twistsOf(s).map((t) => t.name),
   ];
   return html`<div class="flex items-center gap-3">
     ${worldPicture(s)}

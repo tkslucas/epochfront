@@ -22,7 +22,7 @@ export const LANDMARKS = [
   {
     id: "elder_tree",
     names: ["The Elder Tree", "Rootfather", "The Listening Oak"],
-    icon: "deku-tree",
+    icon: "oak",
     ground: ["plains"],
     mods: { scienceFlat: 1, troopGrowth: 0.06 },
   },
@@ -43,14 +43,14 @@ export const LANDMARKS = [
   {
     id: "crystals",
     names: ["The Glass Teeth", "Prism Hollow", "Singing Spires"],
-    icon: "crystal-cluster",
+    icon: "crystal-growth",
     ground: ["hills", "mountain"],
     mods: { goldFlat: 350 },
   },
   {
     id: "painted_canyon",
     names: ["The Painted Steps", "Copperfold", "Seven Colored Hills"],
-    icon: "mountain-road",
+    icon: "peaks",
     ground: ["hills"],
     mods: { goldFlat: 200, wonderCost: 0.05 },
   },

@@ -42,6 +42,8 @@ export interface EpochPrivate {
   tradeRate: number; // of that, from ships, trains and piracy
   /** When the golden age on offer is picked for them; null without one. */
   chooseBy: Tick | null;
+  /** Gold the next scout costs. */
+  scoutPrice: number;
   resources: Partial<Record<ResourceId, number>>;
   /** Heritage victory: tick it lands at, while enough wonders are held. */
   heritageAt: Tick | null;
@@ -66,6 +68,15 @@ export interface Feature {
 }
 
 export type VillageReward = "gold" | "troops" | "science" | "eureka" | "map";
+
+/** Someone sent to look around. Where it is follows from the time. */
+export interface Scout {
+  id: number;
+  player: number;
+  path: TileRef[];
+  from: Tick;
+  until: Tick;
+}
 
 /** Things worth telling: feed, banners, sounds, and the final chronicle. */
 export type Moment =
@@ -121,6 +132,8 @@ export interface EpochUpdate {
   /** Whole features: new ones, or ones whose owner or state changed. */
   features?: Feature[];
   moments?: (Moment & { tick: Tick })[];
+  /** Scouts who just set out. */
+  scouts?: Scout[];
   victory?: { player: number; how: VictoryKind };
   /** Good places to start, sent once at the beginning. */
   starts?: TileRef[];

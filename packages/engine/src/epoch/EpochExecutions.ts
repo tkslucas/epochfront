@@ -24,6 +24,7 @@ import {
 } from "@openfront/engine-lib/epoch/Rules";
 import {
   zInt,
+  zNum,
   zPlayerRef,
   zRef,
 } from "@openfront/engine-lib/snapshot/SnapshotType";
@@ -74,7 +75,8 @@ export const EpochExecutionSnapshot = execSnapshotType({
 
 type Order =
   | { do: "research"; tech: TechId; place: QueuePlace }
-  | { do: "edict"; edict: EdictId };
+  | { do: "edict"; edict: EdictId }
+  | { do: "scout"; tile: TileRef };
 
 /** A player's order to their own civilization. Carried out at once. */
 export class EpochOrderExecution implements Execution {
@@ -90,6 +92,8 @@ export class EpochOrderExecution implements Execution {
         return epoch.research(this.player, this.order.tech, this.order.place);
       case "edict":
         return epoch.callEdict(this.player, this.order.edict);
+      case "scout":
+        return epoch.sendScout(this.player, this.order.tile);
     }
   }
   tick(): void {}
@@ -119,6 +123,8 @@ const OrderSchema = z.object({
       place: z.enum(QUEUE_PLACES),
     }),
     z.object({ do: z.literal("edict"), edict: z.enum(EDICT_IDS) }),
+    // Straight from a client, so any number.
+    z.object({ do: z.literal("scout"), tile: zNum() }),
   ]),
 });
 export const EpochOrderExecutionSnapshot = execSnapshotType({

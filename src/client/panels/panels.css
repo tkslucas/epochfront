@@ -412,8 +412,16 @@
 /* ---- Golden ages ---- */
 
 .ef-golden {
+  position: fixed;
+  /* Over a phone's leaderboard. */
+  z-index: 1;
+  top: calc(var(--ef-top) + 10px);
+  left: 50%;
+  width: min(22rem, calc(100vw - 16px));
   overflow: hidden;
   border-color: rgb(240 208 128 / 0.75);
+  translate: -50% 0;
+  animation: var(--animate-rise);
 }
 .ef-golden-head {
   display: flex;
@@ -461,15 +469,6 @@
   background: #f0d590;
   transform-origin: left;
   transition: transform 0.5s linear;
-}
-/* On a phone it reaches past its column, over the map. */
-ef-golden-age-card[compact] .ef-golden {
-  width: 10.75rem;
-  margin-right: -6rem;
-}
-ef-golden-age-card[compact] .ef-golden-picks {
-  gap: 0.3rem;
-  padding: 0.3rem;
 }
 
 /* ---- Wonders ---- */
@@ -566,7 +565,13 @@ ef-golden-age-card[compact] .ef-golden-picks {
   color: #fff6dc;
 }
 .ef-wonder-taken {
-  opacity: 0.72;
+  border-color: transparent;
+  background: rgb(28 38 44 / 0.4);
+  opacity: 0.42;
+  filter: grayscale(1);
+}
+.ef-wonder-taken:hover {
+  opacity: 0.75;
 }
 .ef-race {
   display: flex;
@@ -746,7 +751,7 @@ ef-golden-age-card[compact] .ef-golden-picks {
   align-items: flex-start;
   justify-content: center;
   /* Clear of three lines of news. */
-  padding-top: 8.75rem;
+  padding-top: calc(var(--news, 0.5rem) + 8.25rem);
   pointer-events: none;
   animation: ef-ceremony 5s ease both;
 }
