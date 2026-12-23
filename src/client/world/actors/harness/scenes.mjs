@@ -152,6 +152,42 @@ export const SCENES = {
     await sheet(`nuke-${a.split(" ")[0]}`, [["in flight", step, 2.1], ["0.05 s", step, 0.65], ["0.4 s", step, 0.35], ["1.2 s", step, 0.8], ["2.5 s", step, 1.3], ["5 s", step, 2.5], ["9 s", step, 4], ["14 s", step, 5]], 2);
   },
 
+  /** A MIRV climbs and splits, and its 350 warheads come down on a country. */
+  async mirv({ page, sheet, log, a = "4.5" }) {
+    await page.evaluate(split);
+    await page.evaluate(([px, types]) => {
+      const { H } = window;
+      H.ages.set(1, 7).set(2, 7);
+      for (let i = 0; i < 60; i++) H.add(types[i % 9], 120 + (i % 10) * 16, 90 + Math.floor(i / 10) * 17, 2, 1 + (i % 12));
+      const from = [150, 158];
+      H.move(H.add("MIRV", 40, 210, 1, 1, { targetTile: H.ref(190, 140) }), (n) => {
+        if (n < 20) return [40 + n * 5.5, 210 - n * 2.6];
+        for (let i = 0; i < 350; i++) {
+          const r = Math.sqrt((i + 0.5) / 350) * 75;
+          const to = [190 + r * Math.cos(i * 2.4), 140 + r * Math.sin(i * 2.4) * 0.8];
+          const ticks = 12 + (i % 25);
+          const w = H.add("MIRV Warhead", ...from, 1, 1, { targetTile: H.ref(...to) });
+          H.move(w, (k) => (k >= ticks ? null : from.map((c, j) => c + ((to[j] - c) * (k + 1)) / ticks)));
+        }
+        return null;
+      });
+      H.look(170, 145, px, 42);
+    }, [Number(a), TYPES]);
+    const costly = (seconds) => {
+      const { H } = window;
+      let worst = 0;
+      for (let i = 0; i < seconds * 60; i++) {
+        const t = performance.now();
+        H.frame(1 / 60);
+        worst = Math.max(worst, performance.now() - t);
+      }
+      (window.worst ??= []).push(worst.toFixed(1));
+      H.draw();
+    };
+    await sheet("mirv", [["climbing", costly, 1.6], ["split", costly, 1.1], ["falling", costly, 0.7], ["landing", costly, 1], ["the last ones", costly, 1.3], ["3 s later", costly, 3]], 2);
+    log("slowest frame of each, in ms of CPU:", (await page.evaluate(() => window.worst)).join(", "));
+  },
+
   async air({ page, sheet }) {
     await page.evaluate(split);
     await page.evaluate((types) => {
