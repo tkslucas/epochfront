@@ -5,7 +5,7 @@ import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import { html, nothing, type TemplateResult } from "lit";
 import { customElement } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { AsideEvent } from "../hud/events";
+import { AsideEvent, WonderCardEvent } from "../hud/events";
 import type { Cleanup } from "../Lifecycle";
 import { icon } from "../ui/Icon";
 import type { TimedMoment } from "../view/EpochView";
@@ -16,8 +16,8 @@ import { clock } from "./research";
 import {
   type Aside,
   type Banner,
+  type Card,
   type Ceremony,
-  merge,
   type Story,
   tell,
   type Toast,
@@ -50,6 +50,8 @@ export class Moments extends PanelElement {
   private toastsWaiting: Toast[] = [];
   private readonly countdowns = new Map<string, Countdown>();
   private nextId = 1;
+  /** Wonders whose card has been shown. */
+  private readonly carded = new Set<string>();
 
   protected attach(hub: PanelHub): Cleanup[] {
     return [hub.onMoments((m) => this.hear(hub, m))];
@@ -86,10 +88,23 @@ export class Moments extends PanelElement {
             look === undefined ? undefined : () => hub.look(look),
           ),
         );
-      } else if (story !== null) this.enqueue(story, now);
+      } else if (story?.kind === "card") this.present(hub, story);
+      else if (story !== null) this.enqueue(story, now);
     }
     this.pace();
     this.requestUpdate();
+  }
+
+  /** Its card the first time; ground that keeps changing hands gets a line. */
+  private present(hub: PanelHub, card: Card): void {
+    const { bus } = hub.context;
+    if (this.carded.has(card.id)) {
+      const text = `${card.title} is yours again`;
+      bus.emit(new AsideEvent(card.icon, text, () => hub.look(card.look)));
+      return;
+    }
+    this.carded.add(card.id);
+    bus.emit(new WonderCardEvent(card));
   }
 
   private count(m: TimedMoment): void {
@@ -118,16 +133,16 @@ export class Moments extends PanelElement {
     }
   }
 
-  private enqueue(story: Exclude<Story, Aside>, now: number): void {
+  private enqueue(story: Exclude<Story, Aside | Card>, now: number): void {
     if (story.kind === "toast") {
       const same = this.toasts.find((t) => t.key === story.key);
       if (same !== undefined && now < same.until - LEAVE_MS) {
-        Object.assign(same, merge(same, story), { until: now + TOAST_MS });
+        Object.assign(same, story, { until: now + TOAST_MS });
         return;
       }
       const queued = this.toastsWaiting.findIndex((t) => t.key === story.key);
       if (queued >= 0) {
-        this.toastsWaiting[queued] = merge(this.toastsWaiting[queued], story);
+        this.toastsWaiting[queued] = story;
       } else {
         this.toastsWaiting.push(story);
       }

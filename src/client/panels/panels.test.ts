@@ -1,9 +1,15 @@
 import type { EpochPrivate } from "@openfront/engine-api/epoch/State";
-import type { TechId } from "@openfront/engine-api/epoch/Techs";
+import {
+  researchPath,
+  TECHS,
+  type TechId,
+} from "@openfront/engine-api/epoch/Techs";
 import type { GameView } from "../view";
 import { Recorder } from "./chronicle/Recorder";
+import { LORE } from "./lore";
 import { clock, suggestTechs, techStates, techsToAdvance } from "./research";
-import { merge, tell, type Teller, type Toast } from "./story";
+import { tell, type Teller } from "./story";
+import { artOf } from "./WonderCard";
 
 function own(over: Partial<EpochPrivate> = {}): EpochPrivate {
   return {
@@ -103,7 +109,7 @@ describe("story", () => {
     const calls = (player: number) =>
       tell({ kind: "edict", player, edict: "conquest" }, teller);
     expect(calls(2)).toBeNull();
-    expect(calls(3)!.kind).toBe("toast");
+    expect(calls(3)!.kind).toBe("aside");
   });
 
   it("keeps what is none of ours out of the way", () => {
@@ -112,7 +118,7 @@ describe("story", () => {
       tell({ kind: "wonder_taken", player, from, wonder, tile: 5 }, teller)!;
     expect(taken(2, 3).kind).toBe("aside");
     expect(taken(2, 1).kind).toBe("banner");
-    expect(taken(1, 2).kind).toBe("banner");
+    expect(taken(1, 2).kind).toBe("card");
     expect(
       tell({ kind: "wonder_built", player: 2, wonder, tile: 5 }, teller)!.kind,
     ).toBe("aside");
@@ -124,14 +130,35 @@ describe("story", () => {
     expect(tell({ ...eureka, player: 1 }, teller)!.kind).toBe("aside");
     expect(tell({ ...eureka, player: 2 }, teller)).toBeNull();
   });
+});
 
-  it("tells a burst as one toast", () => {
-    const toast = (tech: TechId) =>
-      tell({ kind: "tech", player: 1, tech }, teller) as Toast;
-    const two = merge(toast("writing"), toast("sailing"));
-    expect(two.title).toBe("Writing and Sailing");
-    const four = [toast("radar"), toast("currency")].reduce(merge, two);
-    expect(four.title).toBe("Writing, Sailing and 2 more");
+describe("the tech tree", () => {
+  it("asks only for what an earlier age has", () => {
+    for (const t of TECHS) {
+      for (const r of t.requires) {
+        expect(TECHS.find((q) => q.id === r)!.age).toBeLessThan(t.age);
+      }
+    }
+  });
+
+  it("has everyone through the first age before the Industrial one", () => {
+    const of = (age: number) => TECHS.filter((t) => t.age === age);
+    for (const skipped of of(3)) {
+      const known = new Set<TechId>();
+      for (const t of of(3)) {
+        if (t === skipped) continue;
+        for (const id of researchPath(t.id, known)) known.add(id);
+      }
+      for (const t of of(0)) expect(known).toContain(t.id);
+    }
+  });
+});
+
+describe("wonder cards", () => {
+  it("has a picture and a line for each", () => {
+    for (const id of Object.keys(LORE) as (keyof typeof LORE)[]) {
+      expect(artOf(id)).toMatch(/webp/);
+    }
   });
 });
 

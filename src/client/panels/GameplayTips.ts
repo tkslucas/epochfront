@@ -25,7 +25,8 @@ export class GameplayTips extends PanelElement {
     if (now - this.checkedAt < CHECK_MS || this.recorder === null) return;
     this.checkedAt = now;
     const { settings, game } = hub.context;
-    if (!settings.gameplayTips() || game.gameOver()) {
+    const out = hub.me?.isAlive() === false && !game.inSpawnPhase();
+    if (!settings.gameplayTips() || game.gameOver() || out) {
       this.said = null;
       return;
     }

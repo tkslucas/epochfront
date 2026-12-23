@@ -139,6 +139,85 @@ function render(name: string, o: Options): number {
   return items.length;
 }
 
+/** One model alone on a clear background, as an image for the wonder cards. */
+function art(name: string, only: string, w: number, h: number): string {
+  const { items, span } = SHEETS[name]();
+  const geometry = items.find((i) => i.label === only)!.build();
+  const renderer = new THREE.WebGLRenderer({
+    alpha: true,
+    antialias: true,
+    preserveDrawingBuffer: true,
+  });
+  renderer.setPixelRatio(2);
+  renderer.setSize(w, h);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight("#e6eef5", "#c9b083", 2.3));
+  const sun = new THREE.DirectionalLight("#ffe6bd", 3);
+  sun.position.set(-span * 1.3, span * 1.7, span * 0.5);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.normalBias = 0.03;
+  const c = sun.shadow.camera;
+  c.left = c.bottom = -span;
+  c.right = c.top = span;
+  c.far = span * 6;
+  scene.add(sun);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.castShadow = mesh.receiveShadow = true;
+  scene.add(mesh);
+  uniforms.owner.value.set("#c2913f");
+  const camera = new THREE.PerspectiveCamera(18, w / h, 1, span * 20);
+  const pitch = 0.33;
+  const yaw = 0.42;
+  const look = new THREE.Vector3(
+    Math.sin(yaw) * Math.cos(pitch),
+    Math.sin(pitch),
+    Math.cos(yaw) * Math.cos(pitch),
+  );
+  // Each look says how to fill the picture better.
+  const at = new THREE.Vector3(0, geometry.boundingBox!.max.y * 0.45, 0);
+  let far = span * 4;
+  const points = geometry.getAttribute("position");
+  const v = new THREE.Vector3();
+  for (let pass = 0; pass < 6; pass++) {
+    camera.position.copy(at).addScaledVector(look, far);
+    camera.lookAt(at);
+    camera.updateMatrixWorld();
+    const box = new THREE.Box2();
+    for (let i = 0; i < points.count; i++) {
+      v.fromBufferAttribute(points, i).project(camera);
+      box.expandByPoint(new THREE.Vector2(v.x, v.y));
+    }
+    const size = box.getSize(new THREE.Vector2());
+    const mid = box.getCenter(new THREE.Vector2());
+    const tall = far * Math.tan((9 * Math.PI) / 180);
+    const right = new THREE.Vector3().setFromMatrixColumn(
+      camera.matrixWorld,
+      0,
+    );
+    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    at.addScaledVector(right, mid.x * tall * (w / h));
+    at.addScaledVector(up, mid.y * tall);
+    far *= Math.max(size.x, size.y) / 1.9;
+  }
+  camera.position.copy(at).addScaledVector(look, far);
+  camera.updateMatrixWorld();
+  renderer.render(scene, camera);
+  const small = document.createElement("canvas");
+  small.width = w;
+  small.height = h;
+  const pen = small.getContext("2d")!;
+  pen.imageSmoothingQuality = "high";
+  pen.drawImage(renderer.domElement, 0, 0, w, h);
+  const url = small.toDataURL("image/webp", 0.86);
+  renderer.dispose();
+  renderer.forceContextLoss();
+  return url;
+}
+
 /** Share of each model's pixels that take the owner's color, seen from above. */
 function ownerShares(name: string, pitch = 65): Record<string, number> {
   const { items, span } = SHEETS[name]();
@@ -188,8 +267,12 @@ declare global {
   interface Window {
     render: typeof render;
     ownerShares: typeof ownerShares;
+    art: typeof art;
+    labels: (sheet: string) => string[];
   }
 }
 window.render = render;
 window.ownerShares = ownerShares;
+window.art = art;
+window.labels = (sheet) => SHEETS[sheet]().items.map((i) => i.label);
 document.body.dataset.ready = "1";

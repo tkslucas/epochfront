@@ -111,6 +111,9 @@ export function mountHud(context: GameContext): {
     cards.append(el);
     return el;
   });
+  const wonderCard = document.createElement("ef-wonder-card");
+  Object.assign(wonderCard, { context });
+  corner.prepend(wonderCard);
   const fit = () => {
     for (const el of panelCards) el.toggleAttribute("compact", compact.matches);
   };

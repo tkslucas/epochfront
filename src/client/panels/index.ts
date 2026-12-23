@@ -12,6 +12,7 @@ import { dropHub, hubOf } from "./PanelHub";
 import "./ResearchCard";
 import { ageAccent } from "./research";
 import "./TechTree";
+import "./WonderCard";
 import "./Wonders";
 
 const LAYERS = [

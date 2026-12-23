@@ -1,0 +1,286 @@
+/* A wonder's card, lower left. Each age sets its paper, ink, frame and sky. */
+
+.ef-wc {
+  --paper: #d9b98a;
+  --ink: #3a2413;
+  --soft: #6d4c2e;
+  --line: #8a5a30;
+  --sky: linear-gradient(#e79a55, #f3cf94);
+  --face: "Caesar Dressing";
+  --size: 1.4rem;
+  position: relative;
+  width: 16.5rem;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+  pointer-events: auto;
+  animation: ef-wc-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+@keyframes ef-wc-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem) rotate(-1.5deg);
+  }
+}
+:root.reduce-motion .ef-wc {
+  animation: none;
+}
+
+.ef-wc-art {
+  display: block;
+  width: 100%;
+  height: 9rem;
+  padding: 0.4rem;
+  background: var(--sky);
+  border-bottom: 2px solid var(--line);
+  cursor: pointer;
+}
+.ef-wc-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 5px rgb(0 0 0 / 0.28));
+  transition: scale 0.25s;
+}
+.ef-wc-art:hover img {
+  scale: 1.05;
+}
+
+.ef-wc-text {
+  padding: 0.6rem 0.8rem 0.75rem;
+}
+.ef-wc-note {
+  font-size: 0.85rem;
+  line-height: 1.1rem;
+  color: var(--soft);
+}
+.ef-wc h3 {
+  font-family: var(--face), var(--font-title);
+  font-size: var(--size);
+  line-height: 1.15;
+}
+.ef-wc-gives {
+  margin-top: 0.25rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.ef-wc blockquote {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  font-family: var(--font-title);
+  font-style: italic;
+  line-height: 1.25;
+}
+.ef-wc cite {
+  display: block;
+  margin-top: 0.15rem;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-style: normal;
+  color: var(--soft);
+}
+.ef-wc-close {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--paper) 80%, transparent);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+/* Ancient: ochre on a cave wall, with a chipped edge. */
+.ef-wc[data-age="0"] {
+  border-radius: 14px 8px 16px 7px / 8px 15px 7px 14px;
+  background:
+    radial-gradient(circle at 15% 85%, rgb(120 60 20 / 0.22), transparent 45%),
+    radial-gradient(
+      circle at 90% 60%,
+      rgb(255 235 190 / 0.35),
+      transparent 40%
+    ),
+    var(--paper);
+}
+
+/* Classical: marble under a Greek key. */
+.ef-wc[data-age="1"] {
+  --paper: #f0ebe0;
+  --ink: #2f3138;
+  --soft: #6b6a68;
+  --line: #b08d45;
+  --sky: linear-gradient(#7fb4dc, #dcebf2);
+  --face: "Cinzel";
+  --size: 1.2rem;
+  border-radius: 2px;
+}
+.ef-wc[data-age="1"] .ef-wc-art {
+  border-bottom: 0;
+}
+.ef-wc[data-age="1"] .ef-wc-text::before {
+  content: "";
+  display: block;
+  height: 12px;
+  margin: -0.6rem -0.8rem 0.5rem;
+  background: #1f3f66
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='12'%3E%3Cpath d='M0 10.5h11.5v-9h-9v6h5v-3' fill='none' stroke='%23f0d894' stroke-width='1.4'/%3E%3Cpath d='M11 10.5h3' stroke='%23f0d894' stroke-width='1.4'/%3E%3C/svg%3E");
+}
+
+/* Medieval: a page of a painted book. */
+.ef-wc[data-age="2"] {
+  --paper: #f0dfb6;
+  --ink: #34200f;
+  --soft: #7d3324;
+  --line: #9c2f25;
+  --sky:
+    radial-gradient(circle, rgb(240 205 110 / 0.5) 1.2px, transparent 1.6px) 0
+      0 / 14px 14px,
+    linear-gradient(#1f3f7c, #3c66a8);
+  --face: "Pirata One";
+  --size: 1.6rem;
+  outline: 2px solid #d9a83a;
+  outline-offset: -6px;
+}
+.ef-wc[data-age="2"] h3::first-letter {
+  color: #9c2f25;
+  font-size: 1.35em;
+}
+
+/* Renaissance: a painting in a gilded frame. */
+.ef-wc[data-age="3"] {
+  --paper: #3a2318;
+  --ink: #f3e3c0;
+  --soft: #cfae74;
+  --line: #c79a45;
+  --sky: linear-gradient(#8fa7a0, #e8d3a0);
+  --face: "IM Fell English";
+  --size: 1.5rem;
+  border-radius: 3px;
+  border-width: 5px;
+  border-style: ridge;
+}
+.ef-wc[data-age="3"] .ef-wc-art {
+  box-shadow: inset 0 0 26px rgb(50 25 5 / 0.6);
+}
+
+/* Industrial: the front page. */
+.ef-wc[data-age="4"] {
+  --paper: #ece4d2;
+  --ink: #1d1a16;
+  --soft: #5d554a;
+  --line: #1d1a16;
+  --sky: linear-gradient(#b7ab95, #e2d8c2);
+  --face: "Ultra";
+  --size: 1.15rem;
+  border-width: 2px;
+  border-radius: 0;
+}
+.ef-wc[data-age="4"] .ef-wc-art img {
+  filter: sepia(0.75) contrast(1.1) drop-shadow(0 5px 4px rgb(0 0 0 / 0.3));
+}
+.ef-wc[data-age="4"] h3 {
+  margin-block: 0.2rem 0.35rem;
+  padding-block: 0.25rem;
+  border-block: 1px solid var(--line);
+  border-top-width: 3px;
+}
+
+/* Modern: a travel poster. */
+.ef-wc[data-age="5"] {
+  --paper: #17324a;
+  --ink: #fbeccb;
+  --soft: #f0b25c;
+  --line: #f0b25c;
+  --sky: repeating-conic-gradient(
+    from 0deg at 50% 105%,
+    #ef8d4a 0 9deg,
+    #f6c069 9deg 18deg
+  );
+  --face: "Oswald";
+  --size: 1.4rem;
+  border-width: 2px;
+  border-radius: 2px;
+}
+.ef-wc[data-age="5"] h3 {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Atomic: a kitchen of the fifties. */
+.ef-wc[data-age="6"] {
+  --paper: #f6efdc;
+  --ink: #1f3b3d;
+  --soft: #b4502b;
+  --line: #1f8a86;
+  --sky:
+    radial-gradient(circle at 16% 28%, #f0b429 0 13px, transparent 14px),
+    radial-gradient(circle at 86% 64%, #e2653a 0 9px, transparent 10px),
+    linear-gradient(#8fd3cb, #d6eee2);
+  --face: "Righteous";
+  --size: 1.3rem;
+  border-radius: 20px 20px 20px 4px;
+}
+
+/* Space: light on glass. */
+.ef-wc[data-age="7"] {
+  --paper: #0a1722;
+  --ink: #dff6ff;
+  --soft: #71cfe8;
+  --line: #3fb8dc;
+  --sky:
+    linear-gradient(rgb(90 210 240 / 0.14) 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(90deg, rgb(90 210 240 / 0.14) 1px, transparent 1px) 0 0 /
+      16px 16px,
+    linear-gradient(#0b1f38, #1d5a78);
+  --face: "Orbitron";
+  --size: 1.1rem;
+  border-width: 1px;
+  border-radius: 10px;
+  box-shadow:
+    0 0 20px rgb(63 184 220 / 0.4),
+    0 10px 30px rgb(0 0 0 / 0.5);
+}
+
+/* Little height: the picture stands beside the words. */
+@media (width < 48rem), (height < 50rem) {
+  .ef-wc {
+    display: flex;
+    width: 22rem;
+    font-size: 0.9rem;
+  }
+  .ef-wc-art {
+    flex: none;
+    width: 7.5rem;
+    height: auto;
+    border-right: 2px solid var(--line);
+    border-bottom: 0;
+  }
+  .ef-wc-text {
+    flex: 1;
+    min-width: 0;
+    padding: 0.4rem 0.6rem 0.5rem;
+  }
+  /* On a phone the news stands above it. */
+  .hud:not(:has(.hud-minimap)):has(.ef-wc) ef-feed {
+    margin-bottom: calc(var(--hint, 0px) + 13rem);
+  }
+  .ef-wc h3 {
+    padding-right: 1.2rem;
+    font-size: calc(var(--size) * 0.82);
+  }
+  .ef-wc blockquote {
+    margin-top: 0.3rem;
+    padding-top: 0.3rem;
+  }
+  .ef-wc[data-age="1"] .ef-wc-text::before {
+    margin: -0.4rem -0.6rem 0.35rem;
+  }
+}
