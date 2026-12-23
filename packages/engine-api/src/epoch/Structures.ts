@@ -248,5 +248,5 @@ export const VOYAGE = [
 /** After the last stage the ship must stay safe this long. */
 export const VOYAGE_COUNTDOWN_SECONDS = 90;
 /** Wonders to hold, and for how long, to win by heritage. */
-export const HERITAGE_WONDERS = 7;
+export const HERITAGE_WONDERS = 8;
 export const HERITAGE_SECONDS = 180;

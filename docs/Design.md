@@ -10,7 +10,7 @@ A real-time territory game built on OpenFront's engine, with Civilization's arc:
 2. The ground around your land turns from paper into a 3D world as you grow. Villages, resources and natural wonders appear.
 3. Every technology adds one or two things to the build bar, which starts nearly empty. Strategic resources show up when you learn to use them, sometimes on someone else's land.
 4. Four technologies carry you into the next age. Your cities, ships and armies change with it, and you bank a golden age to call when it hurts most.
-5. You win by land (65%), by the star voyage (spaceport, three stages, a countdown everyone sees), or by heritage (hold 7 wonders for 3 minutes).
+5. You win by land (65%), by the star voyage (spaceport, three stages, a countdown everyone sees), or by heritage (hold 8 wonders for 3 minutes).
 
 ## Data
 

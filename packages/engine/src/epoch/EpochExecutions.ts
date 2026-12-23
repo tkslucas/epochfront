@@ -33,7 +33,10 @@ import { EpochSystem } from "./EpochSystem";
 /** Drives the epoch system: one per game, for its whole length. */
 export class EpochExecution implements Execution {
   constructor(private system: EpochSystem) {}
-  init(): void {}
+  init(): void {
+    // Civilizations go out with the first players, who wear their colors.
+    this.system.tick();
+  }
   tick(): void {
     this.system.tick();
   }

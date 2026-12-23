@@ -111,8 +111,6 @@ export class EpochSystem {
 
   private moments: (Moment & { tick: Tick })[] = [];
   private movedFeatures = new Set<number>();
-  /** Whether the client has been told who everyone is. */
-  private introduced = false;
   private pendingVictory: { player: number; how: VictoryKind } | null = null;
 
   constructor(
@@ -389,7 +387,8 @@ export class EpochSystem {
 
   tick(): void {
     const now = this.game.ticks();
-    if (!this.started) this.start();
+    const first = !this.started;
+    if (first) this.start();
     if (!this.game.inSpawnPhase()) {
       if (now % 5 === 0) {
         this.checkFeatures();
@@ -403,7 +402,7 @@ export class EpochSystem {
       }
       if (now % 10 === 0) this.checkVictories(now);
     }
-    this.flush(now);
+    this.flush(now, first);
   }
 
   /** The first update carries everything, so clients can draw the map. */
@@ -897,7 +896,7 @@ export class EpochSystem {
     this.moments.push({ ...moment, tick: this.game.ticks() });
   }
 
-  private flush(now: Tick): void {
+  private flush(now: Tick, first = false): void {
     const update: EpochUpdate = {};
     if (this.movedFeatures.size > 0) {
       update.features = [];
@@ -914,8 +913,7 @@ export class EpochSystem {
       update.victory = this.pendingVictory;
       this.pendingVictory = null;
     }
-    if (now % 5 === 0 || update.moments !== undefined || !this.introduced) {
-      this.introduced = true;
+    if (now % 5 === 0 || update.moments !== undefined || first) {
       const players: EpochPublic[] = [];
       for (const [smallID, e] of this.byPlayer) {
         if (!e.changed) continue;
@@ -939,7 +937,6 @@ export class EpochSystem {
 
   /** Resends everything, for a client whose view starts now. */
   resync(): void {
-    this.introduced = false;
     for (const f of this.features) this.movedFeatures.add(f.id);
     for (const e of this.byPlayer.values()) e.changed = true;
   }

@@ -98,7 +98,7 @@ export function wonderPrice(player: PlayerLike, id: WonderId): number {
     .units(UnitType.Wonder)
     .filter((w) => !w.isUnderConstruction()).length;
   return discounted(
-    WONDER_COST[age] * (1 + 0.3 * held),
+    WONDER_COST[age] * (1 + 0.4 * held),
     player.mod("wonderCost"),
   );
 }
@@ -332,7 +332,7 @@ export function strain(tiles: number, limit: number): number {
 
 /** Below a fair share of the world, people fight for what is left. */
 export const cornered = (fairShares: number): number =>
-  1 + 0.6 * Math.max(0, 1 - fairShares);
+  1 + Math.max(0, 1 - fairShares);
 
 /** Pace of settling wilderness and of taking tribal land. */
 export const SETTLING_PACE = 0.55;
