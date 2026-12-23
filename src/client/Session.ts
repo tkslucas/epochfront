@@ -39,7 +39,7 @@ import {
 import type { Cleanup } from "./Lifecycle";
 import { Painter } from "./Painter";
 import { wayTo } from "./reach";
-import { GLUnavailableError } from "./render/gl";
+import { drawsInSoftware, GLUnavailableError } from "./render/gl";
 import { audioMixer, initAudioMixer } from "./sound/AudioMixer";
 import { SoundManager } from "./sound/SoundManager";
 import { createStage, type Stage } from "./Stage";
@@ -211,6 +211,9 @@ export class Session {
     this.worker = worker;
     const started = worker.initialize();
     started.catch(() => {});
+    // Without a graphics card the processor draws too: one thing at a time.
+    if (drawsInSoftware()) await started;
+    if (this.left) return;
 
     const config = new Config(info.config, false, false);
     const game = new GameView(worker, config, terrain, you, info.gameID);

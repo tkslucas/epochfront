@@ -17,6 +17,8 @@ const SEA = 2.2;
 const SEA_MOST = 70;
 /** Cells from the water that still count as shore. */
 const SHORE = 4;
+/** Cells a side of the blocks that are passed over once all in them is seen. */
+const BLOCK = 8;
 const VILLAGE_SIGHT = 110;
 /** Tiles a second a new sight spreads at. */
 const SPREAD = 34;
@@ -62,9 +64,15 @@ export class Exploration {
   private readonly watchers = new Map<number, Watcher>();
   /** Those whose land one of us has seen: all of it shows from then on. */
   private readonly met = new Map<number, Watcher>();
+  /** Those just come upon. */
+  private readonly strangers = new Set<number>();
   /** Cells one of us has seen, not only as part of someone's land. */
   private readonly ours: Uint8Array;
   private fresher: number[] = [];
+  private readonly blocks: number;
+  /** Cells of each block not in full sight yet, of anyone and of one of us. */
+  private readonly dim: Uint8Array;
+  private readonly dimToUs: Uint8Array;
   /** Cells of water and shore; found on the first update. */
   private sea: Uint8Array | null = null;
   private readonly waves: Wave[] = [];
@@ -86,6 +94,10 @@ export class Exploration {
     this.fresh = new Float32Array(n);
     this.live = new Uint8Array(n);
     this.ours = new Uint8Array(n);
+    this.blocks = Math.ceil(this.cols / BLOCK);
+    this.dim = new Uint8Array(this.blocks * Math.ceil(this.rows / BLOCK));
+    for (let i = 0; i < n; i++) this.dim[this.blockOf(i)]++;
+    this.dimToUs = this.dim.slice();
     if (!fog) {
       this.now.fill(1);
       this.goal.fill(1);
@@ -108,8 +120,7 @@ export class Exploration {
       return;
     }
     this.sea ??= this.findSea(game);
-    this.watch(game, me);
-    for (const ally of me.allies()) this.watch(game, ally);
+    this.watch(game, [me, ...me.allies()]);
 
     for (const tile of game.recentlyUpdatedTiles()) {
       const id = game.tileState(tile) & OWNER;
@@ -117,7 +128,7 @@ export class Exploration {
       const mine = this.watchers.get(id);
       const w = mine ?? this.met.get(id);
       if (w === undefined) {
-        if (this.ours[cell] === 1) this.meet(game, id);
+        if (this.ours[cell] === 1) this.meet(id);
         continue;
       }
       if (w.cells.has(cell)) continue;
@@ -149,15 +160,19 @@ export class Exploration {
       const x = (cell % this.cols) * FOG_CELL + FOG_CELL / 2;
       const y = Math.floor(cell / this.cols) * FOG_CELL + FOG_CELL / 2;
       if (!game.isValidCoord(x, y)) continue;
-      this.meet(game, game.tileState(game.ref(x, y)) & OWNER);
+      this.meet(game.tileState(game.ref(x, y)) & OWNER);
     }
+    if (this.strangers.size === 0) return;
+    for (const [id, cells] of this.landsOf(game, this.strangers)) {
+      this.met.set(id, { radius: 2, goal: MET_SIGHT, stamped: -1, cells });
+    }
+    this.strangers.clear();
   }
 
-  /** Shows all the land of someone, now and as it grows. */
-  private meet(game: GameView, id: number): void {
+  /** Shows all the land of someone, from the end of this tick and as it grows. */
+  private meet(id: number): void {
     if (id === 0 || this.met.has(id) || this.watchers.has(id)) return;
-    const cells = this.cellsOf(game, id);
-    this.met.set(id, { radius: 2, goal: MET_SIGHT, stamped: -1, cells });
+    this.strangers.add(id);
   }
 
   /** Spreads a circle of sight outward from a point. */
@@ -210,7 +225,38 @@ export class Exploration {
       w.radius = Math.min(w.goal, w.radius + SPREAD * dt);
       if (w.radius < w.goal && w.radius - w.stamped < 3) continue;
       w.stamped = w.radius;
-      for (const cell of w.cells) this.stampCell(cell, w.radius, ours);
+      this.stampLand(w.cells, w.radius, ours);
+    }
+  }
+
+  /** `stampCell` for all of someone's land: only from its edges is there more to see. */
+  private stampLand(
+    cells: ReadonlySet<number>,
+    radius: number,
+    ours: boolean,
+  ): void {
+    const { cols, sea } = this;
+    const inside = (radius + FEATHER / 2) / FEATHER;
+    const lookout = (c: number) => sea?.[c] === 1 && cells.has(c);
+    for (const c of cells) {
+      const inner =
+        cells.has(c - 1) &&
+        cells.has(c + 1) &&
+        cells.has(c - cols) &&
+        cells.has(c + cols);
+      const i = c % cols;
+      const j = Math.floor(c / cols);
+      const x = (i + 0.5) * FOG_CELL;
+      const y = (j + 0.5) * FOG_CELL;
+      if (inner) this.show(c, inside, ours);
+      else this.stamp(x, y, radius, ours);
+      if (!ours || i % 2 !== 0 || j % 2 !== 0 || !lookout(c)) continue;
+      const within =
+        lookout(c - 2) &&
+        lookout(c + 2) &&
+        lookout(c - 2 * cols) &&
+        lookout(c + 2 * cols);
+      if (!within) this.lookOut(x, y, radius);
     }
   }
 
@@ -233,26 +279,42 @@ export class Exploration {
     return (a + (b - a) * u + (c - a + (a - b - c + d) * u) * v) / 255;
   }
 
-  private watch(game: GameView, player: PlayerView): void {
-    const id = player.smallID();
-    const goal = SIGHT + player.mod("vision");
-    const known = this.watchers.get(id);
-    if (known?.goal === goal) return;
-    if (known !== undefined && goal < known.goal) return;
-    const cells = this.cellsOf(game, id);
-    const radius = known?.radius ?? 5;
-    this.watchers.set(id, { radius, goal, stamped: radius - 3, cells });
+  private watch(game: GameView, players: readonly PlayerView[]): void {
+    const goals = new Map<number, number>();
+    for (const player of players) {
+      const id = player.smallID();
+      const goal = SIGHT + player.mod("vision");
+      if (goal > (this.watchers.get(id)?.goal ?? -1)) goals.set(id, goal);
+    }
+    if (goals.size === 0) return;
+    for (const [id, cells] of this.landsOf(game, goals)) {
+      const radius = this.watchers.get(id)?.radius ?? 5;
+      const goal = goals.get(id)!;
+      this.watchers.set(id, { radius, goal, stamped: radius - 3, cells });
+    }
   }
 
-  private cellsOf(game: GameView, id: number): Set<number> {
-    const cells = new Set<number>();
+  /** The cells each of them has land in: a look at every tile, so one for all. */
+  private landsOf(
+    game: GameView,
+    ids: { keys(): Iterable<number> },
+  ): Map<number, Set<number>> {
+    const lands = new Map<number, Set<number>>();
+    const byID: (Set<number> | undefined)[] = new Array(OWNER + 1);
+    for (const id of ids.keys()) lands.set(id, (byID[id] = new Set()));
     const state = game.tileStateBuffer();
+    let last = -1;
+    let owner = -1;
     for (let i = 0; i < state.length; i++) {
-      if ((state[i] & OWNER) === id) {
-        cells.add(this.cellOf(i % this.width, (i / this.width) | 0));
-      }
+      const id = state[i] & OWNER;
+      const cells = byID[id];
+      if (cells === undefined) continue;
+      const cell = this.cellOf(i % this.width, (i / this.width) | 0);
+      if (cell === last && id === owner) continue;
+      cells.add((last = cell));
+      owner = id;
     }
-    return cells;
+    return lands;
   }
 
   private cellOf(x: number, y: number): number {
@@ -313,26 +375,49 @@ export class Exploration {
     const x1 = Math.min(cols - 1, Math.floor((x + reach) / FOG_CELL));
     const z0 = Math.max(0, Math.floor((z - reach) / FOG_CELL));
     const z1 = Math.min(rows - 1, Math.floor((z + reach) / FOG_CELL));
-    for (let j = z0; j <= z1; j++) {
-      const dz = (j + 0.5) * FOG_CELL - z;
-      for (let i = x0, c = j * cols + x0; i <= x1; i++, c++) {
-        const known = !ours || this.ours[c] === 1;
-        if (known && goal[c] >= 1) continue;
-        if (only !== null && only[c] === 0) continue;
-        const dx = (i + 0.5) * FOG_CELL - x;
-        const v = (reach - Math.sqrt(dx * dx + dz * dz)) / FEATHER;
-        if (!known && v > 0.5) {
-          this.ours[c] = 1;
-          this.fresher.push(c);
+    const dim = ours ? this.dimToUs : this.dim;
+    for (let bz = Math.floor(z0 / BLOCK); bz * BLOCK <= z1; bz++) {
+      for (let bx = Math.floor(x0 / BLOCK); bx * BLOCK <= x1; bx++) {
+        if (dim[bz * this.blocks + bx] === 0) continue;
+        const i0 = Math.max(x0, bx * BLOCK);
+        const i1 = Math.min(x1, bx * BLOCK + BLOCK - 1);
+        const j1 = Math.min(z1, bz * BLOCK + BLOCK - 1);
+        for (let j = Math.max(z0, bz * BLOCK); j <= j1; j++) {
+          const dz = (j + 0.5) * FOG_CELL - z;
+          for (let i = i0, c = j * cols + i0; i <= i1; i++, c++) {
+            if (goal[c] >= 1 && (!ours || this.ours[c] === 1)) continue;
+            if (only !== null && only[c] === 0) continue;
+            const dx = (i + 0.5) * FOG_CELL - x;
+            const v = (reach - Math.sqrt(dx * dx + dz * dz)) / FEATHER;
+            this.show(c, v, ours);
+          }
         }
-        if (v > goal[c]) this.raise(c, v > 1 ? 1 : v);
       }
     }
+  }
+
+  private show(cell: number, v: number, ours: boolean): void {
+    if (ours && v > 0.5 && this.ours[cell] === 0) {
+      this.ours[cell] = 1;
+      this.fresher.push(cell);
+      if (this.goal[cell] >= 1) this.dimToUs[this.blockOf(cell)]--;
+    }
+    if (v > this.goal[cell]) this.raise(cell, v > 1 ? 1 : v);
+  }
+
+  private blockOf(cell: number): number {
+    const x = Math.floor((cell % this.cols) / BLOCK);
+    return Math.floor(cell / this.cols / BLOCK) * this.blocks + x;
   }
 
   private raise(cell: number, goal: number): void {
     if (goal <= this.goal[cell]) return;
     this.goal[cell] = goal;
+    if (goal >= 1) {
+      const block = this.blockOf(cell);
+      this.dim[block]--;
+      if (this.ours[cell] === 1) this.dimToUs[block]--;
+    }
     if (this.live[cell] === 1) return;
     this.live[cell] = 1;
     this.active.push(cell);

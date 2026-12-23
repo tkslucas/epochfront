@@ -42,6 +42,9 @@ export async function createGameWorker(): Promise<Worker> {
   return new GameWorker();
 }
 
+// Slow machines start it while they also build the map to draw.
+const INIT_TIMEOUT_MS = 120_000;
+
 // A header is one decode of a few MB; far past that, the worker is stuck.
 const READ_SNAPSHOT_HEADER_TIMEOUT_MS = 30_000;
 
@@ -195,7 +198,7 @@ export class WorkerClient {
           this.cleanup();
           reject(new Error("Worker initialization timeout"));
         }
-      }, 60000);
+      }, INIT_TIMEOUT_MS);
     });
   }
 

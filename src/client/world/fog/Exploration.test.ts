@@ -85,4 +85,17 @@ describe("exploration", () => {
     inland.pass();
     expect(inland.fog.at(80, 50)).toBeLessThan(0.5);
   });
+
+  it("sees as far from all along the edge of a land, and all within it", () => {
+    const { fog, pass } = strip({ 1: [100, 300] });
+    pass();
+    for (let x = 102; x < 300; x += 4) {
+      expect(fog.at(x, 50)).toBe(1);
+      // 30 tiles past the land, up to where the unseen begins.
+      expect(fog.at(x, 60 + 18)).toBe(1);
+      expect(fog.at(x, 60 + 38)).toBeLessThan(0.2);
+    }
+    expect(fog.at(300 + 18, 50)).toBe(1);
+    expect(fog.at(300 + 46, 50)).toBe(0);
+  });
 });
