@@ -40,7 +40,7 @@ export function noticeOf(f: Failure): Notice {
     case RoomClose.Version:
       return {
         title: "There's a newer version",
-        text: "This page and the room come from different versions of the game. Reload the page to get the new one.",
+        text: "The game was updated after this page was opened. Reload the page to get the new version.",
         ways: [["again", "Reload"]],
       };
     case RoomClose.Bad:

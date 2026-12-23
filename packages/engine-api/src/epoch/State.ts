@@ -51,7 +51,9 @@ export interface EpochPrivate {
   /** Gold the next scout costs. */
   scoutPrice: number;
   resources: Partial<Record<ResourceId, number>>;
-  /** Heritage victory: tick it lands at, while enough wonders are held. */
+  /** Of the wonders they hold, those they built: only these count for heritage. */
+  raised: WonderId[];
+  /** Heritage victory: tick it lands at, while they hold enough of those. */
   heritageAt: Tick | null;
   /** Unit id of each district, and its adjacency bonus. */
   adjacency: Record<number, number>;

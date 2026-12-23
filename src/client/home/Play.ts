@@ -1,5 +1,9 @@
 import type { CivId } from "@openfront/engine-api/epoch/Civs";
-import type { RoomInfo, RoomSettings } from "@openfront/shared/Protocol";
+import {
+  RoomClose,
+  type RoomInfo,
+  type RoomSettings,
+} from "@openfront/shared/Protocol";
 import type { Session } from "./game";
 
 export type Game = typeof import("./game");
@@ -36,6 +40,20 @@ export type Request =
       /** The game is already running. */
       late: boolean;
     };
+
+/** A page left open while the game was updated asks for files that are gone. */
+async function outdated(): Promise<boolean> {
+  const main = document.querySelector<HTMLScriptElement>(
+    "script[type=module][src]",
+  );
+  if (main === null) return false;
+  try {
+    const page = await fetch("/", { cache: "no-store" });
+    return page.ok && !(await page.text()).includes(main.getAttribute("src")!);
+  } catch {
+    return false;
+  }
+}
 
 /** Turns behind at which a game counts as caught up. */
 const CAUGHT_UP = 15;
@@ -104,7 +122,7 @@ export class Play {
     try {
       game = await loadGame();
     } catch {
-      return this.fail({
+      return this.failOrReload({
         code: null,
         message: "The game didn't finish downloading",
         detail: "Check your connection and try again.",
@@ -141,7 +159,7 @@ export class Play {
       },
       onClosed: (code) => this.fail({ code, message: "" }),
       onError: (message, detail, graphics) =>
-        this.fail({ code: null, message, detail, graphics }),
+        void this.failOrReload({ code: null, message, detail, graphics }),
       onExit: () => {
         this.gone = true;
         this.session = null;
@@ -180,6 +198,11 @@ export class Play {
     if (this.gone || this.failure !== null) return;
     this.playing = true;
     this.changed();
+  }
+
+  private async failOrReload(failure: Failure): Promise<void> {
+    const old = failure.graphics === undefined && (await outdated());
+    this.fail(old ? { code: RoomClose.Version, message: "" } : failure);
   }
 
   private fail(failure: Failure): void {

@@ -492,6 +492,7 @@ export class FakeWorld {
           : { tech: "agriculture", at: this.now + LEARN_CHOICE_TICKS / 2 },
       scoutPrice: 0,
       resources: {},
+      raised: [...me.wonders],
       heritageAt: null,
       adjacency: {},
     };

@@ -349,8 +349,8 @@ export function tell(m: Moment, t: Teller): Story | null {
         tone: mine ? "mine" : "bad",
         icon: "laurels-trophy",
         title: mine
-          ? `You hold ${HERITAGE_WONDERS} wonders`
-          : `${land} holds ${HERITAGE_WONDERS} wonders`,
+          ? `You built ${HERITAGE_WONDERS} wonders`
+          : `${land} built ${HERITAGE_WONDERS} wonders`,
         line: mine
           ? "Keep them until the count ends and you win"
           : "Take one before the count ends, or they win",

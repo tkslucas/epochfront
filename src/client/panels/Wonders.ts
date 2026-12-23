@@ -63,17 +63,16 @@ export class Wonders extends PanelElement {
     </section>`;
   }
 
-  /** Six sockets: hold them all for three minutes and the game is won. */
+  /** A socket for each one built here: keep them all for three minutes and the game is won. */
   private heritage(hub: PanelHub): TemplateResult {
-    const held = hub.mine?.wonders ?? [];
-    const at = hub.own!.heritageAt;
+    const { raised, heritageAt: at } = hub.own!;
     return html`<div
       class="flex min-w-0 flex-1 items-center gap-3"
       title="Heritage victory"
     >
       <span class="flex flex-none gap-1">
         ${Array.from({ length: HERITAGE_WONDERS }, (_, i) => {
-          const id = held[i];
+          const id = raised[i];
           return html`<span
             class="ef-socket ${id === undefined ? "" : "ef-socket-full"}"
             title=${id === undefined ? "" : wonderDef(id).name}
@@ -86,7 +85,7 @@ export class Wonders extends PanelElement {
       <span class="hidden truncate text-paper-dim md:block"
         >${
           at === null
-            ? `Hold ${HERITAGE_WONDERS} for ${HERITAGE_SECONDS / 60} minutes and you win`
+            ? `Build ${HERITAGE_WONDERS}, keep them ${HERITAGE_SECONDS / 60} minutes and you win`
             : html`<b class="text-gold"
                 >You win in ${clock((at - hub.context.game.ticks()) / 10)}</b
               >`
@@ -133,7 +132,13 @@ export class Wonders extends PanelElement {
           s.owner === mine
             ? html`<span class="text-gold"
                   >${icon("check-mark", "size-3.5")}</span
-                ><b class="text-gold">Yours</b>`
+                ><b class="text-gold"
+                  >${
+                    hub.own!.raised.includes(def.id)
+                      ? "You built it"
+                      : "Captured"
+                  }</b
+                >`
             : owner === null
               ? nothing
               : html`<i

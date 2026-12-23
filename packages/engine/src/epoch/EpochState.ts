@@ -43,6 +43,7 @@ export const PlayerEpochSchema = z.object({
   mods: z.partialRecord(z.enum(MOD_KEYS), zFinite()),
   resources: z.tuple([z.enum(RESOURCE_IDS), zInt()]).array(),
   wonders: z.enum(WONDER_IDS).array(),
+  raised: z.enum(WONDER_IDS).array(),
   adjacency: z.tuple([zInt(), zFinite()]).array(),
   science: zFinite(),
   goldFlat: zFinite(),
@@ -79,7 +80,8 @@ export const EpochStateSchema = z.object({
     .array(),
   moved: zInt().array(),
   found: z.tuple([zInt(), zInt().array()]).array(),
-  built: z.tuple([z.enum(WONDER_IDS), zRef(), zInt()]).array(),
+  /** Which, the building, who holds it and who built it. */
+  built: z.tuple([z.enum(WONDER_IDS), zRef(), zInt(), zInt()]).array(),
   holders: z.tuple([Tech, zInt()]).array(),
   adjacencyAt: z.tuple([zInt(), zInt()]).array(),
   left: z.tuple([z.string(), zInt()]).array(),

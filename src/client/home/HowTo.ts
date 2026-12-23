@@ -72,7 +72,7 @@ const STEPS: readonly {
   },
   {
     title: "Win one of three ways",
-    text: `Hold 65% of the land, finish the star voyage, or keep ${HERITAGE_WONDERS} wonders for three minutes.`,
+    text: `Hold 65% of the land, finish the star voyage, or build ${HERITAGE_WONDERS} wonders and keep them for three minutes.`,
     art: svg`${emblem("crown", 42, 52, 23, "#9a6b2f")}${emblem("ringed-planet", 100, 48, 27, "#4a3f8a")}${emblem("laurels", 158, 52, 23, "#4b7747")}`,
   },
 ];

@@ -90,7 +90,7 @@ function markOf(
     case "heritage_countdown":
       return mark(
         "laurels-trophy",
-        `${land} holds ${HERITAGE_WONDERS} wonders`,
+        `${land} has built ${HERITAGE_WONDERS} wonders`,
         7,
         "#bd93e4",
       );

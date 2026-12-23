@@ -62,6 +62,8 @@ export class PlayerEpoch {
   mods: Mods = {};
   resources = new Map<ResourceId, number>();
   wonders: WonderId[] = [];
+  /** Those of them they built themselves. */
+  raised: WonderId[] = [];
   adjacency = new Map<number, number>();
   science = 0;
   /** From markets, resources and interest, per second. */
@@ -107,6 +109,7 @@ export class PlayerEpoch {
       mods: { ...this.mods },
       resources: [...this.resources],
       wonders: [...this.wonders],
+      raised: [...this.raised],
       adjacency: [...this.adjacency],
       science: this.science,
       goldFlat: this.goldFlat,
@@ -139,6 +142,7 @@ export class PlayerEpoch {
     e.mods = s.mods;
     e.resources = new Map(s.resources);
     e.wonders = s.wonders;
+    e.raised = s.raised;
     e.adjacency = new Map(s.adjacency);
     e.science = s.science;
     e.goldFlat = s.goldFlat;

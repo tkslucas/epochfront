@@ -30,6 +30,7 @@ function own(over: Partial<EpochPrivate> = {}): EpochPrivate {
     learnNext: null,
     scoutPrice: 0,
     resources: {},
+    raised: [],
     heritageAt: null,
     adjacency: {},
     ...over,

@@ -634,7 +634,7 @@ describe("wonders", () => {
     expect(w.a.canBuild(UnitType.City, near)).toBe(near);
   });
 
-  test("eight held for three minutes win the game", async () => {
+  test("six of one's own, held for three minutes, win the game", async () => {
     const w = await world();
     grant(w.game, w.a, 20, 20, 110);
     teach(w, w.a, ...TECHS.map((t) => t.id));
@@ -645,8 +645,6 @@ describe("wonders", () => {
       "colosseum",
       "great_wall",
       "angkor_wat",
-      "big_ben",
-      "eiffel_tower",
     ] as const;
     for (const [i, id] of ids.entries()) {
       w.a.addGold(5_000_000n);
@@ -659,7 +657,25 @@ describe("wonders", () => {
       );
       w.run(680);
     }
-    expect(w.epoch.of(w.a)!.wonders).toHaveLength(8);
+    const of = (p: Player) => w.epoch.of(p)!;
+    expect(of(w.a).raised).toHaveLength(6);
+    expect(of(w.a).heritageAt).not.toBeNull();
+    // Whoever takes one has its bonus, but it isn't their own work.
+    const last = w.a.units(UnitType.Wonder).at(-1)!;
+    // Joined to their own land, or it falls back to those around it.
+    const way: number[] = [];
+    for (let x = w.game.x(last.tile()); x < 140; x++)
+      way.push(w.game.ref(x, w.game.y(last.tile())));
+    for (let y = w.game.y(last.tile()); y < 140; y++)
+      way.push(w.game.ref(140, y));
+    for (const t of way) w.b.conquer(t);
+    w.run(20);
+    expect(of(w.b).wonders).toHaveLength(1);
+    expect(of(w.b).raised).toHaveLength(0);
+    expect(of(w.a).heritageAt).toBeNull();
+    for (const t of way) w.a.conquer(t);
+    w.run(20);
+    expect(of(w.a).raised).toHaveLength(6);
     expect(w.game.getWinner()).toBeNull();
     w.run(1850);
     expect(w.game.getWinner()).toBe(w.a);

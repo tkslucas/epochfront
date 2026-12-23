@@ -117,7 +117,10 @@ export class EpochSystem {
   private features: Feature[] = [];
   /** Landmark feature id to the smallIDs that have found it. */
   private found = new Map<number, Set<number>>();
-  private built = new Map<WonderId, { unit: Unit; owner: number }>();
+  private built = new Map<
+    WonderId,
+    { unit: Unit; owner: number; by: number }
+  >();
   /** How many living civilizations know each tech. */
   private holders = new Map<TechId, number>();
   /** Unit id to when its adjacency was last worked out. */
@@ -377,7 +380,8 @@ export class EpochSystem {
   wonderBuilt(unit: Unit, id: WonderId): void {
     const player = unit.owner();
     const e = this.of(player);
-    this.built.set(id, { unit, owner: player.smallID() });
+    const by = player.smallID();
+    this.built.set(id, { unit, owner: by, by });
     this.tell({
       kind: "wonder_built",
       player: player.smallID(),
@@ -575,9 +579,11 @@ export class EpochSystem {
     }
 
     e.wonders = [];
+    e.raised = [];
     for (const [id, w] of this.built) {
       if (w.owner !== player.smallID()) continue;
       e.wonders.push(id);
+      if (w.by === w.owner) e.raised.push(id);
       addMods(mods, wonderDef(id).mods);
     }
 
@@ -952,7 +958,7 @@ export class EpochSystem {
     now: Tick,
     over: boolean,
   ): void {
-    const enough = player.isAlive() && e.wonders.length >= HERITAGE_WONDERS;
+    const enough = player.isAlive() && e.raised.length >= HERITAGE_WONDERS;
     if (enough && e.heritageAt === null) {
       e.heritageAt = now + HERITAGE_SECONDS * 10;
       this.tell({
@@ -1085,6 +1091,7 @@ export class EpochSystem {
         next === null ? null : { tech: next.id as TechId, at: e.learnBy! },
       scoutPrice: this.priceOfScout(player),
       resources: Object.fromEntries(e.resources),
+      raised: [...e.raised],
       heritageAt: e.heritageAt,
       adjacency: Object.fromEntries(e.adjacency),
     };
@@ -1102,7 +1109,12 @@ export class EpochSystem {
       features: this.features.map((f) => ({ ...f })),
       moved: [...this.movedFeatures],
       found: [...this.found].map(([id, who]) => [id, [...who]]),
-      built: [...this.built].map(([id, b]) => [id, w.unit(b.unit), b.owner]),
+      built: [...this.built].map(([id, b]) => [
+        id,
+        w.unit(b.unit),
+        b.owner,
+        b.by,
+      ]),
       holders: [...this.holders],
       adjacencyAt: [...this.adjacencyAt],
       left: [...this.left],
@@ -1128,7 +1140,10 @@ export class EpochSystem {
     system.movedFeatures = new Set(s.moved);
     system.found = new Map(s.found.map(([id, who]) => [id, new Set(who)]));
     system.built = new Map(
-      s.built.map(([id, unit, owner]) => [id, { unit: r.unit(unit), owner }]),
+      s.built.map(([id, unit, owner, by]) => [
+        id,
+        { unit: r.unit(unit), owner, by },
+      ]),
     );
     system.holders = new Map(s.holders);
     system.adjacencyAt = new Map(s.adjacencyAt);
