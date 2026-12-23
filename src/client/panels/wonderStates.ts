@@ -18,9 +18,8 @@ export const GROUND_NAMES: Record<WonderGround, string> = {
   any: "On any land",
 };
 
+/** Where we are building one. */
 export interface WonderSite {
-  /** smallID of who is building it. */
-  player: number;
   tile: TileRef;
   /** 0 to 1. */
   progress: number;
@@ -32,12 +31,13 @@ export interface WonderState {
   status: "mine" | "taken" | "building" | "open" | "locked";
   /** Who holds it, by smallID. */
   owner: number | null;
-  sites: WonderSite[];
+  /** Only our own: who else builds it is for scouts to find. */
+  site: WonderSite | null;
   price: number;
   seconds: number;
 }
 
-/** Every wonder in the world: whose, being built by whom, or open. */
+/** Every wonder in the world: whose, being built by us, or open. */
 export function wonderStates(game: GameView): WonderState[] {
   const me = game.myPlayer();
   const mine = me?.smallID() ?? 0;
@@ -45,33 +45,31 @@ export function wonderStates(game: GameView): WonderState[] {
   for (const p of game.epoch.players.values()) {
     for (const id of p.wonders) owners.set(id, p.player);
   }
-  const sites = new Map<WonderId, WonderSite[]>();
-  for (const unit of game.units(UnitType.Wonder)) {
+  const sites = new Map<WonderId, WonderSite>();
+  for (const unit of me?.units(UnitType.Wonder) ?? []) {
     const id = WONDER_IDS[unit.variant() ?? -1];
     if (id === undefined || !unit.isUnderConstruction()) continue;
     const ticks = game.unitStates().get(unit.id())?.buildTicks ?? 0;
     const done = game.ticks() - unit.createdAt();
-    const site: WonderSite = {
-      player: unit.owner().smallID(),
+    sites.set(id, {
       tile: unit.tile(),
       progress: ticks > 0 ? Math.min(1, Math.max(0, done / ticks)) : 0,
       secondsLeft: Math.max(0, (ticks - done) / 10),
-    };
-    sites.set(id, [...(sites.get(id) ?? []), site]);
+    });
   }
   return WONDERS.map((def) => {
     const owner = owners.get(def.id) ?? null;
-    const building = sites.get(def.id) ?? [];
+    const site = sites.get(def.id) ?? null;
     return {
       def,
       owner,
-      sites: building,
+      site,
       status:
         owner !== null
           ? owner === mine
             ? "mine"
             : "taken"
-          : building.some((s) => s.player === mine)
+          : site !== null
             ? "building"
             : game.epoch.knows(def.tech as TechId)
               ? "open"

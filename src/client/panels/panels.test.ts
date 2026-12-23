@@ -6,10 +6,12 @@ import {
 } from "@openfront/engine-api/epoch/Techs";
 import type { GameView } from "../view";
 import { Recorder } from "./chronicle/Recorder";
+import { FakeWorld } from "./dev/FakeWorld";
 import { LORE } from "./lore";
 import { clock, suggestTechs, techStates, techsToAdvance } from "./research";
 import { tell, type Teller } from "./story";
 import { artOf } from "./WonderCard";
+import { wonderStates } from "./wonderStates";
 
 function own(over: Partial<EpochPrivate> = {}): EpochPrivate {
   return {
@@ -149,6 +151,20 @@ describe("the tech tree", () => {
     for (const t of TECHS.filter((t) => t.age === 2)) {
       expect(researchPath(t.id, new Set())).toContain("currency");
     }
+  });
+});
+
+describe("the wonders menu", () => {
+  it("shows our own site, and nothing of a rival's", () => {
+    const world = new FakeWorld();
+    const site = () =>
+      wonderStates(world as unknown as GameView).find(
+        (s) => s.def.id === "saint_basils",
+      )!.site;
+    world.begin(world.list[1], "saint_basils", 60);
+    expect(site()).toBeNull();
+    world.begin(world.list[0], "saint_basils", 60);
+    expect(site()?.secondsLeft).toBe(60);
   });
 });
 

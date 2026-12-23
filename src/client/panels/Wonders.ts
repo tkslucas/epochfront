@@ -144,30 +144,24 @@ export class Wonders extends PanelElement {
         }
       </p>`;
     }
-    const rivals = s.sites.map((site) => {
-      const who = hub.player(site.player);
-      const own = site.player === mine;
-      return html`<button
-        class="ef-race"
-        title="Show on the map"
-        @click=${() => {
-          hub.close();
-          hub.look({ tile: site.tile });
-        }}
-      >
-        <i
-          class="size-2.5 flex-none rounded-full"
-          style="background:${who === null ? "#888" : colorOf(who)}"
-        ></i>
-        <span class="truncate"
-          >${own ? "You are building it" : who === null ? "" : landOf(who)}</span
-        >
-        <span class="ef-race-bar"
-          ><i style="transform:scaleX(${site.progress})"></i
-        ></span>
-        <span>${clock(site.secondsLeft)}</span>
-      </button>`;
-    });
+    const { site } = s;
+    const ours =
+      site === null
+        ? nothing
+        : html`<button
+            class="ef-race"
+            title="Show on the map"
+            @click=${() => {
+              hub.close();
+              hub.look({ tile: site.tile });
+            }}
+          >
+            <span class="truncate">You are building it</span>
+            <span class="ef-race-bar"
+              ><i style="transform:scaleX(${site.progress})"></i
+            ></span>
+            <span>${clock(site.secondsLeft)}</span>
+          </button>`;
     const facts = html`<span
         class="flex items-center gap-1 ${
           s.status === "open" && missing > 0 ? "text-bad" : ""
@@ -181,7 +175,7 @@ export class Wonders extends PanelElement {
       >
         ${facts}
       </div>
-      ${rivals}
+      ${ours}
       ${
         s.status === "locked"
           ? html`<button
