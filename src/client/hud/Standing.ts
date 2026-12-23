@@ -2,19 +2,20 @@ import { strain } from "@openfront/engine-lib/epoch/Rules";
 import { html, nothing } from "lit";
 import { customElement } from "lit/decorators.js";
 import { icon } from "../ui/Icon";
-import { clock, landShare, share } from "./format";
+import { landShare, share } from "./format";
 import { HudElement } from "./HudElement";
 import { tip, tipCard, tipRow } from "./Tooltip";
 
-/** How much land is yours of what your age can hold, and the time. */
+/** How much land is yours of what your age can hold. */
 @customElement("ef-standing")
 export class Standing extends HudElement {
   render() {
     const { me, game } = this;
     if (me === null || game.inSpawnPhase()) return nothing;
-    const seconds = game.elapsedGameSeconds();
     const land = landShare(game, me);
-    const goal = game.config().percentageTilesOwnedToWin(seconds);
+    const goal = game
+      .config()
+      .percentageTilesOwnedToWin(game.elapsedGameSeconds());
     const limit = me.epoch()?.reach ?? Infinity;
     const world = game.numLandTiles();
     // In the last age nothing is out of reach.
@@ -56,9 +57,6 @@ export class Standing extends HudElement {
           }</span
         >
       </button>
-      <span class="hud-clock hud-value" role="timer" aria-label="Time played"
-        >${clock(seconds)}</span
-      >
     </div>`;
   }
 }

@@ -116,11 +116,6 @@ ef-game-controls {
   font-weight: 500;
   color: var(--color-paper-dim);
 }
-.hud-clock {
-  min-width: 3rem;
-  text-align: right;
-  color: var(--color-paper-dim);
-}
 /* How full the army is, with the stretch where it grows fastest marked. */
 .hud-cap {
   position: absolute;
