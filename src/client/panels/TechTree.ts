@@ -40,18 +40,24 @@ import {
   unlocksOf,
 } from "./research";
 
-const CARD_W = 222;
-const GAP_X = 30;
+/** The age being played has room to say what its technologies give. */
+const OPEN_W = 268;
+/** The others are an icon and a name, as wide as fits. */
+const SLIM_MIN = 134;
+const SLIM_MAX = 172;
+const GAP_X = 12;
 /** The names of the rows, kept in view on the left. */
 const LABEL_W = 40;
-const COLUMN = CARD_W + GAP_X;
 const ROWS = PATHS.length;
-const HEAD = 58;
-const ROW_GAP = 13;
-const WIDTH = LABEL_W + COLUMN * AGES.length + 12;
+const HEAD = 52;
+const ROW = 96;
+const ROW_GAP = 12;
+const HEIGHT = HEAD + ROWS * ROW;
+const SEAL = 40;
+/** From the top of a card to the middle of its icon. */
+const SEAL_Y = 28;
 const DRAG_PX = 6;
 
-const cardX = (age: number): number => LABEL_W + age * COLUMN + GAP_X / 2;
 const rowOf = (def: TechDef): number => pathIndex(def.path);
 
 /** Each technology needs only the one before it in its row. */
@@ -65,7 +71,7 @@ export class TechTree extends PanelElement {
   @state() private pointed: TechId | null = null;
   /** Picked by touch, where there is no hovering. */
   @state() private picked: TechId | null = null;
-  @state() private step = 112;
+  @state() private slim = SLIM_MIN;
   private dragged = false;
   private shown = false;
   private stopWatching: Cleanup | null = null;
@@ -98,11 +104,10 @@ export class TechTree extends PanelElement {
       >
         <div
           class="relative"
-          style="width:${WIDTH}px;height:${HEAD + ROWS * this.step}px"
+          style="width:${this.left(AGES.length)}px;height:${HEIGHT}px"
         >
-          ${AGES.map((_, age) => this.column(age, hub.age))}
           <div class="ef-age-heads">
-            ${AGES.map((_, age) => this.heading(age, hub.age, own.known))}
+            ${AGES.map((_, age) => this.heading(age, hub.age))}
           </div>
           ${PATHS.map((_, row) => this.row(row))} ${this.edges(states, path)}
           ${ALL_TECHS.map((def) =>
@@ -118,6 +123,23 @@ export class TechTree extends PanelElement {
     </section>`;
   }
 
+  // ---- Places ----
+
+  private left(age: number): number {
+    const open = age > this.hub!.age ? OPEN_W - this.slim : 0;
+    return LABEL_W + age * this.slim + open;
+  }
+
+  private width(age: number): number {
+    return age === this.hub!.age ? OPEN_W : this.slim;
+  }
+
+  /** Where a line meets a technology: its card, or just its icon. */
+  private side(age: number, side: -1 | 1): number {
+    const half = age === this.hub!.age ? (OPEN_W - GAP_X) / 2 : SEAL / 2 + 5;
+    return this.left(age) + this.width(age) / 2 + side * half;
+  }
+
   // ---- Parts ----
 
   private header(
@@ -127,32 +149,14 @@ export class TechTree extends PanelElement {
     const own = hub.own!;
     const need = techsToAdvance(own.known, hub.age);
     const now = own.queue.length > 0 ? states.get(own.queue[0])! : null;
-    const total = own.queue.reduce((s, id) => s + states.get(id)!.seconds, 0);
     return html`<header class="flex items-center gap-x-5 gap-y-1 px-4 py-2.5">
       <h2 class="panel-title">Technologies</h2>
-      <span
-        class="flex items-center gap-1.5 font-bold text-science"
-        title="Science per second"
-      >
-        ${icon("erlenmeyer", "size-4")}${own.science.toFixed(1)}
-      </span>
       <span class="hidden min-w-0 flex-1 truncate text-paper-dim sm:block">
         ${
           now === null
-            ? "Pick a goal: what it needs comes first by itself"
+            ? nothing
             : html`<b class="text-paper">${now.def.name}</b> in
-                ${clock(now.seconds)}${
-                  own.queue.length > 1
-                    ? `, then ${own.queue
-                        .slice(1, 4)
-                        .map((id) => techDef(id).name)
-                        .join(", ")}${
-                        own.queue.length > 4
-                          ? ` and ${own.queue.length - 4} more`
-                          : ""
-                      }. ${clock(total)} in all`
-                    : ""
-                }`
+                ${clock(now.seconds)}`
         }
       </span>
       <span class="ml-auto flex items-center gap-2 sm:ml-0">
@@ -189,7 +193,7 @@ export class TechTree extends PanelElement {
     const { name, icon: glyph, color } = PATHS[row];
     return html`<div
       class="ef-path-row"
-      style="--c:${color};top:${HEAD + row * this.step - ROW_GAP / 2}px;height:${this.step}px"
+      style="--c:${color};top:${HEAD + row * ROW - ROW_GAP / 2}px;height:${ROW}px"
     >
       <span class="ef-path-name" style="width:${LABEL_W - 4}px"
         >${icon(glyph, "size-5")}<b>${name}</b></span
@@ -197,43 +201,18 @@ export class TechTree extends PanelElement {
     </div>`;
   }
 
-  private column(age: number, now: number): TemplateResult {
+  private heading(age: number, now: number): TemplateResult {
     const def = AGES[age];
     return html`<div
-      class="ef-age-column"
-      style="--c:${def.accent};left:${
-        cardX(age) - GAP_X / 2
-      }px;width:${COLUMN}px;opacity:${age > now ? 0.55 : 1}"
+      class="ef-age-head ${age === now ? "ef-age-now" : ""}"
+      style="--c:${def.accent};left:${this.left(age) + GAP_X / 2}px;width:${
+        this.width(age) - GAP_X
+      }px"
+      title="Up to ${Math.round(this.hub!.reachShare(age) * 100)}% of the world"
     >
-      <span class="ef-age-mark">${icon(def.icon, "size-full")}</span>
-    </div>`;
-  }
-
-  private heading(
-    age: number,
-    now: number,
-    known: readonly TechId[],
-  ): TemplateResult {
-    const def = AGES[age];
-    const have = known.filter((id) => techDef(id).age === age).length;
-    return html`<div
-      class="ef-age-head"
-      style="--c:${def.accent};left:${cardX(age)}px;width:${CARD_W}px;opacity:${
-        age > now ? 0.75 : 1
-      }"
-    >
-      ${icon(def.icon, "size-6")}
-      <span class="font-title text-xl leading-none">${def.name}</span>
-      <span
-        class="ml-auto flex items-center gap-1 text-sm text-paper-dim"
-        title=${age <= now ? "Known" : "Share of the world this age can hold"}
-        >${
-          age <= now
-            ? `${have}/${ROWS}`
-            : html`${icon("world", "size-3.5")}${Math.round(
-                this.hub!.reachShare(age) * 100,
-              )}%`
-        }</span
+      ${icon(def.icon, age === now ? "size-6" : "size-4.5")}
+      <span class="truncate"
+        >${age === now ? def.name : def.name.replace(/ Age$/, "")}</span
       >
     </div>`;
   }
@@ -262,16 +241,17 @@ export class TechTree extends PanelElement {
       class="pointer-events-none absolute inset-0 ${
         path === null ? "" : "ef-edges-dim"
       }"
-      width=${WIDTH}
-      height=${HEAD + ROWS * this.step}
+      width=${this.left(AGES.length)}
+      height=${HEIGHT}
       fill="none"
       aria-hidden="true"
     >
       ${drawn.map((e) => {
         const to = techDef(e.to);
-        const y = HEAD + rowOf(to) * this.step + (this.step - ROW_GAP) / 2;
-        const d = `M${cardX(to.age) - GAP_X},${y}H${cardX(to.age)}`;
-        return svg`<path class="ef-edge-case" d=${d}></path><path class="ef-edge ef-edge-${e.kind}" style="--c:${e.color}" d=${d}></path>`;
+        const from = techDef(e.from);
+        const y = HEAD + rowOf(to) * ROW + SEAL_Y;
+        const d = `M${this.side(from.age, 1)},${y}H${this.side(to.age, -1)}`;
+        return svg`<path class="ef-edge ef-edge-${e.kind}" style="--c:${e.color}" d=${d}></path>`;
       })}
     </svg>`;
   }
@@ -282,22 +262,21 @@ export class TechTree extends PanelElement {
     path: ReadonlySet<TechId> | null,
   ): TemplateResult {
     const { def, status } = s;
-    const unlocks = unlocksOf(def, age).filter((u) => u.kind !== "effect");
-    const bonuses = bonusesOf(def);
-    if (def.effect !== undefined) bonuses.unshift(def.effect);
-    const lines = this.step >= 122 || unlocks.length === 0 ? 2 : 1;
+    const open = def.age === age;
+    const [gift] = unlocksOf(def, age);
     const count = eurekaCount(s);
-    const names = unlocks.length > 0 && unlocks.length < 3;
     return html`<button
       class=${classMap({
         "ef-tech": true,
         [`ef-tech-${status}`]: true,
-        "ef-tech-far": def.age > age,
+        "ef-tech-slim": !open,
         "ef-tech-off": path !== null && !path.has(def.id) && status !== "known",
       })}
-      style="--c:${ageAccent(def.age)};left:${cardX(def.age)}px;top:${
-        HEAD + rowOf(def) * this.step
-      }px;width:${CARD_W}px;height:${this.step - ROW_GAP}px"
+      style="--c:${ageAccent(def.age)};left:${
+        this.left(def.age) + GAP_X / 2
+      }px;top:${HEAD + rowOf(def) * ROW}px;width:${
+        this.width(def.age) - GAP_X
+      }px;height:${ROW - ROW_GAP}px"
       data-tech=${def.id}
       aria-label="${def.name}, ${status}"
       @click=${(e: MouseEvent) => this.onPick(e, def.id)}
@@ -328,55 +307,43 @@ export class TechTree extends PanelElement {
             : nothing
         }
       </span>
-      <span class="min-w-0 flex-1">
-        <span class="flex items-baseline justify-between gap-1.5">
-          <span class="ef-tech-name">${def.name}</span>
-          ${
-            status === "known"
-              ? nothing
-              : html`<span class="ef-tech-time">${clock(s.seconds)}</span>`
-          }
-        </span>
-        ${
-          unlocks.length > 0
-            ? html`<span class="ef-tech-unlocks"
-                >${unlocks.map(
-                  (u, i) =>
-                    html`<span
-                      class="ef-unlock ef-unlock-${u.kind}"
-                      style=${u.color === undefined ? "" : `color:${u.color}`}
-                      >${icon(u.icon, "size-3.5")}${
-                        names &&
-                        (i === 0 || unlocks[0].name.length + u.name.length < 21)
-                          ? u.name
-                          : nothing
+      ${
+        open
+          ? html`<span class="min-w-0 flex-1">
+              <span class="flex items-baseline justify-between gap-1.5">
+                <span class="ef-tech-name">${def.name}</span>
+                ${
+                  status === "known"
+                    ? nothing
+                    : html`<span class="ef-tech-time"
+                        >${clock(s.seconds)}</span
+                      >`
+                }
+              </span>
+              <span
+                class="ef-tech-gift ${gift?.kind === "wonder" ? "text-gold" : ""}"
+                >${
+                  gift === undefined || gift.kind === "effect"
+                    ? (bonusesOf(def)[0] ?? def.effect)
+                    : html`${icon(gift.icon, "size-4")}${gift.name}`
+                }</span
+              >
+              ${
+                status === "known"
+                  ? nothing
+                  : html`<span
+                      class="ef-tech-eureka ${s.eureka ? "text-gold" : ""}"
+                      >${icon(
+                        s.eureka ? "check-mark" : "light-bulb",
+                        "size-3",
+                      )}<span class="truncate">${def.eureka.text}</span>${
+                        count === "" ? nothing : html`<b>${count}</b>`
                       }</span
-                    >`,
-                )}</span
-              >`
-            : nothing
-        }
-        ${
-          bonuses.length > 0
-            ? html`<span
-                class="ef-tech-bonus ${
-                  lines === 2 ? "line-clamp-2" : "line-clamp-1"
-                }"
-                >${bonuses.join(", ")}</span
-              >`
-            : nothing
-        }
-        ${
-          status === "known"
-            ? nothing
-            : html`<span class="ef-tech-eureka ${s.eureka ? "text-gold" : ""}"
-                >${icon(s.eureka ? "check-mark" : "light-bulb", "size-3")}<span
-                  class="truncate"
-                  >${def.eureka.text}</span
-                >${count === "" ? nothing : html`<b>${count}</b>`}</span
-              >`
-        }
-      </span>
+                    >`
+              }
+            </span>`
+          : html`<span class="ef-tech-name">${def.name}</span>`
+      }
       ${
         status !== "known" && s.have > 0
           ? html`<i class="ef-tech-progress"
@@ -573,13 +540,16 @@ export class TechTree extends PanelElement {
     root.focus({ preventScroll: true });
     const scroll = this.querySelector<HTMLElement>(".ef-tree-scroll")!;
     const fit = () => {
-      const room = (scroll.clientHeight - HEAD - 4) / ROWS;
-      this.step = Math.floor(Math.max(104, Math.min(130, room)));
+      const room = scroll.clientWidth - LABEL_W - OPEN_W;
+      const each = Math.floor(room / (AGES.length - 1));
+      this.slim = Math.max(SLIM_MIN, Math.min(SLIM_MAX, each));
     };
     fit();
     const age = this.hub!.age;
-    const narrow = scroll.clientWidth < 700;
-    scroll.scrollLeft = cardX(age) - LABEL_W - (narrow ? 8 : COLUMN * 0.36);
+    // On a phone the age being played comes first; what is behind it is a swipe away.
+    void this.updateComplete.then(() => {
+      scroll.scrollLeft = this.left(age) - LABEL_W;
+    });
     const size = new ResizeObserver(fit);
     size.observe(scroll);
     this.stopWatching = all(
