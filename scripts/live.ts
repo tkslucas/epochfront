@@ -54,6 +54,13 @@ const browser = await chromium.launch({
   ],
 });
 
+async function join(room: string): Promise<Player[]> {
+  // The first one in is the host.
+  const a = await open("Ada", room);
+  await a.page.getByRole("button", { name: "Start now" }).waitFor();
+  return [a, await open("Boris", room)];
+}
+
 async function open(name: string, path = "/"): Promise<Player> {
   const context = await browser.newContext({
     viewport: { width: 1100, height: 700 },
@@ -68,6 +75,7 @@ async function open(name: string, path = "/"): Promise<Player> {
     ([who, solo]) => {
       // The flat view: runners draw without a graphics card.
       localStorage.setItem("epochfront.view", "strategic");
+      localStorage.setItem("epochfront.slowDrawing", "true");
       localStorage.setItem("epochfront.username", who);
       localStorage.setItem("epochfront.solo", solo);
     },
@@ -144,7 +152,7 @@ async function privateRoom(): Promise<string> {
 const checks: Record<string, () => Promise<void>> = {
   /** Two strangers press Play and end up in the same world. */
   async meet() {
-    const [a, b] = [await open("Ada"), await open("Bo")];
+    const [a, b] = [await open("Ada"), await open("Boris")];
     await press(a, "Play");
     await a.page.waitForURL(/\/r\//);
     await press(b, "Play");
@@ -162,7 +170,7 @@ const checks: Record<string, () => Promise<void>> = {
   /** A lost connection comes back by itself, with nothing missed. */
   async drop() {
     const room = await privateRoom();
-    const [a, b] = [await open("Ada", room), await open("Bo", room)];
+    const [a, b] = await join(room);
     await press(a, "Start now");
     await Promise.all([inGame(a), inGame(b)]);
     await settle(a, 0);
@@ -185,7 +193,7 @@ const checks: Record<string, () => Promise<void>> = {
     await inGame(a);
     await settle(a);
     await tickOver(a, 150, 60);
-    const b = await open("Bo", room);
+    const b = await open("Boris", room);
     await press(b, "Take command");
     const from = Date.now();
     await inGame(b);
@@ -194,6 +202,31 @@ const checks: Record<string, () => Promise<void>> = {
     if ((await world(b))!.mine === 0)
       throw new Error("the late one has no land");
     await picture(b, "late");
+  },
+  /** Friends who play again meet in the same new room. */
+  async again() {
+    const room = await privateRoom();
+    const both = await join(room);
+    await press(both[0], "Start now");
+    await Promise.all(both.map(inGame));
+    await Promise.all(
+      both.map(({ page }) =>
+        page.evaluate(() => {
+          const asked = new CustomEvent("epochfront:play-again", {
+            cancelable: true,
+          });
+          window.dispatchEvent(asked);
+        }),
+      ),
+    );
+    const places = await until("the next room", 40, async () => {
+      const now = both.map(({ page }) => new URL(page.url()).pathname);
+      return now.every((p) => p.startsWith("/r/") && p !== room) && now;
+    });
+    say("went on to", ...places);
+    if (places[0] !== places[1]) throw new Error("they were parted");
+    await both[0].page.getByText("Boris", { exact: true }).waitFor();
+    await picture(both[0], "lobby");
   },
   /** A solo game runs to its end, and Play again starts another. */
   async end() {

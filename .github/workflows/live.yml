@@ -8,7 +8,7 @@ on:
         required: true
       checks:
         description: Which checks of scripts/live.ts, a JSON list
-        default: '["meet", "drop", "late", "end"]'
+        default: '["meet", "drop", "late", "again", "end"]'
 permissions:
   contents: read
 jobs:
