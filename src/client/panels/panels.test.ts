@@ -89,6 +89,7 @@ describe("story", () => {
     myAge: 1,
     player: () => null,
     racing: () => false,
+    atWar: (player) => player === 3,
   };
 
   it("keeps rivals' small steps quiet", () => {
@@ -101,6 +102,13 @@ describe("story", () => {
     expect(
       tell({ kind: "age", player: 1, age: 2, first: false }, teller)!.kind,
     ).toBe("ceremony");
+  });
+
+  it("warns of a golden age of conquest only in a war", () => {
+    const calls = (player: number) =>
+      tell({ kind: "edict", player, edict: "conquest" }, teller);
+    expect(calls(2)).toBeNull();
+    expect(calls(3)!.kind).toBe("toast");
   });
 
   it("tells a burst as one toast", () => {

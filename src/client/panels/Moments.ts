@@ -77,6 +77,9 @@ export class Moments extends PanelElement {
               u.isUnderConstruction() &&
               WONDER_IDS[u.variant() ?? -1] === wonder,
           ),
+        atWar: (id) =>
+          (hub.me?.incomingAttacks() ?? []).some((a) => a.attackerID === id) ||
+          (hub.me?.outgoingAttacks() ?? []).some((a) => a.targetID === id),
       });
       if (story !== null) this.enqueue(story, now);
     }

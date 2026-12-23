@@ -77,6 +77,8 @@ export interface Teller {
   player(smallID: number): PlayerView | null;
   /** The local player has a site for this wonder. */
   racing(wonder: string): boolean;
+  /** Troops of theirs and the local player's are fighting. */
+  atWar(smallID: number): boolean;
 }
 
 /** How a moment is told to the local player; null when it isn't. */
@@ -164,7 +166,7 @@ export function tell(m: Moment, t: Teller): Story | null {
       };
     case "edict": {
       const def = edictDef(m.edict);
-      if (!mine && m.edict !== "conquest") return null;
+      if (!mine && (m.edict !== "conquest" || !t.atWar(m.player))) return null;
       return {
         kind: "toast",
         key: mine ? "edict" : `edict${m.player}`,
