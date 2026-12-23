@@ -9,10 +9,10 @@
 
 .ef-row {
   border-radius: 10px;
-  transition: background 0.12s;
 }
+/* An image, so that a panel keeps its own color beneath. */
 .ef-row:hover {
-  background-color: rgb(255 240 210 / 0.05);
+  background-image: linear-gradient(rgb(255 240 210 / 0.05) 0 0);
 }
 .ef-ring {
   transition: stroke-dashoffset 0.4s linear;
