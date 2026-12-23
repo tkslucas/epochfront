@@ -7,7 +7,6 @@ import {
   pathTicks,
   SCOUT_REACH,
   SCOUT_SIGHT,
-  SCOUT_SPOTS,
   scoutAt,
   scoutPath,
   scoutSupplies,
@@ -19,9 +18,10 @@ import type { Game, Player } from "../game/Game";
 /** What a find adds to the supplies, up to what they set out with. */
 const RESUPPLY = 100;
 /** The longest stretch before looking around again, once wandering. */
-const STRETCH = 90;
-/** Places considered for the next stretch. */
+const STRETCH = 150;
+/** Places considered for the next stretch, and how far off. */
 const LOOKS = 14;
+const ROAM = 80;
 /** Ticks an order may take: across any map, through friendly land. */
 const FAR = 4000;
 /** Places a scout remembers having been. */
@@ -154,7 +154,7 @@ export class Scouting {
       for (const f of world.features()) {
         if (!world.wants(f, w.player)) continue;
         const d = game.euclideanDistSquared(at, f.tile);
-        const reach = f.kind === "landmark" ? SCOUT_SPOTS : SCOUT_REACH;
+        const reach = f.kind === "landmark" ? SCOUT_SIGHT : SCOUT_REACH;
         if (d > reach * reach) continue;
         world.collect(f, w.player);
         const most = scoutSupplies(world.ageOf(w.player));
@@ -205,7 +205,7 @@ export class Scouting {
       if (path === null) continue;
       const end = path[path.length - 1];
       const d = game.euclideanDistSquared(end, f.tile);
-      const reach = f.kind === "landmark" ? SCOUT_SPOTS : SCOUT_REACH;
+      const reach = f.kind === "landmark" ? SCOUT_SIGHT : SCOUT_REACH;
       if (d <= reach * reach) return path;
     }
     return null;
@@ -217,8 +217,8 @@ export class Scouting {
     const random = this.world.random();
     const places: { to: TileRef; worth: number }[] = [];
     for (let i = 0; i < LOOKS; i++) {
-      const x = game.x(at) + random.nextInt(-50, 51);
-      const y = game.y(at) + random.nextInt(-50, 51);
+      const x = game.x(at) + random.nextInt(-ROAM, ROAM + 1);
+      const y = game.y(at) + random.nextInt(-ROAM, ROAM + 1);
       if (!game.isValidCoord(x, y)) continue;
       const to = game.ref(x, y);
       if (!game.isLand(to) || game.isImpassable(to)) continue;

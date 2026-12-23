@@ -2,9 +2,10 @@ import type { GameMap, TileRef } from "@openfront/engine-api/game/GameMap";
 
 /** Scouts one civilization can have out at once. */
 export const MAX_SCOUTS = 2;
-/** How near a scout must come to a village, and to a natural wonder, which only has to be seen. */
+/** How near a scout must come to a village. */
 export const SCOUT_REACH = 14;
-export const SCOUT_SPOTS = 34;
+/** How far they see, which is enough to find a natural wonder. */
+export const SCOUT_SIGHT = 68;
 
 /** Tiles between two places a scout steps to. */
 const STEP = 4;
@@ -26,8 +27,7 @@ const WAYS = [
 export const scoutPrice = (sent: number, age: number): number =>
   sent === 0 ? 0 : 20_000 + 10_000 * age;
 
-/** How far they see, and a civilization from its border. */
-export const SCOUT_SIGHT = 45;
+/** How far a civilization sees from its border. */
 export const HOME_SIGHT = 30;
 
 /** Ticks a scout lasts away from friendly land, without finding anything. */

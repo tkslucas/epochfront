@@ -1,6 +1,6 @@
 import { ALL_VISION } from "@openfront/engine-api/epoch/Mods";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
-import { scoutAt } from "@openfront/engine-lib/epoch/Scouts";
+import { SCOUT_SIGHT, scoutAt } from "@openfront/engine-lib/epoch/Scouts";
 import type { GameView, PlayerView } from "../../view";
 
 /** Tiles a cell of the map of what has been seen covers. */
@@ -10,7 +10,6 @@ const SIGHT = 30;
 /** Tiles over which the seen turns into the unseen. */
 const FEATHER = 18;
 const BOAT_SIGHT = 22;
-const SCOUT_SIGHT = 34;
 const VILLAGE_SIGHT = 110;
 /** Tiles a second a new sight spreads at. */
 const SPREAD = 34;
