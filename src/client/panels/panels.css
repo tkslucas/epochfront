@@ -1435,13 +1435,11 @@
   ) {
   animation: none !important;
 }
-@media (prefers-reduced-motion: reduce) {
-  /* Its animation ends in nothing, so it can't just be made short. */
-  .ef-ceremony {
-    animation: none !important;
-  }
-  .ef-gilded-ready::after,
-  .ef-doctrine-ready .ef-doctrine-seal::before {
-    display: none;
-  }
+/* Its animation ends in nothing, so it can't just be made short. */
+:root.reduce-motion .ef-ceremony {
+  animation: none !important;
+}
+:root.reduce-motion .ef-gilded-ready::after,
+:root.reduce-motion .ef-doctrine-ready .ef-doctrine-seal::before {
+  display: none;
 }

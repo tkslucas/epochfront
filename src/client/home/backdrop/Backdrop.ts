@@ -1,6 +1,10 @@
 import { AGES } from "@openfront/engine-api/epoch/Ages";
 import { CIV_IDS, type CivId, civDef } from "@openfront/engine-api/epoch/Civs";
 import { all, type Cleanup, on } from "../../Lifecycle";
+import {
+  onReducedMotionChange,
+  prefersReducedMotion,
+} from "../../utilities/ReducedMotion";
 import atlasUrl from "../assets/atlas.webp";
 import { ATLAS_H, ATLAS_W } from "./atlasFormat";
 import { FLOOD_H, FLOOD_W, flood, readLand, whenAt } from "./Flood";
@@ -51,7 +55,6 @@ export class Backdrop {
   private last = 0;
   private gone = false;
   private readonly stop: Cleanup;
-  private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor(
     private readonly host: HTMLElement,
@@ -78,7 +81,7 @@ export class Backdrop {
     this.stop = all(
       () => observer.disconnect(),
       on(document, "visibilitychange", () => this.run()),
-      on(this.still, "change", () => this.run()),
+      onReducedMotionChange(() => this.run()),
       on(this.layers[0], "webglcontextlost", () =>
         cancelAnimationFrame(this.raf),
       ),
@@ -151,14 +154,14 @@ export class Backdrop {
       );
     }
     this.age = -1;
-    if (this.focus === null || this.still.matches) this.resize();
+    if (this.focus === null || prefersReducedMotion()) this.resize();
     this.run();
   }
 
   private run(): void {
     cancelAnimationFrame(this.raf);
     if (this.gone || document.hidden || this.scene === null) return;
-    if (this.still.matches) {
+    if (prefersReducedMotion()) {
       this.scene.time = STORY * 0.45;
       this.draw();
       return;
