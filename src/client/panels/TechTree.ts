@@ -60,25 +60,12 @@ const DRAG_PX = 6;
 
 const rowOf = (def: TechDef): number => pathIndex(def.path);
 
-/** Each technology needs the one before it in its row, and some another's. */
+/** Along each row. What is needed from another row shows as a badge: lines would cross. */
 const EDGES = ALL_TECHS.flatMap((def) =>
-  def.requires.map((r) => ({ from: r as TechId, to: def.id })),
+  def.requires
+    .filter((r) => techDef(r as TechId).path === def.path)
+    .map((r) => ({ from: r as TechId, to: def.id })),
 );
-
-/** A path through right angles, their corners rounded. */
-function rounded(points: readonly [number, number][], radius: number): string {
-  let d = `M${points[0]}`;
-  for (let i = 1; i < points.length - 1; i++) {
-    const [[ax, ay], [x, y], [bx, by]] = points.slice(i - 1, i + 2);
-    const before = Math.abs(x - ax) + Math.abs(y - ay);
-    const after = Math.abs(bx - x) + Math.abs(by - y);
-    const r = Math.min(radius, before / 2, after / 2);
-    const from = [x - Math.sign(x - ax) * r, y - Math.sign(y - ay) * r];
-    const to = [x + Math.sign(bx - x) * r, y + Math.sign(by - y) * r];
-    d += `L${from}Q${x},${y} ${to}`;
-  }
-  return `${d}L${points[points.length - 1]}`;
-}
 
 /** Every technology in three rows: attack, gold and science. */
 @customElement("ef-tech-tree")
@@ -155,36 +142,9 @@ export class TechTree extends PanelElement {
     return this.left(age) + this.width(age) / 2 + side * half;
   }
 
-  /** Straight along a row; between rows, through the gaps around the cards. */
   private line(from: TechDef, to: TechDef): string {
-    const level = (def: TechDef) => HEAD + rowOf(def) * ROW + SEAL_Y;
-    const [y, end] = [level(from), level(to)];
-    const [start, stop] = [this.side(from.age, 1), this.side(to.age, -1)];
-    if (y === end) return `M${start},${y}H${stop}`;
-    // Lines that share a gap keep to tracks of their own.
-    const track = (age: number, place: number) => {
-      const now = this.hub!.age;
-      const narrow = age === now || age - 1 === now;
-      return this.left(age) + place * (narrow ? 2.5 : 7);
-    };
-    const near = from.age + 1 === to.age;
-    const out = track(from.age + 1, near ? 0 : rowOf(from) === 0 ? -2 : -1);
-    const into = near ? out : track(to.age, 1);
-    const above = end > y ? rowOf(to) : rowOf(to) + 1;
-    const gap =
-      HEAD + above * ROW - ROW_GAP / 2 + (rowOf(from) === 0 ? -2.5 : 2.5);
-    const corners: [number, number][] = near
-      ? [
-          [out, y],
-          [out, end],
-        ]
-      : [
-          [out, y],
-          [out, gap],
-          [into, gap],
-          [into, end],
-        ];
-    return rounded([[start, y], ...corners, [stop, end]], 8);
+    const y = HEAD + rowOf(from) * ROW + SEAL_Y;
+    return `M${this.side(from.age, 1)},${y}H${this.side(to.age, -1)}`;
   }
 
   // ---- Parts ----
@@ -339,7 +299,7 @@ export class TechTree extends PanelElement {
       @blur=${() => (this.pointed = null)}
     >
       <span class="ef-tech-seal">
-        ${icon(def.icon, "size-6")}
+        ${icon(def.icon, "size-6")} ${this.also(def)}
         ${
           s.order > 0 && status !== "researching"
             ? html`<b class="ef-tech-order">${s.order}</b>`
@@ -398,6 +358,21 @@ export class TechTree extends PanelElement {
           : nothing
       }
     </button>`;
+  }
+
+  /** What it still needs from another row, as that technology's icon. */
+  private also(def: TechDef): TemplateResult | typeof nothing {
+    const known = this.hub!.own!.known;
+    const other = def.requires
+      .map((r) => techDef(r as TechId))
+      .find((r) => r.path !== def.path && !known.includes(r.id as TechId));
+    if (other === undefined) return nothing;
+    return html`<b
+      class="ef-tech-also"
+      style="--p:${PATHS[rowOf(other)].color}"
+      title="Also needs ${other.name}"
+      >${icon(other.icon, "size-3.5")}</b
+    >`;
   }
 
   private details(
