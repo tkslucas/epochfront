@@ -12,6 +12,7 @@ import { reach } from "@openfront/engine-lib/epoch/Rules";
 import { CloseViewEvent, TogglePanelEvent } from "../InputHandler";
 import type { Cleanup } from "../Lifecycle";
 import type { GameContext } from "../Session";
+import { PlayCueEvent } from "../sound/Sounds";
 import { GoToPlayerEvent, GoToPositionEvent } from "../TransformHandler";
 import {
   AdoptDoctrineEvent,
@@ -83,12 +84,14 @@ export class PanelHub {
       this.returnFocus = at instanceof HTMLElement ? at : null;
     }
     this.opened = panel;
+    this.context.bus.emit(new PlayCueEvent("open"));
     this.beat();
   }
 
   close(): void {
     if (this.opened === null) return;
     this.opened = null;
+    this.context.bus.emit(new PlayCueEvent("close"));
     this.beat();
     const back = this.returnFocus;
     this.returnFocus = null;

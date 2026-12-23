@@ -1,6 +1,5 @@
 import { Howl, Howler } from "howler";
 import { on } from "../Lifecycle";
-import { Platform } from "../Platform";
 import {
   AudioCategory,
   USER_SETTINGS_CHANGED_EVENT,
@@ -17,36 +16,6 @@ import {
 
 /** Every channel a sound can actually play on. */
 export type PlayableCategory = Exclude<AudioCategory, "master">;
-
-/**
- * Whether the two music tracks stream from a media element instead of being
- * decoded into memory up front.
- *
- * Streaming is only safe where the browser honours `volume` on a media
- * element. Safari 15.4+ exposes that exact behaviour through
- * `:volume-locked`: WebKit sets the state when the element is constructed, so
- * a detached, source-less `<audio>` is enough and needs no media fetch or
- * gesture. When it matches, a streamed track cannot be turned down or muted at
- * all (#5457), so it takes the Web Audio path instead, despite the cost -- the
- * decoded track is roughly an order of magnitude larger than the file, so it is
- * never loaded until the music channel is audible (SoundManager, MenuMusic).
- *
- * Browsers without the selector throw from `matches()`. `Platform.isIOS` is
- * the fallback there, chiefly for iOS before 15.4; feature detection wins
- * everywhere the selector exists, including a future iOS that unlocks volume.
- *
- * Cues and ambience are Web Audio everywhere and were never affected.
- *
- * A function, not a constant: it is read when a track is built, so a test can
- * stand in a different capability without re-importing the module graph.
- */
-export function streamsMusic(): boolean {
-  try {
-    return !document.createElement("audio").matches(":volume-locked");
-  } catch {
-    return !Platform.isIOS;
-  }
-}
 
 const PLAYABLE: readonly PlayableCategory[] = [
   "music",
@@ -256,6 +225,13 @@ export class AudioMixer {
     );
   }
 
+  /** A channel's gain with the master in, for sound made outside Howler. */
+  level(category: PlayableCategory): number {
+    return (
+      this.volumeFor(category) * perceptualGain(this.volumes.get("master") ?? 0)
+    );
+  }
+
   isAudible(category: AudioCategory): boolean {
     if ((this.volumes.get("master") ?? 0) === 0) return false;
     if (category === "master") return true;
@@ -318,7 +294,7 @@ export class AudioMixer {
   }
 
   private followSetting(category: AudioCategory): void {
-    const type = `${USER_SETTINGS_CHANGED_EVENT}:settings.audio.${category}`;
+    const type = `${USER_SETTINGS_CHANGED_EVENT}:audio.${category}`;
     const handler = (event: Event) => {
       // detail is the serialised value — setCached stores strings.
       const raw = (event as CustomEvent<string>).detail;

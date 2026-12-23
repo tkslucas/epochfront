@@ -19,6 +19,7 @@ import { AmbienceController } from "./controllers/AmbienceController";
 import { AttackingTroopsController } from "./controllers/AttackingTroopsController";
 import { BuildPreviewController } from "./controllers/BuildPreviewController";
 import { HoverHighlightController } from "./controllers/HoverHighlightController";
+import { ScoreController } from "./controllers/ScoreController";
 import { SoundEffectController } from "./controllers/SoundEffectController";
 import { StructureHighlightController } from "./controllers/StructureHighlightController";
 import { ViewModeController } from "./controllers/ViewModeController";
@@ -257,6 +258,12 @@ export class Session {
       new ViewModeController(this.bus, view),
       new AttackingTroopsController(game, this.bus, this.settings, view),
       new SoundEffectController(game, this.bus),
+      new ScoreController(
+        game,
+        this.bus,
+        mixer,
+        () => this.held - this.done < 15,
+      ),
       new AmbienceController(game, this.bus, transform),
       ...hud.controllers,
     ];

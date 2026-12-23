@@ -1,5 +1,6 @@
 import { assetUrl } from "@openfront/shared/AssetUrls";
 import { GameEvent } from "@openfront/shared/EventBus";
+import type { CueName } from "../audio";
 import { AudioCategory } from "../UserSettings";
 
 export type SoundEffect =
@@ -79,6 +80,11 @@ export const ambienceUrls: ReadonlyMap<AmbienceTrack, string> = new Map([
   ["missile-silo", assetUrl("sounds/ambience/missile-silo.mp3")],
   ["sam-silo", assetUrl("sounds/ambience/sam-silo.mp3")],
 ]);
+
+/** Plays one of the soundtrack's own cues. */
+export class PlayCueEvent implements GameEvent {
+  constructor(public readonly cue: CueName) {}
+}
 
 export class PlaySoundEffectEvent implements GameEvent {
   constructor(public readonly effect: SoundEffect) {}

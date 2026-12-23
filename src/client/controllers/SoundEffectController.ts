@@ -6,7 +6,11 @@ import {
 import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
 import { EventBus } from "@openfront/shared/EventBus";
 import { Controller } from "../Controller";
-import { PlaySoundEffectEvent, SoundEffect } from "../sound/Sounds";
+import {
+  PlayCueEvent,
+  PlaySoundEffectEvent,
+  SoundEffect,
+} from "../sound/Sounds";
 import { SendSpawnIntentEvent } from "../Transport";
 import { GameView, UnitView } from "../view";
 
@@ -90,12 +94,9 @@ export class SoundEffectController implements Controller {
     if (myPlayer === null) return;
     for (const c of updates[GameUpdateType.ConquestEvent] ?? []) {
       if (c.conquerorId === myPlayer.id()) {
-        // Battle cue for conquering a real player; the ka-ching payout
-        // stays for bots and nations.
+        // Rivals have a cue of their own in the score.
         const conquered = this.game.player(c.conqueredId);
-        this.emit(
-          conquered.type() === PlayerType.Human ? "conquered" : "ka-ching",
-        );
+        if (conquered.type() === PlayerType.Bot) this.emit("ka-ching");
       }
     }
 
@@ -180,6 +181,16 @@ export class SoundEffectController implements Controller {
         break;
       case UnitType.TransportShip:
         if (unit.owner() === myPlayer) this.emit("transport-ship");
+        break;
+      case UnitType.Campus:
+      case UnitType.Monument:
+      case UnitType.Market:
+      case UnitType.SiegeWorkshop:
+      case UnitType.Airfield:
+      case UnitType.Spaceport:
+        if (unit.owner() === myPlayer) {
+          this.eventBus.emit(new PlayCueEvent("place"));
+        }
         break;
     }
   }
