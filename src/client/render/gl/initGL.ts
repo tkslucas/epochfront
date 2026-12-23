@@ -9,9 +9,7 @@
  * rather than running at 1fps.
  */
 
-import type { WebGLGateStatus } from "../../components/WebGLGate";
 import { on } from "../../Lifecycle";
-import { reportEvent } from "../../Telemetry";
 import { getPaletteSize } from "./utils/ColorUtils";
 import { readRenderer } from "./utils/GlUtils";
 import { trackGpuMemory } from "./utils/GpuMemory";
@@ -153,52 +151,4 @@ export class GLUnavailableError extends Error {
     super(`WebGL2 unavailable: ${glStatus}`);
     this.name = "GLUnavailableError";
   }
-}
-
-/**
- * Report the WebGL2 GPU-init outcome to Google Analytics and Faro on every
- * game start, so a failure rate can be read against the starts that worked,
- * per GPU. Google Analytics gets the GPU string only for non-ok outcomes.
- */
-export function trackGLInit(init: {
-  status: "ok" | "limited" | GLUnavailableStatus;
-  renderer: string;
-  maxTextureSize?: number;
-  statusMessage?: string;
-}): void {
-  const { status, renderer, maxTextureSize, statusMessage } = init;
-  window.gtag?.("event", "gl_init", {
-    status,
-    renderer: status === "ok" ? "" : renderer,
-    ...(maxTextureSize !== undefined && {
-      max_texture_size: maxTextureSize,
-    }),
-  });
-  reportEvent("gl_init", {
-    status,
-    renderer,
-    ...(maxTextureSize !== undefined && {
-      maxTextureSize: String(maxTextureSize),
-    }),
-    ...(statusMessage && { statusMessage }),
-  });
-}
-
-/**
- * Show the full-screen WebGL gate (no GPU-accelerated context). The markup and
- * per-browser fix steps live in the <webgl-gate> Lit component, which is loaded
- * on demand — it's only ever needed in this failure case.
- */
-export function showGLGate(status: WebGLGateStatus): void {
-  if (document.querySelector("webgl-gate")) {
-    return;
-  }
-  void import("../../components/WebGLGate").then(({ WebGLGate }) => {
-    if (document.querySelector("webgl-gate")) {
-      return;
-    }
-    const gate = new WebGLGate();
-    gate.status = status;
-    document.body.appendChild(gate);
-  });
 }

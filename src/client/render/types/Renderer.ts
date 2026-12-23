@@ -134,6 +134,10 @@ export interface UnitState {
   hasTrainStation: boolean;
   trainType: number | null; // 0=Engine, 1=TailEngine, 2=Carriage
   loaded: boolean | null;
+  /** Wonders: index into WONDERS. */
+  variant: number | null;
+  /** Ticks its construction takes in all, while under construction. */
+  buildTicks: number | null;
   constructionStartTick: number | null;
   samUpgradeStartTick: number | null;
   samUpgradeStartRange: number | null;

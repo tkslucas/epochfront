@@ -1,0 +1,246 @@
+import { ALL_VISION } from "@openfront/engine-api/epoch/Mods";
+import { UnitType } from "@openfront/engine-api/game/GameTypes";
+import type { GameView, PlayerView } from "../../view";
+
+/** Tiles a cell of the map of what has been seen covers. */
+export const FOG_CELL = 4;
+/** How far a player sees past their own land. */
+const SIGHT = 30;
+/** Tiles over which the seen turns into the unseen. */
+const FEATHER = 18;
+const BOAT_SIGHT = 22;
+const VILLAGE_SIGHT = 110;
+/** Tiles a second a new sight spreads at. */
+const SPREAD = 34;
+/** Share a second a cell rises at once in sight. */
+const RISE = 1.5;
+const OWNER = 0xfff;
+
+interface Watcher {
+  radius: number;
+  goal: number;
+  /** Radius its cells were last stamped with. */
+  stamped: number;
+  cells: Set<number>;
+}
+
+interface Wave {
+  x: number;
+  z: number;
+  radius: number;
+  goal: number;
+}
+
+/**
+ * What the local player has seen of the world. It outlives the renderer, so
+ * switching views forgets nothing.
+ */
+export class Exploration {
+  readonly cols: number;
+  readonly rows: number;
+  /** Two bytes a cell: how much is seen (half is the edge), and how freshly. */
+  readonly data: Uint8Array;
+  /** Bumped whenever `data` changes. */
+  version = 1;
+  /** Everything is in plain sight, and the last of the paper has gone. */
+  complete = false;
+
+  private readonly now: Float32Array;
+  private readonly goal: Float32Array;
+  private readonly fresh: Float32Array;
+  private readonly live: Uint8Array;
+  private active: number[] = [];
+  private readonly watchers = new Map<number, Watcher>();
+  private readonly waves: Wave[] = [];
+  private everything = false;
+  private readonly fog: boolean;
+
+  constructor(
+    private readonly width: number,
+    private readonly height: number,
+    fog: boolean,
+  ) {
+    this.fog = fog;
+    this.cols = Math.ceil(width / FOG_CELL);
+    this.rows = Math.ceil(height / FOG_CELL);
+    const n = this.cols * this.rows;
+    this.data = new Uint8Array(n * 2);
+    this.now = new Float32Array(n);
+    this.goal = new Float32Array(n);
+    this.fresh = new Float32Array(n);
+    this.live = new Uint8Array(n);
+    if (!fog) {
+      this.now.fill(1);
+      this.goal.fill(1);
+      for (let i = 0; i < n; i++) this.data[i * 2] = 255;
+      this.complete = this.everything = true;
+    }
+  }
+
+  /** After each tick. */
+  update(game: GameView): void {
+    if (this.everything || game.inSpawnPhase()) return;
+    const me = game.myPlayer();
+    if (
+      me === null ||
+      (!me.isAlive() && me.hasSpawned()) ||
+      me.mod("vision") >= ALL_VISION ||
+      game.epoch.victory !== null
+    ) {
+      this.revealAll();
+      return;
+    }
+    this.watch(game, me);
+    for (const ally of me.allies()) this.watch(game, ally);
+
+    for (const tile of game.recentlyUpdatedTiles()) {
+      const w = this.watchers.get(game.tileState(tile) & OWNER);
+      if (w === undefined) continue;
+      const cell = this.cellOf(game.x(tile), game.y(tile));
+      if (w.cells.has(cell)) continue;
+      w.cells.add(cell);
+      this.stampCell(cell, w.radius);
+    }
+    const boats = [UnitType.Warship, UnitType.TransportShip] as const;
+    for (const id of this.watchers.keys()) {
+      for (const unit of game.unitsOwnedBy(id)) {
+        if (!boats.includes(unit.type() as (typeof boats)[number])) continue;
+        const tile = unit.tile();
+        this.stamp(game.x(tile), game.y(tile), BOAT_SIGHT);
+      }
+    }
+    for (const m of game.epoch.moments) {
+      if (m.kind !== "village" || m.reward !== "map") continue;
+      if (!this.watchers.has(m.player)) continue;
+      this.reveal(game.x(m.tile), game.y(m.tile), VILLAGE_SIGHT);
+    }
+  }
+
+  /** Spreads a circle of sight outward from a point. */
+  reveal(x: number, z: number, radius: number): void {
+    this.waves.push({ x, z, radius: 6, goal: radius });
+  }
+
+  revealAll(): void {
+    if (this.everything) return;
+    this.everything = true;
+    for (let i = 0; i < this.goal.length; i++) this.raise(i, 1);
+  }
+
+  /** Moves the edges; `dt` in seconds. */
+  frame(dt: number): void {
+    for (const w of this.watchers.values()) {
+      if (w.radius >= w.goal) continue;
+      w.radius = Math.min(w.goal, w.radius + SPREAD * dt);
+      if (w.radius < w.goal && w.radius - w.stamped < 3) continue;
+      w.stamped = w.radius;
+      for (const cell of w.cells) this.stampCell(cell, w.radius);
+    }
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      const wave = this.waves[i];
+      wave.radius = Math.min(wave.goal, wave.radius + 2.4 * SPREAD * dt);
+      this.stamp(wave.x, wave.z, wave.radius);
+      if (wave.radius >= wave.goal) this.waves.splice(i, 1);
+    }
+    const { active, now, goal, fresh, live, data } = this;
+    if (active.length === 0) return;
+    let kept = 0;
+    for (const i of active) {
+      const v = Math.min(goal[i], now[i] + RISE * dt);
+      const rising = v < goal[i];
+      const heat = rising ? 1 : fresh[i] - 0.9 * dt;
+      now[i] = v;
+      fresh[i] = Math.max(0, heat);
+      data[i * 2] = v * 255;
+      data[i * 2 + 1] = fresh[i] * 255;
+      if (rising || heat > 0) active[kept++] = i;
+      else live[i] = 0;
+    }
+    active.length = kept;
+    this.version++;
+    if (this.everything && kept === 0) this.complete = true;
+  }
+
+  /** As drawn right now: 0 unseen to 1 seen, half at the paper's edge. */
+  at(x: number, z: number): number {
+    if (this.complete) return 1;
+    const { cols, rows, data } = this;
+    const fx = Math.min(cols - 1, Math.max(0, x / FOG_CELL - 0.5));
+    const fz = Math.min(rows - 1, Math.max(0, z / FOG_CELL - 0.5));
+    const x0 = Math.floor(fx);
+    const z0 = Math.floor(fz);
+    const x1 = Math.min(cols - 1, x0 + 1);
+    const z1 = Math.min(rows - 1, z0 + 1);
+    const u = fx - x0;
+    const v = fz - z0;
+    const a = data[(z0 * cols + x0) * 2];
+    const b = data[(z0 * cols + x1) * 2];
+    const c = data[(z1 * cols + x0) * 2];
+    const d = data[(z1 * cols + x1) * 2];
+    return (a + (b - a) * u + (c - a + (a - b - c + d) * u) * v) / 255;
+  }
+
+  private watch(game: GameView, player: PlayerView): void {
+    const id = player.smallID();
+    const goal = SIGHT + player.mod("vision");
+    const known = this.watchers.get(id);
+    if (known?.goal === goal) return;
+    if (known !== undefined && goal < known.goal) return;
+    const cells = new Set<number>();
+    const state = game.tileStateBuffer();
+    for (let i = 0; i < state.length; i++) {
+      if ((state[i] & OWNER) === id) {
+        cells.add(this.cellOf(i % this.width, (i / this.width) | 0));
+      }
+    }
+    const radius = known?.radius ?? 5;
+    this.watchers.set(id, { radius, goal, stamped: radius - 3, cells });
+  }
+
+  private cellOf(x: number, y: number): number {
+    return ((y / FOG_CELL) | 0) * this.cols + ((x / FOG_CELL) | 0);
+  }
+
+  private stampCell(cell: number, radius: number): void {
+    const x = (cell % this.cols) + 0.5;
+    const y = Math.floor(cell / this.cols) + 0.5;
+    this.stamp(x * FOG_CELL, y * FOG_CELL, radius);
+  }
+
+  private stamp(x: number, z: number, radius: number): void {
+    const { cols, rows, goal } = this;
+    const reach = radius + FEATHER / 2;
+    const x0 = Math.max(0, Math.floor((x - reach) / FOG_CELL));
+    const x1 = Math.min(cols - 1, Math.floor((x + reach) / FOG_CELL));
+    const z0 = Math.max(0, Math.floor((z - reach) / FOG_CELL));
+    const z1 = Math.min(rows - 1, Math.floor((z + reach) / FOG_CELL));
+    for (let j = z0; j <= z1; j++) {
+      const dz = (j + 0.5) * FOG_CELL - z;
+      for (let i = x0, c = j * cols + x0; i <= x1; i++, c++) {
+        if (goal[c] >= 1) continue;
+        const dx = (i + 0.5) * FOG_CELL - x;
+        const v = (reach - Math.sqrt(dx * dx + dz * dz)) / FEATHER;
+        if (v > goal[c]) this.raise(c, v > 1 ? 1 : v);
+      }
+    }
+  }
+
+  private raise(cell: number, goal: number): void {
+    if (goal <= this.goal[cell]) return;
+    this.goal[cell] = goal;
+    if (this.live[cell] === 1) return;
+    this.live[cell] = 1;
+    this.active.push(cell);
+  }
+
+  /** Fraction of the map in sight, for tests. */
+  share(): number {
+    let n = 0;
+    for (const v of this.goal) if (v > 0.5) n++;
+    return n / this.goal.length;
+  }
+
+  get enabled(): boolean {
+    return this.fog;
+  }
+}

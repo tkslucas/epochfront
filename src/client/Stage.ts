@@ -14,7 +14,7 @@ import { USER_SETTINGS_CHANGED_EVENT, type UserSettings } from "./UserSettings";
 import { createCanvas } from "./Utils";
 import type { GameView } from "./view";
 import { Exploration } from "./world/fog/Exploration";
-import { noActors } from "./world/actorsStub";
+import { Actors } from "./world/actors";
 import { loadFaces, WorldRenderer } from "./world/WorldRenderer";
 import { WorldTransform } from "./world/WorldTransform";
 
@@ -67,7 +67,7 @@ export async function createStage(
     transform.canTilt = true;
     const canvas = mapCanvas();
     try {
-      const view = new WorldRenderer(canvas, config, game, transform, exploration, settings, noActors);
+      const view = new WorldRenderer(canvas, config, game, transform, exploration, settings, (c) => new Actors(c));
       return {
         view,
         draw: (dt, now) => view.draw(dt, now),
