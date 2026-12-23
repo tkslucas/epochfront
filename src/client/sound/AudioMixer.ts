@@ -566,7 +566,6 @@ export function initAudioMixer(userSettings: UserSettings): AudioMixer {
   // opened directly -- go through, so putting the one-time reset here is what
   // makes it run exactly once per page and always ahead of the constructor
   // that caches the values it clears.
-  userSettings.resetAudioOnce();
   instance = new AudioMixer(userSettings);
   setCuePlayer((name) => instance?.play(name));
   setAudioControls(instance);
