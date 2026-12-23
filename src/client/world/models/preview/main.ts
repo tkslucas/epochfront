@@ -35,6 +35,12 @@ function stage(renderer: THREE.WebGLRenderer, sun = SUN) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(24, 1, 1, 2000);
   const white = new THREE.DataTexture(new Uint8Array(4).fill(255), 1, 1);
+  const climate = new THREE.DataTexture(
+    new Uint8Array([115, 255, 0, 128]),
+    1,
+    1,
+  );
+  climate.needsUpdate = true;
   const flat = new THREE.DataTexture(new Uint8Array(4), 1, 1);
   white.needsUpdate = flat.needsUpdate = true;
   const context = {
@@ -52,6 +58,8 @@ function stage(renderer: THREE.WebGLRenderer, sun = SUN) {
       uSunColor: { value: new THREE.Color(1.62, 1.36, 0.98) },
       uSkyColor: { value: new THREE.Color(0.5, 0.62, 0.76) },
       uFogMap: { value: white },
+      uClimate: { value: climate },
+      uClimateScale: { value: new THREE.Vector2(1, 1) },
       uHeightMap: { value: flat },
       uMapSize: { value: new THREE.Vector2(1000, 1000) },
       uShadowMap: { value: null },

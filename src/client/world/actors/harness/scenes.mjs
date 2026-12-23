@@ -128,6 +128,25 @@ export const SCENES = {
     await sheet(`ships-${a}`, [["", step, 0.3], ["", step, 1.2]], 1);
   },
 
+  /** A trader, a boat of troops and a warship abreast, in each age and from afar. */
+  async boats({ page, shot, sheet }) {
+    await page.evaluate(split);
+    await page.evaluate(() => {
+      const { H } = window;
+      ["Trade Ship", "Transport", "Warship"].forEach((type, i) => H.move(H.add(type, 318 + i * 11, 150, i === 0 ? 2 : 1, 1), (n) => [318 + i * 11, 150 + Math.round(n * 0.25)]));
+      H.run(2);
+    });
+    const seen = ([age, px]) => {
+      const { H } = window;
+      H.ages.set(1, age).set(2, age);
+      H.look(330, 154, px);
+      H.run(0.3);
+    };
+    const views = [[0, 24], [1, 24], [2, 24], [3, 24], [4, 24], [2, 7], [2, 3], [2, 2], [2, 1.3]];
+    await sheet("boats", views.map((v) => [`age ${v[0]}, ${v[1]} px a tile`, seen, v]), 3);
+    await shot("boats-far");
+  },
+
   async rails({ page, shot, a = "4", b = "20" }) {
     await page.evaluate(split);
     await page.evaluate(([age, px]) => {

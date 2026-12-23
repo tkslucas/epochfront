@@ -194,18 +194,23 @@ export function rootItems(t: RadialTarget): RadialItem[] {
       run: new SendBoatAttackIntentEvent(tile, sending(t)),
     });
   }
-  const scout = scoutState(context.game, me);
-  const spies = hasSpies(context.game);
-  const does = spyWords(context.game, me, tile) || "Explore here";
-  items.push({
-    id: "scout",
-    label: spies ? "Spy" : "Scout",
-    icon: spies ? "spy" : "spyglass",
-    detail:
-      scout.why === "" ? `${does}: ${priceWords(scout.price)}` : scout.why,
-    disabled: scout.why !== "",
-    run: new SendScoutEvent(tile),
-  });
+  const does = spyWords(context.game, me, tile);
+  // Exploring is for land that is nobody's; in a rival's, a spy needs something to do.
+  if (owner === null || does !== "") {
+    const scout = scoutState(context.game, me);
+    const spies = hasSpies(context.game);
+    items.push({
+      id: "scout",
+      label: spies ? "Spy" : "Scout",
+      icon: spies ? "spy" : "spyglass",
+      detail:
+        scout.why === ""
+          ? `${does || "Explore here"}: ${priceWords(scout.price)}`
+          : scout.why,
+      disabled: scout.why !== "",
+      run: new SendScoutEvent(tile),
+    });
+  }
   if (strikeItems(t).length > 0 && (owner === null || !me.isFriendly(owner))) {
     items.push({
       id: "strike",

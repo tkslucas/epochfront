@@ -73,11 +73,13 @@ const WAYS: Partial<Record<UnitType, Way>> = {
 };
 /** Ships are drawn larger than life, or they would be lost beside a city. */
 const LARGER = 1.4;
-/** How many trade ships long a warship is, up close. */
+/** How many trade ships long these are, up close. */
 const WARSHIP = 2.2;
+const TRANSPORT = 1.5;
 const STRIKES = new Set<UnitType>([UnitType.AtomBomb, UnitType.HydrogenBomb, UnitType.MIRVWarhead]);
 
 const SHIP = iconCell("galleon");
+const TROOPS = iconCell("crossed-swords");
 
 /** Everything that moves by itself: ships, trains, shells, missiles, planes. */
 export class Units {
@@ -413,17 +415,21 @@ export class Units {
   }
 
   private shipSize(t: Track, age: number, long: number, px: number): number {
-    const war = t.type === UnitType.Warship;
-    const least = war ? 24 : t.type === UnitType.TransportShip ? 19 : 14;
-    const near = war ? (LARGER * WARSHIP * 2 * shapeOf(unitModel("tradeship", age)).radius) / long : LARGER;
+    const longer = t.type === UnitType.Warship ? WARSHIP : t.type === UnitType.TransportShip ? TRANSPORT : 0;
+    const least = longer === WARSHIP ? 24 : longer === TRANSPORT ? 21 : 14;
+    const near = longer > 0 ? (LARGER * longer * 2 * shapeOf(unitModel("tradeship", age)).radius) / long : LARGER;
     return Math.min(5, Math.max(near, least / (long * px)));
   }
 
-  /** From afar a warship is a sign, as scouts are. True when that is all to draw. */
+  /** From afar a warship or a boat of troops is a sign, as scouts are. True when that is all to draw. */
   private sign(t: Track, px: number, color: Color): boolean {
     const show = 1 - smooth(1.6, 2.6, px);
     if (show <= 0) return false;
     const { badges, env } = this.kit;
+    if (t.type === UnitType.TransportShip) {
+      badges.badge(t.x, 0, t.z, 0, 14, Shape.Round, TROOPS, color, show * env.seenAt(t.x, t.z), 0, 0, -1, Progress.Building, 1);
+      return show >= 1;
+    }
     const health = t.health / maxHealthWithVeterancy(this.warshipHealth, t.state.veterancy, this.rankBonus);
     const size = this.selected.includes(t.id) ? 19 : 15;
     badges.badge(t.x, 0, t.z, 0, size, Shape.Round, SHIP, color, show * env.seenAt(t.x, t.z), 0, 0, health < 0.995 ? health : -1, Progress.Building, 1);
@@ -445,7 +451,7 @@ export class Units {
     if (t.way === Way.Sea) {
       const long = shape.radius * 2;
       const size = this.shipSize(t, age, long, px);
-      if (t.type === UnitType.Warship && this.sign(t, px, color)) return;
+      if (t.type !== UnitType.TradeShip && this.sign(t, px, color)) return;
       const speed = Math.hypot(t.vx, t.vz);
       // A long swell, slower for longer ships.
       const slow = now * (2.2 / Math.sqrt(long));

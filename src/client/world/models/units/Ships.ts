@@ -169,10 +169,11 @@ function hull(m: Mesh, frames: readonly Frame[], o: HullOptions = {}): Lines {
 /** The paint of each panel of a sail, from port to starboard and from foot to head. */
 type Cloth = (column: number, row: number) => Paint;
 const striped: Cloth = (i) => (i % 2 ? CREAM : OWN);
-const crossed: Cloth = (i, j) => (i === 1 || j === 1 ? CREAM : OWN);
 const banded: Cloth = (_, j) => (j === 1 ? OWN : CREAM);
 const owned: Cloth = () => OWN;
 const middle: Cloth = (i) => (i === 1 ? OWN : CREAM);
+/** Troops sail under the owner's color with a pale device; traders under pale cloth. */
+const device: Cloth = (i, j) => (i === 1 && j === 1 ? CREAM : OWN);
 
 interface SailOptions {
   belly?: number;
@@ -182,11 +183,11 @@ interface SailOptions {
   across?: readonly number[];
   up?: readonly number[];
 }
-const CROSS: SailOptions = {
-  across: [0, 0.39, 0.61, 1],
-  up: [0, 0.46, 0.68, 1],
+const DEVICE: SailOptions = {
+  across: [0, 0.33, 0.67, 1],
+  up: [0, 0.34, 0.74, 1],
 };
-const BAND: SailOptions = { up: [0, 0.34, 0.66, 1] };
+const BAND: SailOptions = { up: [0, 0.4, 0.6, 1] };
 
 /** A square sail hanging from its yard, filled from behind. */
 function sail(
@@ -451,6 +452,36 @@ function hand(
   });
 }
 
+/** Ranks of soldiers facing the bow, every third with a banner. */
+function company(
+  m: Mesh,
+  l: Lines,
+  rows: readonly number[],
+  xs: readonly number[],
+  hat: Paint,
+  coat: Paint = P.owner,
+): void {
+  rows.forEach((z, r) =>
+    xs.forEach((x, i) => {
+      const at = x + (r % 2 ? 0.05 : -0.05);
+      hand(m, at, l.deck(z), z, 0, { hat, coat, spear: (r + i) % 3 > 0 });
+      if ((r + i) % 3 === 0) banner(m, at, l.deck(z), z - 0.08, 0.95);
+    }),
+  );
+}
+
+/** A tall narrow flag on a pole. */
+function banner(m: Mesh, x: number, y: number, z: number, h: number): void {
+  m.beam([x, y, z], [x, y + h, z], 0.035, P.woodLight);
+  m.sheet(
+    [x, y + h * 0.52, z - 0.02],
+    [x, y + h * 0.56, z - 0.26],
+    [x, y + h * 0.96, z - 0.26],
+    [x, y + h * 0.98, z - 0.02],
+    FLAG,
+  );
+}
+
 interface OarOptions {
   /** Where they leave the side, against the rail. */
   y?: number;
@@ -622,16 +653,19 @@ function raft(m: Mesh): void {
     m.box(0, 0.08, z, 1.2, 0.07, 0.1, P.timber);
   for (const s of [-1, 1])
     m.beam([s * 0.42, 0.1, 0.42], [s * 0.03, 1.62, 0.36], 0.06, P.timber);
-  sail(m, 0.52, 0.44, 1.2, 1, (_, j) => (j === 1 ? folds(P.hide) : OWN), {
-    up: [0, 0.38, 0.62, 1],
-  });
+  sail(m, 0.66, 0.44, 1.2, 0.9, device, DEVICE);
   for (const [x, z, ry] of [
     [-0.3, -0.12, 0.4],
     [0.24, -0.02, -0.3],
     [-0.12, -0.55, 0.1],
     [0.32, -0.55, -0.2],
+    [-0.36, -0.86, 0.2],
+    [0.08, -0.84, -0.1],
+    [-0.02, 0.86, 0.1],
   ])
     hand(m, x, 0.1, z, ry, { coat: P.hide, shield: P.owner, spear: true });
+  banner(m, 0.42, 0.1, -0.96, 1.05);
+  banner(m, -0.42, 0.1, 0.8, 0.9);
   steering(m, -0.35, 0.12, -1);
 }
 
@@ -839,39 +873,28 @@ function castle(
   }
 }
 
-/** A high-sided ship with castles at both ends, taking knights to a distant shore. */
+/** A long open boat, shields along its rails and knights shoulder to shoulder. */
 function nef(m: Mesh): void {
   const l = hull(
     m,
     [
-      [-1.5, 0.3, 0.8],
-      [-1.1, 0.46, 0.64],
-      [-0.4, 0.54, 0.54],
-      [0.5, 0.54, 0.54],
-      [1.1, 0.38, 0.66],
-      [1.5, 0.08, 0.86],
+      [-1.8, 0.24, 0.72],
+      [-1.3, 0.44, 0.5, 0.3],
+      [-0.4, 0.54, 0.42, 0.22],
+      [0.6, 0.54, 0.42, 0.22],
+      [1.3, 0.36, 0.54, 0.32],
+      [1.8, 0.06, 0.9],
     ],
     { stripe: P.timberDark, lean: [0.2, 0.06] },
   );
-  castle(m, 0.7, -1.22, 0.76, 0.62, -1);
-  castle(m, 0.78, 1.2, 0.54, 0.5, 1);
-  mast(m, 0.4, 0.02, 2.05, 0.07);
-  nest(m, 2.16, 0.02);
-  sail(m, 0.86, 0.1, 1.5, 1.2, crossed, { ...CROSS, belly: 0.36 });
-  pennant(m, 2.5, 0.02, 0.5);
-  shrouds(m, l, -0.15, 2.05, 0.16);
-  for (const [x, z] of [
-    [-0.3, -0.62],
-    [0, -0.7],
-    [0.3, -0.58],
-    [-0.28, 0.62],
-    [0.05, 0.68],
-    [0.3, 0.54],
-  ])
-    hand(m, x, l.deck(z), z, 0, { hat: P.steel, spear: true });
-  hand(m, 0, 0.94, -1.2, 0, { coat: P.white, hat: P.steel, shield: P.owner });
-  hand(m, 0, 1.02, 1.16, 0, { coat: P.white, hat: P.steel, shield: P.owner });
-  m.box(0, -0.1, -1.5, 0.05, 0.8, 0.2, P.timber);
+  castle(m, 0.62, -1.46, 0.66, 0.46, -1);
+  mast(m, 0.24, 0.1, 1.9, 0.07);
+  sail(m, 0.98, 0.18, 1.6, 0.98, device, { ...DEVICE, belly: 0.36 });
+  pennant(m, 2.2, 0.1, 0.5);
+  shields(m, l, -0.95, 0.95, 5, 0.17, [P.white, P.owner]);
+  company(m, l, [-0.96, -0.62, -0.28, 0.46, 0.8], [-0.27, 0, 0.27], P.steel);
+  hand(m, 0, 0.8, -1.44, 0, { coat: P.white, hat: P.steel, shield: P.owner });
+  m.box(0, -0.1, -1.78, 0.05, 0.76, 0.2, P.timber);
 }
 
 /** A fat cog with nothing on its mind but wool, wine and herring. */
@@ -1027,25 +1050,26 @@ function carrack(m: Mesh): void {
   );
   mast(m, 0.4, -0.1, 2.05, 0.07);
   nest(m, 2.02, -0.1);
-  sail(m, 0.96, -0.02, 1.36, 1, crossed, { ...CROSS, belly: 0.36 });
+  sail(m, 0.96, -0.02, 1.42, 1, device, { ...DEVICE, belly: 0.36 });
   mast(m, 0.7, 0.98, 1.4);
-  sail(m, 1.08, 1.04, 1, 0.74, crossed, { ...CROSS, belly: 0.26 });
+  sail(m, 1.08, 1.04, 1, 0.74, owned, { belly: 0.26 });
   mast(m, 0.9, -1.12, 1.2, 0.05);
-  lateen(m, 1.24, -1.16, 1.15, 0.8, middle);
+  lateen(m, 1.24, -1.16, 1.15, 0.8, owned);
   m.beam([0, 1, 1.5], [0, 1.4, 2.14], 0.06, P.timber);
   pennant(m, 2.48, -0.1, 0.5);
   pennant(m, 2.12, 0.98, 0.34, 0.13);
   shrouds(m, l, -0.3, 1.95, 0.2);
+  shields(m, l, -0.55, 0.45, 3, 0.16, [P.white, P.owner]);
+  company(m, l, [-0.6, -0.32, 0.24, 0.52], [-0.26, 0, 0.26], P.steel);
   for (const [x, z] of [
-    [-0.3, 0.36],
-    [0, 0.46],
-    [0.3, 0.34],
-    [-0.26, -0.52],
-    [0.28, -0.56],
     [0.16, -1.36],
     [-0.12, 1.3],
   ])
     hand(m, x, l.deck(z), z, 0, { hat: P.steel, spear: true });
+  // The boats they land in, slung over the sides.
+  both(m, () =>
+    m.box(0.6, 0.5, -1.2, 0.16, 0.14, 0.62, P.woodLight, { taper: [1, 1.2] }),
+  );
 }
 
 /** A nimble trader under three slanting sails, its waist full of spice and cloth. */
