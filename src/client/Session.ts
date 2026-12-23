@@ -66,6 +66,9 @@ import { UserSettings } from "./UserSettings";
 import { GameView, PlayerView } from "./view";
 import { WorkerClient } from "./WorkerClient";
 
+/** The share of the army every game starts out sending. */
+const START_RATIO = 0.2;
+
 /** What the interface needs from a running game. */
 export interface GameContext {
   game: GameView;
@@ -225,7 +228,7 @@ export class Session {
     this.cleanups.push(() => sounds.dispose());
 
     const uiState: UIState = {
-      attackRatio: this.settings.attackRatio(),
+      attackRatio: START_RATIO,
       ghostStructure: null,
       ghostWonder: null,
       rocketDirectionUp: true,

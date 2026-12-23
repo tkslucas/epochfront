@@ -143,6 +143,14 @@ export class WarshipSelectionController implements Controller {
   /**
    * Find player-owned warships near the given cell, sorted by distance.
    */
+  /** Shows where the ships were sent. */
+  private mark(tile: TileRef): void {
+    const me = this.game.myPlayer();
+    if (me === null) return;
+    const { game } = this;
+    this.view.showMoveIndicator(game.x(tile), game.y(tile), me.smallID());
+  }
+
   private findWarshipsNearCell(clickRef: TileRef): UnitView[] {
     const myPlayer = this.game.myPlayer();
     if (!myPlayer) return [];
@@ -191,6 +199,7 @@ export class WarshipSelectionController implements Controller {
 
       if (activeIds.length > 0) {
         this.eventBus.emit(new MoveWarshipIntentEvent(activeIds, clickRef));
+        this.mark(clickRef);
       }
       this.eventBus.emit(new UnitSelectionEvent(null, false));
       return;
@@ -200,6 +209,7 @@ export class WarshipSelectionController implements Controller {
       this.eventBus.emit(
         new MoveWarshipIntentEvent([this.selectedUnit.id()], clickRef),
       );
+      this.mark(clickRef);
       this.eventBus.emit(new UnitSelectionEvent(this.selectedUnit, false));
       return;
     }

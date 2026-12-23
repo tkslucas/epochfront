@@ -5,11 +5,14 @@ const PAGE = { light: "#dcc998", dark: "#111a24" };
 
 // The player's choice; null follows the system.
 let choice: boolean | null = null;
+// Kept, not asked for each frame: Chrome drops the change event of a query
+// whose `matches` is read just before it.
+let night = system?.matches ?? false;
 let current = false;
 const subscribers = new Set<() => void>();
 
 /** Whether the world is drawn by night: the player's choice, or the system's. */
-export const isDark = (): boolean => choice ?? system?.matches ?? false;
+export const isDark = (): boolean => choice ?? night;
 
 function refresh(): void {
   const dark = isDark();
@@ -21,7 +24,10 @@ function refresh(): void {
   current = dark;
   for (const cb of [...subscribers]) cb();
 }
-system?.addEventListener?.("change", refresh);
+system?.addEventListener?.("change", (e) => {
+  night = e.matches;
+  refresh();
+});
 
 /** Calls `cb` when day turns to night or back. Returns the unsubscribe. */
 export function onDarkChange(cb: () => void): () => void {

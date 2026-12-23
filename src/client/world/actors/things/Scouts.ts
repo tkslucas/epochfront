@@ -16,10 +16,14 @@ const iconOf = (type: UnitType) => BUILDINGS.find((b) => b.type === type)!.icon;
 /** What a spy brings home, by the building it came from. */
 const LOOT = { gold: iconOf(UnitType.Factory), science: iconOf(UnitType.Campus), fort: iconOf(UnitType.DefensePost) };
 
+/** Ticks within which an order to go elsewhere is answered. */
+const ANSWER = 30;
+
 /** Lone figures who walk ahead of their people, by boat where there is water. */
 export class Scouts {
   private scouts: ReadonlyMap<number, Scout> = new Map();
-  private readonly told = new Set<number>();
+  /** When each set out on the way it is on. */
+  private readonly told = new Map<number, number>();
   private readonly yaws = new Map<number, number>();
   private me: number | null = null;
 
@@ -30,8 +34,13 @@ export class Scouts {
     this.me = me;
     const { width } = this.kit.env.context;
     for (const s of this.scouts.values()) {
-      if (this.told.has(s.id)) continue;
-      this.told.add(s.id);
+      const before = this.told.get(s.id);
+      if (before === s.from) continue;
+      this.told.set(s.id, s.from);
+      // Marked where they were sent, first or since, not where they wander.
+      const sent = epoch.redirected.get(s.id);
+      epoch.redirected.delete(s.id);
+      if (before !== undefined && (sent === undefined || this.kit.env.ticksNow() - sent > ANSWER)) continue;
       const to = s.path[s.path.length - 1];
       if (s.player === me) this.orders.move(to % width, Math.floor(to / width), me);
     }

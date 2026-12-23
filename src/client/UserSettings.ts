@@ -108,13 +108,6 @@ function readJson<T>(key: string, fallback: T): T {
 }
 
 export class UserSettings {
-  attackRatio(): number {
-    const v = Number(read("attackRatio") ?? 0.25);
-    return Number.isFinite(v) ? Math.max(0.01, Math.min(1, v)) : 0.25;
-  }
-  setAttackRatio(ratio: number): void {
-    write("attackRatio", String(ratio));
-  }
   attackRatioIncrement(): number {
     return 10;
   }
@@ -152,9 +145,9 @@ export class UserSettings {
   /** Null follows the system. */
   darkMode(): boolean | null {
     const raw = read("darkMode");
-    return raw === null ? null : raw === "true";
+    return raw === "true" ? true : raw === "false" ? false : null;
   }
-  setDarkMode(on: boolean): void {
+  setDarkMode(on: boolean | null): void {
     write("darkMode", String(on));
   }
 

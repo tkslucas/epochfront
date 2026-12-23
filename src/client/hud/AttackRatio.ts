@@ -10,7 +10,7 @@ import { tip, tipCard } from "./Tooltip";
 /** How much of the army an attack sends. */
 @customElement("ef-attack-ratio")
 export class AttackRatio extends HudElement {
-  @state() private percent = 25;
+  @state() private percent = 20;
 
   protected start(): void {
     this.percent = Math.round(this.context.uiState.attackRatio * 100);
@@ -24,7 +24,6 @@ export class AttackRatio extends HudElement {
   private set(percent: number): void {
     this.percent = Math.max(1, Math.min(100, Math.round(percent)));
     this.context.uiState.attackRatio = this.percent / 100;
-    this.context.settings.setAttackRatio(this.percent / 100);
   }
 
   private onWheel = (e: WheelEvent): void => {

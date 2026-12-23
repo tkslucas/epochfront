@@ -4,7 +4,6 @@ import { all, on, whileConnected } from "../Lifecycle";
 import { Platform } from "../Platform";
 import { icon } from "../ui/Icon";
 import { getDefaultKeybinds, UserSettings } from "../UserSettings";
-import { isDark } from "../utilities/DarkMode";
 import { prefersReducedMotion } from "../utilities/ReducedMotion";
 import { KEY_GROUPS, keyName } from "./keys";
 import "./settings.css";
@@ -13,6 +12,12 @@ const QUALITIES = [
   ["auto", "Auto"],
   ["low", "Low"],
   ["high", "High"],
+] as const;
+/** What `darkMode` holds for each; null follows the system. */
+const THEMES = [
+  [null, "System"],
+  [true, "Dark"],
+  [false, "Light"],
 ] as const;
 const MODIFIER = /^(Shift|Control|Alt|Meta)(Left|Right)$/;
 
@@ -91,8 +96,9 @@ export class Settings extends LitElement {
   }
 
   render() {
-    return html`${this.sound()} ${this.quality()}
-    ${this.onOff("Dark mode", isDark(), (on) => this.settings.setDarkMode(on))}
+    return html`${this.sound()}
+    ${this.pick("Quality", QUALITIES, this.settings.quality(), (q) => this.settings.setQuality(q))}
+    ${this.pick("Theme", THEMES, this.settings.darkMode(), (on) => this.settings.setDarkMode(on))}
     ${this.onOff("Gameplay tips", this.settings.gameplayTips(), (on) => this.settings.setGameplayTips(on))}
     ${this.onOff("Reduce motion", prefersReducedMotion(), (on) => this.settings.setReduceMotion(on))}
     ${Platform.hasKeyboard ? this.keys() : nothing}`;
@@ -128,22 +134,26 @@ export class Settings extends LitElement {
     );
   }
 
-  private quality(): TemplateResult {
-    const now = this.settings.quality();
+  private pick<T>(
+    label: string,
+    options: readonly (readonly [T, string])[],
+    now: T,
+    put: (value: T) => void,
+  ): TemplateResult {
     return this.row(
-      "Quality",
+      label,
       html`<div
         class="segmented flex-none"
         role="radiogroup"
-        aria-label="Quality"
+        aria-label=${label}
       >
-        ${QUALITIES.map(
+        ${options.map(
           ([value, name]) =>
             html`<button
               role="radio"
               aria-checked=${value === now}
               class=${value === now ? "on" : ""}
-              @click=${() => this.set(() => this.settings.setQuality(value))}
+              @click=${() => this.set(() => put(value))}
             >
               ${name}
             </button>`,

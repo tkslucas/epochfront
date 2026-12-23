@@ -26,6 +26,8 @@ export class EpochView {
   starts: readonly TileRef[] = [];
   /** Everyone's scouts who are out. */
   readonly scouts = new Map<number, Scout>();
+  /** Our scouts sent elsewhere, and when, until their new way is known. */
+  readonly redirected = new Map<number, Tick>();
   /** Forts a spy knocked out, and until when. */
   readonly forts = new Map<number, Tick>();
   /** Buildings no spy can visit, and until when. */

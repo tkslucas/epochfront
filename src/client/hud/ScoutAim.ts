@@ -77,6 +77,7 @@ export class ScoutAim extends HudElement {
       const { me } = this;
       const tile = this.game.ref(x, y);
       if (typeof aiming === "number") {
+        this.game.epoch.redirected.set(aiming, this.game.ticks());
         this.emit(new SendScoutEvent(tile, aiming));
       } else if (me === null || scoutState(this.game, me).why !== "") {
         this.emit(new PlayCueEvent("deny"));
