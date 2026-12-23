@@ -196,8 +196,12 @@ const checks: Record<string, () => Promise<void>> = {
     if (a.page.url() !== b.page.url()) throw new Error("two rooms");
     await a.page.getByText("Boris", { exact: true }).waitFor();
     await picture(a, "lobby");
-    await press(a, "Start now");
-    await Promise.all([inGame(a), inGame(b)]);
+    // With someone else as host, it starts when the time is up.
+    await Promise.race([
+      press(a, "Start now").catch(() => inGame(a)),
+      inGame(a),
+    ]);
+    await inGame(b);
     await settle(a, 0);
     await settle(b, 1);
     // Another engine is only tested by what nations do once they are at it.
