@@ -1,3 +1,4 @@
+import { LEFT_OUT, VOYAGE } from "@openfront/engine-api/epoch/Structures";
 import {
   Difficulty,
   GameType,
@@ -7,11 +8,10 @@ import {
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
 import { PlayerLike } from "@openfront/engine-api/game/ReadViews";
-import { VOYAGE } from "@openfront/engine-api/epoch/Structures";
 import { GameConfig } from "@openfront/engine-api/Schemas";
 import { pow } from "../DetMath";
 import { DoomsdayClockSpeed } from "../game/DoomsdayClock";
-import { assertNever } from "../Util";
+import { assertNever, within } from "../Util";
 
 export interface NukeMagnitude {
   inner: number;
@@ -178,6 +178,9 @@ export class Config {
   }
 
   isUnitDisabled(unitType: UnitType): boolean {
+    if (this._gameConfig.epoch !== undefined && LEFT_OUT.has(unitType)) {
+      return true;
+    }
     return this._gameConfig.disabledUnits?.includes(unitType) ?? false;
   }
   instantBuild(): boolean {
@@ -249,21 +252,8 @@ export class Config {
         };
         break;
       case UnitType.Campus:
-      case UnitType.Market:
         info = {
           constructionDuration: this.instantBuild() ? 0 : 4 * 10,
-          upgradable: true,
-        };
-        break;
-      case UnitType.SiegeWorkshop:
-        info = {
-          constructionDuration: this.instantBuild() ? 0 : 7 * 10,
-          upgradable: true,
-        };
-        break;
-      case UnitType.Airfield:
-        info = {
-          constructionDuration: this.instantBuild() ? 0 : 10 * 10,
           upgradable: true,
         };
         break;
@@ -495,6 +485,19 @@ export class Config {
   samRange(level: number): number {
     // rational growth function (level 1 = 70, level 5 just above hydro range, asymptotically approaches 150)
     return this.maxSamRange() - 480 / (level + 5);
+  }
+
+  /**
+   * Per-unit spawn multiplier for a player's first few ports or factories
+   * (counted in levels), so a new or knocked-back economy gets going
+   * faster: up to half an extra unit's worth of spawns, 1.5x at 1 level,
+   * fading out by 6 levels. Additive, so total spawns still rise with every level
+   * built. Keyed on the player rather than game time or the world fleet, so
+   * it works the same in every lobby size and doubles as a comeback boost.
+   */
+  smallEconomySpawnBoost(levels: number): number {
+    if (levels <= 0) return 1;
+    return 1 + (0.5 * within((6 - levels) / 5, 0, 1)) / levels;
   }
 
   maxSamRange(): number {

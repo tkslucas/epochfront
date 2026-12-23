@@ -18,6 +18,7 @@ import type {
   Feature,
   Moment,
 } from "@openfront/engine-api/epoch/State";
+import { TURN_TECHS } from "@openfront/engine-api/epoch/Structures";
 import {
   LEARN_CHOICE_TICKS,
   EUREKA_SHARE,
@@ -138,6 +139,7 @@ export class FakePlayer {
       civ: this.civ!,
       age: this.ageNow,
       techs: this.known.size,
+      turns: [...this.known].filter((t) => TURN_TECHS.has(t)),
       wonders: [...this.wonders],
       mods: this.mods(),
       edict: this.edict,

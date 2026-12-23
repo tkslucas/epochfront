@@ -1,5 +1,5 @@
 import type { Mesh, V2 } from "../kit/Mesh";
-import { P, type Paint, lit } from "../kit/Paint";
+import { P, type Paint } from "../kit/Paint";
 import {
   arcade,
   band,
@@ -544,90 +544,7 @@ function containerPort(m: Mesh, tier: number): void {
   band(m, 3.7, 1.55, 0, 0.62, 0.3, 0.62, P.glassDark, 0.03);
 }
 
-function autonomousPort(m: Mesh, tier: number): void {
-  quay(m, P.shellShade, P.shell);
-  m.box(0, -0.8, 1.4, 8.2, 0.8 + DECK, 1.4, P.shell);
-  m.quad(
-    [-4, DECK + 0.02, 2],
-    [4, DECK + 0.02, 2],
-    [4, DECK + 0.02, 1.88],
-    [-4, DECK + 0.02, 1.88],
-    P.neon,
-  );
-  const arches = tier >= 2 ? [-2.7, 0, 2.7] : [-1.9, 1.9];
-  for (const x of arches)
-    m.at(x, DECK, 1.2, 0, () => {
-      for (const s of [-1, 1]) {
-        m.tube(
-          [
-            [s * 0.85, 0, -0.9],
-            [s * 0.72, 1.7, -0.6],
-            [s * 0.42, 2.7, 0.5],
-            [s * 0.2, 2.75, 2.5],
-          ],
-          [0.2, 0.17, 0.15, 0.08],
-          P.shell,
-          5,
-        );
-        m.quad(
-          [s * 0.42 - 0.1, 2.86, 0.5],
-          [s * 0.42 + 0.1, 2.86, 0.5],
-          [s * 0.72 + 0.1, 1.9, -0.72],
-          [s * 0.72 - 0.1, 1.9, -0.72],
-          P.owner,
-        );
-      }
-      m.box(0, 2.62, 0.4, 1.1, 0.22, 0.9, P.owner, { bottom: true });
-      m.box(0, 2.5, 1.7, 0.5, 0.18, 0.5, P.neon, { bottom: true });
-      m.beam([0, 2.5, 1.7], [0, 1.6, 1.7], 0.05, P.carbon);
-      container(m, 0, 1.2, 1.7, P.owner, 0, 0.85);
-    });
-  const white = [P.shell, P.owner, P.shell, P.glassPale];
-  for (let i = 0; i < 2 + tier; i++)
-    for (let k = 0; k < 2 + ((i + 1) % 2); k++)
-      container(m, -3 + i * 1.26, 0.12 + k * 0.43, -0.5, white[(i + k) % 4]);
-  m.at(-1.3, 0.12, -1.75, 0, () => {
-    m.lathe(
-      0,
-      0,
-      0,
-      [
-        [1.1, 0],
-        [1.15, 0.4, lit(P.glassPale, 0.3)],
-        [1.1, 0.6, P.owner],
-        [0.6, 1, P.owner],
-        [0, 1.1],
-      ],
-      P.shell,
-      { sides: 12, sx: 1.7, sz: 0.8 },
-    );
-  });
-  m.lathe(
-    3,
-    0.12,
-    -1.3,
-    [
-      [0.6, 0],
-      [0.24, 0.7],
-      [0.2, 2.5, P.neon],
-      [0.5, 2.8, P.owner],
-      [0.55, 3, P.owner],
-      [0, 3.3],
-    ],
-    P.shell,
-    { sides: 10 },
-  );
-}
-
-const BUILD = [
-  harbor,
-  cogHaven,
-  shipyard,
-  steamDocks,
-  seaport,
-  containerPort,
-  autonomousPort,
-];
+const BUILD = [harbor, cogHaven, shipyard, steamDocks, seaport, containerPort];
 
 export function port(m: Mesh, age: number, tier: number): void {
   const s = [0.8, 0.87, 0.93, 0.98][tier];

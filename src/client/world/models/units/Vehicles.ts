@@ -1,5 +1,5 @@
 import type { Mesh } from "../kit/Mesh";
-import { P, type Paint, lit } from "../kit/Paint";
+import { P, type Paint } from "../kit/Paint";
 import { panes } from "../kit/Parts";
 import { ring, wheel } from "../kit/Props";
 
@@ -152,71 +152,14 @@ function electricEngine(m: Mesh): void {
   bogies(m, [-0.65, -0.35, 0.35, 0.65], 0.14);
 }
 
-function maglev(m: Mesh, engine: boolean): void {
-  m.box(0, 0.06, 0, 0.5, 0.06, 1.8, P.neon);
-  if (engine)
-    along(m, 0.42, -0.95, () =>
-      m.lathe(
-        0,
-        0,
-        0,
-        [
-          [0.32, 0],
-          [0.33, 0.9, P.owner],
-          [0.31, 1.3, lit(P.glass, 0.25)],
-          [0.2, 1.75, P.shell],
-          [0.05, 2],
-          [0, 2.02],
-        ],
-        P.shell,
-        { sides: 8, sz: 0.95 },
-      ),
-    );
-  else {
-    along(m, 0.42, -0.85, () =>
-      m.lathe(
-        0,
-        0,
-        0,
-        [
-          [0.28, 0],
-          [0.32, 0.08],
-          [0.32, 1.6],
-          [0.28, 1.7],
-          [0, 1.7],
-        ],
-        P.shell,
-        { sides: 8, sz: 0.95 },
-      ),
-    );
-    along(m, 0.42, -0.85, () =>
-      m.lathe(
-        0,
-        0,
-        0,
-        [
-          [0, 0],
-          [0.28, 0],
-        ],
-        P.shellShade,
-        { sides: 8 },
-      ),
-    );
-  }
-  m.box(0, 0.7, -0.15, 0.34, 0.06, 1.3, P.owner);
-  for (const s of [-1, 1]) m.box(s * 0.31, 0.4, -0.15, 0.03, 0.08, 1.4, P.neon);
-}
-
 export function trainEngine(m: Mesh, age: number): void {
   if (age <= 4) steamEngine(m);
   else if (age === 5) streamliner(m);
-  else if (age === 6) electricEngine(m);
-  else maglev(m, true);
+  else electricEngine(m);
 }
 
 /** Coal, boxes or pods; empty cars show their floor. */
 export function trainCar(m: Mesh, age: number, loaded = true): void {
-  if (age >= 7) return maglev(m, false);
   m.box(0, 0.2, 0, 0.52, 0.1, 1.7, P.ironDark);
   bogies(m, [-0.6, -0.35, 0.35, 0.6], 0.14);
   m.beam([0, 0.24, 0.8], [0, 0.24, 1], 0.07, P.black);
@@ -275,7 +218,6 @@ function fins(
 
 /** The nuclear missile, nose toward +z. */
 export function missile(m: Mesh, age: number): void {
-  const late = age >= 7;
   along(m, 0.35, -1.3, () => {
     m.lathe(
       0,
@@ -294,7 +236,7 @@ export function missile(m: Mesh, age: number): void {
         [0.12, 2.4, P.red],
         [0, 2.65],
       ],
-      late ? P.shell : P.white,
+      P.white,
       { sides: 9 },
     );
     fins(m, 4, 0.24, 0.15, 0.55, 0.3, P.owner);
@@ -443,7 +385,7 @@ export function warhead(m: Mesh, age: number): void {
       [
         [0, 0, P.fire],
         [0.24, 0.02, P.owner],
-        [0.21, 0.25, age >= 7 ? P.shell : P.ironDark],
+        [0.21, 0.25, P.ironDark],
         [0.09, 0.8, P.ember],
         [0, 1],
       ],
@@ -464,8 +406,8 @@ export function shell(m: Mesh, age: number): void {
       [
         [0, 0, P.fire],
         [0.1, 0.02, P.gold],
-        [0.1, 0.3, age >= 7 ? P.neon : P.ironDark],
-        [0.07, 0.45, age >= 7 ? P.neon : P.ironDark],
+        [0.1, 0.3, P.ironDark],
+        [0.07, 0.45, P.ironDark],
         [0, 0.6],
       ],
       P.gold,
@@ -486,7 +428,7 @@ export function interceptor(m: Mesh, age: number): void {
         [0.1, 0.08],
         [0.1, 0.5, P.owner],
         [0.1, 0.65],
-        [0.1, 1.25, age >= 7 ? P.neon : P.red],
+        [0.1, 1.25, P.red],
         [0, 1.7],
       ],
       P.white,

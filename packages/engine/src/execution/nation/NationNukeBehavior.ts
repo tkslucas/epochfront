@@ -207,6 +207,7 @@ export class NationNukeBehavior {
       // No bomb can launch yet
       this.game.isSpawnImmunityActive() ||
       config.isUnitDisabled(UnitType.MissileSilo) ||
+      this.game.epoch()?.allows(this.player, UnitType.AtomBomb) === false ||
       (config.isUnitDisabled(UnitType.AtomBomb) &&
         config.isUnitDisabled(UnitType.HydrogenBomb))
     ) {

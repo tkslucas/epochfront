@@ -55,7 +55,6 @@ function markOf(
         AGES[m.age].icon,
         `${land} enters the ${AGES[m.age].name}${m.first ? ", first in the world" : ""}`,
         mine ? 10 : 4,
-        AGES[m.age].accent,
       );
     case "wonder_built":
       return mark(

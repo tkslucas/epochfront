@@ -38,6 +38,8 @@ import {
   buildingDef,
   HERITAGE_SECONDS,
   HERITAGE_WONDERS,
+  LEFT_OUT,
+  TURN_TECHS,
   VOYAGE,
   VOYAGE_COUNTDOWN_SECONDS,
 } from "@openfront/engine-api/epoch/Structures";
@@ -189,6 +191,10 @@ export class EpochSystem {
     // Tribes have no technology and are never asked to build.
     if (e === undefined) return true;
     if (type === UnitType.Wonder) return e.known.size > 0;
+    const until = buildingDef(type)?.until;
+    if (LEFT_OUT.has(type) || (until !== undefined && e.known.has(until))) {
+      return false;
+    }
     if (type === UnitType.Spaceport) {
       const level = player.unitsOwned(UnitType.Spaceport);
       if (level >= VOYAGE.length) return false;
@@ -196,6 +202,11 @@ export class EpochSystem {
     }
     const tech = techFor(type);
     return tech === null || e.known.has(tech);
+  }
+
+  /** Whether a factory of theirs lays rails: before that it only trades. */
+  railways(player: Player): boolean {
+    return this.of(player)?.known.has("industrialization") ?? true;
   }
 
   costOf(player: Player, tech: TechDef): number {
@@ -651,6 +662,7 @@ export class EpochSystem {
     const id = tech.id as TechId;
     if (e.known.has(id)) return;
     e.known.add(id);
+    e.changed = true;
     e.progress.delete(id);
     e.queue = e.queue.filter((q) => q !== id);
     e.forgetFixedMods();
@@ -1003,6 +1015,7 @@ export class EpochSystem {
       civ: e.civ,
       age: e.age,
       techs: e.known.size,
+      turns: [...e.known].filter((t) => TURN_TECHS.has(t)),
       wonders: [...e.wonders],
       mods: { ...e.mods },
       edict: e.edict === null ? null : { ...e.edict },

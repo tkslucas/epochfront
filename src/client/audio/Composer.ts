@@ -419,61 +419,6 @@ export const ENSEMBLES: readonly Ensemble[] = [
   },
   {
     theme: [
-      { lead: "theremin", pad: "analog" },
-      {
-        lead: "theremin",
-        shift: 12,
-        pad: "analog",
-        accompany: fig("tape", "1' . . 3' . . 2' .", 0.5),
-      },
-      {
-        lead: "tape",
-        shift: 12,
-        pad: "analog",
-        bass: { instrument: "sub", feel: "written" },
-      },
-    ],
-    second: [
-      { lead: "tape", pad: "analog" },
-      {
-        lead: "tape",
-        shift: -12,
-        pad: "analog",
-        bass: { instrument: "sub", feel: "written" },
-      },
-    ],
-    interlude: [
-      { pad: "analog", accompany: fig("tape", "3' . . . . 1' . .", 0.5) },
-      { pad: "analog", bass: { instrument: "sub", feel: "written" } },
-    ],
-    kit: { low: "subKick", middle: "static", high: "geiger" },
-    calm: {
-      steps: 16,
-      low: "................",
-      middle: "................",
-      high: "................",
-    },
-    war: [
-      {
-        steps: 16,
-        low: "X...X...X...X...",
-        middle: "....x.......x..x",
-        high: "x.xx..x.x.x..xx.",
-      },
-      {
-        steps: 16,
-        low: "X..X..X.X..X..X.",
-        middle: "....X.......X...",
-        high: "x.x.xx..x..xx.x.",
-      },
-    ],
-    ostinato: "sequencer",
-    call: "sawBrass",
-    shine: "tape",
-    inner: "sequencer",
-  },
-  {
-    theme: [
       {
         lead: "glow",
         pad: "wide",

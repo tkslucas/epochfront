@@ -1,7 +1,4 @@
-import {
-  BUILDINGS,
-  buildingName,
-} from "@openfront/engine-api/epoch/Structures";
+import { BUILDINGS } from "@openfront/engine-api/epoch/Structures";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   type BuildableUnit,
@@ -32,6 +29,7 @@ import { OpenDiplomacyEvent, PickEmojiEvent } from "./events";
 import { isTribe, nameOf } from "./format";
 import { priceWords, scoutState } from "./ScoutAim";
 import { hasSpies, spyWords } from "./spyTarget";
+import { upgradeGains } from "./upgrades";
 
 export type Tone = "plain" | "good" | "bad" | "gold";
 export interface RadialItem {
@@ -239,7 +237,7 @@ function ownItems(t: RadialTarget): RadialItem[] {
       label: "Upgrade",
       icon: "upgrade",
       tone: "gold",
-      detail: `${renderNumber(up.cost)} gold`,
+      detail: upgradeText(t, near!.id(), `${renderNumber(up.cost)} gold`),
       run: new SendUpgradeStructureIntentEvent(near!.id(), up.type),
     });
   }
@@ -250,7 +248,7 @@ function ownItems(t: RadialTarget): RadialItem[] {
       icon: "trash-can",
       tone: "bad",
       confirm: true,
-      detail: buildingName(near.type(), t.me.age()),
+      detail: t.me.building(near.type()).name,
       disabled: t.me.deleteUnitCooldown() > 0,
       run: new SendDeleteUnitIntentEvent(near.id()),
     });
@@ -292,6 +290,13 @@ function offers(t: RadialTarget, type: UnitType): boolean {
   return def !== undefined && isOffered(t.context.game, t.me, def);
 }
 
+function upgradeText(t: RadialTarget, id: number, first: string): string {
+  const { game } = t.context;
+  const unit = game.unit(id);
+  const gains = unit === undefined ? [] : upgradeGains(game, unit);
+  return gains.length === 0 ? first : `${first}, ${gains.join(", ")}`;
+}
+
 function buildItem(t: RadialTarget, u: BuildableUnit): RadialItem {
   const { uiState } = t.context;
   const def = BUILDINGS.find((b) => b.type === u.type)!;
@@ -300,9 +305,11 @@ function buildItem(t: RadialTarget, u: BuildableUnit): RadialItem {
   return {
     id: u.type,
     label: renderNumber(u.cost),
-    icon: def.icon,
+    icon: t.me.building(u.type).icon,
     tone: strike ? "bad" : upgrades ? "good" : "plain",
-    detail: `${upgrades ? "Upgrade: " : ""}${buildingName(u.type, t.me.age())}`,
+    detail: upgrades
+      ? upgradeText(t, u.canUpgrade as number, "Upgrade")
+      : t.me.building(u.type).name,
     disabled: (u.canBuild === false && !upgrades) || t.me.gold() < u.cost,
     run: upgrades
       ? new SendUpgradeStructureIntentEvent(u.canUpgrade as number, u.type)

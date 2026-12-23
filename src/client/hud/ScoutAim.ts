@@ -218,7 +218,7 @@ export class ScoutAim extends HudElement {
         !this.touch
           ? text
           : spies
-            ? "Tap a rival's market, elders' hall or fort"
+            ? "Tap where a rival makes gold or science, or a fort"
             : "Tap where to explore"
       }
     </div>`;

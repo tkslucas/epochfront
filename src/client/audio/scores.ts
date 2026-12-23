@@ -1,5 +1,5 @@
 /**
- * The written music. One theme, eight settings: its head (1-2-5) and its two
+ * The written music. One theme, seven settings: its head (1-2-5) and its two
  * falling thirds (4-3-2, 7-6-5) stay put while meter, mode and harmony change.
  */
 export interface Section {
@@ -31,7 +31,6 @@ export interface AgeScore {
 }
 
 const D = 2;
-const F = 5;
 const G = 7;
 const A = 9;
 const C = 0;
@@ -304,43 +303,6 @@ const modern: AgeScore = {
   ],
 };
 
-// Triads a semitone or a major third apart share almost nothing but the hand.
-const atomic: AgeScore = {
-  id: "atomic",
-  mode: "F minor with hexatonic slides",
-  tonic: F,
-  scale: mode(F, MINOR),
-  beatsPerBar: 4,
-  beat: 60 / 60,
-  theme: {
-    melody:
-      "F4:1.5 G4:.5 C5:2 | Bb4:1.5 Ab4:.5 G4:2 | Ab4:1.5 Bb4:.5 C5:1 F4:1 | G4:4 |" +
-      "F4:1.5 G4:.5 C5:2 | Eb5:1.5 Db5:.5 C5:2 | Bb4:1.5 Ab4:.5 G4:1.5 E4:.5 | F4:4",
-    bass: "F2:4 | Bb2:4 | Ab2:4 | E2:4 | F2:4 | Eb2:4 | Gb2:2 C3:2 | F2:4",
-    harmony:
-      "Fm9 | Eb/Bb | Dbmaj7/Ab | Em | Fm9 | Abmaj7/Eb | Gbmaj7:2 C7:2 | Fmaj7#11",
-  },
-  second: {
-    melody:
-      "r:1 F5:.5 G5:.5 C6:2 | r:4 | r:2 B5:.5 C#6:.5 F#5:1 | r:4 |" +
-      "r:1 Ab5:.5 Bb5:.5 Eb5:2 | r:4 | r:2 Bb5:.5 Ab5:.5 G5:1 | r:4",
-    bass: "F2:4 | -:4 | F#2:4 | -:4 | Ab2:4 | -:4 | G2:4 | C3:4",
-    harmony:
-      "Fm9:4 | Fm9:4 | Bm7/F#:4 | Bm7/F#:4 | Abmaj7:4 | Abmaj7:4 | C7sus4/G:4 | C7b9:4",
-  },
-  interludes: [
-    // Once round the hexatonic cycle: F, A, D flat.
-    {
-      bass: "F2:4 | E2:4 | Db3:4 | C3:4",
-      harmony: "Fm9 | Amaj7/E | Dbmaj7 | C7b9",
-    },
-    {
-      bass: "F2:4 | Gb2:4 | F2:4 | E2:4",
-      harmony: "Fm9 | Gbmaj7 | Bbm7/F | C7/E",
-    },
-  ],
-};
-
 // Home to D, now major; the industrial lament returns as a falling major scale.
 const space: AgeScore = {
   id: "space",
@@ -390,6 +352,5 @@ export const SCORES: readonly AgeScore[] = [
   renaissance,
   industrial,
   modern,
-  atomic,
   space,
 ];

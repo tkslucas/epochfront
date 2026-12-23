@@ -3,7 +3,8 @@ import {
   BUILDINGS,
   type BuildingDef,
   buildingDef,
-  buildingName,
+  buildingLook,
+  LEFT_OUT,
   VOYAGE,
 } from "@openfront/engine-api/epoch/Structures";
 import {
@@ -41,14 +42,14 @@ import { tip, tipCard } from "./Tooltip";
 /** What must stand before a unit can be used. */
 export const NEEDS: Partial<Record<UnitType, UnitType>> = {
   [UnitType.Warship]: UnitType.Port,
-  [UnitType.Bomber]: UnitType.Airfield,
+  [UnitType.Bomber]: UnitType.MissileSilo,
   [UnitType.AtomBomb]: UnitType.MissileSilo,
-  [UnitType.HydrogenBomb]: UnitType.MissileSilo,
-  [UnitType.MIRV]: UnitType.MissileSilo,
 };
 
 export function isUnlocked(game: GameView, type: UnitType): boolean {
-  if (game.config().isUnitDisabled(type)) return false;
+  const until = buildingDef(type)?.until;
+  if (game.config().isUnitDisabled(type) || LEFT_OUT.has(type)) return false;
+  if (until !== undefined && game.epoch.knows(until)) return false;
   const tech = techFor(type);
   return tech === null || game.epoch.knows(tech);
 }
@@ -132,7 +133,13 @@ export class BuildBar extends HudElement {
     let least = Infinity;
     for (const def of BUILDINGS) {
       const tech = techFor(def.type);
-      if (tech === null || game.config().isUnitDisabled(def.type)) continue;
+      if (
+        tech === null ||
+        def.type === UnitType.AtomBomb ||
+        game.config().isUnitDisabled(def.type)
+      ) {
+        continue;
+      }
       if (game.epoch.knows(tech)) continue;
       const queued = own.queue.indexOf(tech);
       const rank =
@@ -162,23 +169,34 @@ export class BuildBar extends HudElement {
     if (me === null) return nothing;
     const first = this.since.size === 0 && game.epoch.own !== null;
     if (game.epoch.own === null) return nothing;
-    const all = BUILDINGS.filter((b) => !game.config().isUnitDisabled(b.type));
+    // Of two strikes only the one for now: the other takes its place.
+    const later = BUILDINGS.some((b) => b.until && !game.epoch.knows(b.until));
+    const all = BUILDINGS.filter(
+      (b) =>
+        !game.config().isUnitDisabled(b.type) &&
+        !(b.until && game.epoch.knows(b.until)) &&
+        !(later && b.type === UnitType.AtomBomb),
+    );
     const wonders = WONDERS.some((w) => game.epoch.knows(w.tech));
     const next = this.next()?.def.type;
     const open = all.filter((b) => isUnlocked(game, b.type)).length;
     const wide = (open + 2) * OPEN + (all.length - open) * LOCKED + 2;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     const tall = wide * rem > innerWidth - 2 * SIDES;
-    const group = (defs: readonly BuildingDef[], extra?: unknown) =>
+    const group = (
+      defs: readonly BuildingDef[],
+      after?: unknown,
+      before?: unknown,
+    ) =>
       html`<div class="hud-group" role="group">
-        ${repeat(
+        ${before ?? nothing}${repeat(
           defs,
           (d) => d.type,
           (d) =>
             isUnlocked(game, d.type)
               ? this.item(me, d, first)
               : this.locked(d, d.type === next),
-        )}${extra ?? nothing}
+        )}${after ?? nothing}
       </div>`;
     const of = (name: BuildingDef["group"]) =>
       all.filter((b) => b.group === name);
@@ -188,10 +206,12 @@ export class BuildBar extends HudElement {
       aria-label="Build"
     >
       <div class="hud-tier">
-        <div class="hud-group" role="group">${this.scout(me, first)}</div>
+        ${group(of("unit"), undefined, this.scout(me, first))}
         ${group(of("district"), wonders ? this.wonders(first) : undefined)}
       </div>
-      <div class="hud-tier">${group(of("military"))} ${group(of("strike"))}</div>
+      <div class="hud-tier">
+        ${group(of("military"))} ${group(of("strike"))}
+      </div>
     </div>`;
   }
 
@@ -201,7 +221,7 @@ export class BuildBar extends HudElement {
     first: boolean,
   ): TemplateResult {
     const type = def.type as PlayerBuildableUnitType;
-    const name = buildingName(type, me.age());
+    const { name, icon: picture, does } = me.building(type);
     const cost = this.costs.get(type);
     const gold = Number(me.gold());
     const needs = NEEDS[type];
@@ -245,14 +265,12 @@ export class BuildBar extends HudElement {
         tipCard(
           name,
           [
-            stage === null ? def.does : `${stage.name}. ${def.does}`,
+            stage === null ? does : `${stage.name}. ${does}`,
             cost === undefined
               ? nothing
               : html`<span class="text-gold">${renderNumber(cost)} gold</span
                   >${seconds === null ? "" : `, in ${wait(seconds)}`}`,
-            missing
-              ? `Needs ${withArticle(buildingName(needs, me.age()))}`
-              : "",
+            missing ? `Needs ${withArticle(me.building(needs).name)}` : "",
           ],
           key,
         ),
@@ -260,7 +278,7 @@ export class BuildBar extends HudElement {
     >
       ${key === "" ? nothing : html`<span class="hud-key">${key}</span>`}
       ${levels > 0 ? html`<span class="hud-count">${levels}</span>` : nothing}
-      ${icon(def.icon, "size-7")}
+      ${icon(picture, "size-7")}
       <span class="hud-cost"
         >${cost === undefined ? "" : renderNumber(cost)}</span
       >
@@ -302,7 +320,7 @@ export class BuildBar extends HudElement {
           name,
           [
             spies
-              ? "Send one to a rival's building. In a market they steal gold, in an elders' hall they copy science, and a fort they stop for 20 s. What they take counts once they are back on your land or an ally's. Forts catch spies who come close"
+              ? "Send one to a rival's building. In an agora or factory they steal gold, in an elders' hall they copy science, and a fort they stop for 20 s. What they take counts once they are back on your land or an ally's. Forts catch spies who come close"
               : "Goes where you send them, then wanders until supplies run out. Your land and your allies' use none. Villages and natural wonders restock them. Click a scout to send it elsewhere",
             html`<span class="text-gold"
               >${price === 0 ? "The first is free" : `${renderNumber(price)} gold${out > 0 ? ", less once one is back or gone" : ", more while others are out"}`}</span
@@ -342,14 +360,18 @@ export class BuildBar extends HudElement {
 
   private locked(def: BuildingDef, next: boolean): TemplateResult {
     const { name, age } = techDef(techFor(def.type)!);
-    const title = buildingName(def.type, Math.max(def.from, age));
+    const { name: title, does } = buildingLook(
+      def.type,
+      Math.max(def.from, age),
+      false,
+    );
     return html`<button
       class="hud-slot hud-locked ${next ? "hud-next" : ""}"
       aria-label="${title}, comes with ${name}"
       @click=${() => this.emit(new TogglePanelEvent("research"))}
       ${tip(() =>
         tipCard(title, [
-          buildingDef(def.type)?.does ?? "",
+          does,
           html`Comes with <span class="text-science">${name}</span>`,
         ]),
       )}

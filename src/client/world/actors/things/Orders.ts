@@ -1,6 +1,6 @@
 import { WONDERS } from "@openfront/engine-api/epoch/Wonders";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
-import { fortRange, siegeRange } from "@openfront/engine-lib/epoch/Rules";
+import { fortRange } from "@openfront/engine-lib/epoch/Rules";
 import { type BufferGeometry, Color, type Group, type ShaderMaterial } from "three";
 import type { AttackRingInput, GhostPreviewData, NukeTelegraphData, NukeTrajectoryData } from "../../../render/types";
 import { hasStructureModel, structureModel, unitModel, wonderModel } from "../../models";
@@ -168,7 +168,7 @@ export class Orders {
       rings.disc(Disc.Reach, x, z, foot, ...tone, 0.35);
       const owner = game.playerBySmallID(g.ownerID);
       const me = owner.isPlayer() ? owner : null;
-      const reach = g.rangeRadius > 0 ? g.rangeRadius : me === null ? 0 : type === UnitType.DefensePost ? fortRange(config.defensePostRange(), me) : type === UnitType.SiegeWorkshop ? siegeRange(me, 1) : 0;
+      const reach = g.rangeRadius > 0 ? g.rangeRadius : me === null ? 0 : type === UnitType.DefensePost ? fortRange(config.defensePostRange(), me) : 0;
       if (reach > 0) {
         rings.disc(Disc.Reach, x, z, reach, ...tone, 0.3);
         rings.ring(x, z, reach, 0.22, ...tone, 0.95, 0, 0, 2);
@@ -186,7 +186,7 @@ export class Orders {
     if (type === UnitType.Warship) return unitModel("warship", age);
     if (type === UnitType.Wonder) return wonderModel(g.wonder ?? WONDERS[0].id);
     if (fixed !== null) for (const s of this.structures.sites.values()) if (s.state.pos === fixed) return s.geometry;
-    return hasStructureModel(type) ? structureModel(type, age, 0) : unitModel("transport", age);
+    return hasStructureModel(type) ? structureModel(type, age, 0, this.kit.env.context.turned(g.ownerID, type)) : unitModel("transport", age);
   }
 
   private model(geometry: BufferGeometry, x: number, y: number, z: number, size: number, owner: number): void {

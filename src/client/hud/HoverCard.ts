@@ -9,10 +9,6 @@ import {
   type ResourceId,
 } from "@openfront/engine-api/epoch/Resources";
 import type { Feature } from "@openfront/engine-api/epoch/State";
-import {
-  buildingDef,
-  buildingName,
-} from "@openfront/engine-api/epoch/Structures";
 import { techDef, type TechId } from "@openfront/engine-api/epoch/Techs";
 import { WONDERS, type WonderDef } from "@openfront/engine-api/epoch/Wonders";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
@@ -23,20 +19,23 @@ import {
   Structures,
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
-import { districtYield } from "@openfront/engine-lib/epoch/Rules";
 import { renderNumber, renderTroops } from "@openfront/engine-lib/Format";
 import { html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { on } from "../Lifecycle";
+import { ageTitle } from "../ui/ageTitle";
 import { icon } from "../ui/Icon";
 import type { PlayerView, UnitView } from "../view";
 import { beside } from "./beside";
-import { ageOf, civOf, emblem, isTribe, small, wait } from "./format";
+import { civOf, emblem, isTribe, small, wait } from "./format";
 import { HudElement } from "./HudElement";
 import type { OwnerGrid } from "./OwnerGrid";
+import { income, upgradeGains } from "./upgrades";
 
-/** How close the cursor must be to a thing on the map, in screen pixels. */
+/** How close the cursor must be to a thing on the map: in screen pixels, or in
+ * tiles once they are bigger. */
 const REACH_PX = 20;
+const REACH_TILES = 4.5;
 const ASIDE_PX = 18;
 /** Land is everywhere: its owner shows only once the cursor rests. */
 const REST_MS = 350;
@@ -186,12 +185,20 @@ export class HoverCard extends HudElement {
     return Math.hypot(at.x - p.x, at.y - p.y);
   }
 
+  private reach(p: { x: number; y: number }): number {
+    const { transform } = this.context.stage;
+    const a = transform.screenToWorldCoordinates(p.x, p.y);
+    const at = (x: number) =>
+      transform.worldToScreenCoordinates(new Cell(x, a.y)).x;
+    return Math.max(REACH_PX, (at(a.x + 1) - at(a.x)) * REACH_TILES);
+  }
+
   private unitNear(
     tile: TileRef,
     p: { x: number; y: number },
   ): UnitView | null {
     let best: UnitView | null = null;
-    let least = REACH_PX;
+    let least = this.reach(p);
     for (const { unit } of this.game.nearbyUnits(tile, 24, HOVERED_TYPES)) {
       const d = this.distance(unit.tile(), p);
       if (d < least) {
@@ -204,7 +211,7 @@ export class HoverCard extends HudElement {
 
   private featureNear(p: { x: number; y: number }): Feature | null {
     let best: Feature | null = null;
-    let least = REACH_PX;
+    let least = this.reach(p);
     for (const f of this.game.epoch.features.values()) {
       if (!this.game.epoch.shows(f)) continue;
       const d = this.distance(f.tile, p);
@@ -280,9 +287,8 @@ export class HoverCard extends HudElement {
             ${
               tribe || civ === null
                 ? "Tribe"
-                : html`<span class="font-bold" style="color:${ageOf(p).accent}"
-                      >${ageOf(p).name}</span
-                    >, ${pathDef(civ.path).name.toLowerCase()} path`
+                : html`${ageTitle(p.age())},
+                  ${pathDef(civ.path).name.toLowerCase()} path`
             }
           </div>
         </div>
@@ -383,10 +389,10 @@ export class HoverCard extends HudElement {
       )}
       ${this.progress(unit)}`;
     }
-    const def = buildingDef(type);
+    const look = owner.building(type);
     const level = unit.level();
     const adjacent = this.game.epoch.own?.adjacency[unit.id()] ?? 0;
-    const y = districtYield(type, level, adjacent);
+    const y = income(owner, type, level, adjacent);
     const makes =
       owner !== this.me
         ? []
@@ -395,13 +401,25 @@ export class HoverCard extends HudElement {
             y.gold > 0 ? `+${renderNumber(y.gold)} gold per second` : "",
           ].filter((l) => l !== "");
     return html`${this.heading(
-      def?.icon ?? "help",
+      look.icon,
       "#f1e8d6",
-      buildingName(type, owner.age()),
+      look.name,
       type === UnitType.Warship ? "Warship" : `Level ${level}`,
     )}
-    ${this.lines(makes.length > 0 ? makes : [def?.does ?? ""])}
+    ${this.lines(makes.length > 0 ? makes : [look.does])}
+    ${owner === this.me && !unit.isUnderConstruction() ? this.next(unit) : nothing}
     ${this.progress(unit)}`;
+  }
+
+  /** What one more level would add. */
+  private next(unit: UnitView): TemplateResult | typeof nothing {
+    const { upgradable } = this.game.unitInfo(unit.type());
+    const gains = upgradable ? upgradeGains(this.game, unit) : [];
+    if (gains.length === 0) return nothing;
+    return html`<div class="mt-2 border-t border-brass/25 pt-1.5 text-sm">
+      <div class="text-paper-dim">Level ${unit.level() + 1} adds</div>
+      ${gains.map((l) => html`<div class="leading-snug text-good">${l}</div>`)}
+    </div>`;
   }
 
   private progress(unit: UnitView): TemplateResult | typeof nothing {

@@ -7,7 +7,6 @@ export const MOD_KEYS = [
   "attackSpeed", // conquest speed × (1 + x)
   "defense", // attackers' losses against us × (1 + x)
   "expand", // wilderness: speed × (1 + x), losses ÷ (1 + x)
-  "siege", // reach and power of siege workshops
   "troopCap",
   "troopGrowth",
   "cityTroops", // troops each city level adds × (1 + x)
@@ -51,7 +50,6 @@ const PERCENT_LABELS: Partial<Record<ModKey, string>> = {
   attackSpeed: "attack speed",
   defense: "defense",
   expand: "expansion into wilderness",
-  siege: "siege power",
   troopCap: "maximum troops",
   troopGrowth: "troop growth",
   cityTroops: "troops from cities",

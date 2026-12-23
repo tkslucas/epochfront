@@ -23,7 +23,9 @@ import {
   discountOf,
   HOME_GROUND,
   SETTLING_PACE,
-  siegeRange,
+  fortRange,
+  SIEGE_GUARD,
+  SIEGE_WALLS,
   strain,
   TRIBAL_PACE,
   WAR_PACE,
@@ -64,6 +66,8 @@ export interface EpochCombat {
   strength: number;
   /** Conquest speed is multiplied by this. */
   speed: number;
+  /** Share of an enemy fort's effect that remains; all of it by default. */
+  walls?: number;
 }
 
 export interface AttackLogicResult {
@@ -254,19 +258,6 @@ export class EngineConfig extends Config {
     );
   }
 
-  /**
-   * Per-unit spawn multiplier for a player's first few ports or factories
-   * (counted in levels), so a new or knocked-back economy gets going
-   * faster: up to half an extra unit's worth of spawns, 1.5x at 1 level,
-   * fading out by 6 levels. Additive, so total spawns still rise with every level
-   * built. Keyed on the player rather than game time or the world fleet, so
-   * it works the same in every lobby size and doubles as a comeback boost.
-   */
-  smallEconomySpawnBoost(levels: number): number {
-    if (levels <= 0) return 1;
-    return 1 + (0.5 * within((6 - levels) / 5, 0, 1)) / levels;
-  }
-
   trainGold(
     rel: "self" | "team" | "ally" | "other",
     citiesVisited: number,
@@ -435,9 +426,6 @@ export class EngineConfig extends Config {
           UnitType.Port,
         );
       case UnitType.Campus:
-      case UnitType.Market:
-      case UnitType.SiegeWorkshop:
-      case UnitType.Airfield:
       case UnitType.Bomber:
         return this.costWrapper((n) => basePrice(type, n) ?? 0, type);
       case UnitType.Spaceport:
@@ -556,23 +544,31 @@ export class EngineConfig extends Config {
         pace = WAR_PACE[mine.age];
       }
     }
-    if (this.siegeCovers(game, attacker, tile)) guard *= 0.85;
+    const siege =
+      mine?.known.has("iron_working") === true &&
+      this.fortCovers(game, attacker, tile);
+    if (siege) guard *= SIEGE_GUARD;
     return {
+      walls: siege ? SIEGE_WALLS : 1,
       strength: ((1 + attacker.mod("attack")) * held) / guard,
       speed: (1 + attacker.mod("attackSpeed")) * pace * held,
     };
   }
 
-  /** A siege workshop of the player's reaches the tile. */
-  siegeCovers(game: Game, player: Player, tile: number): boolean {
-    for (const w of player.units(UnitType.SiegeWorkshop)) {
-      if (w.isUnderConstruction()) continue;
-      const range = siegeRange(player, w.level());
-      if (game.euclideanDistSquared(w.tile(), tile) <= range * range) {
-        return true;
-      }
+  /** Whether a fort of the player's that no spy has stopped reaches the tile. */
+  fortCovers(game: Game, player: Player, tile: number): boolean {
+    const range = fortRange(this.defensePostRange(), player);
+    const spying = game.epoch()?.spying;
+    if (spying?.anyFortDown() !== true) {
+      return game.hasUnitNearby(tile, range, UnitType.DefensePost, player.id());
     }
-    return false;
+    return game.anyUnitNearby(
+      tile,
+      range,
+      [UnitType.DefensePost],
+      (fort) => !spying.fortDown(fort.id()),
+      player.id(),
+    );
   }
 
   defaultDonationAmount(sender: PlayerLike): number {
@@ -648,8 +644,9 @@ export class EngineConfig extends Config {
     }
 
     if (defender !== null && input.defenderHasDefensePost) {
-      mag *= this.defensePostDefenseBonus();
-      tileCost *= this.defensePostSpeedBonus();
+      const walls = input.epoch?.walls ?? 1;
+      mag *= 1 + (this.defensePostDefenseBonus() - 1) * walls;
+      tileCost *= 1 + (this.defensePostSpeedBonus() - 1) * walls;
     }
     if (input.falloutRatio !== null) {
       const fallout = this.falloutDefenseModifier(input.falloutRatio);

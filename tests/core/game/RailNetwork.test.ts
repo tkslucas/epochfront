@@ -120,6 +120,7 @@ describe("RailNetworkImpl", () => {
       findStationsPath: vi.fn(() => [0]),
     };
     game = {
+      epoch: () => null,
       hasUnitNearby: vi.fn(() => true),
       nearbyUnits: vi.fn(() => []),
       addExecution: vi.fn(),

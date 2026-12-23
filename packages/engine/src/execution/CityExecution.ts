@@ -1,4 +1,3 @@
-import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import { zRef } from "@openfront/engine-lib/snapshot/SnapshotType";
 import { z } from "zod";
 import { Execution, Game, Unit } from "../game/Game";
@@ -41,11 +40,7 @@ export class CityExecution implements Execution {
   }
 
   private createStation(): void {
-    const nearbyFactory = this.mg.hasUnitNearby(
-      this.city.tile()!,
-      this.mg.config().trainStationMaxRange(),
-      UnitType.Factory,
-    );
+    const nearbyFactory = this.mg.railNetwork().factoryNear(this.city.tile());
     if (nearbyFactory) {
       this.mg.addExecution(new TrainStationExecution(this.city));
     }

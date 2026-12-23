@@ -1,3 +1,4 @@
+import type { UnitType } from "@openfront/engine-api/game/GameTypes";
 import type { Config } from "@openfront/engine-lib/configuration/Config";
 import type {
   Color,
@@ -44,6 +45,8 @@ export interface WorldContext {
   /** Fill and border color of a player, by smallID. Live objects. */
   colorOf(smallID: number): { fill: Color; border: Color };
   ageOf(smallID: number): number;
+  /** Whether their technology has made something else of a building. */
+  turned(smallID: number, type: UnitType): boolean;
   localPlayer(): number;
   /** Screen pixels a tile covers at the center of the view. */
   tilePixels(): number;

@@ -1,4 +1,4 @@
-import type { Mesh, V2, V3 } from "../kit/Mesh";
+import type { Mesh, V2 } from "../kit/Mesh";
 import { SKIRT } from "../kit/Mesh";
 import { P, type Paint } from "../kit/Paint";
 import {
@@ -15,16 +15,7 @@ import {
   tower,
   wall,
 } from "../kit/Parts";
-import {
-  barrel,
-  crates,
-  dish,
-  gun,
-  ring,
-  sandbags,
-  tent,
-  wheel,
-} from "../kit/Props";
+import { barrel, crates, dish, gun, sandbags, tent, wheel } from "../kit/Props";
 
 const TAU = Math.PI * 2;
 
@@ -510,71 +501,6 @@ function hardened(m: Mesh, tier: number): void {
     );
 }
 
-function shieldArray(m: Mesh, tier: number): void {
-  pad(m, 4.9, P.shell, {
-    sides: 6,
-    rough: 0,
-    h: 0.12,
-    rot: Math.PI / 6,
-    trim: true,
-  });
-  m.lathe(
-    0,
-    0.12,
-    0,
-    [
-      [1.7, 0],
-      [1.45, 0.5, P.owner],
-      [1.1, 0.8, P.shell],
-      [0.5, 1.1],
-      [0.36, 2.1],
-      [0.6, 2.3, P.owner],
-      [0.6, 2.45, P.owner],
-      [0.2, 2.6],
-    ],
-    P.shell,
-    { sides: 10 },
-  );
-  m.blob(0, 3.05, 0, 0.5, P.neon, { detail: 1, rough: 0, facets: 0 });
-  m.pose({ y: 3.05, rx: 0.3 }, () => ring(m, 0, 0.85, 0.12, P.owner, 12));
-  around(6, 4.1, (x, z, a) =>
-    m.at(x, 0.1, z, a, () => {
-      m.lathe(
-        0,
-        0,
-        0,
-        [
-          [0.52, 0],
-          [0.4, 0.4],
-        ],
-        P.shell,
-        { sides: 6 },
-      );
-      m.tube(
-        [
-          [0, 0.3, 0],
-          [0, 1.3, 0.22],
-          [0, 2, -0.12],
-          [0, 2.4, -0.7],
-        ],
-        [0.24, 0.2, 0.14, 0.04],
-        P.owner,
-        5,
-      );
-      m.blob(0, 0.55, -0.32, 0.14, P.neon, { rough: 0 });
-    }),
-  );
-  const arcs = tier >= 1 ? 3 : 2;
-  for (let i = 0; i < arcs; i++)
-    m.at(0, 0, 0, (i / 3) * Math.PI, () => {
-      const path = Array.from({ length: 11 }, (_, k): V3 => {
-        const a = 0.36 + (k / 10) * (Math.PI - 0.72);
-        return [0, 1.2 + Math.sin(a) * 3.5, Math.cos(a) * 3.65];
-      });
-      m.tube(path, 0.065, P.neon, 4);
-    });
-}
-
 const BUILD = [
   palisadeFort,
   stoneFort,
@@ -583,7 +509,6 @@ const BUILD = [
   redoubt,
   bunker,
   hardened,
-  shieldArray,
 ];
 
 export function fortification(m: Mesh, age: number, tier: number): void {

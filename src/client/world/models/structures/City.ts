@@ -1,4 +1,4 @@
-import type { Mesh, ProfilePoint, V2, V3 } from "../kit/Mesh";
+import type { Mesh, ProfilePoint, V2 } from "../kit/Mesh";
 import { SKIRT } from "../kit/Mesh";
 import { broadleaf, cypress } from "../kit/Nature";
 import { P, type Paint, lit, shade, tinted } from "../kit/Paint";
@@ -9,7 +9,6 @@ import {
   band,
   banner,
   column,
-  domeProfile,
   flag,
   house,
   lampPost,
@@ -1418,203 +1417,6 @@ function megacity(m: Mesh, tier: number): void {
   });
 }
 
-/** A lit core and garden decks inside curved white blades, closed like a bud. */
-function arcTower(
-  m: Mesh,
-  x: number,
-  z: number,
-  r: number,
-  h: number,
-  decks: number,
-  blades = 4,
-): void {
-  const swell = (k: number) =>
-    r * (0.86 + 0.3 * Math.sin(k * Math.PI * 0.9) - 0.72 * k ** 2.4);
-  m.at(x, 0.1, z, m.random(), () => {
-    const profile: ProfilePoint[] = [];
-    for (let i = 0; i < decks; i++) {
-      const y = (h * 0.8 * (i + 1)) / decks;
-      const q = swell(y / h);
-      profile.push(
-        [
-          swell((h * 0.8 * i) / decks / h) * 0.62,
-          (h * 0.8 * i) / decks,
-          lit(P.glassPale, 0.25),
-        ],
-        [q * 0.62, y - 0.26, P.shell],
-        [q * 0.88, y - 0.2, P.shell],
-        [q * 0.88, y, P.leafLight],
-      );
-    }
-    profile.push([swell(0.8) * 0.5, h * 0.8, P.neon], [0.05, h * 0.98]);
-    m.lathe(0, 0, 0, profile, P.shell, { sides: blades > 3 ? 8 : 6 });
-    const n = blades > 3 ? 5 : 4;
-    for (let s = 0; s < blades; s++)
-      m.at(0, 0, 0, (s / blades) * TAU, () => {
-        const top = h * (s % 2 ? 0.92 : 1.06);
-        const at = (i: number, side: number, out: number): V3 => {
-          const k = i / n;
-          const w = (Math.PI / blades) * 0.78 * (1 - k ** 2.6) * side;
-          const q = swell(k) + out;
-          return [Math.sin(w) * q, top * k, Math.cos(w) * q];
-        };
-        for (let i = 0; i < n; i++) {
-          const p = i >= (s % 2 === 0 ? 1 : 3) ? P.owner : P.shell;
-          m.quad(
-            at(i, -1, 0),
-            at(i, 0, 0.06),
-            at(i + 1, 0, 0.06),
-            at(i + 1, -1, 0),
-            p,
-            0.92,
-            1,
-          );
-          m.quad(
-            at(i, 0, 0.06),
-            at(i, 1, 0),
-            at(i + 1, 1, 0),
-            at(i + 1, 0, 0.06),
-            p,
-            0.92,
-            1,
-          );
-          m.quad(
-            at(i, 1, 0),
-            at(i, -1, 0),
-            at(i + 1, -1, 0),
-            at(i + 1, 1, 0),
-            P.shellShade,
-          );
-        }
-      });
-  });
-}
-
-function biodome(m: Mesh, x: number, z: number, r: number): void {
-  m.lathe(
-    x,
-    0,
-    z,
-    [
-      [r * 1.12, 0],
-      [r * 1.1, 0.24],
-      [r, 0.28],
-    ],
-    P.shell,
-    { sides: 8 },
-  );
-  m.lathe(x, 0.28, z, domeProfile(r, r * 0.85, 3), lit(P.glassPale, 0.12), {
-    sides: 8,
-  });
-  around(4, 1, (_x, _z, a) =>
-    m.at(x, 0.28, z, a, () => {
-      const pts = domeProfile(r * 1.03, r * 0.88, 4);
-      for (let i = 0; i < 4; i++)
-        m.quad(
-          [-0.06, pts[i][1], pts[i][0]],
-          [0.06, pts[i][1], pts[i][0]],
-          [0.05, pts[i + 1][1], pts[i + 1][0]],
-          [-0.05, pts[i + 1][1], pts[i + 1][0]],
-          P.owner,
-        );
-    }),
-  );
-}
-
-/** A white fin that leans over a garden terrace. */
-function habitat(
-  m: Mesh,
-  x: number,
-  z: number,
-  r: number,
-  h: number,
-  ry: number,
-): void {
-  m.at(x, 0.1, z, ry, () => {
-    const floors = 3;
-    for (let i = 0; i < floors; i++) {
-      const k = 1 - i * 0.25;
-      const y = (h * i) / floors;
-      m.box(
-        0,
-        y,
-        -r * 0.24 * i * 0.5,
-        r * 1.6 * k,
-        (h / floors) * 0.72,
-        r * 1.25 * k,
-        lit(P.glassPale, 0.15),
-        { top: false },
-      );
-      m.box(
-        0,
-        y + (h / floors) * 0.7,
-        -r * 0.24 * i * 0.5,
-        r * 1.72 * k,
-        (h / floors) * 0.3,
-        r * 1.38 * k,
-        P.shell,
-        { top: i === floors - 1 ? P.owner : i % 2 ? P.owner : P.leafLight },
-      );
-    }
-  });
-}
-
-function arcology(m: Mesh, tier: number): void {
-  const R = RADIUS[tier];
-  pad(m, R, P.shellShade, { rough: 0, sides: 20, h: 0.12 });
-  m.lathe(
-    0,
-    0.12,
-    0,
-    [
-      [R * 0.93, 0],
-      [R * 0.93, 0.03],
-      [R * 0.86, 0.03, P.neon],
-      [R * 0.84, 0.03, P.grass],
-      [R * 0.3, 0.035],
-    ],
-    P.neon,
-    { sides: 20 },
-  );
-  const H = [4, 5, 6.2, 7.2][tier];
-  const r = [1.1, 1.3, 1.5, 1.7][tier];
-  arcTower(m, 0, -R * 0.12, r, H, [3, 4, 4, 5][tier], 5);
-  const plots = new Plots(m, R - 0.12).block(0, -R * 0.12, r * 1.05);
-  const spires = [1, 2, 3, 3][tier];
-  for (let i = 0; i < spires; i++) {
-    const a = [2.2, -2, 0.9, -0.75][i];
-    const q = R * 0.62;
-    const s = r * [0.62, 0.56, 0.5, 0.46][i];
-    const x = Math.sin(a) * q;
-    const z = Math.cos(a) * q;
-    const h = H * [0.55, 0.48, 0.4, 0.36][i];
-    arcTower(m, x, z, s, h, 2, 3);
-    m.tube(
-      [
-        [x, h * 0.62, z],
-        [x * 0.55, h * 0.72, z * 0.55 - R * 0.05],
-        [x * 0.2, h * 0.66, z * 0.2 - R * 0.1],
-      ],
-      0.12,
-      P.shell,
-      6,
-    );
-    plots.block(x, z, s * 1.05);
-  }
-  plots.scatter([1, 1, 2, 2][tier], [0.7, 0.75, 0.85, 0.95][tier], (x, z, k) =>
-    biodome(m, x, z, k * 0.84),
-  );
-  plots.scatter(
-    [2, 3, 3, 4][tier],
-    () => m.range(0.6, 0.8),
-    (x, z, k) =>
-      habitat(m, x, z, k * 0.95, m.range(0.8, 1.5), toward(x, z) + Math.PI),
-  );
-  plots.scatter([3, 3, 3, 2][tier], 0.22, (x, z) =>
-    broadleaf(m, x, 0.12, z, 0.75, P.leafLight, 1),
-  );
-}
-
 const BUILD = [
   village,
   cityState,
@@ -1623,7 +1425,6 @@ const BUILD = [
   industrial,
   metropolis,
   megacity,
-  arcology,
 ];
 
 export function city(m: Mesh, age: number, tier: number): void {

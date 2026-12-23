@@ -2,7 +2,6 @@ import { LAST_AGE } from "@openfront/engine-api/epoch/Ages";
 import {
   type BuildingDef,
   BUILDINGS,
-  buildingName,
 } from "@openfront/engine-api/epoch/Structures";
 import { techFor } from "@openfront/engine-api/epoch/Techs";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
@@ -27,11 +26,11 @@ export interface HintRule {
   when(hub: PanelHub, recorder: Recorder): Hint | null;
 }
 
-const DISTRICTS: readonly UnitType[] = [UnitType.Campus, UnitType.Market];
+const DISTRICTS: readonly UnitType[] = [UnitType.Campus, UnitType.Factory];
 const BUILD_ACTIONS: Partial<Record<UnitType, string>> = {
   [UnitType.City]: "buildCity",
   [UnitType.Campus]: "buildCampus",
-  [UnitType.Market]: "buildMarket",
+  [UnitType.Factory]: "buildFactory",
   [UnitType.DefensePost]: "buildDefensePost",
 };
 
@@ -136,7 +135,7 @@ export const HINTS: readonly HintRule[] = [
       if (open === undefined || Number(me.gold()) < 80_000) return null;
       const near = open.does.split(". ")[1] ?? "";
       return {
-        text: `You can raise your first ${buildingName(open.type, hub.age).toLowerCase()}${key(hub, BUILD_ACTIONS[open.type])}. ${near}.`,
+        text: `You can raise your first ${me.building(open.type).name.toLowerCase()}${key(hub, BUILD_ACTIONS[open.type])}. ${near}.`,
       };
     },
   },
@@ -182,7 +181,7 @@ export const HINTS: readonly HintRule[] = [
       return Number(hub.me?.gold() ?? 0) < price * 2
         ? null
         : {
-            text: `Your scouts are spies now${key(hub, "sendScout")}. Send one to a rival's market, elders' hall or fort, where no other fort is close. What they take counts once they are home.`,
+            text: `Your scouts are spies now${key(hub, "sendScout")}. Send one to where a rival makes gold or science, or to a fort, where no other fort is close. What they take counts once they are home.`,
           };
     },
   },

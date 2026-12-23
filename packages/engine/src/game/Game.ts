@@ -1,5 +1,5 @@
-import { GameMap, TileRef } from "@openfront/engine-api/game/GameMap";
 import type { WonderId } from "@openfront/engine-api/epoch/Wonders";
+import { GameMap, TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   AllianceInfo,
   AllPlayers,
@@ -48,10 +48,10 @@ import {
 } from "@openfront/engine-api/Schemas";
 import { MotionPlanRecord } from "@openfront/engine-lib/game/MotionPlans";
 import type { EngineConfig } from "../configuration/EngineConfig";
+import type { EpochSystem } from "../epoch/EpochSystem";
 import { AbstractGraph } from "../pathfinding/algorithms/AbstractGraph";
 import { PathFinder } from "../pathfinding/types";
 import type { ExecRecord, SnapshotWriter } from "../snapshot/SnapshotContext";
-import type { EpochSystem } from "../epoch/EpochSystem";
 import { RailNetwork } from "./RailNetwork";
 import { Stats } from "./Stats";
 
@@ -125,9 +125,6 @@ export interface UnitParamsMap {
   [UnitType.City]: Record<string, never>;
 
   [UnitType.Campus]: Record<string, never>;
-  [UnitType.Market]: Record<string, never>;
-  [UnitType.SiegeWorkshop]: Record<string, never>;
-  [UnitType.Airfield]: Record<string, never>;
   [UnitType.Spaceport]: Record<string, never>;
 
   [UnitType.Wonder]: {

@@ -214,23 +214,8 @@
   letter-spacing: 0.04em;
 }
 
-/* Atomic: a kitchen of the fifties. */
-.ef-wc[data-age="6"] {
-  --paper: #f6efdc;
-  --ink: #1f3b3d;
-  --soft: #b4502b;
-  --line: #1f8a86;
-  --sky:
-    radial-gradient(circle at 16% 28%, #f0b429 0 13px, transparent 14px),
-    radial-gradient(circle at 86% 64%, #e2653a 0 9px, transparent 10px),
-    linear-gradient(#8fd3cb, #d6eee2);
-  --face: "Righteous";
-  --size: 1.3rem;
-  border-radius: 20px 20px 20px 4px;
-}
-
 /* Space: light on glass. */
-.ef-wc[data-age="7"] {
+.ef-wc[data-age="6"] {
   --paper: #0a1722;
   --ink: #dff6ff;
   --soft: #71cfe8;

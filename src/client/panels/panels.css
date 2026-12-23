@@ -171,7 +171,7 @@
   color: var(--color-paper);
 }
 .ef-age-now > .ef-icon {
-  color: var(--c);
+  color: var(--color-brass-light);
 }
 
 .ef-path-row {
@@ -512,13 +512,13 @@
   flex-direction: column;
   gap: 0.3rem;
   padding-top: 0.6rem;
-  border-top: 2px solid var(--c);
+  border-top: 2px solid rgb(220 192 138 / 0.4);
   font-family: var(--font-title);
   font-size: 1.05rem;
   line-height: 1.15;
 }
 .ef-wonder-age > h3 > .ef-icon {
-  color: var(--c);
+  color: var(--color-brass-light);
 }
 .ef-wonder-row {
   display: grid;

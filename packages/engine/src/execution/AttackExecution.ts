@@ -7,9 +7,7 @@ import {
   Relation,
   TerrainType,
   TerraNullius,
-  UnitType,
 } from "@openfront/engine-api/game/GameTypes";
-import { fortRange } from "@openfront/engine-lib/epoch/Rules";
 import { renderTroops } from "@openfront/engine-lib/Format";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import {
@@ -365,26 +363,6 @@ export class AttackExecution implements Execution {
     }
   }
 
-  private fortNear(tile: TileRef, defender: Player): boolean {
-    const range = fortRange(this.mg.config().defensePostRange(), defender);
-    const spying = this.mg.epoch()?.spying;
-    if (spying?.anyFortDown() !== true) {
-      return this.mg.hasUnitNearby(
-        tile,
-        range,
-        UnitType.DefensePost,
-        defender.id(),
-      );
-    }
-    return this.mg.anyUnitNearby(
-      tile,
-      range,
-      [UnitType.DefensePost],
-      (fort) => !spying.fortDown(fort.id()),
-      defender.id(),
-    );
-  }
-
   private attackLogicInput(
     attackTroops: number,
     tile: TileRef,
@@ -397,9 +375,7 @@ export class AttackExecution implements Execution {
     // attack on the map.
     const config = this.mg.config();
     const defenderHasDefensePost =
-      defender !== null &&
-      this.fortNear(tile, defender) &&
-      !config.siegeCovers(this.mg, this._owner, tile);
+      defender !== null && config.fortCovers(this.mg, defender, tile);
     return {
       terrain: this.map.terrainType(tile),
       attackTroops,

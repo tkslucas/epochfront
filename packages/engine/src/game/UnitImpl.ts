@@ -46,7 +46,6 @@ import { PlayerImpl } from "./PlayerImpl";
 const LAUNCHERS: readonly UnitType[] = [
   UnitType.MissileSilo,
   UnitType.SAMLauncher,
-  UnitType.Airfield,
 ];
 
 export class UnitImpl implements Unit {
@@ -147,9 +146,6 @@ export class UnitImpl implements Unit {
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.Campus:
-      case UnitType.Market:
-      case UnitType.SiegeWorkshop:
-      case UnitType.Airfield:
       case UnitType.Spaceport:
       case UnitType.Wonder:
         this.mg.stats().unitBuild(_owner, this._type);
@@ -229,7 +225,8 @@ export class UnitImpl implements Unit {
       hasTrainStation: this._hasTrainStation,
       trainType: this._trainType,
       loaded: this._loaded,
-      variant: this._wonder === undefined ? undefined : wonderIndex(this._wonder),
+      variant:
+        this._wonder === undefined ? undefined : wonderIndex(this._wonder),
       buildTicks: this._underConstruction ? this._buildTicks : undefined,
     };
     return update;
@@ -291,9 +288,6 @@ export class UnitImpl implements Unit {
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.Campus:
-      case UnitType.Market:
-      case UnitType.SiegeWorkshop:
-      case UnitType.Airfield:
       case UnitType.Spaceport:
       case UnitType.Wonder:
         this.mg.stats().unitCapture(newOwner, this._type);

@@ -1,5 +1,5 @@
 import type { Mesh, V3 } from "../kit/Mesh";
-import { P, type Paint, lit } from "../kit/Paint";
+import { P, type Paint } from "../kit/Paint";
 import { panes } from "../kit/Parts";
 import { gun, wheel } from "../kit/Props";
 
@@ -668,135 +668,6 @@ function missileCruiser(m: Mesh): void {
   m.box(0, 0.33, -1.55, 0.6, 0.04, 0.7, P.owner);
 }
 
-function finHull(m: Mesh, len: number, w: number, deck: Paint): void {
-  hull(m, len, w, 0.3, P.shell, {
-    bow: 0.12,
-    tail: 0.5,
-    tip: 0.02,
-    band: P.shell,
-    deck,
-    stations: 7,
-    draft: 0.05,
-  });
-  m.lathe(
-    0,
-    0.03,
-    0,
-    [
-      [w * 0.52, 0],
-      [w * 0.52, 0.04],
-    ],
-    P.neon,
-    { sides: 8, sz: (len / w) * 0.72 },
-  );
-}
-
-function hoverTransport(m: Mesh): void {
-  finHull(m, 3.3, 1.2, P.shellShade);
-  m.lathe(
-    0,
-    0.25,
-    -0.1,
-    [
-      [0.52, 0],
-      [0.5, 0.22, P.owner],
-      [0.34, 0.42, P.owner],
-      [0, 0.5],
-    ],
-    P.shell,
-    { sides: 8, sz: 2 },
-  );
-  m.box(0, 0.42, 0.72, 0.42, 0.14, 0.42, lit(P.glassPale, 0.3), { taper: 0.7 });
-  for (const s of [-1, 1])
-    m.lathe(
-      s * 0.5,
-      0.3,
-      -1.15,
-      [
-        [0.2, 0],
-        [0.24, 0.16, P.neon],
-        [0.15, 0.17],
-      ],
-      P.carbon,
-      { sides: 8 },
-    );
-}
-
-function windShip(m: Mesh): void {
-  finHull(m, 3.9, 1.05, P.carbon);
-  for (const z of [0.95, 0.05, -0.85]) {
-    m.pose({ y: 0.3, z, ry: 0.5 }, () =>
-      m.lathe(
-        0,
-        0,
-        0,
-        [
-          [0.34, 0],
-          [0.32, 0.9, P.shell],
-          [0.31, 1.05, P.owner],
-          [0.22, 1.7],
-          [0, 1.75],
-        ],
-        P.owner,
-        { sides: 6, sx: 0.22 },
-      ),
-    );
-    for (const s of [-1, 1])
-      m.box(s * 0.3, 0.27, z - 0.02, 0.3, 0.24, 0.7, s > 0 ? P.owner : P.shell);
-  }
-  m.lathe(
-    0,
-    0.27,
-    -1.5,
-    [
-      [0.34, 0],
-      [0.32, 0.2, lit(P.glassPale, 0.4)],
-      [0.2, 0.36],
-      [0, 0.38],
-    ],
-    P.shell,
-    { sides: 8 },
-  );
-}
-
-function railship(m: Mesh): void {
-  finHull(m, 4, 1, P.shellShade);
-  m.box(0, 0.25, -0.35, 0.72, 0.5, 1.5, P.shell, {
-    taper: [0.55, 0.62],
-    top: P.owner,
-  });
-  m.box(0, 0.62, -0.1, 0.42, 0.12, 0.3, P.neon);
-  m.lathe(
-    0,
-    0.74,
-    -0.45,
-    [
-      [0.1, 0],
-      [0.04, 0.55, P.neon],
-      [0, 0.72],
-    ],
-    P.shell,
-    { sides: 5 },
-  );
-  m.lathe(
-    0,
-    0.24,
-    0.95,
-    [
-      [0.36, 0],
-      [0.3, 0.16, P.owner],
-      [0.2, 0.26],
-    ],
-    P.shell,
-    { sides: 8 },
-  );
-  for (const s of [-1, 1])
-    m.beam([s * 0.08, 0.42, 0.7], [s * 0.08, 0.6, 2], 0.08, P.carbon);
-  m.beam([0, 0.42, 0.75], [0, 0.58, 1.9], 0.06, P.neon);
-  for (const s of [-1, 1])
-    m.box(s * 0.42, 0.24, -1.1, 0.2, 0.2, 0.8, P.owner, { taper: [0.7, 0.8] });
-}
-
 export function transport(m: Mesh, age: number): void {
   [
     () => raft(m, false),
@@ -806,7 +677,6 @@ export function transport(m: Mesh, age: number): void {
     () => steamer(m, false),
     () => destroyer(m, false),
     () => assaultShip(m),
-    () => hoverTransport(m),
   ][age]();
 }
 export function tradeShip(m: Mesh, age: number): void {
@@ -818,7 +688,6 @@ export function tradeShip(m: Mesh, age: number): void {
     () => steamer(m, true),
     () => freighter(m),
     () => containerShip(m),
-    () => windShip(m),
   ][age]();
 }
 export function warship(m: Mesh, age: number): void {
@@ -830,6 +699,5 @@ export function warship(m: Mesh, age: number): void {
     () => ironclad(m),
     () => destroyer(m, true),
     () => missileCruiser(m),
-    () => railship(m),
   ][age]();
 }

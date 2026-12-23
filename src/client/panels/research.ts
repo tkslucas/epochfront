@@ -9,7 +9,8 @@ import { RESOURCES } from "@openfront/engine-api/epoch/Resources";
 import type { EpochPrivate } from "@openfront/engine-api/epoch/State";
 import {
   buildingDef,
-  buildingName,
+  buildingLook,
+  turnedBy,
 } from "@openfront/engine-api/epoch/Structures";
 import {
   EUREKA_SHARE,
@@ -110,12 +111,16 @@ export function unlocksOf(def: TechDef, age: number): Unlock[] {
       });
       continue;
     }
-    const b = buildingDef(type);
-    if (b === undefined) continue;
+    if (buildingDef(type) === undefined) continue;
     out.push({
-      icon: b.icon,
-      name: buildingName(type, Math.max(age, def.age)),
-      does: b.does,
+      ...buildingLook(type, Math.max(age, def.age), false),
+      kind: "building",
+    });
+  }
+  const turns = turnedBy(def.id);
+  if (turns !== undefined) {
+    out.push({
+      ...buildingLook(turns.type, Math.max(age, def.age), true),
       kind: "building",
     });
   }
@@ -235,8 +240,6 @@ export function suggestTechs(
 
 export const ageName = (age: number): string =>
   AGES[Math.max(0, Math.min(LAST_AGE, age))].name;
-export const ageAccent = (age: number): string =>
-  AGES[Math.max(0, Math.min(LAST_AGE, age))].accent;
 export const ageIcon = (age: number): string =>
   AGES[Math.max(0, Math.min(LAST_AGE, age))].icon;
 

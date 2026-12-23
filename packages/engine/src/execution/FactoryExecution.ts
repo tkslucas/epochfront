@@ -22,7 +22,11 @@ export class FactoryExecution implements Execution {
   }
 
   tick(ticks: number): void {
-    if (!this.stationCreated) {
+    const epoch = this.game.epoch();
+    if (
+      !this.stationCreated &&
+      epoch?.railways(this.factory.owner()) !== false
+    ) {
       this.createStation();
       this.stationCreated = true;
     }

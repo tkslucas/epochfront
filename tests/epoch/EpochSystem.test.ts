@@ -17,6 +17,7 @@ import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
 import {
   cornered,
   HOME_GROUND,
+  SIEGE_WALLS,
   techCost,
 } from "@openfront/engine-lib/epoch/Rules";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
@@ -413,7 +414,7 @@ describe("spies", () => {
     w.a.addGold(100_000n);
     w.b.addGold(1_000_000n);
     const units = built.map(([type, x, y]) =>
-      w.b.buildUnit(type as UnitType.Market, w.game.ref(x, y), {}),
+      w.b.buildUnit(type as UnitType.Factory, w.game.ref(x, y), {}),
     );
     const spy = (x: number, y: number) =>
       w.epoch.sendScout(w.a, w.game.ref(x, y));
@@ -423,7 +424,7 @@ describe("spies", () => {
   };
 
   test("gold from a market counts once they are home", async () => {
-    const { w, a, b, spy, told } = await rivals([UnitType.Market, 120, 50]);
+    const { w, a, b, spy, told } = await rivals([UnitType.Factory, 120, 50]);
     expect(w.epoch.priceOfScout(a)).toBe(30_000);
     // Near enough means the building.
     spy(126, 54);
@@ -475,7 +476,7 @@ describe("spies", () => {
 
   test("a fort nearby catches them, and nothing is lost", async () => {
     const { w, a, b, spy, told } = await rivals(
-      [UnitType.Market, 120, 50],
+      [UnitType.Factory, 120, 50],
       [UnitType.DefensePost, 125, 50],
     );
     spy(120, 50);
@@ -489,7 +490,7 @@ describe("spies", () => {
 
   test("allies and buildings on their guard are left alone", async () => {
     const { w, a, b, units, spy, told } = await rivals([
-      UnitType.Market,
+      UnitType.Factory,
       110,
       50,
     ]);
@@ -509,7 +510,7 @@ describe("spies", () => {
   });
 
   test("scouts already out become spies, and can be sent to a building", async () => {
-    const { w, a, spy, told } = await rivals([UnitType.Market, 120, 50]);
+    const { w, a, spy, told } = await rivals([UnitType.Factory, 120, 50]);
     w.epoch.of(a)!.known.delete("printing_press");
     spy(110, 80);
     w.run(20);
@@ -522,7 +523,7 @@ describe("spies", () => {
 
   test("a game saved while one hides, or a fort is out, goes on the same", async () => {
     const { w, spy } = await rivals(
-      [UnitType.Market, 110, 40],
+      [UnitType.Factory, 110, 40],
       [UnitType.DefensePost, 110, 80],
     );
     spy(110, 80);
@@ -601,7 +602,7 @@ describe("the star voyage", () => {
   test("three stages and a countdown win; losing the port stops it", async () => {
     const w = await world();
     grant(w.game, w.a, 40, 40, 40);
-    teach(w, w.a, "rocketry", "starflight");
+    teach(w, w.a, "rocketry");
     w.a.addGold(60_000_000n);
     w.game.addExecution(
       new ConstructionExecution(w.a, UnitType.Spaceport, w.game.ref(60, 60)),
@@ -666,23 +667,55 @@ describe("combat", () => {
     expect(await losses(true)).toBeLessThan((await losses(false)) * 0.9);
   });
 
-  test("a siege workshop silences fortifications in reach", async () => {
+  test("forts help attacks nearby once their owner works iron", async () => {
     const w = await world();
     grant(w.game, w.a, 40, 40, 50);
-    teach(w, w.a, "iron_working");
+    grant(w.game, w.b, 90, 40, 50);
     w.a.addGold(1_000_000n);
-    const far = w.game.ref(180, 180);
-    const close = w.game.ref(95, 60);
-    expect(w.game.config().siegeCovers(w.game, w.a, close)).toBe(false);
-    w.game.addExecution(
-      new ConstructionExecution(
-        w.a,
-        UnitType.SiegeWorkshop,
-        w.game.ref(80, 60),
-      ),
-    );
-    w.run(90);
-    expect(w.game.config().siegeCovers(w.game, w.a, close)).toBe(true);
-    expect(w.game.config().siegeCovers(w.game, w.a, far)).toBe(false);
+    teach(w, w.a, "bronze_working");
+    w.a.buildUnit(UnitType.DefensePost, w.game.ref(80, 60), {});
+    w.run(5);
+    const at = (x: number) =>
+      w.game.config().epochCombat(w.game, w.a, w.b, w.game.ref(x, 60))!;
+    expect(at(95).walls).toBe(1);
+    teach(w, w.a, "iron_working");
+    expect(at(95).walls).toBe(SIEGE_WALLS);
+    expect(at(95).strength).toBeGreaterThan(at(130).strength * 1.1);
+    expect(at(130).walls).toBe(1);
+  });
+});
+
+describe("buildings that become something else", () => {
+  test("a factory lays rails once its owner knows industry", async () => {
+    const w = await world();
+    grant(w.game, w.a, 40, 40, 60);
+    teach(w, w.a, "currency");
+    w.a.addGold(5_000_000n);
+    const build = (type: UnitType, x: number) =>
+      w.game.addExecution(
+        new ConstructionExecution(w.a, type, w.game.ref(x, 60)),
+      );
+    build(UnitType.Factory, 60);
+    build(UnitType.City, 80);
+    w.run(80);
+    const [factory] = w.a.units(UnitType.Factory);
+    expect(factory.hasTrainStation()).toBe(false);
+    teach(w, w.a, "industrialization");
+    w.run(20);
+    expect(factory.hasTrainStation()).toBe(true);
+    expect(w.a.units(UnitType.City)[0].hasTrainStation()).toBe(true);
+  });
+
+  test("atom bombs take the place of air strikes", async () => {
+    const w = await world();
+    const allows = (type: UnitType) => w.epoch.allows(w.a, type);
+    teach(w, w.a, "flight");
+    expect(allows(UnitType.Bomber)).toBe(true);
+    expect(allows(UnitType.MissileSilo)).toBe(true);
+    expect(allows(UnitType.AtomBomb)).toBe(false);
+    teach(w, w.a, "nuclear_fission");
+    expect(allows(UnitType.Bomber)).toBe(false);
+    expect(allows(UnitType.AtomBomb)).toBe(true);
+    expect(allows(UnitType.HydrogenBomb)).toBe(false);
   });
 });

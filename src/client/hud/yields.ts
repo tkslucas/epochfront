@@ -4,7 +4,6 @@ import {
   resourceDef,
 } from "@openfront/engine-api/epoch/Resources";
 import type { EpochPrivate } from "@openfront/engine-api/epoch/State";
-import { buildingName } from "@openfront/engine-api/epoch/Structures";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import { districtYield } from "@openfront/engine-lib/epoch/Rules";
 import type { PlayerView } from "../view";
@@ -21,7 +20,7 @@ export function districtParts(
   what: "science" | "gold",
 ): YieldPart[] {
   const parts: YieldPart[] = [];
-  for (const type of [UnitType.City, UnitType.Campus, UnitType.Market]) {
+  for (const type of [UnitType.City, UnitType.Campus, UnitType.Factory]) {
     let perSecond = 0;
     let levels = 0;
     for (const u of me.units(type)) {
@@ -33,7 +32,7 @@ export function districtParts(
     }
     if (perSecond > 0) {
       parts.push({
-        label: `${buildingName(type, me.age())} × ${levels}`,
+        label: `${me.building(type).name} × ${levels}`,
         perSecond,
       });
     }

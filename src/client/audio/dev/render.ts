@@ -4,9 +4,7 @@ import { save, withPage } from "./browser";
 import type { Job } from "./page";
 
 const AGES =
-  "ancient classical medieval renaissance industrial modern atomic space".split(
-    " ",
-  );
+  "ancient classical medieval renaissance industrial modern space".split(" ");
 
 const what = process.argv[2] ?? "calm";
 const only = process.argv[3];

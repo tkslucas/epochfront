@@ -3,17 +3,18 @@ import {
   LAST_AGE,
   TECHS_TO_ADVANCE,
 } from "@openfront/engine-api/epoch/Ages";
+import { pathDef } from "@openfront/engine-api/epoch/Paths";
 import {
   LEARN_CHOICE_TICKS,
   type TechId,
 } from "@openfront/engine-api/epoch/Techs";
 import { html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { ageTitle } from "../ui/ageTitle";
 import { icon } from "../ui/Icon";
 import { meter, ring } from "./bits";
 import { PanelElement } from "./PanelElement";
 import {
-  ageAccent,
   clock,
   eurekaCount,
   suggestTechs,
@@ -53,7 +54,7 @@ export class ResearchCard extends PanelElement {
     >
       <span class="text-age">${icon(AGES[age].icon, "size-5")}</span>
       <span class="flex-1 truncate font-title text-lg leading-6"
-        >${AGES[age].name}</span
+        >${ageTitle(age)}</span
       >
       ${
         age < LAST_AGE
@@ -125,7 +126,7 @@ export class ResearchCard extends PanelElement {
       <span class="flex items-center gap-3">
         <span
           class="seal size-11 text-science"
-          style="border-color:${ageAccent(def.age)}"
+          style="border-color:${pathDef(def.path).color}"
           >${icon(def.icon, "size-6")}</span
         >
         <span class="min-w-0 flex-1">

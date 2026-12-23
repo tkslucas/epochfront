@@ -1,23 +1,21 @@
 import type { Mesh, V2 } from "../kit/Mesh";
-import { broadleaf, cypress } from "../kit/Nature";
+import { broadleaf } from "../kit/Nature";
 import { P, lit } from "../kit/Paint";
 import {
   arcade,
-  around,
   awning,
   band,
   colonnade,
   flag,
   house,
   lampPost,
-  pad,
   panes,
   panesAround,
   squarePad,
   stall,
   steps,
 } from "../kit/Parts";
-import { amphora, barrel, coin, crates, ring, vault } from "../kit/Props";
+import { amphora, barrel, coin, crates, vault } from "../kit/Props";
 
 const CLOTHS = [P.owner, P.owner, P.cloth, P.owner];
 
@@ -411,74 +409,6 @@ function tradeTower(m: Mesh, tier: number): void {
   for (const x of [-3.2, 3.2]) broadleaf(m, x, 0.1, 1.5, 0.9, P.leaf, 1);
 }
 
-function digitalExchange(m: Mesh, tier: number): void {
-  pad(m, 4.7, P.shell, { rough: 0, sides: 18, h: 0.12 });
-  const h = 4.4 + tier * 0.4;
-  m.lathe(
-    0,
-    0.1,
-    0,
-    [
-      [2.5, 0],
-      [2.3, 0.6, P.owner],
-      [1.5, 0.95, P.owner],
-      [1.4, 1],
-    ],
-    P.shell,
-    { sides: 12 },
-  );
-  m.lathe(
-    0,
-    0.8,
-    0,
-    [
-      [1.05, 0],
-      [1.2, h * 0.3],
-      [0.95, h * 0.72, lit(P.glassPale, 0.4)],
-      [0, h],
-    ],
-    lit(P.glass, 0.2),
-    { sides: 6 },
-  );
-  const n = 26;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 5;
-    const b = ((i + 1) / n) * Math.PI * 5;
-    const y = (k: number) => 1.1 + (k / n) * (h - 0.9);
-    const r = (k: number) => 1.75 - (k / n) * 0.75;
-    const q = (t: number, k: number, dy: number) =>
-      [Math.sin(t) * r(k), y(k) + dy, Math.cos(t) * r(k)] as const;
-    m.sheet(
-      q(a, i, 0),
-      q(b, i + 1, 0),
-      q(b, i + 1, 0.32),
-      q(a, i, 0.32),
-      i % 3 === 0 ? lit(P.gold, 0.85) : P.owner,
-    );
-  }
-  coin(m, 0, h + 1.45, 0, 0.6);
-  const pods = 3 + tier;
-  around(
-    pods,
-    3.55,
-    (x, z, a) =>
-      m.at(x, 0.12, z, a, () => {
-        m.box(0, 0, 0, 0.95, 0.5, 0.7, P.shell, { taper: 0.9 });
-        m.box(0, 0.5, 0, 1.15, 0.12, 0.95, P.owner, { bottom: true });
-        panes(m, 0, 0.05, 0.35, 0, 0.8, 0.4, 1, 1, P.neon, {
-          w: 0.9,
-          h: 0.6,
-          lit: 0,
-        });
-      }),
-    -1.6,
-    1.6,
-  );
-  if (tier >= 2)
-    m.at(0, 0.4, 0, 0, () => ring(m, h * 0.55, 2.2, 0.12, P.neon, 18));
-  for (const s of [-1, 1]) cypress(m, s * 2.7, 0.12, -2.3, 1.1, P.leaf);
-}
-
 const BUILD = [
   agora,
   guildhall,
@@ -486,7 +416,6 @@ const BUILD = [
   tradingHouse,
   stockExchange,
   tradeTower,
-  digitalExchange,
 ];
 
 export function market(m: Mesh, age: number, tier: number): void {

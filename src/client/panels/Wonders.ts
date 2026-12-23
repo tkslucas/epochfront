@@ -1,5 +1,6 @@
 import { AGES } from "@openfront/engine-api/epoch/Ages";
 import { describeMods } from "@openfront/engine-api/epoch/Mods";
+import { pathDef } from "@openfront/engine-api/epoch/Paths";
 import {
   HERITAGE_SECONDS,
   HERITAGE_WONDERS,
@@ -10,6 +11,7 @@ import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import { renderNumber } from "@openfront/engine-lib/Format";
 import { html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement } from "lit/decorators.js";
+import { ageTitle } from "../ui/ageTitle";
 import { icon } from "../ui/Icon";
 import { closeButton, colorOf, landOf } from "./bits";
 import { PanelElement } from "./PanelElement";
@@ -47,9 +49,9 @@ export class Wonders extends PanelElement {
             html`<div
               class="ef-wonder-age"
               data-age=${i}
-              style="--c:${age.accent};opacity:${i > hub.age + 1 ? 0.7 : 1}"
+              style="opacity:${i > hub.age + 1 ? 0.7 : 1}"
             >
-              <h3>${icon(age.icon, "size-6")}${age.name}</h3>
+              <h3>${icon(age.icon, "size-6")}${ageTitle(i)}</h3>
               <div class="ef-wonder-row">
                 ${states
                   .filter((s) => s.def.age === i)
@@ -98,7 +100,10 @@ export class Wonders extends PanelElement {
     const gold = Number(hub.me?.gold() ?? 0n);
     const missing = s.price - gold;
     const can = s.status === "open" && !busy && missing <= 0;
-    return html`<article class="ef-wonder ef-wonder-${s.status}">
+    return html`<article
+      class="ef-wonder ef-wonder-${s.status}"
+      style="--c:${pathDef(def.path).color}"
+    >
       <span class="ef-wonder-seal">${icon(def.icon, "size-9")}</span>
       <div class="min-w-0 flex-1">
         <div class="flex items-baseline justify-between gap-2">

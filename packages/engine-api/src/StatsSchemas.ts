@@ -40,9 +40,6 @@ export const otherUnits = [
   "fact",
   "camp",
   "monu",
-  "mark",
-  "sieg",
-  "airf",
   "spac",
   "wond",
 ] as const;
@@ -57,9 +54,6 @@ export type OtherUnitType =
   | UnitType.Warship
   | UnitType.Factory
   | UnitType.Campus
-  | UnitType.Market
-  | UnitType.SiegeWorkshop
-  | UnitType.Airfield
   | UnitType.Spaceport
   | UnitType.Wonder;
 
@@ -72,9 +66,6 @@ export const unitTypeToOtherUnit = {
   [UnitType.Warship]: "wshp",
   [UnitType.Factory]: "fact",
   [UnitType.Campus]: "camp",
-  [UnitType.Market]: "mark",
-  [UnitType.SiegeWorkshop]: "sieg",
-  [UnitType.Airfield]: "airf",
   [UnitType.Spaceport]: "spac",
   [UnitType.Wonder]: "wond",
 } as const satisfies Record<OtherUnitType, OtherUnit>;

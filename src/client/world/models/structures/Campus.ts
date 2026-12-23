@@ -1,6 +1,6 @@
 import type { Mesh } from "../kit/Mesh";
 import { broadleaf, bush, cypress } from "../kit/Nature";
-import { P, lit, shade } from "../kit/Paint";
+import { P } from "../kit/Paint";
 import {
   arcade,
   around,
@@ -14,7 +14,7 @@ import {
   squarePad,
   steps,
 } from "../kit/Parts";
-import { armillary, book, dish, observatory, ring, vault } from "../kit/Props";
+import { armillary, book, dish, observatory, vault } from "../kit/Props";
 
 function eldersHall(m: Mesh, tier: number): void {
   pad(m, 4.1, P.dirt, { rough: 0.06, trim: true });
@@ -409,108 +409,6 @@ function researchCenter(m: Mesh, tier: number): void {
   for (const x of [-3, -2.3]) bush(m, x, 0.12, 2.6, 0.35);
 }
 
-function quantumLab(m: Mesh, tier: number): void {
-  pad(m, 4.8, P.shell, { rough: 0, sides: 20, h: 0.12, trim: true });
-  m.lathe(
-    0,
-    0.12,
-    0,
-    [
-      [4.2, 0],
-      [4.2, 0.03],
-      [3.95, 0.03],
-    ],
-    P.neon,
-    { sides: 20 },
-  );
-  m.at(0, 0.12, -0.5, 0, () => {
-    m.lathe(
-      0,
-      0,
-      0,
-      [
-        [2, 0],
-        [1.75, 0.5, lit(P.glassPale, 0.3)],
-        [1.6, 0.8],
-        [1.7, 0.95, P.owner],
-        [0.9, 1.35],
-        [0.55, 1.45],
-      ],
-      P.shell,
-      { sides: 14 },
-    );
-    m.lathe(
-      0,
-      1.4,
-      0,
-      [
-        [0.5, 0],
-        [0.25, 0.5],
-      ],
-      P.shell,
-      { sides: 8 },
-    );
-    m.blob(0, 2.75, 0, 0.85, P.violet, { detail: 1, rough: 0, facets: 0 });
-    m.pose({ y: 2.75, rz: 0.42, rx: 0.2 }, () =>
-      ring(m, 0, 1.75, 0.22, P.owner, 18),
-    );
-    m.pose({ y: 2.75, rz: -0.5, rx: 0.5 }, () =>
-      ring(m, 0, 1.35, 0.12, P.gold, 16),
-    );
-    if (tier >= 1)
-      m.pose({ y: 2.75, rx: 1.35, rz: 0.2 }, () =>
-        ring(m, 0, 1.12, 0.08, P.neon, 14),
-      );
-  });
-  const pods = 2 + tier;
-  around(
-    pods,
-    3.2,
-    (x, z, a) =>
-      m.at(x, 0.12, z, a, () => {
-        m.lathe(
-          0,
-          0,
-          0,
-          [
-            [0.72, 0],
-            [0.7, 0.3, P.owner],
-            [0.5, 0.62, P.owner],
-            [0.2, 0.76, lit(P.neon, 0.8)],
-            [0, 0.8],
-          ],
-          P.shell,
-          { sides: 10 },
-        );
-        panes(m, 0, 0.02, 0.66, 0, 0.4, 0.3, 1, 1, P.lamp, {
-          w: 1,
-          h: 0.7,
-          lit: 1,
-          off: 0.04,
-        });
-      }),
-    -1.25,
-    1.25,
-  );
-  for (const s of [-1, 1])
-    broadleaf(m, s * 3.3, 0.12, -1.7, 0.9, P.leafLight, 1);
-  if (tier >= 2)
-    for (const s of [-1, 1])
-      m.lathe(
-        s * 2.6,
-        0.12,
-        -2.4,
-        [
-          [0.16, 0],
-          [0.08, 2.4, P.neon],
-          [0.14, 2.5, P.neon],
-          [0, 2.75],
-        ],
-        shade(P.shell, 0.95),
-        { sides: 6 },
-      );
-}
-
 const BUILD = [
   eldersHall,
   academy,
@@ -519,7 +417,6 @@ const BUILD = [
   institute,
   laboratory,
   researchCenter,
-  quantumLab,
 ];
 
 export function campus(m: Mesh, age: number, tier: number): void {

@@ -6,6 +6,8 @@ import { unitModel, type UnitModelKind } from "../../models";
 import { clamp01, hash, lerp, rand, smooth, turn } from "../core/Env";
 import { SMOKE, SOOT, STEAM } from "../fx/Puffs";
 import { Spark } from "../fx/Sparks";
+import { iconCell } from "../overlay/Atlas";
+import { Progress, Shape } from "../overlay/Badges";
 import { BOMBER_HEIGHT, flightHeight } from "./Flight";
 import { type Kit, shapeOf } from "./Kit";
 
@@ -64,6 +66,8 @@ const WAYS: Partial<Record<UnitType, Way>> = {
   [UnitType.Bomber]: Way.Air,
 };
 const STRIKES = new Set<UnitType>([UnitType.AtomBomb, UnitType.HydrogenBomb, UnitType.MIRVWarhead]);
+
+const SHIP = iconCell("galleon");
 
 /** Everything that moves by itself: ships, trains, shells, missiles, planes. */
 export class Units {
@@ -368,6 +372,17 @@ export class Units {
     }
   }
 
+  /** From afar a warship is a sign, as scouts are. True when that is all to draw. */
+  private sign(t: Track, px: number, color: Color): boolean {
+    const show = 1 - smooth(1.6, 2.6, px);
+    if (show <= 0) return false;
+    const { badges, env } = this.kit;
+    const health = t.health / maxHealthWithVeterancy(this.warshipHealth, t.state.veterancy, this.rankBonus);
+    const size = this.selected.includes(t.id) ? 19 : 15;
+    badges.badge(t.x, 0, t.z, 0, size, Shape.Round, SHIP, color, show * env.seenAt(t.x, t.z), 0, 0, health < 0.995 ? health : -1, Progress.Building, 1);
+    return show >= 1;
+  }
+
   private show(t: Track, px0: number, py0: number, pz0: number): void {
     const { env, models, shadows, wakes, fx, bars } = this.kit;
     const { context } = env;
@@ -382,6 +397,7 @@ export class Units {
       const least = t.type === UnitType.Warship ? 24 : t.type === UnitType.TransportShip ? 19 : 14;
       const long = shape.radius * 2;
       const size = Math.min(5, Math.max(1, least / (long * px)));
+      if (t.type === UnitType.Warship && this.sign(t, px, color)) return;
       const speed = Math.hypot(t.vx, t.vz);
       const swell = Math.sin(now * 1.5 + seed * 6.3);
       const d = models.at(t.x, Math.max(0, swell * 0.05) * size, t.z, t.yaw, size, color);

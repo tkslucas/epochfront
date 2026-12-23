@@ -20,7 +20,6 @@ import {
 import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
 import {
   fortRange,
-  siegeRange,
   wonderGround,
   wonderPrice,
 } from "@openfront/engine-lib/epoch/Rules";
@@ -1130,16 +1129,14 @@ export class BuildPreviewController implements Controller {
       case UnitType.HydrogenBomb:
         return this.game.config().nukeMagnitudes(u.type).outer;
       case UnitType.Factory:
-        return this.game.config().trainStationMaxRange();
+        // Until it lays rails its place only matters for what is near.
+        return this.game.epoch.knows("industrialization")
+          ? this.game.config().trainStationMaxRange()
+          : 0;
       case UnitType.DefensePost:
         return fortRange(
           this.game.config().defensePostRange(),
           this.game.myPlayer()!,
-        );
-      case UnitType.SiegeWorkshop:
-        return siegeRange(
-          this.game.myPlayer()!,
-          this.resolveGhostRangeLevel(u) ?? 1,
         );
       default:
         return 0;

@@ -105,11 +105,7 @@ export class PortExecution implements Execution {
   }
 
   createStation(): void {
-    const nearbyFactory = this.mg.hasUnitNearby(
-      this.port.tile()!,
-      this.mg.config().trainStationMaxRange(),
-      UnitType.Factory,
-    );
+    const nearbyFactory = this.mg.railNetwork().factoryNear(this.port.tile());
     if (nearbyFactory) {
       this.mg.addExecution(new TrainStationExecution(this.port));
     }

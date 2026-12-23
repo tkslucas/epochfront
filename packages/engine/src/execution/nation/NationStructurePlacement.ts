@@ -161,18 +161,15 @@ export class NationStructurePlacement {
       case UnitType.MissileSilo:
         return this.missileSiloValue();
       case UnitType.Factory:
-        return this.factoryValue();
+        return this.game.epoch() === null
+          ? this.factoryValue()
+          : this.districtValue(type);
       case UnitType.Port:
         return this.portValue();
       case UnitType.SAMLauncher:
         return this.samLauncherValue(coverLand);
       case UnitType.Campus:
-      case UnitType.Market:
         return this.districtValue(type);
-      case UnitType.SiegeWorkshop:
-        return this.frontierValue();
-      case UnitType.Airfield:
-        return this.missileSiloValue();
       default:
         throw new Error(`Value function not implemented for ${type}`);
     }
@@ -189,14 +186,6 @@ export class NationStructurePlacement {
   }
 
   /** Close enough to the border to reach over it, not to fall at once. */
-  private frontierValue(): (tile: TileRef) => number {
-    const border = this.player.borderTiles();
-    return (tile) => {
-      const depth = nearestTileDistCapped(this.game, border, tile, 60);
-      return 60 - Math.abs(depth - 14);
-    };
-  }
-
   /**
    * Value function for MissileSilo.
    * Prefers high elevation, distance from border, and spacing from same-type structures.

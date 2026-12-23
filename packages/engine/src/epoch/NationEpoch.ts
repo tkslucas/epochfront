@@ -2,6 +2,7 @@ import { type CivId, civDef } from "@openfront/engine-api/epoch/Civs";
 import type { EdictId } from "@openfront/engine-api/epoch/GoldenAges";
 import type { ModKey, Mods } from "@openfront/engine-api/epoch/Mods";
 import type { PathId } from "@openfront/engine-api/epoch/Paths";
+import { turnedBy } from "@openfront/engine-api/epoch/Structures";
 import {
   TECHS,
   type TechDef,
@@ -53,7 +54,6 @@ export function temperOf(player: Player, civ?: CivId): Temper {
 const LEANS: Partial<Record<ModKey, keyof Temper>> = {
   attack: "attack",
   attackSpeed: "attack",
-  siege: "attack",
   strikeCost: "attack",
   naval: "attack",
   defense: "land",
@@ -90,8 +90,6 @@ function unlockWorth(type: UnitType, temper: Temper, coastal: boolean): number {
   switch (type) {
     case UnitType.Campus:
       return 3 * temper.science;
-    case UnitType.Market:
-      return 2.4 * temper.gold;
     case UnitType.DefensePost:
       return 1.6 * temper.land;
     case UnitType.TransportShip:
@@ -99,11 +97,9 @@ function unlockWorth(type: UnitType, temper: Temper, coastal: boolean): number {
     case UnitType.Port:
       return coastal ? 3 * temper.gold : 0;
     case UnitType.Factory:
-      return 2 * temper.gold;
+      return 2.4 * temper.gold;
     case UnitType.Warship:
       return coastal ? 1 : 0;
-    case UnitType.SiegeWorkshop:
-      return 1.6 * temper.attack;
     case UnitType.SAMLauncher:
       return 1.4 * temper.land;
     default:
@@ -162,6 +158,11 @@ export class NationEpoch {
       let value = 0.8 + worth(tech.mods, this.temper);
       for (const u of tech.unlocks ?? []) {
         value += unlockWorth(u, this.temper, coastal);
+      }
+      const turns = turnedBy(tech.id);
+      if (turns !== undefined) {
+        value +=
+          1.8 * this.temper[turns.group === "district" ? "gold" : "attack"];
       }
       const score =
         (value / Math.max(1, left)) * (this.random.nextInt(80, 121) / 100);
@@ -323,22 +324,23 @@ export class NationEpoch {
     return best;
   }
 
+  /** Until atom bombs, which NationNukeBehavior sends. */
   private maybeStrike(): void {
+    if (!this.game.epoch()!.allows(this.player, UnitType.Bomber)) return;
     const { difficulty } = this.game.config().gameConfig();
     if (difficulty === Difficulty.Easy) return;
     const cost = this.game
       .unitInfo(UnitType.Bomber)
       .cost(this.game, this.player);
     if (this.player.gold() < cost * 3n) return;
-    if (this.player.unitCount(UnitType.Airfield) === 0) return;
+    if (this.player.unitCount(UnitType.MissileSilo) === 0) return;
     const foe = this.foe();
     if (foe === null) return;
     const targets = foe.units([
       UnitType.DefensePost,
       UnitType.SAMLauncher,
       UnitType.City,
-      UnitType.Airfield,
-      UnitType.SiegeWorkshop,
+      UnitType.MissileSilo,
     ]);
     if (targets.length === 0) return;
     const target = this.random.randElement(targets).tile();
@@ -387,13 +389,10 @@ export class NationEpoch {
 /** Levels of each building a nation wants per city level. */
 const PER_CITY: readonly [UnitType, number, keyof Temper][] = [
   [UnitType.Campus, 0.8, "science"],
-  [UnitType.Market, 0.6, "gold"],
   [UnitType.Port, 0.6, "gold"],
-  [UnitType.Factory, 0.35, "gold"],
-  [UnitType.SiegeWorkshop, 0.22, "attack"],
-  [UnitType.Airfield, 0.16, "attack"],
+  [UnitType.Factory, 0.75, "gold"],
   [UnitType.SAMLauncher, 0.2, "land"],
-  [UnitType.MissileSilo, 0.15, "attack"],
+  [UnitType.MissileSilo, 0.18, "attack"],
 ];
 
 /** What a nation would build next, by how far it is behind its wishes. */

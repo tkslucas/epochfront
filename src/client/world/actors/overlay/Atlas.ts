@@ -16,7 +16,7 @@ export const ICON_SHARE = 1 - (2 * MARGIN) / CELL;
 
 /** The first ten cells are digits. */
 const CELLS = new Map<string, number>();
-for (const { icon } of [...BUILDINGS, ...WONDERS, ...RESOURCES, ...LANDMARKS, { icon: "house" }, { icon: "spyglass" }, { icon: "spy" }])
+for (const { icon } of [...BUILDINGS, ...WONDERS, ...RESOURCES, ...LANDMARKS, ...BUILDINGS.flatMap((b) => (b.turn?.icon === undefined ? [] : [{ icon: b.turn.icon }])), { icon: "house" }, { icon: "spyglass" }, { icon: "spy" }])
   if (!CELLS.has(icon)) CELLS.set(icon, 10 + CELLS.size);
 
 export const iconCell = (name: string): number => CELLS.get(name) ?? 10;

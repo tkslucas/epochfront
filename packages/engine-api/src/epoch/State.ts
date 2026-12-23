@@ -14,6 +14,8 @@ export interface EpochPublic {
   civ: CivId;
   age: number;
   techs: number;
+  /** The ones they know that change a building (Structures `turn`). */
+  turns: TechId[];
   wonders: WonderId[];
   /** Sum of every bonus, so shared rules give the same answer on the client. */
   mods: Mods;

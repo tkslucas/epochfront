@@ -1,7 +1,7 @@
 import type { Mesh } from "../kit/Mesh";
-import { P, type Paint, lit } from "../kit/Paint";
-import { around, band, panes, panesAround, squarePad } from "../kit/Parts";
-import { crates, rails, ring, vault } from "../kit/Props";
+import { P, type Paint } from "../kit/Paint";
+import { band, panes, panesAround, squarePad } from "../kit/Parts";
+import { crates, rails, vault } from "../kit/Props";
 import { sawtooth, smokestack } from "./City";
 
 function pipe(
@@ -242,88 +242,7 @@ function complex(m: Mesh, tier: number): void {
   }
 }
 
-function autofactory(m: Mesh, tier: number): void {
-  squarePad(m, 4.9, P.shellShade, 0.12);
-  m.at(-0.4, 0.12, -1.1, 0, () => {
-    const n = 4;
-    for (let i = 0; i < n; i++) {
-      const x = -2.55 + i * 1.7;
-      m.lathe(
-        x,
-        0,
-        0,
-        [
-          [1.08, 0],
-          [1.06, 1.1, i % 2 ? P.shell : P.owner],
-          [0.84, 1.75, i % 2 ? P.shell : P.owner],
-          [0.4, 2.05, lit(P.glassPale, 0.5)],
-          [0, 2.1],
-        ],
-        P.shell,
-        { sides: 10, sz: 1.5, sx: 0.86 },
-      );
-      panes(m, x, 0.1, 1.55, 0, 0.75, 0.75, 1, 1, P.neon, {
-        w: 1,
-        h: 0.85,
-        lit: 0,
-        off: 0.04,
-      });
-    }
-  });
-  m.box(0, 0.12, 1.25, 7, 0.2, 0.75, P.carbon);
-  m.quad(
-    [-3.5, 0.34, 1.3],
-    [3.5, 0.34, 1.3],
-    [3.5, 0.34, 1.2],
-    [-3.5, 0.34, 1.2],
-    P.neon,
-  );
-  const n = 3 + Math.min(1, tier);
-  for (let i = 0; i < n; i++) {
-    const x = -2.6 + (i * 5.2) / (n - 1);
-    m.box(x, 0.32, 1.25, 0.72, 0.42, 0.6, i % 2 ? P.owner : P.shell);
-    m.at(x + 0.62, 0.12, 2.1, 0, () => {
-      m.cylinder(0, 0, 0, 0.27, 0.3, P.carbon, { sides: 8 });
-      m.tube(
-        [
-          [0, 0.3, 0],
-          [0.1, 1.15, 0.05],
-          [-0.4, 1.35, -0.6],
-          [-0.55, 0.8, -0.82],
-        ],
-        [0.13, 0.11, 0.09, 0.05],
-        P.ochre,
-        5,
-      );
-    });
-  }
-  m.at(2.9, 0.12, 2.9, 0, () => {
-    m.box(0, 0, 0, 1, 0.35, 0.7, P.shell, { top: P.owner });
-  });
-  if (tier >= 1)
-    m.at(2.7, 3, -2.2, 0, () => {
-      m.lathe(
-        0,
-        -2.9,
-        0,
-        [
-          [0.4, 0],
-          [0.14, 2.9],
-        ],
-        P.shell,
-        { sides: 8 },
-      );
-      ring(m, 0, 0.85, 0.16, P.neon, 14);
-      ring(m, 0.35, 0.6, 0.14, P.owner, 14);
-    });
-  if (tier >= 2)
-    around(3, 0.55, (x, z) =>
-      tank(m, -3 + x, 2.6 + z * 0.8, 0.36, 0.7, P.shell),
-    );
-  rails(m, [-3.6, 3.2], [2, 3.2], 0.14);
-}
-
-const BUILD = [victorian, assembly, complex, autofactory];
+const BUILD = [victorian, assembly, complex];
 
 export function factory(m: Mesh, age: number, tier: number): void {
   m.at(0, 0, 0, 0, () => BUILD[age - 4](m, tier), [0.76, 0.84, 0.92, 1][tier]);

@@ -19,7 +19,7 @@ import {
   wonderModel,
 } from "./index";
 
-const AGES = [0, 1, 2, 3, 4, 5, 6, 7];
+const AGES = [0, 1, 2, 3, 4, 5, 6];
 const SIZES = { position: 3, normal: 3, color: 3, tint: 1, glow: 1 };
 
 interface Limits {
@@ -80,20 +80,25 @@ function ownerShare(g: BufferGeometry): number {
 
 describe("models", () => {
   for (const type of STRUCTURE_TYPES)
-    it(`${type} in every age and size`, () => {
-      const from = buildingDef(type)!.from;
-      for (const age of AGES)
-        for (const tier of [0, 1, 2, 3]) {
-          const g = structureModel(type, age, tier);
-          const name = `${type} ${age}.${tier}`;
-          check(name, g, {
-            triangles: type === UnitType.City ? 1800 : 1500,
-            radius: 5.25,
-          });
-          expect(ownerShare(g), `${name} owner color`).toBeGreaterThan(0.03);
-          expect(g).toBe(structureModel(type, Math.max(age, from), tier));
-        }
-    });
+    it.each([false, true])(
+      `${type} in every age and size, turned %s`,
+      (turned) => {
+        const from = buildingDef(type)!.from;
+        for (const age of AGES)
+          for (const tier of [0, 1, 2, 3]) {
+            const g = structureModel(type, age, tier, turned);
+            const name = `${type} ${age}.${tier}`;
+            check(name, g, {
+              triangles: type === UnitType.City ? 1800 : 1500,
+              radius: 5.25,
+            });
+            expect(ownerShare(g), `${name} owner color`).toBeGreaterThan(0.03);
+            expect(g).toBe(
+              structureModel(type, Math.max(age, from), tier, turned),
+            );
+          }
+      },
+    );
 
   it("wonders", () => {
     for (const id of WONDER_IDS)
@@ -123,7 +128,7 @@ describe("models", () => {
     const smoking = [
       structureModel(UnitType.City, 4, 3),
       structureModel(UnitType.Port, 4, 3),
-      ...[4, 5, 6].map((age) => structureModel(UnitType.Factory, age, 3)),
+      ...[4, 5, 6].map((age) => structureModel(UnitType.Factory, age, 3, true)),
       unitModel("transport", 4),
       unitModel("train_engine", 4),
       landmarkModel("volcano"),

@@ -51,7 +51,6 @@ const PLUCKS = [
   "harpsichord",
   "piano",
   "vibes",
-  "tape",
   "glass",
 ];
 

@@ -1,4 +1,3 @@
-import { AGES } from "@openfront/engine-api/epoch/Ages";
 import { FORT_DOWN } from "@openfront/engine-lib/epoch/Spies";
 import { type BufferGeometry, Color } from "three";
 import type { BonusEvent, ConquestFx } from "../../../render/types";
@@ -87,7 +86,7 @@ export class Moments {
       case "age": {
         const heart = this.structures.capital(m.player);
         if (heart === null) break;
-        const a = new Color(AGES[m.age]?.accent ?? "#e8b647");
+        const a = new Color("#e8b647");
         pillars.raise(heart.x, heart.z, 3.4, 42, 4.2, a.r * 1.5 + 0.2, a.g * 1.5 + 0.2, a.b * 1.5 + 0.2);
         // Runs ahead of the wave that rebuilds each town.
         for (let i = 0; i < 3; i++) rings.wave(heart.x, heart.z, 2, 95 - i * 14, 5 - i, 2.8, a.r * 1.3 + 0.1, a.g * 1.3 + 0.1, a.b * 1.3 + 0.1, 0.9, 0.6, i * 0.28);

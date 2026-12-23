@@ -1,7 +1,7 @@
-import { buildingDef } from "@openfront/engine-api/epoch/Structures";
+import { buildingLook } from "@openfront/engine-api/epoch/Structures";
 import { WONDERS } from "@openfront/engine-api/epoch/Wonders";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
-import { fortRange, siegeRange } from "@openfront/engine-lib/epoch/Rules";
+import { fortRange } from "@openfront/engine-lib/epoch/Rules";
 import { FORT_DOWN, SPY_CAUGHT } from "@openfront/engine-lib/epoch/Spies";
 import { type BufferGeometry, Color } from "three";
 import { STRUCTURE_TYPES, type UnitState } from "../../../render/types";
@@ -40,6 +40,8 @@ export interface Site {
   height: number;
   icon: number;
   wonder: string | null;
+  /** Its owner's technology has made something else of it. */
+  turned: boolean;
   color: Color;
   /** Effect clocks: when it was placed, took this shape, changed hands, fell. */
   born: number;
@@ -123,6 +125,7 @@ export class Structures {
     const x = (u.pos % width) + 0.5;
     const z = Math.floor(u.pos / width) + 0.5;
     const age = env.context.ageOf(u.ownerID);
+    const turned = env.context.turned(u.ownerID, type);
     const site: Site = {
       id: u.id,
       type,
@@ -138,7 +141,8 @@ export class Structures {
       geometry: null!,
       radius: 1,
       height: 1,
-      icon: iconCell(wonder?.icon ?? buildingDef(type)?.icon ?? "house"),
+      icon: iconCell(wonder?.icon ?? buildingLook(type, age, turned).icon),
+      turned,
       wonder: wonder?.name ?? null,
       color: env.context.colorOf(u.ownerID).fill.clone(),
       born: this.started ? env.time : -10,
@@ -161,7 +165,7 @@ export class Structures {
   }
 
   private shape(site: Site): void {
-    site.geometry = site.wonder !== null ? wonderModel(WONDERS[site.state.variant ?? 0].id) : structureModel(site.type, site.age, site.tier);
+    site.geometry = site.wonder !== null ? wonderModel(WONDERS[site.state.variant ?? 0].id) : structureModel(site.type, site.age, site.tier, site.turned);
     const s = shapeOf(site.geometry);
     site.radius = s.radius;
     site.height = s.height;
@@ -237,7 +241,7 @@ export class Structures {
       site.taken = env.time;
       changed = true;
       const age = env.context.ageOf(u.ownerID);
-      if (age !== site.age) {
+      if (age !== site.age || env.context.turned(u.ownerID, site.type) !== site.turned) {
         site.nextAge = age;
         site.nextAt = env.time + 0.6;
       }
@@ -273,14 +277,16 @@ export class Structures {
   /** A new age reaches each building as it spreads from the capital. */
   syncAges(): void {
     const { env } = this.kit;
+    const { context } = env;
+    const late = (s: Site, age: number) => s.age !== age || s.turned !== context.turned(s.owner, s.type);
     for (const s of this.sites.values()) {
       const age = env.context.ageOf(s.owner);
-      if (this.ages.get(s.owner) === age) continue;
+      if (this.ages.get(s.owner) === age && !late(s, age)) continue;
       const known = this.ages.has(s.owner);
       this.ages.set(s.owner, age);
       const heart = this.capital(s.owner);
       for (const t of this.sites.values()) {
-        if (t.owner !== s.owner || t.age === age) continue;
+        if (t.owner !== s.owner || t.nextAt !== Infinity || !late(t, age)) continue;
         t.nextAge = age;
         t.nextAt = known && heart !== null ? env.time + 0.5 + Math.hypot(t.x - heart.x, t.z - heart.z) / 42 + hash(t.id) * 0.25 : 0;
       }
@@ -293,6 +299,8 @@ export class Structures {
     site.age = site.nextAge;
     site.nextAt = Infinity;
     if (site.wonder !== null) return;
+    site.turned = env.context.turned(site.owner, site.type);
+    site.icon = iconCell(buildingLook(site.type, site.age, site.turned).icon);
     this.shape(site);
     this.settle(site);
     if (quiet) return;
@@ -470,20 +478,18 @@ export class Structures {
     if (this.highlight === null) return;
     const { env, fx } = this.kit;
     const forts = this.highlight.has(UnitType.DefensePost);
-    const sieges = this.highlight.has(UnitType.SiegeWorkshop);
-    if (!forts && !sieges) return;
+    if (!forts) return;
     const { game, config } = env.context;
     const me = env.context.localPlayer();
     for (const s of this.sorted) {
       if (s.fell !== Infinity || s.building) continue;
-      const fort = s.type === UnitType.DefensePost && forts;
-      if (!fort && !(s.type === UnitType.SiegeWorkshop && sieges)) continue;
+      if (s.type !== UnitType.DefensePost) continue;
       const owner = game.playerBySmallID(s.owner);
       if (!owner.isPlayer()) continue;
-      const r = fort ? fortRange(config.defensePostRange(), owner) : siegeRange(owner, s.level);
+      const r = fortRange(config.defensePostRange(), owner);
       if (!env.visible(s.x, s.y, s.z, r) || env.seenAt(s.x, s.z) < 0.1) continue;
       const mine = s.owner === me;
-      fx.rings.ring(s.x, s.z, r, 0.3, mine ? 0.45 : 1, mine ? 0.95 : 0.22, mine ? 0.42 : 0.12, 0.85, fort ? 0 : 6, 1.5, 2);
+      fx.rings.ring(s.x, s.z, r, 0.3, mine ? 0.45 : 1, mine ? 0.95 : 0.22, mine ? 0.42 : 0.12, 0.85, 0, 1.5, 2);
     }
   }
 }

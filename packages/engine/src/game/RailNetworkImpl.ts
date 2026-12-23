@@ -463,6 +463,17 @@ export class RailNetworkImpl implements RailNetwork {
     return editedClusters.size !== 0;
   }
 
+  factoryNear(tile: TileRef): boolean {
+    const range = this.game.config().trainStationMaxRange();
+    const epoch = this.game.epoch();
+    if (epoch === null) {
+      return this.game.hasUnitNearby(tile, range, UnitType.Factory);
+    }
+    return this.game.anyUnitNearby(tile, range, [UnitType.Factory], (factory) =>
+      epoch.railways(factory.owner()),
+    );
+  }
+
   overlappingRailroads(unitType: UnitType, tile: TileRef): TileRef[] {
     if (![UnitType.City, UnitType.Port, UnitType.Factory].includes(unitType)) {
       return [];
@@ -479,6 +490,11 @@ export class RailNetworkImpl implements RailNetwork {
   computeGhostRailPaths(unitType: UnitType, tile: TileRef): TileRef[][] {
     if (![UnitType.City, UnitType.Port, UnitType.Factory].includes(unitType)) {
       return [];
+    }
+    const epoch = this.game.epoch();
+    if (epoch !== null && unitType === UnitType.Factory) {
+      const owner = this.game.owner(tile);
+      if (owner.isPlayer() && !epoch.railways(owner)) return [];
     }
 
     // The client asks for the preview under the cursor on every game update,
@@ -526,10 +542,7 @@ export class RailNetworkImpl implements RailNetwork {
     ) {
       return [];
     }
-    if (
-      !buildingFactory &&
-      !this.game.hasUnitNearby(tile, maxRange, UnitType.Factory)
-    ) {
+    if (!buildingFactory && !this.factoryNear(tile)) {
       return [];
     }
 

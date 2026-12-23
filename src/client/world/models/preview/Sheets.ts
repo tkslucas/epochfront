@@ -1,3 +1,4 @@
+import { AGES } from "@openfront/engine-api/epoch/Ages";
 import { LANDMARK_IDS } from "@openfront/engine-api/epoch/Landmarks";
 import { RESOURCE_IDS } from "@openfront/engine-api/epoch/Resources";
 import { WONDER_IDS } from "@openfront/engine-api/epoch/Wonders";
@@ -28,12 +29,13 @@ export interface Sheet {
   items: Item[];
 }
 
-const ages = [0, 1, 2, 3, 4, 5, 6, 7];
+const ages = AGES.map((_, i) => i);
 const byAge = (
   type: UnitType,
   from: number,
   tiers: number[],
   span = 12,
+  turned = false,
 ): Sheet => ({
   columns: tiers.length === 4 ? 4 : 4,
   span,
@@ -42,13 +44,13 @@ const byAge = (
     .flatMap((age) =>
       tiers.map((tier) => ({
         label: `${type} ${age}.${tier}`,
-        build: () => structureModel(type, age, tier),
+        build: () => structureModel(type, age, tier, turned),
       })),
     ),
 });
 
 const units = (kinds: UnitModelKind[], span: number, from = 0): Sheet => ({
-  columns: 8 - from,
+  columns: ages.length - from,
   span,
   items: kinds.flatMap((kind) =>
     ages
@@ -63,18 +65,18 @@ const units = (kinds: UnitModelKind[], span: number, from = 0): Sheet => ({
 export const SHEETS: Record<string, () => Sheet> = {
   city: () => byAge(UnitType.City, 0, [0, 1, 2, 3]),
   campus: () => byAge(UnitType.Campus, 0, [1, 3]),
-  market: () => byAge(UnitType.Market, 1, [1, 3]),
+  market: () => byAge(UnitType.Factory, 1, [1, 3]),
   port: () => byAge(UnitType.Port, 1, [1, 3]),
-  factory: () => byAge(UnitType.Factory, 4, [1, 3]),
+  factory: () => byAge(UnitType.Factory, 4, [1, 3], 12, true),
   defense: () => byAge(UnitType.DefensePost, 0, [1, 3]),
-  siege: () => byAge(UnitType.SiegeWorkshop, 1, [1, 3]),
+  siege: () => byAge(UnitType.DefensePost, 1, [1, 3], 12, true),
   air: () => ({
     columns: 4,
     span: 12,
     items: [
-      ...byAge(UnitType.Airfield, 5, [1, 3]).items,
+      ...byAge(UnitType.MissileSilo, 5, [1, 3]).items,
       ...byAge(UnitType.SAMLauncher, 5, [1, 3]).items,
-      ...byAge(UnitType.MissileSilo, 6, [1, 3]).items,
+      ...byAge(UnitType.MissileSilo, 6, [1, 3], 12, true).items,
       ...byAge(UnitType.Spaceport, 6, [1, 3]).items,
     ],
   }),

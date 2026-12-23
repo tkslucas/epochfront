@@ -41,7 +41,6 @@ export function structureExecution(structure: Unit): Execution {
     case UnitType.Port:
       return new PortExecution(structure);
     case UnitType.MissileSilo:
-    case UnitType.Airfield:
       return new MissileSiloExecution(structure);
     case UnitType.DefensePost:
       return new DefensePostExecution(structure);
@@ -52,8 +51,6 @@ export function structureExecution(structure: Unit): Execution {
     case UnitType.Factory:
       return new FactoryExecution(structure);
     case UnitType.Campus:
-    case UnitType.Market:
-    case UnitType.SiegeWorkshop:
     case UnitType.Spaceport:
     case UnitType.Wonder:
       // The epoch system and combat read these; nothing to run.
@@ -236,9 +233,6 @@ export class ConstructionExecution implements Execution {
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.Campus:
-      case UnitType.Market:
-      case UnitType.SiegeWorkshop:
-      case UnitType.Airfield:
         this.mg.addExecution(structureExecution(this.structure!));
         break;
       case UnitType.Spaceport:
@@ -261,9 +255,6 @@ export class ConstructionExecution implements Execution {
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.Campus:
-      case UnitType.Market:
-      case UnitType.SiegeWorkshop:
-      case UnitType.Airfield:
       case UnitType.Spaceport:
         return true;
       default:

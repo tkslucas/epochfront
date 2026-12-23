@@ -23,12 +23,12 @@ import {
 import { customElement, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { all, type Cleanup, on } from "../Lifecycle";
+import { ageTitle } from "../ui/ageTitle";
 import { icon } from "../ui/Icon";
 import { closeButton, plural } from "./bits";
 import { PanelElement } from "./PanelElement";
 import type { PanelHub } from "./PanelHub";
 import {
-  ageAccent,
   ALL_TECHS,
   bonusesOf,
   clock,
@@ -44,7 +44,7 @@ import {
 const OPEN_W = 268;
 /** The others are an icon and a name, as wide as fits. */
 const SLIM_MIN = 134;
-const SLIM_MAX = 172;
+const SLIM_MAX = 200;
 const GAP_X = 12;
 /** The names of the rows, kept in view on the left. */
 const LABEL_W = 40;
@@ -171,7 +171,7 @@ export class TechTree extends PanelElement {
           hub.age < LAST_AGE
             ? html`<span class="hidden text-sm text-paper-dim md:block"
                   >${plural(need, "technology", "technologies")} to the
-                  ${AGES[hub.age + 1].name}</span
+                  ${ageTitle(hub.age + 1)}</span
                 >
                 <span
                   class="flex gap-1"
@@ -212,15 +212,13 @@ export class TechTree extends PanelElement {
     const def = AGES[age];
     return html`<div
       class="ef-age-head ${age === now ? "ef-age-now" : ""}"
-      style="--c:${def.accent};left:${this.left(age) + GAP_X / 2}px;width:${
+      style="left:${this.left(age) + GAP_X / 2}px;width:${
         this.width(age) - GAP_X
       }px"
       title="Up to ${Math.round(this.hub!.reachShare(age) * 100)}% of the world"
     >
       ${icon(def.icon, age === now ? "size-6" : "size-4.5")}
-      <span class="truncate"
-        >${age === now ? def.name : def.name.replace(/ Age$/, "")}</span
-      >
+      <span class="truncate">${ageTitle(age, age !== now)}</span>
     </div>`;
   }
 
@@ -242,7 +240,7 @@ export class TechTree extends PanelElement {
               ? "ready"
               : "far";
       const z = ["far", "ready", "known", "next", "lit"].indexOf(kind);
-      return { ...e, kind, z, color: ageAccent(from.def.age) };
+      return { ...e, kind, z, color: PATHS[rowOf(from.def)].color };
     }).sort((a, b) => a.z - b.z);
     return html`<svg
       class="pointer-events-none absolute inset-0 ${
@@ -278,7 +276,7 @@ export class TechTree extends PanelElement {
         "ef-tech-slim": !open,
         "ef-tech-off": path !== null && !path.has(def.id) && status !== "known",
       })}
-      style="--c:${ageAccent(def.age)};left:${
+      style="--c:${PATHS[rowOf(def)].color};left:${
         this.left(def.age) + GAP_X / 2
       }px;top:${HEAD + rowOf(def) * ROW}px;width:${
         this.width(def.age) - GAP_X

@@ -1,9 +1,8 @@
 import type { Mesh } from "../kit/Mesh";
-import { rock } from "../kit/Nature";
 import { P } from "../kit/Paint";
-import { flag, pad, panes } from "../kit/Parts";
-import { barrel, crates, gun, sandbags, tent, wheel } from "../kit/Props";
-import { cannon } from "./Fortification";
+import { panes } from "../kit/Parts";
+import { gun, wheel } from "../kit/Props";
+import { cannon, fortification } from "./Fortification";
 
 function catapult(m: Mesh): void {
   for (const s of [-1, 1]) {
@@ -37,9 +36,8 @@ function trebuchet(m: Mesh): void {
     m.box(s * 0.62, 0.05, 0, 0.2, 0.2, 3, P.wood);
     m.beam([s * 0.62, 0.2, -1.1], [s * 0.36, 2.4, 0], 0.16, P.timber);
     m.beam([s * 0.62, 0.2, 1.1], [s * 0.36, 2.4, 0], 0.16, P.timber);
-    m.beam([s * 0.52, 1.1, -0.6], [s * 0.52, 1.1, 0.6], 0.1, P.wood);
   }
-  for (const z of [-1.3, 1.3]) m.box(0, 0.05, z, 1.4, 0.16, 0.18, P.wood);
+  m.box(0, 0.05, 1.3, 1.4, 0.16, 0.18, P.wood);
   m.beam([-0.5, 2.4, 0], [0.5, 2.4, 0], 0.2, P.timber);
   m.beam([0, 1.75, 0.8], [0, 4.3, -2.2], 0.2, P.woodLight, 0.1);
   m.box(0, 0.85, 0.85, 0.75, 0.85, 0.75, P.owner, {
@@ -116,97 +114,25 @@ function rocketTruck(m: Mesh): void {
   });
 }
 
-function railgun(m: Mesh): void {
-  m.lathe(
-    0,
-    0,
-    0,
-    [
-      [1.05, 0],
-      [0.9, 0.35, P.owner],
-      [0.7, 0.55],
-    ],
-    P.shell,
-    { sides: 8 },
-  );
-  m.box(0, 0.5, -0.15, 0.95, 0.65, 1.3, P.shell, {
-    taper: [0.75, 0.8],
-    top: P.owner,
-  });
-  m.pose({ y: 0.95, z: -0.4, rx: -0.38 }, () => {
-    for (const s of [-1, 1])
-      m.box(s * 0.18, 0, 1.55, 0.16, 0.3, 3.3, P.carbon, { bottom: true });
-    m.box(0, 0.08, 1.5, 0.18, 0.13, 3.1, P.neon);
-    for (const z of [0.4, 1.3, 2.2])
-      m.box(0, -0.05, z, 0.66, 0.42, 0.2, P.owner, { bottom: true });
-  });
-}
+const ENGINES = [catapult, trebuchet, bombard, null, howitzer, rocketTruck];
 
-const ENGINES = [
-  catapult,
-  trebuchet,
-  bombard,
-  null,
-  howitzer,
-  rocketTruck,
-  railgun,
-];
+const SIZES = [1.35, 1.05, 1.3, 1, 1.1, 1.1];
+/** How far before the fort; long barrels stand closer. */
+const AHEAD = [3, 3, 3, 3, 2.5, 2.8];
 
-export function siege(m: Mesh, age: number, tier: number): void {
-  const s = [0.78, 0.86, 0.94, 1][tier];
+/** A fort with a siege engine before its walls. */
+export function armed(m: Mesh, age: number, tier: number): void {
+  m.at(0, 0, -0.9, 0, () => fortification(m, age, tier), 0.8);
+  const engine = ENGINES[age - 1];
   m.at(
+    1.5,
     0,
-    0,
-    0,
-    0,
+    AHEAD[age - 1],
+    0.3,
     () => {
-      const late = age === 7;
-      pad(m, 4.6, late ? P.shellShade : age >= 5 ? P.dirtDark : P.dirt, {
-        rough: late ? 0 : 0.07,
-        sides: late ? 8 : 13,
-        trim: true,
-      });
-      const spots: [number, number, number][] = [
-        [-1.6, 0.6, -0.25],
-        [1.5, 1, 0.25],
-        [0.1, -1.7, 0],
-      ];
-      const count = tier >= 2 ? 3 : 2;
-      const k = [1.5, 1.2, 1.45, 1, 1.4, 1.25, 1.35][age - 1];
-      spots.slice(0, count).forEach(([x, z, ry]) => {
-        const engine = ENGINES[age - 1];
-        if (engine) m.at(x, 0.08, z, ry, () => engine(m), k);
-        else cannon(m, x, 0.08, z, 2.5, ry, P.bronze);
-      });
-      if (age <= 4) {
-        tent(m, -3, 0.08, -2, 1.7, 1.2, 1.8, 0.6);
-        if (tier >= 1) tent(m, 2.7, 0.08, -2.1, 1.5, 1.1, 1.6, -0.5);
-        for (const [x, z] of [
-          [-3.2, 1.8],
-          [-2.9, 2.2],
-          [3.3, 0.2],
-        ])
-          if (age >= 3) barrel(m, x, 0.08, z, 0.24);
-          else rock(m, x, 0.08, z, 0.26, P.stoneDark, 0.9);
-        if (age >= 3) sandbags(m, 0, 0.08, 0.3, 3.7, -0.6, 0.6, 0.45);
-        flag(m, 0.1, 0.08, -3.2, 2.7, { w: 1.2 });
-      } else {
-        if (!late) sandbags(m, 0, 0.08, 0.3, 3.8, -0.6, 0.6, 0.45);
-        m.at(-2.8, 0.08, -2, 0.5, () => {
-          m.box(0, 0, 0, 1.7, 0.85, 1.4, late ? P.shell : P.olive, {
-            taper: 0.92,
-            top: P.owner,
-          });
-          panes(m, 0, 0.1, 0.7, 0, 1.4, 0.6, 2, 1, late ? P.neon : P.black, {
-            w: 0.6,
-            h: 0.5,
-            lit: 0,
-          });
-        });
-        crates(m, 3, 0.08, -1.2, 1, 0.4);
-        flag(m, 2.4, 0.08, -2.5, 2.6, { w: 1.1, pole: P.steel });
-      }
+      if (engine) engine(m);
+      else cannon(m, 0, 0.08, 0, 2.4, 0, P.bronze);
     },
-    s,
+    SIZES[age - 1],
   );
 }

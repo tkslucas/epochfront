@@ -1,4 +1,4 @@
-import { buildingName, VOYAGE } from "@openfront/engine-api/epoch/Structures";
+import { VOYAGE } from "@openfront/engine-api/epoch/Structures";
 import { wonderDef } from "@openfront/engine-api/epoch/Wonders";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
@@ -11,7 +11,6 @@ import {
   ADJACENT,
   adjacency,
   type Adjacency,
-  districtYield,
 } from "@openfront/engine-lib/epoch/Rules";
 import { renderNumber } from "@openfront/engine-lib/Format";
 import { html, nothing, type TemplateResult } from "lit";
@@ -28,6 +27,7 @@ import { beside } from "./beside";
 import { signed, small } from "./format";
 import { HudElement } from "./HudElement";
 import { placementProblem } from "./placement";
+import { income, upgradeGains } from "./upgrades";
 
 const ADJACENT_TYPES: readonly UnitType[] = ADJACENT;
 
@@ -155,23 +155,25 @@ export class GhostCard extends HudElement {
     const wonder = this.context.uiState.ghostWonder;
     return type === UnitType.Wonder && wonder !== null
       ? wonderDef(wonder).name
-      : buildingName(type, this.me!.age());
+      : this.me!.building(type).name;
   }
 
   private body(type: PlayerBuildableUnitType): TemplateResult | null {
     const { answer, near } = this;
     const why = this.problem(type);
-    const level =
+    const grown =
       answer?.type === type &&
       answer.canUpgrade !== false &&
       !this.context.uiState.preventStacking
-        ? this.game.unit(answer.canUpgrade)?.level()
+        ? this.game.unit(answer.canUpgrade)
         : undefined;
+    const level = grown?.level();
+    const more = this.context.uiState.upgradeMultiplier || 1;
     if (why === null && level === undefined && !ADJACENT_TYPES.includes(type)) {
       // Nothing the ghost itself doesn't already say.
       return type === UnitType.Wonder ? html`${this.nameOf(type)}` : null;
     }
-    const y = districtYield(type, 1, near.total);
+    const y = income(this.me!, type, 1, near.total);
     const [amount, unit] =
       y.science > 0
         ? [`+${small(y.science)}`, "science"]
@@ -188,12 +190,15 @@ export class GhostCard extends HudElement {
             </div>`
           : level !== undefined
             ? html`<div class="flex items-center gap-1.5 font-bold text-good">
-                ${icon("upgrade", "size-4")}${
-                  type === UnitType.Spaceport
-                    ? VOYAGE[Math.min(level, VOYAGE.length - 1)].name
-                    : `Upgrade to level ${level + (this.context.uiState.upgradeMultiplier || 1)}`
-                }
-              </div>`
+                  ${icon("upgrade", "size-4")}${
+                    type === UnitType.Spaceport
+                      ? VOYAGE[Math.min(level, VOYAGE.length - 1)].name
+                      : `Upgrade to level ${level + more}`
+                  }
+                </div>
+                ${upgradeGains(this.game, grown!, more).map(
+                  (l) => html`<div class="mt-0.5">${l}</div>`,
+                )}`
             : nothing
       }
       ${

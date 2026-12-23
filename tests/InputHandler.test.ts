@@ -1071,11 +1071,11 @@ describe("InputHandler AutoUpgrade", () => {
       expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.Port);
     });
 
-    test("Numpad9 sets ghost structure to Airfield when buildAirfield is Digit9", () => {
+    test("Numpad9 sets ghost structure to Air strike when buildBomber is Digit9", () => {
       window.dispatchEvent(
         new KeyboardEvent("keyup", { code: "Numpad9", key: "9" }),
       );
-      expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.Airfield);
+      expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.Bomber);
     });
 
     test("sets the preview ghost when the player is dead", () => {
@@ -1115,8 +1115,7 @@ describe("InputHandler AutoUpgrade", () => {
       inputHandler.destroy();
       setKeybinds({
         buildCity: "Numpad1",
-        buildMIRV: "Numpad0",
-        buildAirfield: "Null",
+        buildSpaceport: "Numpad0",
       });
       const uiState: UIState = {
         attackRatio: 20,
@@ -1138,11 +1137,11 @@ describe("InputHandler AutoUpgrade", () => {
       );
       expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.City);
     });
-    test("Digit0 sets ghost structrue to MIRV when buildMIRV is Numpad0", () => {
+    test("Digit0 sets ghost structure to Spaceport when buildSpaceport is Numpad0", () => {
       window.dispatchEvent(
         new KeyboardEvent("keyup", { code: "Digit0", key: "0" }),
       );
-      expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.MIRV);
+      expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.Spaceport);
     });
   });
 

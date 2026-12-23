@@ -163,7 +163,7 @@ export class Leaderboard extends HudElement {
       </td>
       <td>
         <span
-          style="color:${age.accent}"
+          class="text-paper-dim"
           ${tip(() => `${age.name}, ${p.epoch()?.techs ?? 0} technologies`)}
           >${icon(age.icon, "size-4")}</span
         >

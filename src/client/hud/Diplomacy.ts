@@ -23,11 +23,11 @@ import {
   SendEmbargoIntentEvent,
   SendTargetPlayerIntentEvent,
 } from "../Transport";
+import { ageTitle } from "../ui/ageTitle";
 import { icon } from "../ui/Icon";
 import type { PlayerView } from "../view";
 import { OpenDiplomacyEvent, PickEmojiEvent } from "./events";
 import {
-  ageOf,
   civOf,
   emblem,
   isTribe,
@@ -380,13 +380,7 @@ export class Diplomacy extends HudElement {
         ${
           civ === null
             ? nothing
-            : html`${line(
-                "Age",
-                (p) =>
-                  html`<span style="color:${ageOf(p).accent}"
-                    >${ageOf(p).name.replace(" Age", "")}</span
-                  >`,
-              )}
+            : html`${line("Age", (p) => ageTitle(p.age(), true))}
               ${line("Technologies", (p) => String(p.epoch()?.techs ?? 0))}
               ${line("Wonders", (p) =>
                 wonders(p).length === 0

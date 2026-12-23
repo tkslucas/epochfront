@@ -45,9 +45,7 @@ export interface TechDef {
 export const LEARN_CHOICE_TICKS = 30 * 10;
 
 /** Science a tech of each age costs, before speed and eurekas. */
-export const TECH_BASE_COST = [
-  360, 720, 2100, 5800, 13_000, 23_000, 36_000, 52_000,
-];
+export const TECH_BASE_COST = [360, 720, 2100, 5500, 11_500, 20_500, 38_000];
 
 /** Share of a tech's cost its eureka pays. */
 export const EUREKA_SHARE = 0.4;
@@ -101,7 +99,6 @@ export const TECHS = [
     icon: "anvil-impact",
     requires: ["bronze_working"],
     mods: { attack: 0.1, attackSpeed: 0.08 },
-    unlocks: [UnitType.SiegeWorkshop],
     eureka: { text: "Hold iron", rule: { kind: "resource", id: "iron" } },
     line: "Common ore, uncommon consequences.",
   },
@@ -113,7 +110,7 @@ export const TECHS = [
     icon: "two-coins",
     requires: ["sailing", "writing"],
     mods: { gold: 0.1 },
-    unlocks: [UnitType.Market, UnitType.Port],
+    unlocks: [UnitType.Factory, UnitType.Port],
     eureka: { text: "Reach 2 villages", rule: { kind: "villages", n: 2 } },
     line: "Trust, stamped and carried in a purse.",
   },
@@ -152,8 +149,8 @@ export const TECHS = [
     requires: ["currency", "bronze_working"],
     mods: { gold: 0.12, trade: 0.15, buildCost: 0.1 },
     eureka: {
-      text: "Own 2 market levels",
-      rule: { kind: "levels", type: UnitType.Market, n: 2 },
+      text: "Own 2 guildhall levels",
+      rule: { kind: "levels", type: UnitType.Factory, n: 2 },
     },
     line: "Good work, a fair price, and a very long apprenticeship.",
   },
@@ -181,8 +178,8 @@ export const TECHS = [
     requires: ["castles", "currency"],
     mods: { attack: 0.16, troopGrowth: 0.14 },
     eureka: {
-      text: "Own 2 siege workshop levels",
-      rule: { kind: "levels", type: UnitType.SiegeWorkshop, n: 2 },
+      text: "Raise 5 fortifications",
+      rule: { kind: "levels", type: UnitType.DefensePost, n: 5 },
     },
     line: "Courage was suddenly less of an advantage.",
   },
@@ -236,10 +233,9 @@ export const TECHS = [
     icon: "factory",
     requires: ["navigation"],
     mods: { gold: 0.12, train: 0.25, boatSpeed: 0.5 },
-    unlocks: [UnitType.Factory],
     eureka: {
-      text: "Own 4 market levels",
-      rule: { kind: "levels", type: UnitType.Market, n: 4 },
+      text: "Own 5 trading house levels",
+      rule: { kind: "levels", type: UnitType.Factory, n: 5 },
     },
     line: "The clock moved into the workshop, and never left.",
   },
@@ -263,7 +259,7 @@ export const TECHS = [
     icon: "biplane",
     requires: ["rifling"],
     mods: { attackSpeed: 0.16, vision: 50 },
-    unlocks: [UnitType.Airfield, UnitType.Bomber],
+    unlocks: [UnitType.MissileSilo, UnitType.Bomber],
     eureka: {
       text: "Conquer a civilization",
       rule: { kind: "conquer", n: 1, nation: true },
@@ -296,7 +292,7 @@ export const TECHS = [
     },
     line: "They taught the dark to answer when called.",
   },
-  // Atomic
+  // Space
   {
     id: "nuclear_fission",
     name: "Nuclear Fission",
@@ -304,8 +300,8 @@ export const TECHS = [
     path: "attack",
     icon: "nuclear-bomb",
     requires: ["flight", "scientific_method"],
-    mods: { attack: 0.12 },
-    unlocks: [UnitType.MissileSilo, UnitType.AtomBomb],
+    mods: { attack: 0.2 },
+    unlocks: [UnitType.AtomBomb],
     eureka: { text: "Hold oil", rule: { kind: "resource", id: "oil" } },
     line: "The smallest door anyone ever opened.",
   },
@@ -316,7 +312,7 @@ export const TECHS = [
     path: "gold",
     icon: "earth-africa-europe",
     requires: ["mass_production"],
-    mods: { gold: 0.2, trade: 0.3, troopCap: 0.1 },
+    mods: { gold: 0.35, trade: 0.3, troopCap: 0.15, buildSpeed: 0.3 },
     eureka: {
       text: "Earn 10M from trade",
       rule: { kind: "tradeGold", n: 10_000_000 },
@@ -330,54 +326,15 @@ export const TECHS = [
     path: "science",
     icon: "rocket",
     requires: ["radar", "flight"],
-    mods: { science: 0.25 },
+    cost: 1.5,
+    mods: { science: 0.35, vision: 5000 },
     unlocks: [UnitType.Spaceport],
-    effect: "Launches the first two stages of the star voyage",
+    effect: "Launches the star voyage",
     eureka: {
       text: "Own 2 flak battery levels",
       rule: { kind: "levels", type: UnitType.SAMLauncher, n: 2 },
     },
     line: "It worked perfectly, except for landing on the wrong planet.",
-  },
-  // Space
-  {
-    id: "guided_warheads",
-    name: "Guided Warheads",
-    age: 7,
-    path: "attack",
-    icon: "missile-swarm",
-    requires: ["nuclear_fission"],
-    mods: { attack: 0.12 },
-    unlocks: [UnitType.HydrogenBomb, UnitType.MIRV],
-    eureka: { text: "Hold uranium", rule: { kind: "resource", id: "uranium" } },
-    line: "One launch, many regrets.",
-  },
-  {
-    id: "robotics",
-    name: "Robotics",
-    age: 7,
-    path: "gold",
-    icon: "robot-grab",
-    requires: ["globalization", "radar"],
-    mods: { gold: 0.25, troopCap: 0.12, buildSpeed: 0.3 },
-    eureka: {
-      text: "Own 6 factory levels",
-      rule: { kind: "levels", type: UnitType.Factory, n: 6 },
-    },
-    line: "They never sleep, and they never ask why.",
-  },
-  {
-    id: "starflight",
-    name: "Starflight",
-    age: 7,
-    path: "science",
-    icon: "spaceship",
-    requires: ["rocketry"],
-    cost: 1.5,
-    mods: { science: 0.3, vision: 5000 },
-    effect: "Launches the last stage of the star voyage",
-    eureka: { text: "Own 4 wonders", rule: { kind: "wonders", n: 4 } },
-    line: "Everyone who built it knew they would not see it land.",
   },
 ] as const satisfies readonly TechDef[];
 

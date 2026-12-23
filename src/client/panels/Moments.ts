@@ -7,6 +7,7 @@ import { customElement } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { AsideEvent, WonderCardEvent } from "../hud/events";
 import type { Cleanup } from "../Lifecycle";
+import { ageTitle } from "../ui/ageTitle";
 import { icon } from "../ui/Icon";
 import type { TimedMoment } from "../view/EpochView";
 import { landOf } from "./bits";
@@ -342,7 +343,7 @@ export class Moments extends PanelElement {
     const age = AGES[c.age];
     return html`<div
       class="ef-ceremony ${this.picking() ? "ef-ceremony-top" : ""}"
-      style="--c:${age.accent};${this.below()}"
+      style="--c:var(--color-brass-light);${this.below()}"
       role="status"
     >
       <div class="ef-ceremony-body">
@@ -351,7 +352,7 @@ export class Moments extends PanelElement {
             <i></i>
             ${icon(age.icon, "size-7")}
           </span>
-          <h2>${age.name}</h2>
+          <h2>${ageTitle(c.age)}</h2>
           ${
             c.first
               ? html`<p class="ef-ceremony-first">First in the world!</p>`

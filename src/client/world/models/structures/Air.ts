@@ -1,6 +1,6 @@
 import type { Mesh, V2 } from "../kit/Mesh";
 import { SKIRT } from "../kit/Mesh";
-import { P, type Paint, lit } from "../kit/Paint";
+import { P, type Paint } from "../kit/Paint";
 import { band, flag, lattice, pad, panes, squarePad } from "../kit/Parts";
 import {
   crates,
@@ -12,42 +12,29 @@ import {
   vault,
   wheel,
 } from "../kit/Props";
-import { drone, jet, propBomber } from "../units/Aircraft";
+import { jet, propBomber } from "../units/Aircraft";
 
 const TAU = Math.PI * 2;
 const scale = (tier: number) => [0.76, 0.84, 0.92, 1][tier];
 
 export function airfield(m: Mesh, age: number, tier: number): void {
-  const late = age === 7;
   m.at(
     0,
     0,
     0,
     0,
     () => {
-      squarePad(
-        m,
-        5,
-        late ? P.shellShade : age === 6 ? P.concrete : P.grass,
-        0.08,
-      );
-      m.box(
-        0,
-        -SKIRT,
-        2.3,
-        7.7,
-        SKIRT + 0.12,
-        1.7,
-        late ? P.carbon : P.asphalt,
-        { top: late ? P.carbon : P.asphalt },
-      );
+      squarePad(m, 5, age === 6 ? P.concrete : P.grass, 0.08);
+      m.box(0, -SKIRT, 2.3, 7.7, SKIRT + 0.12, 1.7, P.asphalt, {
+        top: P.asphalt,
+      });
       for (let i = 0; i < 7; i++)
         m.quad(
           [-3.3 + i, 0.14, 2.36],
           [-2.8 + i, 0.14, 2.36],
           [-2.8 + i, 0.14, 2.24],
           [-3.3 + i, 0.14, 2.24],
-          late ? P.neon : P.white,
+          P.white,
         );
       for (const s of [-1, 1])
         for (let i = 0; i < 3; i++)
@@ -61,121 +48,82 @@ export function airfield(m: Mesh, age: number, tier: number): void {
       const hangars = 2 + (tier >= 2 ? 1 : 0);
       for (let i = 0; i < hangars; i++) {
         const x = -2.5 + i * 2;
-        if (late)
-          m.lathe(
-            x,
-            0.08,
-            -2.2,
-            [
-              [1.02, 0],
-              [1, 0.55, P.owner],
-              [0.75, 1.05, P.owner],
-              [0, 1.25],
-            ],
-            P.shell,
-            { sides: 10, sz: 1.35 },
-          );
-        else {
-          m.box(
-            x,
-            0.08,
-            -2.2,
-            1.85,
-            0.45,
-            2.1,
-            age === 6 ? P.steel : P.woodLight,
-            { top: false },
-          );
-          vault(
-            m,
-            x,
-            0.53,
-            -2.2,
-            1.9,
-            0.85,
-            2.2,
-            [P.owner, P.owner, P.ownerDark, P.owner, P.owner],
-            P.steelDark,
-            { segments: 5 },
-          );
-        }
-        panes(
-          m,
+
+        m.box(
           x,
           0.08,
-          late ? -0.95 : -1.1,
-          0,
-          1.4,
-          0.85,
-          1,
-          1,
-          late ? P.neon : P.black,
-          { w: 0.95, h: 0.95, lit: 0, off: 0.04 },
+          -2.2,
+          1.85,
+          0.45,
+          2.1,
+          age === 6 ? P.steel : P.woodLight,
+          { top: false },
         );
+        vault(
+          m,
+          x,
+          0.53,
+          -2.2,
+          1.9,
+          0.85,
+          2.2,
+          [P.owner, P.owner, P.ownerDark, P.owner, P.owner],
+          P.steelDark,
+          { segments: 5 },
+        );
+
+        panes(m, x, 0.08, -1.1, 0, 1.4, 0.85, 1, 1, P.black, {
+          w: 0.95,
+          h: 0.95,
+          lit: 0,
+          off: 0.04,
+        });
       }
       m.at(2.9, 0.08, -1.6, 0, () => {
         const h = 2.1 + tier * 0.25;
-        if (late)
-          m.lathe(
-            0,
-            0,
-            0,
-            [
-              [0.6, 0],
-              [0.24, 0.6],
-              [0.2, h, P.neon],
-              [0.7, h + 0.35, P.owner],
-              [0.72, h + 0.55, P.owner],
-              [0, h + 0.85],
-            ],
-            P.shell,
-            { sides: 10 },
-          );
-        else {
-          m.box(0, 0, 0, 0.75, h, 0.75, age === 6 ? P.concrete : P.plaster, {
-            taper: 0.85,
-          });
-          m.lathe(
-            0,
-            h,
-            0,
-            [
-              [0.5, 0],
-              [0.72, 0.5, P.white],
-              [0.8, 0.55, P.owner],
-              [0.8, 0.68, P.owner],
-              [0, 0.85],
-            ],
-            P.glassDark,
-            { sides: 8 },
-          );
-          m.beam([0, h + 0.8, 0], [0, h + 1.6, 0], 0.06, P.red);
-          m.box(0, 0, 0.75, 1.3, 0.7, 0.9, P.plaster, { top: P.ownerSoft });
-        }
+
+        m.box(0, 0, 0, 0.75, h, 0.75, age === 6 ? P.concrete : P.plaster, {
+          taper: 0.85,
+        });
+        m.lathe(
+          0,
+          h,
+          0,
+          [
+            [0.5, 0],
+            [0.72, 0.5, P.white],
+            [0.8, 0.55, P.owner],
+            [0.8, 0.68, P.owner],
+            [0, 0.85],
+          ],
+          P.glassDark,
+          { sides: 8 },
+        );
+        m.beam([0, h + 0.8, 0], [0, h + 1.6, 0], 0.06, P.red);
+        m.box(0, 0, 0.75, 1.3, 0.7, 0.9, P.plaster, { top: P.ownerSoft });
       });
-      const plane = late ? drone : age === 6 ? jet : propBomber;
+      const plane = age === 6 ? jet : propBomber;
       m.at(-0.9, 0.1, 2.25, Math.PI / 2 - 0.05, () => plane(m), 0.62);
       if (tier >= 1) m.at(-1.5, 0.05, 0.35, 0.2, () => plane(m), 0.5);
       if (tier >= 3) m.at(1, 0.05, 0.35, 0.2, () => plane(m), 0.5);
-      if (!late)
-        m.at(3.4, 0.08, 0.7, 0, () => {
-          m.beam([0, 0, 0], [0, 1.1, 0], 0.06, P.white);
-          m.pose({ y: 1, rx: Math.PI / 2 - 0.2, ry: 0.8 }, () =>
-            m.lathe(
-              0,
-              0,
-              0,
-              [
-                [0.17, 0],
-                [0.13, 0.3, P.white],
-                [0.1, 0.55, P.red],
-                [0.05, 0.85],
-              ],
-              P.red,
-              { sides: 6 },
-            ),
-          );
-        });
+      m.at(3.4, 0.08, 0.7, 0, () => {
+        m.beam([0, 0, 0], [0, 1.1, 0], 0.06, P.white);
+        m.pose({ y: 1, rx: Math.PI / 2 - 0.2, ry: 0.8 }, () =>
+          m.lathe(
+            0,
+            0,
+            0,
+            [
+              [0.17, 0],
+              [0.13, 0.3, P.white],
+              [0.1, 0.55, P.red],
+              [0.05, 0.85],
+            ],
+            P.red,
+            { sides: 6 },
+          ),
+        );
+      });
     },
     scale(tier),
   );
@@ -387,16 +335,9 @@ export function airDefense(m: Mesh, age: number, tier: number): void {
   );
 }
 
-function hatch(
-  m: Mesh,
-  x: number,
-  z: number,
-  r: number,
-  h: number,
-  late: boolean,
-): void {
+function hatch(m: Mesh, x: number, z: number, r: number, h: number): void {
   m.at(x, 0.08, z, 0, () => {
-    const p = late ? P.shell : P.concrete;
+    const p = P.concrete;
     const n = 16;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU;
@@ -424,7 +365,7 @@ function hatch(
         at(b, r * 1.08, 0.31),
         at(b, r, 0.31),
         at(a, r, 0.31),
-        late ? P.neon : P.gold,
+        P.gold,
       );
       m.tri(at(a, r, 0.29), at(b, r, 0.29), [0, 0.16, 0], P.ironDark);
     }
@@ -454,24 +395,23 @@ function hatch(
   });
 }
 
-export function silo(m: Mesh, age: number, tier: number): void {
-  const late = age === 7;
+export function silo(m: Mesh, tier: number): void {
   m.at(
     0,
     0,
     0,
     0,
     () => {
-      squarePad(m, 4.9, late ? P.shellShade : P.concreteDark, 0.08, true);
-      hatch(m, tier >= 1 ? -1.3 : 0, 0.7, 1.35, 2.1, late);
-      if (tier >= 1) hatch(m, 1.9, 1.4, 0.95, 1.5, late);
-      if (tier >= 2) hatch(m, 1.9, -1.3, 0.95, 1.5, late);
+      squarePad(m, 4.9, P.concreteDark, 0.08, true);
+      hatch(m, tier >= 1 ? -1.3 : 0, 0.7, 1.35, 2.1);
+      if (tier >= 1) hatch(m, 1.9, 1.4, 0.95, 1.5);
+      if (tier >= 2) hatch(m, 1.9, -1.3, 0.95, 1.5);
       m.at(-2.2, 0.08, -2.3, 0, () => {
-        m.box(0, 0, 0, 2.2, 0.85, 1.3, late ? P.shell : P.concrete, {
+        m.box(0, 0, 0, 2.2, 0.85, 1.3, P.concrete, {
           taper: [0.94, 0.8],
           top: P.owner,
         });
-        band(m, 0, 0.4, 0, 2.05, 0.24, 1.12, late ? P.neon : P.glassDark, 0.03);
+        band(m, 0, 0.4, 0, 2.05, 0.24, 1.12, P.glassDark, 0.03);
         dish(m, 0.5, 0.85, 0, 0.5, { ry: 0.5, up: 0.8 });
         m.beam([-0.7, 0.85, 0], [-0.7, 2.4, 0], 0.07, P.red);
       });
@@ -545,15 +485,14 @@ export function rocket(
   });
 }
 
-export function spaceport(m: Mesh, age: number, tier: number): void {
-  const late = age === 7;
+export function spaceport(m: Mesh, tier: number): void {
   m.at(
     0,
     0,
     0,
     0,
     () => {
-      pad(m, 4.9, late ? P.shell : P.concrete, {
+      pad(m, 4.9, P.concrete, {
         sides: 16,
         rough: 0,
         h: 0.1,
@@ -569,106 +508,54 @@ export function spaceport(m: Mesh, age: number, tier: number): void {
           [2.3, 0],
           [2, 0.3],
           [2, 0.31, P.gold],
-          [1.85, 0.31, late ? P.shellShade : P.asphalt],
+          [1.85, 0.31, P.asphalt],
           [0.9, 0.32, P.ironDark],
           [0, 0.2],
         ],
-        late ? P.shell : P.concreteDark,
+        P.concreteDark,
         { sides: 14 },
       );
-      rocket(m, x, 0.45, 0.7, h, late ? 0.72 : 0.55, P.white);
-      if (!late) {
-        for (const s of [-1, 1])
-          m.lathe(
-            x + s * 0.78,
-            0.4,
-            0.7,
-            [
-              [0.28, 0],
-              [0.26, 0.1],
-              [0.26, h * 0.42, P.owner],
-              [0, h * 0.54],
-            ],
-            P.white,
-            { sides: 8 },
-          );
-        lattice(m, x - 0.1, 0.35, -0.95, 0.85, 0.7, h * 0.86, 5, P.red, 0.12);
-        for (const k of [0.45, 0.72])
-          m.beam(
-            [x - 0.1, h * k + 0.4, -0.75],
-            [x, h * k + 0.4, 0.2],
-            0.16,
-            P.red,
-          );
-        m.beam(
-          [x - 0.1, h * 0.86, -0.95],
-          [x - 0.1, h + 0.7, -0.95],
-          0.08,
-          P.white,
-        );
-      } else {
-        m.tube(
-          [
-            [x - 1.9, 0.2, -0.7],
-            [x - 1.75, h * 0.35, -0.5],
-            [x - 1.3, h * 0.7, 0],
-            [x - 0.7, h * 0.72, 0.5],
-          ],
-          [0.36, 0.28, 0.2, 0.12],
-          P.shell,
-          6,
-        );
-        m.tube(
-          [
-            [x + 1.9, 0.2, -0.7],
-            [x + 1.75, h * 0.3, -0.5],
-            [x + 1.3, h * 0.5, 0],
-            [x + 0.7, h * 0.52, 0.5],
-          ],
-          [0.34, 0.26, 0.18, 0.12],
-          P.shell,
-          6,
-        );
+      rocket(m, x, 0.45, 0.7, h, 0.55, P.white);
+
+      for (const s of [-1, 1])
         m.lathe(
-          x,
+          x + s * 0.78,
           0.4,
           0.7,
           [
-            [1.35, 0],
-            [1.35, 0.04],
-            [1.15, 0.04],
+            [0.28, 0],
+            [0.26, 0.1],
+            [0.26, h * 0.42, P.owner],
+            [0, h * 0.54],
           ],
-          P.neon,
-          { sides: 14 },
+          P.white,
+          { sides: 8 },
         );
-      }
+      lattice(m, x - 0.1, 0.35, -0.95, 0.85, 0.7, h * 0.86, 5, P.red, 0.12);
+      for (const k of [0.45, 0.72])
+        m.beam(
+          [x - 0.1, h * k + 0.4, -0.75],
+          [x, h * k + 0.4, 0.2],
+          0.16,
+          P.red,
+        );
+      m.beam(
+        [x - 0.1, h * 0.86, -0.95],
+        [x - 0.1, h + 0.7, -0.95],
+        0.08,
+        P.white,
+      );
+
       m.at(-2.5, 0.08, -1.5, 0, () => {
-        if (late)
-          m.lathe(
-            0,
-            0,
-            0,
-            [
-              [1.5, 0],
-              [1.5, 0.6, lit(P.glassPale, 0.35)],
-              [1.4, 0.95, P.owner],
-              [0.9, 1.6, P.owner],
-              [0, 1.85],
-            ],
-            P.shell,
-            { sides: 12 },
-          );
-        else {
-          m.box(0, 0, 0, 2.1, 2.3 + tier * 0.15, 1.9, P.white, {
-            top: P.owner,
-          });
-          panes(m, 0, 0, 0.95, 0, 1.7, 2, 2, 1, P.steelDark, {
-            w: 0.75,
-            h: 0.95,
-            lit: 0,
-          });
-          m.box(0, 2.3 + tier * 0.15, 0, 1.1, 0.25, 1, P.steelDark);
-        }
+        m.box(0, 0, 0, 2.1, 2.3 + tier * 0.15, 1.9, P.white, {
+          top: P.owner,
+        });
+        panes(m, 0, 0, 0.95, 0, 1.7, 2, 2, 1, P.steelDark, {
+          w: 0.75,
+          h: 0.95,
+          lit: 0,
+        });
+        m.box(0, 2.3 + tier * 0.15, 0, 1.1, 0.25, 1, P.steelDark);
       });
       if (tier >= 1)
         for (const [a, b] of [

@@ -1,6 +1,7 @@
 import "@fontsource/im-fell-english/400.css";
 import "@fontsource/im-fell-english/400-italic.css";
-import { PlayerType } from "@openfront/engine-api/game/GameTypes";
+import { buildingDef } from "@openfront/engine-api/epoch/Structures";
+import { PlayerType, type UnitType } from "@openfront/engine-api/game/GameTypes";
 import type { Config } from "@openfront/engine-lib/configuration/Config";
 import {
   ACESFilmicToneMapping,
@@ -112,6 +113,7 @@ export class WorldRenderer implements MapView, WorldContext {
   private readonly names: Names;
   private readonly actors: ActorsView;
   private readonly ages = new Uint8Array(MAX_PLAYERS);
+  private readonly turns: (readonly string[])[] = [];
   private readonly colors: { fill: Color; border: Color }[] = [];
   private readonly highlight = new Float32Array(MAX_PLAYERS);
   private readonly stopListening: () => void;
@@ -297,6 +299,11 @@ export class WorldRenderer implements MapView, WorldContext {
 
   ageOf(smallID: number): number {
     return this.ages[smallID] ?? 0;
+  }
+
+  turned(smallID: number, type: UnitType): boolean {
+    const tech = buildingDef(type)?.turn?.tech;
+    return tech !== undefined && this.turns[smallID]?.includes(tech) === true;
   }
 
   localPlayer(): number {
@@ -517,7 +524,10 @@ export class WorldRenderer implements MapView, WorldContext {
   }
 
   updateEpoch(epoch: EpochView, game: GameView): void {
-    for (const p of epoch.players.values()) this.ages[p.player] = p.age;
+    for (const p of epoch.players.values()) {
+      this.ages[p.player] = p.age;
+      this.turns[p.player] = p.turns;
+    }
     for (const f of epoch.changedFeatures.length > 0 || this.unnamed ? epoch.features.values() : []) {
       this.unnamed = false;
       if (f.gone) this.forest.release(f.tile);

@@ -37,7 +37,7 @@
   --color-science: #74bbe4;
   --color-troops: #e9a07a;
   /* The local player's age; set on :root as they advance. */
-  --color-age: var(--age, #d08a55);
+  --color-age: #dcc08a;
 
   --shadow-panel:
     0 1px 0 rgb(255 240 210 / 0.07) inset, 0 12px 32px -8px rgb(0 0 0 / 0.65),
@@ -352,6 +352,40 @@
   }
   .switch[aria-checked="true"]::after {
     transform: translateX(1.1rem);
+  }
+
+  /* The faces of world/labels/ageFaces.ts, evened out to one optical size. */
+  .age-title {
+    font-family: var(--face, var(--font-title)), var(--font-title);
+    font-size: calc(1em * var(--even, 1));
+    font-weight: 400;
+    line-height: 1;
+  }
+  .age-title[data-age="0"] {
+    --face: "Caesar Dressing";
+  }
+  .age-title[data-age="1"] {
+    --face: "Cinzel";
+    --even: 0.9;
+    font-weight: 700;
+  }
+  .age-title[data-age="2"] {
+    --face: "Pirata One";
+    --even: 1.16;
+  }
+  .age-title[data-age="4"] {
+    --face: "Ultra";
+    --even: 0.8;
+  }
+  .age-title[data-age="5"] {
+    --face: "Oswald";
+    --even: 0.92;
+    font-weight: 600;
+  }
+  .age-title[data-age="6"] {
+    --face: "Orbitron";
+    --even: 0.84;
+    font-weight: 700;
   }
 
   .scroll-thin {

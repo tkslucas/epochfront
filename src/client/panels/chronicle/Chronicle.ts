@@ -15,7 +15,7 @@ import { prefersReducedMotion } from "../../utilities/ReducedMotion";
 import { colorOf, emblem, fullName } from "../bits";
 import { PanelElement } from "../PanelElement";
 import type { PanelHub } from "../PanelHub";
-import { ageAccent, ageIcon, ageName, clock } from "../research";
+import { ageIcon, ageName, clock } from "../research";
 import {
   type Ending,
   endingOf,
@@ -435,7 +435,7 @@ export class Chronicle extends PanelElement {
                         : nothing
                     }</span
                   >
-                  <span title=${ageName(age)} style="color:${ageAccent(age)}"
+                  <span title=${ageName(age)} class="text-paper-dim"
                     >${icon(ageIcon(age), "size-5")}</span
                   >
                   <b class="w-11 text-right">${Math.round(share * 100)}%</b>`

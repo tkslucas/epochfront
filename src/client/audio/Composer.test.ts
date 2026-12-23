@@ -156,7 +156,7 @@ describe("harmony", () => {
 
   it("voices every bridge and slow progression without parallels", () => {
     for (const { score } of ages.filter(({ id }) =>
-      ["space", "atomic", "industrial"].includes(id),
+      ["space", "industrial"].includes(id),
     ))
       for (const section of [score.theme, score.second, ...score.interludes]) {
         if (section.grips) continue;

@@ -1,3 +1,9 @@
+import type { ModKey } from "@openfront/engine-api/epoch/Mods";
+import type { EpochPublic } from "@openfront/engine-api/epoch/State";
+import {
+  type BuildingLook,
+  lookOf,
+} from "@openfront/engine-api/epoch/Structures";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   BuildableUnit,
@@ -21,8 +27,6 @@ import {
   PlayerUpdate,
 } from "@openfront/engine-api/game/GameUpdates";
 import { PlayerLike } from "@openfront/engine-api/game/ReadViews";
-import type { EpochPublic } from "@openfront/engine-api/epoch/State";
-import type { ModKey } from "@openfront/engine-api/epoch/Mods";
 import { ClientID } from "@openfront/engine-api/Schemas";
 import { Colord, colord } from "colord";
 import { PlayerState, PlayerStatic, PlayerTypeEnum } from "../render/types";
@@ -154,7 +158,8 @@ export class PlayerView implements PlayerLike {
         ...this.static,
         name: pu.name ?? this.static.name,
         displayName: pu.displayName ?? this.static.displayName,
-        clientID: pu.clientID === undefined ? this.static.clientID : pu.clientID,
+        clientID:
+          pu.clientID === undefined ? this.static.clientID : pu.clientID,
         playerType:
           pu.playerType === undefined
             ? this.static.playerType
@@ -327,6 +332,10 @@ export class PlayerView implements PlayerLike {
   }
   age(): number {
     return this.epoch()?.age ?? 0;
+  }
+  /** What a building of theirs is called and does by now. */
+  building(type: UnitType): BuildingLook {
+    return lookOf(type, this.age(), this.epoch()?.turns ?? []);
   }
 
   smallID(): number {

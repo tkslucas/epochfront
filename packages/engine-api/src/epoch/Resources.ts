@@ -138,7 +138,7 @@ export const RESOURCES = [
     color: "#d9d3b0",
     ground: ["plains", "hills"],
     revealedBy: "gunpowder",
-    mods: { attack: 0.05, siege: 0.15 },
+    mods: { attack: 0.07 },
   },
   {
     id: "coal",

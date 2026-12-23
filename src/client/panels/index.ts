@@ -10,7 +10,6 @@ import "./Moments";
 import type { PanelElement } from "./PanelElement";
 import { dropHub, hubOf } from "./PanelHub";
 import "./ResearchCard";
-import { ageAccent } from "./research";
 import "./TechTree";
 import "./WonderCard";
 import "./Wonders";
@@ -43,9 +42,8 @@ export function mountPanels(context: GameContext): {
   });
   document.body.append(frame, ...layers);
 
-  // The accent follows the player's age, the gilding their golden age.
+  // Gilded in a golden age.
   const offBeat = hub.subscribe(() => {
-    root.style.setProperty("--age", ageAccent(hub.age));
     root.toggleAttribute("data-golden", (hub.mine?.edict ?? null) !== null);
   });
 
@@ -62,7 +60,6 @@ export function mountPanels(context: GameContext): {
       offBeat();
       for (const el of [frame, ...layers]) el.remove();
       root.removeAttribute("data-golden");
-      root.style.removeProperty("--age");
       dropHub(context);
     },
   };

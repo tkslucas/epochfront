@@ -146,7 +146,6 @@ Object.freeze(EMPTY_EMOJIS);
 const SACKED: ReadonlySet<UnitType> = new Set([
   UnitType.City,
   UnitType.Campus,
-  UnitType.Market,
   UnitType.Port,
   UnitType.Factory,
 ]);
@@ -1709,9 +1708,6 @@ export class PlayerImpl implements Player {
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.Campus:
-      case UnitType.Market:
-      case UnitType.SiegeWorkshop:
-      case UnitType.Airfield:
       case UnitType.Wonder:
         return this.landBasedStructureSpawn(targetTile, validTiles);
       case UnitType.Spaceport:
@@ -1769,9 +1765,7 @@ export class PlayerImpl implements Player {
     // leaves at once, so only its distance counts.
     const waitsForSilo = nukeType !== UnitType.MIRV;
     const candidates: (LaunchCandidate & { silo: Unit })[] = [];
-    const base =
-      nukeType === UnitType.Bomber ? UnitType.Airfield : UnitType.MissileSilo;
-    for (const silo of this.units(base)) {
+    for (const silo of this.units(UnitType.MissileSilo)) {
       if (
         silo.isActive() &&
         !silo.isInCooldown() &&

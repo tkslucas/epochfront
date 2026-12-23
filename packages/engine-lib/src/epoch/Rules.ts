@@ -33,7 +33,7 @@ export const SPEED_COST: Record<GameSpeed, number> = {
  * ports, and gold soon means nothing.
  */
 export const TRADE_CEILING = [
-  40_000, 40_000, 60_000, 80_000, 100_000, 120_000, 150_000, 180_000,
+  40_000, 40_000, 60_000, 80_000, 100_000, 120_000, 170_000,
 ];
 
 /** What a ship or train is worth to someone who already earns `rate`. */
@@ -46,7 +46,7 @@ const grown = (base: number, n: number): number =>
 
 /**
  * Price of the next structure or strike, before bonuses. `owned` counts
- * levels; ports and factories share a count. Null: not priced here.
+ * levels. Null: not priced here.
  */
 export function basePrice(type: UnitType, owned: number): number | null {
   switch (type) {
@@ -54,31 +54,24 @@ export function basePrice(type: UnitType, owned: number): number | null {
       return Math.min(3_000_000, grown(100_000, owned));
     case UnitType.Campus:
       return grown(80_000, owned);
-    case UnitType.Market:
+    case UnitType.Factory:
       return grown(100_000, owned);
     case UnitType.Port:
-    case UnitType.Factory:
       return Math.min(3_000_000, grown(125_000, owned));
     case UnitType.DefensePost:
       return Math.min(250_000, (owned + 1) * 50_000);
-    case UnitType.SiegeWorkshop:
-      return Math.min(600_000, (owned + 1) * 120_000);
     case UnitType.Warship:
       return Math.min(1_000_000, (owned + 1) * 250_000);
-    case UnitType.Airfield:
-      return Math.min(2_400_000, (owned + 1) * 600_000);
     case UnitType.SAMLauncher:
       return Math.min(2_400_000, (owned + 1) * 800_000);
     case UnitType.MissileSilo:
-      return 1_000_000;
+      return Math.min(2_400_000, (owned + 1) * 600_000);
     case UnitType.Spaceport:
       return VOYAGE[Math.min(owned, VOYAGE.length - 1)].cost;
     case UnitType.Bomber:
       return 200_000;
     case UnitType.AtomBomb:
       return 900_000;
-    case UnitType.HydrogenBomb:
-      return 5_000_000;
     default:
       return null;
   }
@@ -160,7 +153,7 @@ export interface Adjacency {
 const NO_ADJACENCY: Adjacency = { total: 0, parts: [] };
 
 /** Districts with an adjacency bonus. */
-export const ADJACENT = [UnitType.Campus, UnitType.Market] as const;
+export const ADJACENT = [UnitType.Campus, UnitType.Factory] as const;
 
 const LUXURIES = new Set([
   "gems",
@@ -211,7 +204,7 @@ export function adjacency(
       add("Wonders", Math.min(2, own([UnitType.Wonder], 36)));
       break;
     }
-    case UnitType.Market: {
+    case UnitType.Factory: {
       add(
         "Luxuries",
         Math.min(
@@ -276,7 +269,7 @@ export function districtYield(
       return { science: 0.45 * level, gold: 0 };
     case UnitType.Campus:
       return { science: level * (1.7 + 0.6 * adjacent), gold: 0 };
-    case UnitType.Market:
+    case UnitType.Factory:
       return { science: 0, gold: level * (220 + 80 * adjacent) };
     default:
       return { science: 0, gold: 0 };
@@ -305,23 +298,21 @@ export function wonderGround(
 export const fortRange = (base: number, owner: PlayerLike): number =>
   base + owner.mod("postRange");
 
-/** Tiles a siege workshop reaches. */
-export const siegeRange = (owner: PlayerLike, level: number): number =>
-  Math.round(
-    (42 + Math.min(4, level - 1) * 5) * (1 + 0.5 * owner.mod("siege")),
-  );
+/** What the catapults of a fort leave of an enemy fort, and of a defense. */
+export const SIEGE_WALLS = 0.5;
+export const SIEGE_GUARD = 0.85;
 
 /**
  * How fast land changes hands between civilizations, by the attacker's age:
  * war gathers pace as the world does.
  */
-export const WAR_PACE = [0.3, 0.32, 0.35, 0.38, 0.42, 0.48, 0.55, 0.75];
+export const WAR_PACE = [0.3, 0.32, 0.35, 0.38, 0.42, 0.48, 0.65];
 /** The defender's natural edge, by the attacker's age. */
-export const HOME_GROUND = [3.4, 3, 2.6, 2.2, 1.8, 1.45, 1.15, 1];
+export const HOME_GROUND = [3.4, 3, 2.6, 2.2, 1.8, 1.45, 1.05];
 /** How many fair shares of the world an empire can hold, by age. */
-export const REACH_SHARES = [1.5, 1.8, 2.1, 2.4, 2.8, 3.3, 4.1, 100];
+export const REACH_SHARES = [1.5, 1.8, 2.1, 2.4, 2.8, 3.3, 100];
 /** Floors that keep conquest possible with many rivals. */
-export const REACH_FLOOR = [0, 0, 0.1, 0.15, 0.2, 0.28, 0.4, 1];
+export const REACH_FLOOR = [0, 0, 0.1, 0.15, 0.2, 0.28, 1];
 
 /** Tiles a civilization can hold without strain. */
 export function reach(land: number, civs: number, age: number): number {

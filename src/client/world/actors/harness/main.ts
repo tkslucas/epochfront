@@ -69,6 +69,7 @@ const context = {
   seenAt: () => 1,
   colorOf: (id: number) => ({ fill: palette[id] ?? palette[0], border: palette[id] ?? palette[0] }),
   ageOf: (id: number) => ages.get(id) ?? 0,
+  turned: () => false,
   localPlayer: () => 1,
   tilePixels: () => scale,
   tilt: () => 0.6,

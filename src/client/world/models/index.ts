@@ -1,3 +1,4 @@
+import { LAST_AGE } from "@openfront/engine-api/epoch/Ages";
 import type { LandmarkId } from "@openfront/engine-api/epoch/Landmarks";
 import type { ResourceId } from "@openfront/engine-api/epoch/Resources";
 import type { WonderId } from "@openfront/engine-api/epoch/Wonders";
@@ -22,8 +23,8 @@ import { factory } from "./structures/Factory";
 import { fortification } from "./structures/Fortification";
 import { market } from "./structures/Market";
 import { port } from "./structures/Port";
-import { siege } from "./structures/Siege";
-import { drone, jet, propBomber } from "./units/Aircraft";
+import { armed } from "./structures/Siege";
+import { jet, propBomber } from "./units/Aircraft";
 import { heavy, soldier, spy } from "./units/Figures";
 import { tradeShip, transport, warship } from "./units/Ships";
 import {
@@ -42,21 +43,29 @@ import { wonder } from "./wonders";
 
 export type { TreeKind };
 
-type Maker = (m: Mesh, age: number, tier: number) => void;
+type Maker = (m: Mesh, age: number, tier: number, turned: boolean) => void;
 
 /** First age and drawing of each building. */
 const STRUCTURES = {
   [UnitType.City]: [0, city],
   [UnitType.Campus]: [0, campus],
-  [UnitType.Market]: [1, market],
   [UnitType.Port]: [1, port],
-  [UnitType.Factory]: [4, factory],
-  [UnitType.DefensePost]: [0, fortification],
-  [UnitType.SiegeWorkshop]: [1, siege],
-  [UnitType.Airfield]: [5, airfield],
+  [UnitType.Factory]: [
+    1,
+    (m, age, tier, turned) =>
+      turned ? factory(m, Math.max(4, age), tier) : market(m, age, tier),
+  ],
+  [UnitType.DefensePost]: [
+    0,
+    (m, age, tier, turned) =>
+      turned ? armed(m, Math.max(1, age), tier) : fortification(m, age, tier),
+  ],
   [UnitType.SAMLauncher]: [5, airDefense],
-  [UnitType.MissileSilo]: [6, silo],
-  [UnitType.Spaceport]: [6, spaceport],
+  [UnitType.MissileSilo]: [
+    5,
+    (m, age, tier, turned) => (turned ? silo(m, tier) : airfield(m, age, tier)),
+  ],
+  [UnitType.Spaceport]: [6, (m, _, tier) => spaceport(m, tier)],
 } as const satisfies Partial<Record<UnitType, readonly [number, Maker]>>;
 
 export type StructureType = keyof typeof STRUCTURES;
@@ -71,8 +80,7 @@ const UNITS = {
   train_engine: trainEngine,
   train_car: (m: Mesh, age: number) => trainCar(m, age),
   train_car_empty: (m: Mesh, age: number) => trainCar(m, age, false),
-  bomber: (m: Mesh, age: number) =>
-    age >= 7 ? drone(m) : age === 6 ? jet(m) : propBomber(m),
+  bomber: (m: Mesh, age: number) => (age >= LAST_AGE ? jet(m) : propBomber(m)),
   missile,
   hydrogen,
   mirv,
@@ -80,8 +88,7 @@ const UNITS = {
   shell,
   interceptor,
   /** Stands on y = 0 with its nose up. */
-  rocket: (m: Mesh, age: number) =>
-    rocket(m, 0, 0.1, 0, 5.2, age >= 7 ? 0.72 : 0.55, P.white),
+  rocket: (m: Mesh, age: number) => rocket(m, 0, 0.1, 0, 5.2, 0.55, P.white),
   starship,
   soldier,
   heavy,
@@ -117,13 +124,16 @@ export function structureModel(
   type: UnitType,
   age: number,
   tier: number,
+  turned = false,
 ): BufferGeometry {
   if (!hasStructureModel(type))
     throw new Error(`No structure model for ${type}`);
   const [from, draw] = STRUCTURES[type];
-  const a = clamp(age, from, 7);
+  const a = clamp(age, from, LAST_AGE);
   const t = clamp(tier, 0, 3);
-  return cached(`${type}/${a}/${t}`, a * 31 + t * 7 + 1, (m) => draw(m, a, t));
+  return cached(`${type}/${a}/${t}/${turned}`, a * 31 + t * 7 + 1, (m) =>
+    draw(m, a, t, turned),
+  );
 }
 
 export function wonderModel(id: WonderId): BufferGeometry {
@@ -131,7 +141,7 @@ export function wonderModel(id: WonderId): BufferGeometry {
 }
 
 export function unitModel(kind: UnitModelKind, age: number): BufferGeometry {
-  const a = clamp(age, 0, 7);
+  const a = clamp(age, 0, LAST_AGE);
   return cached(`unit/${kind}/${a}`, a + 3, (m) => UNITS[kind](m, a));
 }
 

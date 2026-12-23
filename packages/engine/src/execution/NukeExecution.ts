@@ -8,8 +8,8 @@ import {
 import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
 import { ReadonlyTileSet } from "@openfront/engine-api/game/ReadViews";
 import { NukeType } from "@openfront/engine-api/StatsSchemas";
-import { atan2 } from "@openfront/engine-lib/DetMath";
 import type { NukeMagnitude } from "@openfront/engine-lib/configuration/Config";
+import { atan2 } from "@openfront/engine-lib/DetMath";
 import { listNukeBreakAlliance } from "@openfront/engine-lib/execution/NukeAlliance";
 import { TileSet } from "@openfront/engine-lib/game/TileSet";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
@@ -263,11 +263,7 @@ export class NukeExecution implements Execution {
       const silo = this.freeLaunch
         ? undefined
         : this.player
-            .units(
-              this.nukeType === UnitType.Bomber
-                ? UnitType.Airfield
-                : UnitType.MissileSilo,
-            )
+            .units(UnitType.MissileSilo)
             .find((silo) => silo.tile() === spawn);
       // Launches from one silo leave a tick apart: wait behind the silo's
       // last booked departure. silo.launch() below books this one.

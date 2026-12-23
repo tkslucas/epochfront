@@ -1,4 +1,5 @@
 import type { Mods } from "./Mods";
+import type { PathId } from "./Paths";
 import type { TechId } from "./Techs";
 
 export type WonderGround = "plains" | "hills" | "coast" | "any";
@@ -6,6 +7,8 @@ export type WonderGround = "plains" | "hills" | "coast" | "any";
 export interface WonderDef {
   id: string;
   name: string;
+  /** What it is most for. */
+  path: PathId;
   tech: string;
   age: number;
   icon: string;
@@ -17,16 +20,16 @@ export interface WonderDef {
 
 /** Gold and seconds a wonder takes, by age, before bonuses. */
 export const WONDER_COST = [
-  220_000, 480_000, 900_000, 1_600_000, 2_600_000, 4_200_000, 6_500_000,
-  9_000_000,
+  220_000, 480_000, 900_000, 1_600_000, 2_600_000, 4_200_000, 7_000_000,
 ];
-export const WONDER_SECONDS = [40, 45, 50, 55, 60, 70, 80, 90];
+export const WONDER_SECONDS = [40, 45, 50, 55, 60, 70, 85];
 
 /** One of each in the world. Losing a race refunds the gold. */
 export const WONDERS = [
   {
     id: "stonehenge",
     name: "Stonehenge",
+    path: "science",
     tech: "writing",
     age: 0,
     icon: "dolmen",
@@ -37,6 +40,7 @@ export const WONDERS = [
   {
     id: "great_pyramid",
     name: "Great Pyramid",
+    path: "gold",
     tech: "bronze_working",
     age: 0,
     icon: "great-pyramid",
@@ -46,6 +50,7 @@ export const WONDERS = [
   {
     id: "great_library",
     name: "Great Library",
+    path: "science",
     tech: "philosophy",
     age: 1,
     icon: "bookshelf",
@@ -56,6 +61,7 @@ export const WONDERS = [
   {
     id: "colossus",
     name: "Colossus",
+    path: "gold",
     tech: "currency",
     age: 1,
     icon: "giant",
@@ -65,6 +71,7 @@ export const WONDERS = [
   {
     id: "colosseum",
     name: "Colosseum",
+    path: "attack",
     tech: "iron_working",
     age: 1,
     icon: "coliseum",
@@ -74,6 +81,7 @@ export const WONDERS = [
   {
     id: "great_wall",
     name: "Great Wall",
+    path: "attack",
     tech: "castles",
     age: 2,
     icon: "defensive-wall",
@@ -83,6 +91,7 @@ export const WONDERS = [
   {
     id: "angkor_wat",
     name: "Angkor Wat",
+    path: "attack",
     tech: "education",
     age: 2,
     icon: "temple-gate",
@@ -92,6 +101,7 @@ export const WONDERS = [
   {
     id: "machu_picchu",
     name: "Machu Picchu",
+    path: "gold",
     tech: "guilds",
     age: 2,
     icon: "mountains",
@@ -101,6 +111,7 @@ export const WONDERS = [
   {
     id: "forbidden_city",
     name: "Forbidden City",
+    path: "science",
     tech: "printing_press",
     age: 3,
     icon: "pagoda",
@@ -111,6 +122,7 @@ export const WONDERS = [
   {
     id: "taj_mahal",
     name: "Taj Mahal",
+    path: "gold",
     tech: "navigation",
     age: 3,
     icon: "indian-palace",
@@ -121,6 +133,7 @@ export const WONDERS = [
   {
     id: "big_ben",
     name: "Big Ben",
+    path: "gold",
     tech: "industrialization",
     age: 4,
     icon: "clock-tower",
@@ -130,6 +143,7 @@ export const WONDERS = [
   {
     id: "eiffel_tower",
     name: "Eiffel Tower",
+    path: "gold",
     tech: "scientific_method",
     age: 4,
     icon: "eiffel-tower",
@@ -139,6 +153,7 @@ export const WONDERS = [
   {
     id: "cristo_redentor",
     name: "Cristo Redentor",
+    path: "attack",
     tech: "radar",
     age: 5,
     icon: "cristo-redentor",
@@ -148,6 +163,7 @@ export const WONDERS = [
   {
     id: "golden_gate",
     name: "Golden Gate Bridge",
+    path: "gold",
     tech: "mass_production",
     age: 5,
     icon: "suspension-bridge",
@@ -157,6 +173,7 @@ export const WONDERS = [
   {
     id: "sydney_opera",
     name: "Sydney Opera House",
+    path: "gold",
     tech: "globalization",
     age: 6,
     icon: "sydney-opera-house",
@@ -166,6 +183,7 @@ export const WONDERS = [
   {
     id: "manhattan_project",
     name: "Manhattan Project",
+    path: "attack",
     tech: "nuclear_fission",
     age: 6,
     icon: "nuclear-plant",
@@ -175,6 +193,7 @@ export const WONDERS = [
   {
     id: "apollo_program",
     name: "Apollo Program",
+    path: "science",
     tech: "rocketry",
     age: 6,
     icon: "space-shuttle",
@@ -185,8 +204,9 @@ export const WONDERS = [
   {
     id: "space_elevator",
     name: "Space Elevator",
-    tech: "robotics",
-    age: 7,
+    path: "gold",
+    tech: "globalization",
+    age: 6,
     icon: "orbital",
     ground: "any",
     mods: { buildCost: 0.15, gold: 0.2, scienceFlat: 10 },
