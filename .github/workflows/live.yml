@@ -1,0 +1,35 @@
+# Real browsers against the deployed game: meeting, dropping out, joining late, ending.
+name: Live
+on:
+  workflow_dispatch:
+    inputs:
+      address:
+        description: Where the game runs
+        required: true
+      checks:
+        description: Which checks of scripts/live.ts, a JSON list
+        default: '["meet", "drop", "late", "end"]'
+permissions:
+  contents: read
+jobs:
+  live:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        check: ${{ fromJSON(inputs.checks) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run live -- ${{ matrix.check }} "$ADDRESS"
+        env:
+          ADDRESS: ${{ inputs.address }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.check }}
+          path: out/live

@@ -15,7 +15,8 @@
     "lint": "oxlint",
     "format": "oxfmt",
     "icons": "tsx scripts/icons.ts",
-    "play": "tsx scripts/play.ts"
+    "play": "tsx scripts/play.ts",
+    "live": "tsx scripts/live.ts"
   },
   "devDependencies": {
     "@iconify-json/game-icons": "^1.2.4",
