@@ -9,12 +9,16 @@ A real-time territory game built on OpenFront's engine, with Civilization's arc:
 1. You pick a start on a parchment map: only coastlines are drawn.
 2. The ground around your land turns from paper into a 3D world as you grow. Villages, resources and natural wonders appear. Seeing any of a civilization's or tribe's land shows all of it from then on.
 3. Every technology is named after the one thing it gives, with that thing's icon, plus at most one bonus. The build bar shows all of them from the start, the locked ones small and dim. Strategic resources show up when you learn to use them, sometimes on someone else's land. Scouts last two minutes, shown as a ring that empties around their badge; they go where you send them, explore by themselves after that, and a click turns them elsewhere. Their price doubles every age and rises by half for each one out, up to five times (`scoutPrice`). Any country's building teaches some science once per age, and a wonder lends its effect for two minutes, its owner keeping it; both are always safe (`engine/src/epoch/Errands.ts`).
-4. Two of an age's three technologies carry you into the next. Some also need one from another path (a small badge on its icon in the tree), and everything from the Medieval age on starts with Commerce. Each age has its own lettering, on the map and in the interface, and no color of its own: colors belong to the paths. Your cities, ships and armies change with it, and it brings a golden age: pick which within 30 seconds, or your path picks. The same goes for what to learn: with nothing chosen for 30 seconds, the marked technology starts by itself.
+4. Two of an age's three technologies carry you into the next. Some also need one from another path, and everything from the Medieval age on starts with Commerce. Each age has its own lettering, on the map and in the interface, and no color of its own: colors belong to the paths. Your cities, ships and armies change with it, and it brings a golden age: pick which within 30 seconds, or your path picks. The same goes for what to learn: with nothing chosen for 30 seconds, the marked technology starts by itself.
 5. You win by land (65%), by the star voyage (spaceport, three stages, the last with AI, and a countdown everyone sees), or by heritage (build 6 wonders and keep them for 3 minutes; captured ones give their bonus but don't count). A wonder takes a minute and does one thing; only Colossus, the Golden Gate Bridge and the Sydney Opera House need the coast. The price goes by age, and up 40% for each one you built and still hold.
 
 ## Few buildings that grow
 
 A building keeps its slot on the build bar and one technology changes what it is (`turn` in `Structures.ts`): commerce, whose caravans walk dirt trails to nearby cities and ports, gets stone roads with Roads and becomes industry with railways at Industry. Towns need no technology, commerce comes with Commerce, harbors and warships with Harbor. Forts only defend. The bar has four groups: towns and forts, units you steer (scouts, warships), wonders and the spaceport, and weapons. Units have the same badge on the map from afar.
+
+## The tree is a map
+
+Each age is a slab of its own material (stone, oak, paper, steel, sky: `panels/tree/materials.ts`), cut to its own edge. You see up to the next age; the rest lies under the torn chart unexplored land is drawn on, with only the shapes of what is there. The chart slides off as ages pass. A technology shows its icon, its name and its wonders; hovering tells the rest.
 
 ## Weapons you aim
 

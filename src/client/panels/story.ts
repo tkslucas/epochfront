@@ -164,7 +164,8 @@ export function tell(m: Moment, t: Teller): Story | null {
           (u) =>
             u.kind !== "effect" &&
             !u.better &&
-            u.name.toLowerCase() !== def.name.toLowerCase(),
+            // The thing it is named after goes without saying.
+            u.icon !== def.icon,
         )
         .map((u) => (u.kind === "wonder" ? `${u.name} (wonder)` : u.name));
       const news = gives.length > 0 ? `, unlocks ${gives.join(", ")}` : "";

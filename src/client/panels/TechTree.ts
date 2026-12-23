@@ -11,6 +11,7 @@ import {
   techDef,
   type TechId,
 } from "@openfront/engine-api/epoch/Techs";
+import { WONDERS } from "@openfront/engine-api/epoch/Wonders";
 import { eurekaShare } from "@openfront/engine-lib/epoch/Rules";
 import { SPY_AGE } from "@openfront/engine-lib/epoch/Spies";
 import { renderNumber } from "@openfront/engine-lib/Format";
@@ -26,9 +27,8 @@ import { classMap } from "lit/directives/class-map.js";
 import { all, type Cleanup, on } from "../Lifecycle";
 import { ageTitle } from "../ui/ageTitle";
 import { icon } from "../ui/Icon";
-import { closeButton, plural } from "./bits";
+import { closeButton } from "./bits";
 import { PanelElement } from "./PanelElement";
-import type { PanelHub } from "./PanelHub";
 import {
   ALL_TECHS,
   bonusesOf,
@@ -40,33 +40,40 @@ import {
   techsToAdvance,
   unlocksOf,
 } from "./research";
+import { paintAges } from "./tree/materials";
+import { edgeOf, pathOf, sealPath } from "./tree/shapes";
+import { TORN } from "./tree/UnknownChart";
+import "./tree/tree.css";
 
-/** The age being played has room to say what its technologies give. */
-const OPEN_W = 268;
-/** The others are an icon and a name, as wide as fits. */
-const SLIM_MIN = 134;
-const SLIM_MAX = 320;
-const GAP_X = 12;
+/** Every age is as wide as fits. */
+const AGE_MIN = 172;
+const AGE_MAX = 300;
 /** The names of the rows, kept in view on the left. */
 const LABEL_W = 40;
-const ROWS = PATHS.length;
-const HEAD = 52;
-const ROW = 96;
-const ROW_GAP = 12;
-const HEIGHT = HEAD + ROWS * ROW;
-const SEAL = 40;
-/** From the top of a card to the middle of its icon. */
-const SEAL_Y = 28;
+const HEAD = 82;
+const ROW = 112;
+const HEIGHT = HEAD + PATHS.length * ROW;
+const SEAL_R = 27;
+/** From the top of a row to the middle of its icons. */
+const SEAL_Y = 36;
+/** How much of the last age in sight the chart lies over: all of its edge. */
+const LAP = 26;
 const DRAG_PX = 6;
 
 const rowOf = (def: TechDef): number => pathIndex(def.path);
 
-/** Along each row. What is needed from another row shows as a badge: lines would cross. */
 const EDGES = ALL_TECHS.flatMap((def) =>
-  def.requires
-    .filter((r) => techDef(r as TechId).path === def.path)
-    .map((r) => ({ from: r as TechId, to: def.id })),
+  def.requires.map((r) => ({ from: techDef(r as TechId), to: def })),
 );
+const SEALS = AGES.map((_, age) => sealPath(age, SEAL_R));
+/** Around a seal, for the wonders a technology brings. */
+const AROUND = [
+  [23, 17],
+  [-23, 17],
+  [25, -13],
+] as const;
+/** The painted ages, kept for the next time. */
+const painted = { canvas: document.createElement("canvas"), key: "" };
 
 /** Every technology in three rows: attack, gold and science. */
 @customElement("ef-tech-tree")
@@ -74,7 +81,7 @@ export class TechTree extends PanelElement {
   @state() private pointed: TechId | null = null;
   /** Picked by touch, where there is no hovering. */
   @state() private picked: TechId | null = null;
-  @state() private slim = SLIM_MIN;
+  @state() private wide = AGE_MIN;
   private dragged = false;
   private shown = false;
   private stopWatching: Cleanup | null = null;
@@ -97,8 +104,7 @@ export class TechTree extends PanelElement {
       tabindex="-1"
       @keydown=${this.onKey}
     >
-      ${this.header(hub, states)}
-      <div class="hairline"></div>
+      ${closeButton(() => hub.close())}
       <div
         class="ef-tree-scroll scroll-thin"
         @scroll=${() => (this.pointed = null)}
@@ -106,189 +112,215 @@ export class TechTree extends PanelElement {
         @pointerleave=${() => (this.pointed = null)}
       >
         <div
-          class="relative"
+          class="ef-tree-ages"
           style="width:${this.left(AGES.length)}px;height:${HEIGHT}px"
         >
-          <div class="ef-age-heads">
-            ${AGES.map((_, age) => this.heading(age, hub.age))}
-          </div>
-          ${PATHS.map((_, row) => this.row(row))} ${this.edges(states, path)}
-          ${ALL_TECHS.map((def) =>
-            this.card(states.get(def.id)!, hub.age, path),
+          ${this.sheet()} ${this.wires(states, path)}
+          ${AGES.slice(0, this.seen + 1).map((_, age) =>
+            this.heading(age, own.known),
           )}
+          ${this.unknown()}
+          ${ALL_TECHS.map((def) => {
+            const s = states.get(def.id)!;
+            return def.age > this.seen && s.order === 0
+              ? this.ghost(def)
+              : this.tech(s, path);
+          })}
+          ${this.spine()}
         </div>
       </div>
       ${
         this.picked === null
           ? this.tooltip(states)
-          : this.sheet(states.get(this.picked)!, states)
+          : this.choice(states.get(this.picked)!, states)
       }
     </section>`;
   }
 
   // ---- Places ----
 
+  /** The last age in sight: the one after the age being played. */
+  private get seen(): number {
+    return Math.min(LAST_AGE, this.hub!.age + 1);
+  }
+
   private left(age: number): number {
-    const open = age > this.hub!.age ? OPEN_W - this.slim : 0;
-    return LABEL_W + age * this.slim + open;
+    return LABEL_W + age * this.wide;
   }
 
-  private width(age: number): number {
-    return age === this.hub!.age ? OPEN_W : this.slim;
-  }
-
-  /** Where a line meets a technology: its card, or just its icon. */
-  private side(age: number, side: -1 | 1): number {
-    const half = age === this.hub!.age ? (OPEN_W - GAP_X) / 2 : SEAL / 2 + 5;
-    return this.left(age) + this.width(age) / 2 + side * half;
-  }
-
-  private line(from: TechDef, to: TechDef): string {
-    const y = HEAD + rowOf(from) * ROW + SEAL_Y;
-    return `M${this.side(from.age, 1)},${y}H${this.side(to.age, -1)}`;
+  private middle(def: TechDef): readonly [number, number] {
+    return [
+      this.left(def.age) + this.wide / 2,
+      HEAD + rowOf(def) * ROW + SEAL_Y,
+    ];
   }
 
   // ---- Parts ----
 
-  private header(
-    hub: PanelHub,
-    states: ReadonlyMap<TechId, TechState>,
-  ): TemplateResult {
-    const own = hub.own!;
-    const need = techsToAdvance(own.known, hub.age);
-    const now = own.queue.length > 0 ? states.get(own.queue[0])! : null;
-    return html`<header class="flex items-center gap-x-5 gap-y-1 px-4 py-2.5">
-      <h2 class="panel-title">Technologies</h2>
-      <span class="hidden min-w-0 flex-1 truncate text-paper-dim sm:block">
+  private sheet(): HTMLCanvasElement {
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio));
+    const key = `${this.wide} ${dpr}`;
+    if (painted.key !== key) {
+      painted.key = key;
+      const box = { left: LABEL_W, width: this.wide, height: HEIGHT };
+      paintAges(painted.canvas, box, dpr);
+    }
+    return painted.canvas;
+  }
+
+  /** Paper over all that is still to be found; it slides off as ages pass. */
+  private unknown(): TemplateResult {
+    const over = LAP + TORN;
+    const from = this.left(this.seen + 1) - over;
+    return html`<ef-unknown-chart
+      class=${this.seen === LAST_AGE ? "ef-unknown-gone" : ""}
+      style="transform:translateX(${from}px)"
+      .width=${(LAST_AGE - 1) * this.wide + over}
+      .height=${HEIGHT}
+    ></ef-unknown-chart>`;
+  }
+
+  private ghost(def: TechDef): TemplateResult {
+    const [x, y] = this.middle(def);
+    return html`<span class="ef-ghost" style="left:${x}px;top:${y}px"
+      >${icon(def.icon, "size-9")}</span
+    >`;
+  }
+
+  private spine(): TemplateResult {
+    return html`<div class="ef-spine" style="width:${LABEL_W}px">
+      ${PATHS.map(
+        ({ name, icon: glyph, color }, row) =>
+          html`<span
+            style="--c:${color};top:${HEAD + row * ROW - 10}px;height:${ROW}px"
+            >${icon(glyph, "size-5")}<b>${name}</b></span
+          >`,
+      )}
+    </div>`;
+  }
+
+  private heading(age: number, known: readonly TechId[]): TemplateResult {
+    const now = this.hub!.age;
+    const have = known.filter((id) => techDef(id).age === age).length;
+    const all = ALL_TECHS.filter((t) => t.age === age).length;
+    const need = techsToAdvance(known, age);
+    const news =
+      age > now
+        ? "Within sight"
+        : age === LAST_AGE
+          ? "The last age"
+          : age < now
+            ? have === all
+              ? "All known"
+              : `${have} of ${all} known`
+            : html`${Array.from(
+                { length: TECHS_TO_ADVANCE },
+                (_, i) =>
+                  html`<i
+                    class=${i < TECHS_TO_ADVANCE - need ? "on" : ""}
+                  ></i>`,
+              )}
+              ${need} more ${need === 1 ? "opens" : "open"} the
+              ${AGES[age + 1].name}`;
+    return html`<div
+      class="ef-age ${age === now ? "ef-age-now" : ""}"
+      data-age=${age}
+      style="left:${this.left(age)}px;width:${this.wide}px"
+    >
+      <h3>
+        ${icon(AGES[age].icon, "size-6")} ${ageTitle(age, this.wide < 240)}
         ${
-          now === null
-            ? nothing
-            : html`<b class="text-paper">${now.def.name}</b> in
-                ${clock(now.seconds)}`
-        }
-      </span>
-      <span class="ml-auto flex items-center gap-2 sm:ml-0">
-        ${
-          hub.age < LAST_AGE
-            ? html`<span class="hidden text-sm text-paper-dim md:block"
-                  >${plural(need, "technology", "technologies")} to the
-                  ${ageTitle(hub.age + 1)}</span
-                >
-                <span
-                  class="flex gap-1"
-                  role="img"
-                  aria-label="${need} to go"
-                  title="${need} more to the ${AGES[hub.age + 1].name}"
-                >
-                  ${Array.from(
-                    { length: TECHS_TO_ADVANCE },
-                    (_, i) =>
-                      html`<i
-                        class="size-2.5 rotate-45 rounded-[2px] border border-age ${
-                          i < TECHS_TO_ADVANCE - need ? "bg-age" : ""
-                        }"
-                      ></i>`,
-                  )}
-                </span>`
+          age === SPY_AGE
+            ? html`<span class="ef-age-spies" data-tip="Scouts can now spy"
+                >${icon("spy", "size-4")}</span
+              >`
             : nothing
         }
-      </span>
-      ${closeButton(() => hub.close())}
-    </header>`;
-  }
-
-  private row(row: number): TemplateResult {
-    const { name, icon: glyph, color } = PATHS[row];
-    return html`<div
-      class="ef-path-row"
-      style="--c:${color};top:${HEAD + row * ROW - ROW_GAP / 2}px;height:${ROW}px"
-    >
-      <span class="ef-path-name" style="width:${LABEL_W - 4}px"
-        >${icon(glyph, "size-5")}<b>${name}</b></span
-      >
+      </h3>
+      <p>${news}</p>
     </div>`;
   }
 
-  private heading(age: number, now: number): TemplateResult {
-    const def = AGES[age];
-    return html`<div
-      class="ef-age-head ${age === now ? "ef-age-now" : ""}"
-      style="left:${this.left(age) + GAP_X / 2}px;width:${
-        this.width(age) - GAP_X
-      }px"
-    >
-      ${icon(def.icon, age === now ? "size-6" : "size-4.5")}
-      <span class="truncate">${ageTitle(age, age !== now)}</span>
-      ${
-        age === SPY_AGE
-          ? html`<span class="ef-age-spies" data-tip="Scouts can now spy"
-              >${icon("spy")}</span
-            >`
-          : nothing
-      }
-    </div>`;
-  }
-
-  private edges(
+  /** What leads to what, drawn in each age the way that age draws lines. */
+  private wires(
     states: ReadonlyMap<TechId, TechState>,
     path: ReadonlySet<TechId> | null,
   ): TemplateResult {
-    const drawn = EDGES.map((e) => {
-      const to = states.get(e.to)!;
-      const from = states.get(e.from)!;
-      const lit = path !== null && path.has(e.to);
-      const kind = lit
+    const edge = (age: number) =>
+      age < 0
+        ? ([
+            [0, 0],
+            [0, HEIGHT],
+          ] as const)
+        : edgeOf(age, this.left(age + 1), HEIGHT);
+    const drawn = EDGES.map(({ from, to }) => {
+      const s = states.get(to.id as TechId)!;
+      const [x0, y0] = this.middle(from);
+      const [x1, y1] = this.middle(to);
+      const [a, b] = [x0 + SEAL_R + 8, x1 - SEAL_R - 8];
+      const m = (a + b) / 2;
+      const kind = path?.has(to.id as TechId)
         ? "lit"
-        : to.status === "known"
+        : s.status === "known"
           ? "known"
-          : to.status === "queued" || to.status === "researching"
+          : s.order > 0
             ? "next"
-            : from.status === "known"
+            : states.get(from.id as TechId)!.status === "known"
               ? "ready"
               : "far";
-      const z = ["far", "ready", "known", "next", "lit"].indexOf(kind);
-      return { ...e, kind, z, color: PATHS[rowOf(from.def)].color };
+      return {
+        from,
+        to,
+        kind,
+        z: ["far", "ready", "known", "next", "lit"].indexOf(kind),
+        d:
+          y0 === y1
+            ? `M${a},${y0}H${b}`
+            : `M${a},${y0}C${m + 14},${y0} ${m - 14},${y1} ${b},${y1}`,
+      };
     }).sort((a, b) => a.z - b.z);
     return html`<svg
-      class="pointer-events-none absolute inset-0 ${
-        path === null ? "" : "ef-edges-dim"
-      }"
+      class="ef-wires ${path === null ? "" : "ef-wires-dim"}"
       width=${this.left(AGES.length)}
       height=${HEIGHT}
       fill="none"
       aria-hidden="true"
     >
-      ${drawn.map((e) => {
-        const to = techDef(e.to);
-        const from = techDef(e.from);
-        const d = this.line(from, to);
-        return svg`<path class="ef-edge ef-edge-${e.kind}" style="--c:${e.color}" d=${d}></path>`;
-      })}
+      ${AGES.map(
+        (_, age) =>
+          svg`<clipPath id="ef-age-${age}"><path
+            d="${pathOf([...edge(age - 1), ...edge(age).toReversed()])}Z"
+          ></path></clipPath>`,
+      )}
+      ${AGES.slice(0, this.seen + 1).map(
+        (_, age) =>
+          svg`<g data-age=${age} clip-path="url(#ef-age-${age})">${drawn
+            .filter((e) => e.from.age === age || e.to.age === age)
+            .map(
+              (e) =>
+                svg`<g class="ef-wire ef-wire-${e.kind}" style="--c:${PATHS[rowOf(e.from)].color}"><path d=${e.d}></path><path d=${e.d}></path></g>`,
+            )}</g>`,
+      )}
     </svg>`;
   }
 
-  private card(
-    s: TechState,
-    age: number,
-    path: ReadonlySet<TechId> | null,
-  ): TemplateResult {
+  private tech(s: TechState, path: ReadonlySet<TechId> | null): TemplateResult {
     const { def, status } = s;
-    const open = def.age === age;
-    const [gift] = unlocksOf(def, age);
-    const count = eurekaCount(s);
+    const wonders = WONDERS.filter((w) => w.tech === def.id);
+    const learning = status === "researching";
+    const share = status === "known" ? 0 : s.have / Math.max(1, s.cost);
     return html`<button
       class=${classMap({
         "ef-tech": true,
         [`ef-tech-${status}`]: true,
-        "ef-tech-slim": !open,
+        "ef-tech-far": def.age > this.hub!.age,
         "ef-tech-off": path !== null && !path.has(def.id) && status !== "known",
       })}
-      style="--c:${PATHS[rowOf(def)].color};left:${
-        this.left(def.age) + GAP_X / 2
-      }px;top:${HEAD + rowOf(def) * ROW}px;width:${
-        this.width(def.age) - GAP_X
-      }px;height:${ROW - ROW_GAP}px"
+      style="--c:${PATHS[rowOf(def)].color};left:${this.left(def.age)}px;top:${
+        HEAD + rowOf(def) * ROW
+      }px;width:${this.wide}px;height:${ROW}px"
       data-tech=${def.id}
+      data-age=${def.age}
       aria-label="${def.name}, ${status}"
       @click=${(e: MouseEvent) => this.onPick(e, def.id)}
       @contextmenu=${(e: MouseEvent) => this.onDrop(e, def.id)}
@@ -303,81 +335,33 @@ export class TechTree extends PanelElement {
       }}
       @blur=${() => (this.pointed = null)}
     >
-      <span class="ef-tech-seal">
-        ${icon(def.icon, "size-6")} ${this.also(def)}
-        ${
-          s.order > 0 && status !== "researching"
-            ? html`<b class="ef-tech-order">${s.order}</b>`
-            : nothing
-        }
-        ${
-          status === "known"
-            ? html`<b class="ef-tech-order ef-tech-done"
-                >${icon("check-mark", "size-2.5")}</b
-              >`
-            : nothing
-        }
+      <span class="ef-seal">
+        <svg viewBox="-36 -36 72 72" aria-hidden="true">
+          <path d=${SEALS[def.age]}></path>
+          ${
+            share > 0 || learning
+              ? svg`<path class="ef-seal-done" pathLength="100" stroke-dasharray="${(share * 100).toFixed(1)} 100" d=${SEALS[def.age]}></path>`
+              : nothing
+          }
+        </svg>
+        ${icon(def.icon, "size-7")}
+        ${wonders.map((w, i) => {
+          const [x, y] = AROUND[i % AROUND.length];
+          return html`<i class="ef-seal-wonder" style="translate:${x}px ${y}px"
+            >${icon(w.icon, "size-4")}</i
+          >`;
+        })}
+        ${s.order > 1 ? html`<b class="ef-seal-order">${s.order}</b>` : nothing}
       </span>
+      <span class="ef-tech-name age-title" data-age=${def.age}
+        >${def.name}</span
+      >
       ${
-        open
-          ? html`<span class="min-w-0 flex-1">
-              <span class="flex items-baseline justify-between gap-1.5">
-                <span class="ef-tech-name">${def.name}</span>
-                ${
-                  status === "known"
-                    ? nothing
-                    : html`<span class="ef-tech-time"
-                        >${clock(s.seconds)}</span
-                      >`
-                }
-              </span>
-              <span
-                class="ef-tech-gift ${gift?.kind === "wonder" ? "text-gold" : ""}"
-                >${
-                  gift === undefined || gift.kind === "effect"
-                    ? (def.effect ?? bonusesOf(def)[0])
-                    : html`${icon(gift.icon, "size-4")}${gift.name}`
-                }</span
-              >
-              ${
-                status === "known"
-                  ? nothing
-                  : html`<span
-                      class="ef-tech-eureka ${s.eureka ? "text-gold" : ""}"
-                      >${icon(
-                        s.eureka ? "check-mark" : "light-bulb",
-                        "size-3",
-                      )}<span class="truncate">${def.eureka.text}</span>${
-                        count === "" ? nothing : html`<b>${count}</b>`
-                      }</span
-                    >`
-              }
-            </span>`
-          : html`<span class="ef-tech-name">${def.name}</span>`
-      }
-      ${
-        status !== "known" && s.have > 0
-          ? html`<i class="ef-tech-progress"
-              ><i style="transform:scaleX(${s.have / Math.max(1, s.cost)})"></i
-            ></i>`
+        learning
+          ? html`<span class="ef-tech-time">${clock(s.seconds)}</span>`
           : nothing
       }
     </button>`;
-  }
-
-  /** What it still needs from another row, as that technology's icon. */
-  private also(def: TechDef): TemplateResult | typeof nothing {
-    const known = this.hub!.own!.known;
-    const other = def.requires
-      .map((r) => techDef(r as TechId))
-      .find((r) => r.path !== def.path && !known.includes(r.id as TechId));
-    if (other === undefined) return nothing;
-    return html`<b
-      class="ef-tech-also"
-      style="--p:${PATHS[rowOf(other)].color}"
-      title="Also needs ${other.name}"
-      >${icon(other.icon, "size-3.5")}</b
-    >`;
   }
 
   private details(
@@ -524,7 +508,7 @@ export class TechTree extends PanelElement {
       </p>`;
   }
 
-  private sheet(
+  private choice(
     s: TechState,
     states: ReadonlyMap<TechId, TechState>,
   ): TemplateResult {
@@ -581,9 +565,8 @@ export class TechTree extends PanelElement {
     root.focus({ preventScroll: true });
     const scroll = this.querySelector<HTMLElement>(".ef-tree-scroll")!;
     const fit = () => {
-      const room = scroll.clientWidth - LABEL_W - OPEN_W;
-      const each = Math.floor(room / (AGES.length - 1));
-      this.slim = Math.max(SLIM_MIN, Math.min(SLIM_MAX, each));
+      const each = Math.floor((scroll.clientWidth - LABEL_W) / AGES.length);
+      this.wide = Math.max(AGE_MIN, Math.min(AGE_MAX, each));
     };
     fit();
     const age = this.hub!.age;
@@ -667,7 +650,8 @@ export class TechTree extends PanelElement {
     e.stopPropagation();
     const at = (e.target as HTMLElement).dataset.tech as TechId | undefined;
     const def = at === undefined ? null : techDef(at);
-    const age = def === null ? this.hub!.age : def.age + move[0];
+    const age =
+      def === null ? this.hub!.age : Math.min(this.seen, def.age + move[0]);
     const row = def === null ? 0 : rowOf(def) + move[1];
     const next = ALL_TECHS.find((t) => t.age === age && rowOf(t) === row);
     this.querySelector<HTMLElement>(`[data-tech=${next?.id}]`)?.focus();

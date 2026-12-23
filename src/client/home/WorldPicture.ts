@@ -5,7 +5,8 @@ import { all, whileConnected } from "../Lifecycle";
 import { isDark, onDarkChange } from "../utilities/DarkMode";
 import { drawChart } from "./chart/drawings";
 import type { Land, Paper } from "./chart/sheet";
-import type { Drawn, Order } from "./WorldPicture.worker";
+import { drawAway } from "./drawAway";
+import type { Drawn } from "./WorldPicture.worker";
 import { mapThumbnail } from "./worlds";
 
 /** The map a game is played on, drawn as the chart the game opens on. */
@@ -29,26 +30,7 @@ async function draw(
     lands.get(key) ??
     (s.map === "generated" ? s.world : await decode(mapThumbnail(s.map)));
   signal.throwIfAborted();
-  const { land, sheet } = await new Promise<Drawn>((resolve, reject) => {
-    const worker = new Worker(
-      new URL("./WorldPicture.worker.ts", import.meta.url),
-      { type: "module" },
-    );
-    signal.addEventListener("abort", () => {
-      worker.terminate();
-      reject(signal.reason);
-    });
-    worker.onmessage = (e: MessageEvent<Drawn>) => {
-      worker.terminate();
-      resolve(e.data);
-    };
-    worker.onerror = (e) => {
-      worker.terminate();
-      reject(new Error(e.message));
-    };
-    const order: Order = { of, paper };
-    worker.postMessage(order);
-  });
+  const { land, sheet } = await drawAway({ of, paper }, signal);
   lands.set(key, land);
   if (lands.size > KEPT) lands.delete(lands.keys().next().value!);
   return sheet;

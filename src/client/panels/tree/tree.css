@@ -1,0 +1,376 @@
+/* The technology tree: each age in its own material, the unknown on paper. */
+
+.ef-tree > .btn[aria-label="Close"] {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 6;
+  border-radius: 999px;
+  color: #f4ead2;
+  background: rgb(17 23 27 / 0.72);
+}
+/* On a phone it would cover an age's name. */
+@media (max-width: 640px) {
+  .ef-tree > .btn[aria-label="Close"] {
+    inset: 8px auto auto 2px;
+  }
+  .ef-age.ef-age {
+    padding-inline: 18px 4px;
+  }
+  .ef-age.ef-age > h3 {
+    gap: 0.35rem;
+    font-size: 1.1rem;
+  }
+}
+.ef-tree-scroll {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 9px;
+}
+.ef-tree-ages {
+  position: relative;
+  margin-inline: auto;
+  overflow: clip;
+}
+.ef-tree-ages > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* What is written and drawn on each material. */
+.ef-tree [data-age="0"] {
+  --ink: #2c1807;
+  --dim: rgb(44 24 7 / 0.88);
+  --halo: rgb(238 206 156 / 0.75);
+  --far: rgb(58 32 12 / 0.55);
+}
+.ef-tree [data-age="1"] {
+  --ink: #f6e3bd;
+  --dim: rgb(246 227 189 / 0.74);
+  --halo: rgb(24 10 2 / 0.9);
+  --far: rgb(214 160 92 / 0.5);
+}
+.ef-tree [data-age="2"] {
+  --ink: #2a2a40;
+  --dim: rgb(42 42 64 / 0.86);
+  --halo: rgb(240 230 204 / 0.85);
+  --far: rgb(60 58 84 / 0.5);
+}
+.ef-tree [data-age="3"] {
+  --ink: #f1dfb4;
+  --dim: rgb(241 223 180 / 0.7);
+  --halo: rgb(10 13 18 / 0.9);
+  --far: rgb(214 168 88 / 0.5);
+}
+.ef-tree [data-age="4"] {
+  --ink: #e3ecff;
+  --dim: rgb(227 236 255 / 0.7);
+  --halo: rgb(6 5 20 / 0.9);
+  --far: rgb(150 180 255 / 0.5);
+}
+
+.ef-age {
+  position: absolute;
+  top: 0;
+  padding: 14px 12px 0 22px;
+  color: var(--ink);
+}
+.ef-age > h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.2rem;
+  line-height: 1.75rem;
+  white-space: nowrap;
+}
+.ef-age-now > h3 {
+  font-size: 1.4rem;
+}
+.ef-age > p {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.15rem;
+  font-size: 0.875rem;
+  line-height: 1.1;
+  color: var(--dim);
+}
+.ef-age-now > p {
+  color: var(--ink);
+}
+.ef-age > p > i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  rotate: 45deg;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+}
+.ef-age > p > i.on {
+  background: currentColor;
+}
+.ef-age > p > i + i {
+  margin-inline: 0.1rem 0.25rem;
+}
+.ef-age-spies {
+  display: grid;
+  flex: none;
+  padding: 0.25rem;
+  border-radius: 999px;
+  color: #1a1712;
+  background: #d9b06a;
+}
+
+/* ---- Lines: chiselled, inlaid, inked, plated, then light ---- */
+
+.ef-wires {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ef-wire > path:first-child {
+  stroke: var(--halo);
+  stroke-width: 5;
+  opacity: 0.5;
+}
+.ef-wire > path:last-child {
+  stroke: var(--far);
+  stroke-width: 2;
+}
+.ef-wire-ready > path:last-child {
+  stroke: var(--dim);
+}
+.ef-wire-known > path:last-child {
+  stroke: var(--c);
+  stroke-width: 3;
+}
+.ef-wire-next > path:last-child {
+  stroke: #63b4e6;
+  stroke-width: 3;
+}
+.ef-wire.ef-wire-lit > path:last-child {
+  stroke: var(--ink);
+  stroke-width: 3.5;
+}
+.ef-wires-dim .ef-wire:not(.ef-wire-lit) {
+  opacity: 0.35;
+}
+.ef-wires > [data-age="0"] path:first-child {
+  translate: 0 1.5px;
+  stroke-width: 3;
+}
+.ef-wires > [data-age="1"] path:first-child {
+  stroke-width: 6.5;
+  opacity: 0.85;
+}
+.ef-wires > [data-age="2"] path:last-child {
+  stroke-dasharray: 11 6;
+}
+.ef-wires > [data-age="3"] path:first-child {
+  stroke: var(--far);
+  stroke-width: 6;
+  opacity: 0.9;
+}
+.ef-wires > [data-age="3"] path:last-child {
+  stroke-width: 3.5;
+}
+.ef-wires
+  > [data-age="3"]
+  .ef-wire:is(.ef-wire-far, .ef-wire-ready)
+  path:last-child {
+  stroke: #1b222d;
+}
+.ef-wires > [data-age="4"] path:first-child {
+  stroke: #7fa8ff;
+  stroke-width: 7;
+  opacity: 0.16;
+}
+.ef-wires > [data-age="4"] path:last-child {
+  stroke-width: 1.8;
+}
+
+/* ---- Technologies ---- */
+
+.ef-tech {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--ink);
+  transition: opacity 0.15s;
+}
+.ef-seal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: -6px;
+  color: #e9d9b4;
+  transition: transform 0.12s;
+}
+.ef-tech:hover .ef-seal,
+.ef-tech:focus-visible .ef-seal {
+  transform: scale(1.09);
+}
+.ef-seal > * {
+  position: relative;
+  grid-area: 1 / 1;
+}
+.ef-seal > svg:first-child {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.5));
+}
+.ef-seal > svg:first-child > path {
+  fill: #2a2620;
+  stroke: #8d7446;
+  stroke-width: 2;
+}
+.ef-seal > svg:first-child > .ef-seal-done {
+  fill: none;
+  stroke: #63b4e6;
+  stroke-width: 4;
+  transition: stroke-dasharray 0.4s linear;
+}
+.ef-tech-known .ef-seal {
+  color: #fff8e6;
+}
+.ef-tech-known .ef-seal > svg:first-child > path {
+  fill: color-mix(in srgb, var(--c) 88%, #5a1c10);
+  stroke: #f0d59a;
+}
+.ef-tech:is(.ef-tech-available, .ef-tech-researching, .ef-tech-queued)
+  .ef-seal {
+  color: #2a1a06;
+}
+.ef-tech:is(.ef-tech-available, .ef-tech-researching, .ef-tech-queued)
+  .ef-seal
+  > svg:first-child
+  > path:first-child {
+  fill: #dcb162;
+  stroke: #fbe7b4;
+}
+.ef-tech-available .ef-seal > svg:first-child {
+  filter: drop-shadow(0 0 7px rgb(255 214 128 / 0.75));
+}
+.ef-tech-locked .ef-seal {
+  color: #cdbb93;
+}
+.ef-tech-far .ef-seal,
+.ef-tech-far .ef-tech-name {
+  opacity: 0.86;
+}
+
+.ef-seal-wonder,
+.ef-seal-order {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 999px;
+}
+.ef-seal-wonder {
+  color: #f0c469;
+  background: #1b1712;
+  border: 1.5px solid #b08d57;
+}
+.ef-seal-order {
+  translate: -24px -17px;
+  color: #0b1a24;
+  background: #63b4e6;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+.ef-tech-name {
+  max-width: 100%;
+  font-size: 1.12rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 6px var(--halo);
+}
+.ef-tech-time {
+  padding-inline: 0.45rem;
+  border-radius: 999px;
+  color: #bfe4fb;
+  background: rgb(10 20 28 / 0.82);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.ef-tech-off {
+  opacity: 0.45;
+}
+
+/* ---- What is still unknown ---- */
+
+ef-unknown-chart {
+  position: absolute;
+  top: 0;
+  left: 0;
+  filter: drop-shadow(-4px 0 8px rgb(0 0 0 / 0.55));
+  transition:
+    transform 1.1s cubic-bezier(0.5, 0, 0.2, 1),
+    visibility 0s;
+}
+ef-unknown-chart > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Until it is drawn, and if it can't be. */
+ef-unknown-chart:not([data-ready]) {
+  border-left: 30px solid transparent;
+  background: #e2d3ac content-box;
+}
+.dark ef-unknown-chart:not([data-ready]) {
+  background-color: #1d2935;
+}
+.ef-unknown-gone {
+  visibility: hidden;
+  transition:
+    transform 1.1s cubic-bezier(0.5, 0, 0.2, 1),
+    visibility 0s 1.1s;
+}
+.ef-ghost {
+  position: absolute;
+  translate: -50% -50%;
+  color: #4a3423;
+  opacity: 0.62;
+  filter: drop-shadow(0 0 5px #e6d5ae) drop-shadow(0 0 9px #e6d5ae);
+}
+.dark .ef-ghost {
+  color: #c8ad78;
+  filter: drop-shadow(0 0 5px #1c2632) drop-shadow(0 0 9px #1c2632);
+}
+
+.ef-spine {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  height: 100%;
+  background: linear-gradient(90deg, #11181c, #1a2126);
+  box-shadow: 3px 0 9px rgb(0 0 0 / 0.55);
+}
+.ef-spine > span {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  color: color-mix(in srgb, var(--c), #fff3d8 25%);
+}
+.ef-spine b {
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+}
