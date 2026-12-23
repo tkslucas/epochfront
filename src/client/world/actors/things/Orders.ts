@@ -1,4 +1,4 @@
-import { WONDERS, type WonderId } from "@openfront/engine-api/epoch/Wonders";
+import { WONDERS } from "@openfront/engine-api/epoch/Wonders";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import { fortRange, siegeRange } from "@openfront/engine-lib/epoch/Rules";
 import { type BufferGeometry, Color, type Group, type ShaderMaterial } from "three";
@@ -184,7 +184,7 @@ export class Orders {
   private modelOf(type: UnitType, g: GhostPreviewData, fixed: number | null): BufferGeometry {
     const age = this.kit.env.context.ageOf(g.ownerID);
     if (type === UnitType.Warship) return unitModel("warship", age);
-    if (type === UnitType.Wonder) return wonderModel((g as { wonder?: WonderId }).wonder ?? WONDERS[0].id);
+    if (type === UnitType.Wonder) return wonderModel(g.wonder ?? WONDERS[0].id);
     if (fixed !== null) for (const s of this.structures.sites.values()) if (s.state.pos === fixed) return s.geometry;
     return hasStructureModel(type) ? structureModel(type, age, 0) : unitModel("transport", age);
   }

@@ -1,3 +1,4 @@
+import type { WonderId } from "@openfront/engine-api/epoch/Wonders";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 
 /** TrainType enum — numeric values matching UnitState.trainType. */
@@ -245,6 +246,7 @@ export interface PlayerStatusData {
 export interface GhostPreviewData {
   snapToPlacement?: boolean; // Keep displaced structure previews at the resolved build tile.
   ghostType: string; // UnitType string ("City", "Port", etc.)
+  wonder?: WonderId; // Which one, when a wonder is placed
   tileX: number; // Hover tile X
   tileY: number; // Hover tile Y
   radiusTileX: number;

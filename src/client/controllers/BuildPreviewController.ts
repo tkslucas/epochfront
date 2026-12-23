@@ -7,6 +7,7 @@
  * is valid, and pushes preview data straight to the WebGL view.
  */
 
+import { wonderDef } from "@openfront/engine-api/epoch/Wonders";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   BuildableUnit,
@@ -18,6 +19,12 @@ import {
 } from "@openfront/engine-api/game/GameTypes";
 import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
 import {
+  fortRange,
+  siegeRange,
+  wonderGround,
+  wonderPrice,
+} from "@openfront/engine-lib/epoch/Rules";
+import {
   classifyNukeAllianceWarning,
   listNukeBreakAlliance,
 } from "@openfront/engine-lib/execution/NukeAlliance";
@@ -25,13 +32,6 @@ import {
   LaunchCandidate,
   pickLaunchSilo,
 } from "@openfront/engine-lib/game/SiloLaunch";
-import { wonderDef } from "@openfront/engine-api/epoch/Wonders";
-import {
-  fortRange,
-  siegeRange,
-  wonderGround,
-  wonderPrice,
-} from "@openfront/engine-lib/epoch/Rules";
 import { EventBus } from "@openfront/shared/EventBus";
 import { Controller } from "../Controller";
 import {
@@ -176,6 +176,7 @@ function isGhostDataEqual(
 ): boolean {
   if (
     prev.ghostType !== next.ghostType ||
+    prev.wonder !== next.wonder ||
     prev.tileX !== next.tileX ||
     prev.tileY !== next.tileY ||
     prev.snapToPlacement !== next.snapToPlacement ||
@@ -1172,7 +1173,9 @@ export class BuildPreviewController implements Controller {
     if (u.type === UnitType.Wonder) {
       const wonder = this.uiState.ghostWonder;
       const cost =
-        myPlayer === null || wonder === null ? 0 : wonderPrice(myPlayer, wonder);
+        myPlayer === null || wonder === null
+          ? 0
+          : wonderPrice(myPlayer, wonder);
       return {
         cost,
         multiplier: 1,
@@ -1203,9 +1206,7 @@ export class BuildPreviewController implements Controller {
   private groundSuits(u: BuildableUnit, tile: TileRef): boolean {
     const wonder = this.uiState.ghostWonder;
     if (u.type !== UnitType.Wonder) return true;
-    return (
-      wonder !== null && wonderGround(this.game, wonderDef(wonder), tile)
-    );
+    return wonder !== null && wonderGround(this.game, wonderDef(wonder), tile);
   }
 
   private resolveGhostRadiusCenter(
@@ -1257,6 +1258,10 @@ export class BuildPreviewController implements Controller {
 
     const next: GhostPreviewData = {
       ghostType: u.type,
+      wonder:
+        u.type === UnitType.Wonder
+          ? (this.uiState.ghostWonder ?? undefined)
+          : undefined,
       tileX: this.game.x(placementTile),
       tileY: this.game.y(placementTile),
       snapToPlacement,
