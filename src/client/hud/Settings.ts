@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from "../utilities/ReducedMotion";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { all, on, whileConnected } from "../Lifecycle";
@@ -176,7 +177,20 @@ export class Settings extends LitElement {
   }
 
   private toggle(name: Toggle, label: string, about?: string): TemplateResult {
-    const isOn = this.settings.toggle(name);
+    return this.onOff(
+      label,
+      this.settings.toggle(name),
+      (on) => this.settings.setToggle(name, on),
+      about,
+    );
+  }
+
+  private onOff(
+    label: string,
+    isOn: boolean,
+    put: (on: boolean) => void,
+    about?: string,
+  ): TemplateResult {
     return this.row(
       label,
       html`<button
@@ -184,7 +198,7 @@ export class Settings extends LitElement {
         role="switch"
         aria-checked=${isOn}
         aria-label=${label}
-        @click=${() => this.set(() => this.settings.setToggle(name, !isOn))}
+        @click=${() => this.set(() => put(!isOn))}
       ></button>`,
       about,
     );
@@ -231,6 +245,9 @@ export class Settings extends LitElement {
             )}`
       }
       ${this.toggle("goToPlayer", "Move the camera to your land at the start")}
+      ${this.onOff("Reduce motion", prefersReducedMotion(), (on) =>
+        settings.setReduceMotion(on),
+      )}
     `;
   }
 
