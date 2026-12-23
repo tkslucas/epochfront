@@ -297,26 +297,34 @@ vec3 seaColor(vec2 p, float coast, vec3 eye, float px, out vec3 shine) {
   float reef = (floor_.r - 0.5) * 7.4 + (floor_.g - 0.5) * 1.4;
   float down = max(0.0, depth * 0.72 + reef * smoothstep(1.0, 9.0, depth));
   vec3 left = exp(-down * vec3(0.92, 0.215, 0.185));
-  vec3 bed = SAND * mix(vec3(1.0), vec3(0.42, 0.62, 0.50), smoothstep(0.50, 0.66, ripple.r * 0.3 + swell.g * 0.7) * smoothstep(1.0, 3.0, depth) * mix(0.3, 1.0, near));
+  vec3 bed = SAND * mix(vec3(1.0), vec3(0.42, 0.62, 0.50), smoothstep(0.44, 0.74, ripple.r * 0.45 + swell.r * 0.55) * smoothstep(1.0, 4.0, depth) * mix(0.3, 0.8, near));
   vec3 c = mix(mix(DEEP, ABYSS, smoothstep(4.0, 26.0, down)), bed, left);
   vec2 turned = vec2(p.x * 0.83 - p.y * 0.56, p.x * 0.56 + p.y * 0.83);
   float clear = left.g * left.g * near;
   if (clear > 0.02) {
-    // Crossing light on the sand.
-    float web = abs(texture2D(uDetail, p / 14.0 + wind * 0.006).b - texture2D(uDetail, turned / 18.0 - wind.yx * 0.007).a);
-    c += vec3(0.20, 0.30, 0.24) * (1.0 - smoothstep(0.0, 0.10, web)) * (clear - 0.02) * smoothstep(0.1, 0.8, depth) * 0.55;
+    // Crossing light on the sand, pulled about by the swell or it would look like scales.
+    vec2 drift = p + (vec2(swell.b, ripple.b) - 0.5) * 1.6;
+    float web = abs(texture2D(uDetail, drift / 23.0 + wind * 0.005).b - texture2D(uDetail, turned / 31.0 - wind.yx * 0.006).a);
+    c += vec3(0.20, 0.30, 0.24) * (1.0 - smoothstep(0.0, 0.16, web)) * (clear - 0.02) * smoothstep(0.2, 1.4, depth) * 0.26;
   }
 
-  // Two trains of ripples that never line up, only seen from close by.
+  // Trains of ripples that cross and never line up. The closer the eye, the
+  // calmer each: up close the broad ones carry the sea and the small only grain it.
   float fades = 1.0 / (1.0 + 26.0 * px * px);
-  vec2 lean = (swell.rg - 0.5) * 0.20;
+  float close = smoothstep(5.0, 18.0, uTilePixels);
+  vec2 lean = mix(swell.rg - 0.5, vec2(ripple.b, swell.b) - 0.5, close) * 0.20;
   if (uTilePixels > 1.6) {
-    lean += (texture2D(uDetail, p / 25.0 + wind * 0.011).ba - 0.5) * 0.46 * fades;
-    lean += (texture2D(uDetail, turned / 11.3 - wind * 0.019).ba - 0.5) * 0.44 * fades;
+    vec2 q = p + (vec2(swell.b, floor_.b) - 0.5) * 1.8;
+    vec2 r1 = texture2D(uDetail, q / 37.0 + wind * 0.008).ba - 0.5;
+    vec2 r2 = texture2D(uDetail, vec2(turned.y, -turned.x) / 23.0 - wind * 0.010).ba - 0.5;
+    lean += r1 * mix(0.42, 0.24, close) * fades;
+    lean += vec2(-r2.y, r2.x) * mix(0.40, 0.24, close) * fades;
+    if (close > 0.0) {
+      vec2 r3 = texture2D(uDetail, turned / 8.3 + wind.yx * 0.034).ba - 0.5;
+      vec2 r4 = texture2D(uDetail, q.yx / 5.1 - wind * 0.052).ba - 0.5;
+      lean += (r3 * 0.20 + r4.yx * 0.17) * close * (0.45 + 1.1 * smoothstep(0.35, 0.65, ripple.r));
+    }
   }
-  // Small quick waves break the glare up into sparks.
-  float quick = smoothstep(4.5, 11.0, uTilePixels);
-  if (quick > 0.0) lean += (texture2D(uDetail, turned.yx / 4.7 + wind * 0.17).ba - 0.5) * 0.42 * quick;
   float calm = mix(0.28, 1.0, near) * mix(0.55, 1.0, smoothstep(0.4, 5.0, depth));
   vec3 n = normalize(vec3(lean.x * calm, 1.0, lean.y * calm));
   float facing = clamp(dot(eye, n), 0.0, 1.0);
@@ -326,12 +334,12 @@ vec3 seaColor(vec2 p, float coast, vec3 eye, float px, out vec3 shine) {
   vec3 half_ = normalize(uSun + eye);
   float spec = max(dot(n, half_), 0.0);
   // Glitter keeps to the sun's path: far off it, a lone glint looks like litter.
-  float glint = pow(spec, 520.0) * 2.6 * near * smoothstep(0.915, 0.968, half_.y) + pow(spec, 60.0) * 0.10;
+  float glint = pow(spec, mix(520.0, 900.0, close)) * mix(2.6, 1.5, close) * near * smoothstep(0.915, 0.968, half_.y) + pow(spec, 60.0) * 0.10;
   shine = uSunColor * glint;
   // The side of a ripple that leans to the light is the brighter.
   c *= 1.0 + dot(n.xz, uSun.xz) * 0.70;
   // Clouds in two sizes, or their pattern would be seen to repeat.
-  vec3 sky = mix(skyToward(r), vec3(1.0, 0.97, 0.92) * (1.0 - 0.72 * uNight), smoothstep(0.50, 0.71, mix(floor_.b, swell.b, 0.55) + r.x * 0.3) * 0.6 * near);
+  vec3 sky = mix(skyToward(r), vec3(1.0, 0.97, 0.92) * (1.0 - 0.72 * uNight), smoothstep(0.50, 0.71, mix(floor_.b, swell.b, 0.55) + r.x * 0.3) * mix(0.6, 0.15, close) * near);
   c = mix(c, sky * 0.62, fresnel);
 
   // Waves roll in toward the shore, one behind the other.
