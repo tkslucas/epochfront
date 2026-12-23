@@ -1,0 +1,147 @@
+import type { LandmarkId } from "@openfront/engine-api/epoch/Landmarks";
+import type { ResourceId } from "@openfront/engine-api/epoch/Resources";
+import type { WonderId } from "@openfront/engine-api/epoch/Wonders";
+import { UnitType } from "@openfront/engine-api/game/GameTypes";
+import type { BufferGeometry } from "three";
+import { Mesh } from "./kit/Mesh";
+import type { TreeKind } from "./kit/Nature";
+import { landmark } from "./Landmarks";
+import { banner, rockPile, tree } from "./Props";
+import { resource } from "./Resources";
+import { airDefense, airfield, silo, spaceport } from "./structures/Air";
+import { campus } from "./structures/Campus";
+import { city } from "./structures/City";
+import { factory } from "./structures/Factory";
+import { fortification } from "./structures/Fortification";
+import { market } from "./structures/Market";
+import { monument } from "./structures/Monument";
+import { port } from "./structures/Port";
+import { siege } from "./structures/Siege";
+import { drone, jet, propBomber } from "./units/Aircraft";
+import { heavy, soldier } from "./units/Figures";
+import { tradeShip, transport, warship } from "./units/Ships";
+import {
+  interceptor,
+  missile,
+  shell,
+  trainCar,
+  trainEngine,
+  warhead,
+} from "./units/Vehicles";
+import { village } from "./Village";
+import { wonder } from "./wonders";
+
+export type { TreeKind };
+
+type Maker = (m: Mesh, age: number, tier: number) => void;
+
+/** First age and drawing of each building. */
+const STRUCTURES = {
+  [UnitType.City]: [0, city],
+  [UnitType.Campus]: [0, campus],
+  [UnitType.Monument]: [0, monument],
+  [UnitType.Market]: [1, market],
+  [UnitType.Port]: [1, port],
+  [UnitType.Factory]: [4, factory],
+  [UnitType.DefensePost]: [0, fortification],
+  [UnitType.SiegeWorkshop]: [1, siege],
+  [UnitType.Airfield]: [5, airfield],
+  [UnitType.SAMLauncher]: [5, airDefense],
+  [UnitType.MissileSilo]: [6, silo],
+  [UnitType.Spaceport]: [6, spaceport],
+} as const satisfies Partial<Record<UnitType, readonly [number, Maker]>>;
+
+export type StructureType = keyof typeof STRUCTURES;
+export const STRUCTURE_TYPES = Object.keys(STRUCTURES) as StructureType[];
+export const hasStructureModel = (type: UnitType): type is StructureType =>
+  type in STRUCTURES;
+
+const UNITS = {
+  transport,
+  tradeship: tradeShip,
+  warship,
+  train_engine: trainEngine,
+  train_car: trainCar,
+  bomber: (m: Mesh, age: number) =>
+    age >= 7 ? drone(m) : age === 6 ? jet(m) : propBomber(m),
+  missile,
+  warhead,
+  shell,
+  interceptor,
+  soldier,
+  heavy,
+} as const satisfies Record<string, (m: Mesh, age: number) => void>;
+
+export type UnitModelKind = keyof typeof UNITS;
+export const UNIT_MODEL_KINDS = Object.keys(UNITS) as UnitModelKind[];
+
+const cache = new Map<string, BufferGeometry>();
+
+function cached(
+  key: string,
+  seed: number,
+  draw: (m: Mesh) => void,
+): BufferGeometry {
+  let geometry = cache.get(key);
+  if (geometry === undefined) {
+    const m = new Mesh(seed);
+    draw(m);
+    geometry = m.build();
+    geometry.name = key;
+    cache.set(key, geometry);
+  }
+  return geometry;
+}
+
+const clamp = (v: number, lo: number, hi: number) =>
+  Math.min(hi, Math.max(lo, Math.floor(v)));
+
+/** `tier` is size: 0 = level 1, 3 = level 10+. */
+export function structureModel(
+  type: UnitType,
+  age: number,
+  tier: number,
+): BufferGeometry {
+  if (!hasStructureModel(type))
+    throw new Error(`No structure model for ${type}`);
+  const [from, draw] = STRUCTURES[type];
+  const a = clamp(age, from, 7);
+  const t = clamp(tier, 0, 3);
+  return cached(`${type}/${a}/${t}`, a * 31 + t * 7 + 1, (m) => draw(m, a, t));
+}
+
+export function wonderModel(id: WonderId): BufferGeometry {
+  return cached(`wonder/${id}`, 5, (m) => wonder(m, id));
+}
+
+export function unitModel(kind: UnitModelKind, age: number): BufferGeometry {
+  const a = clamp(age, 0, 7);
+  return cached(`unit/${kind}/${a}`, a + 3, (m) => UNITS[kind](m, a));
+}
+
+export function resourceModel(id: ResourceId): BufferGeometry {
+  return cached(`resource/${id}`, 11, (m) => resource(m, id));
+}
+
+export function landmarkModel(id: LandmarkId): BufferGeometry {
+  return cached(`landmark/${id}`, 17, (m) => landmark(m, id));
+}
+
+export function villageModel(variant: 0 | 1 | 2): BufferGeometry {
+  return cached(`village/${variant}`, variant + 23, (m) => village(m, variant));
+}
+
+/** Variants 0-3 differ in height, hue and shape. */
+export function treeModel(kind: TreeKind, variant: number): BufferGeometry {
+  const v = clamp(variant, 0, 3);
+  return cached(`tree/${kind}/${v}`, v + 29, (m) => tree(m, kind, v));
+}
+
+export function rockModel(variant: number): BufferGeometry {
+  const v = clamp(variant, 0, 3);
+  return cached(`rock/${v}`, v + 37, (m) => rockPile(m, v));
+}
+
+export function bannerModel(): BufferGeometry {
+  return cached("banner", 41, banner);
+}

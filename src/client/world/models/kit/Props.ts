@@ -1,0 +1,536 @@
+import type { Mesh, V2, V3 } from "./Mesh";
+import { P, type Paint, shade } from "./Paint";
+import { around, domeProfile } from "./Parts";
+
+const TAU = Math.PI * 2;
+
+/** An upright gold coin with a raised rim, facing `ry`. */
+export function coin(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  ry = 0,
+): void {
+  const disc = (k: number): V2[] =>
+    Array.from({ length: 12 }, (_, i): V2 => [
+      Math.sin((i / 12) * TAU) * r * k,
+      Math.cos((i / 12) * TAU) * r * k,
+    ]);
+  m.at(x, y, z, ry, () => {
+    m.slab(disc(1), r * 0.24, P.gold, { side: P.goldDark });
+    m.slab(
+      [
+        [0, r * 0.62],
+        [r * 0.46, 0],
+        [0, -r * 0.62],
+        [-r * 0.46, 0],
+      ],
+      r * 0.34,
+      P.goldDark,
+    );
+  });
+}
+
+/** Half-cylinder roof along z; `paints` repeat across the segments. */
+export function vault(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  len: number,
+  paints: readonly Paint[],
+  end: Paint,
+  o: { ry?: number; segments?: number } = {},
+): void {
+  const n = o.segments ?? 6;
+  m.at(x, y, z, o.ry ?? 0, () => {
+    const p = (i: number, q: number): V3 => {
+      const a = (i / n) * Math.PI;
+      return [Math.cos(a) * (w / 2), Math.sin(a) * h, q];
+    };
+    for (let i = 0; i < n; i++) {
+      m.quad(
+        p(i, len / 2),
+        p(i, -len / 2),
+        p(i + 1, -len / 2),
+        p(i + 1, len / 2),
+        m.vary(paints[i % paints.length]),
+      );
+      m.tri([0, 0, len / 2], p(i, len / 2), p(i + 1, len / 2), end);
+      m.tri([0, 0, -len / 2], p(i + 1, -len / 2), p(i, -len / 2), end);
+    }
+  });
+}
+
+/** A dish on a yoke; opens toward `ry`, `up` radians above the horizon. */
+export function dish(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  o: {
+    ry?: number;
+    up?: number;
+    mast?: number;
+    paint?: Paint;
+    back?: Paint;
+    sides?: number;
+  } = {},
+): void {
+  const mast = o.mast ?? r * 0.9;
+  m.at(x, y, z, o.ry ?? 0, () => {
+    m.lathe(
+      0,
+      0,
+      0,
+      [
+        [r * 0.34, 0],
+        [r * 0.16, mast],
+      ],
+      P.steelDark,
+      { sides: 6 },
+    );
+    m.pose({ y: mast, rx: Math.PI / 2 - (o.up ?? 0.7) }, () => {
+      m.lathe(
+        0,
+        0.02,
+        0,
+        [
+          [r * 0.2, -r * 0.16],
+          [r * 0.62, r * 0.06],
+          [r, r * 0.34, P.owner],
+          [r * 0.86, r * 0.25, o.paint ?? P.white],
+          [r * 0.6, r * 0.14, o.paint ?? P.white],
+          [0, r * 0.02],
+        ],
+        o.back ?? P.owner,
+        { sides: o.sides ?? 10 },
+      );
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * TAU;
+        m.beam(
+          [Math.sin(a) * r * 0.7, r * 0.2, Math.cos(a) * r * 0.7],
+          [0, r * 0.75, 0],
+          r * 0.05,
+          P.steelDark,
+        );
+      }
+      m.cone(0, r * 0.62, 0, r * 0.12, r * 0.2, P.red, { sides: 5 });
+    });
+  });
+}
+
+/** A drum and dome with an open slit and a telescope looking out of it. */
+export function observatory(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  h: number,
+  drum: Paint,
+  dome: Paint,
+  ry = 0,
+): void {
+  m.at(x, y, z, ry, () => {
+    m.cylinder(0, 0, 0, r, h, drum, { sides: 10, top: false });
+    m.lathe(
+      0,
+      h,
+      0,
+      [
+        [r * 1.08, -0.02],
+        [r * 1.08, 0.08],
+        ...domeProfile(r * 1.02, r, 4, 0.08),
+      ],
+      dome,
+      { sides: 10 },
+    );
+    const w = r * 0.2;
+    const pts = domeProfile(r * 1.06, r * 1.04, 5, h + 0.08);
+    for (let i = 0; i < 4; i++)
+      m.quad(
+        [-w, pts[i][1], pts[i][0]],
+        [w, pts[i][1], pts[i][0]],
+        [w, pts[i + 1][1], pts[i + 1][0]],
+        [-w, pts[i + 1][1], pts[i + 1][0]],
+        P.ironDark,
+      );
+    m.tube(
+      [
+        [0, h + r * 0.45, r * 0.3],
+        [0, h + r * 1.05, r * 1.3],
+      ],
+      [r * 0.15, r * 0.17],
+      P.goldDark,
+      6,
+      0,
+      true,
+    );
+  });
+}
+
+/** Three crossed rings around a globe. */
+export function armillary(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  p: Paint = P.gold,
+): void {
+  m.lathe(
+    x,
+    y,
+    z,
+    [
+      [r * 0.5, 0],
+      [r * 0.14, r * 0.3],
+      [r * 0.12, r * 0.55],
+    ],
+    P.marbleShade,
+    { sides: 6 },
+  );
+  m.at(x, y + r * 1.5, z, 0.4, () => {
+    m.blob(0, 0, 0, r * 0.34, P.owner, { rough: 0 });
+    for (const [rx, rz] of [
+      [Math.PI / 2, 0],
+      [0.35, 0.3],
+      [Math.PI / 2, 1.2],
+    ])
+      m.pose({ rx, rz }, () => ring(m, 0, r, r * 0.09, p, 10));
+  });
+}
+
+/** A flat hoop lying at height y. */
+export function ring(
+  m: Mesh,
+  y: number,
+  r: number,
+  t: number,
+  p: Paint,
+  sides = 14,
+): void {
+  m.lathe(
+    0,
+    y,
+    0,
+    [
+      [r - t, -t * 0.7],
+      [r, -t * 0.7],
+      [r, t * 0.7],
+      [r - t, t * 0.7],
+      [r - t, -t * 0.7],
+    ],
+    p,
+    { sides },
+  );
+}
+
+/** An open book on a plinth. */
+export function book(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  s: number,
+  ry = 0,
+): void {
+  m.at(
+    x,
+    y,
+    z,
+    ry,
+    () => {
+      m.box(0, 0, 0, 0.9, 0.4, 0.55, P.stone, { taper: 0.85 });
+      m.pose({ y: 0.62, rx: 0.65 }, () => {
+        for (const q of [-1, 1])
+          m.pose({ rz: q * 0.2 }, () => {
+            m.box(q * 0.42, -0.09, 0, 0.88, 0.08, 1.02, P.owner);
+            m.box(q * 0.39, -0.01, 0, 0.76, 0.12, 0.88, P.cloth);
+            for (let i = 0; i < 3; i++)
+              m.quad(
+                [q * 0.4 - 0.26, 0.125, 0.3 - i * 0.24],
+                [q * 0.4 + 0.26, 0.125, 0.3 - i * 0.24],
+                [q * 0.4 + 0.26, 0.125, 0.22 - i * 0.24],
+                [q * 0.4 - 0.26, 0.125, 0.22 - i * 0.24],
+                P.hide,
+              );
+          });
+      });
+    },
+    s,
+  );
+}
+
+export function crates(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  s: number,
+  ry = 0,
+): void {
+  m.at(
+    x,
+    y,
+    z,
+    ry,
+    () => {
+      m.box(-0.22, 0, 0, 0.4, 0.38, 0.4, P.wood, { top: P.woodLight });
+      m.box(0.24, 0, 0.06, 0.38, 0.34, 0.38, P.woodLight, { ry: 0.3 });
+      m.box(-0.1, 0.38, 0, 0.32, 0.3, 0.32, P.woodLight, { ry: 0.2 });
+    },
+    s,
+  );
+}
+
+export function barrel(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  p: Paint = P.wood,
+): void {
+  m.lathe(
+    x,
+    y,
+    z,
+    [
+      [r * 0.8, 0],
+      [r, r],
+      [r * 0.8, r * 2, shade(p, 1.15)],
+      [0, r * 2],
+    ],
+    p,
+    { sides: 6 },
+  );
+}
+
+export function amphora(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  h: number,
+): void {
+  m.lathe(
+    x,
+    y,
+    z,
+    [
+      [h * 0.1, 0],
+      [h * 0.3, h * 0.5],
+      [h * 0.1, h * 0.8],
+      [h * 0.17, h, P.black],
+      [0, h * 0.95],
+    ],
+    P.terracotta,
+    { sides: 6 },
+  );
+}
+
+/** A gun barrel that points along +z, breech at the origin. */
+export function gun(
+  m: Mesh,
+  y: number,
+  len: number,
+  r: number,
+  up: number,
+  p: Paint,
+  o: { muzzle?: number; z?: number; x?: number; sides?: number } = {},
+): void {
+  m.pose({ x: o.x, y, z: o.z, rx: Math.PI / 2 - up }, () =>
+    m.lathe(
+      0,
+      0,
+      0,
+      [
+        [r * 0.7, -len * 0.12],
+        [r * 1.15, 0],
+        [r, len * 0.35],
+        [r * 0.72, len * 0.9],
+        [r * (o.muzzle ?? 1), len * 0.92],
+        [r * (o.muzzle ?? 1), len, P.black],
+        [0, len * 0.96],
+      ],
+      p,
+      { sides: o.sides ?? 7 },
+    ),
+  );
+}
+
+/** A wheel in the x = const plane. */
+export function wheel(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  t: number,
+  p: Paint = P.wood,
+  sides = 8,
+): void {
+  const face = shade(p, 0.72);
+  m.pose({ x, y, z, rz: Math.PI / 2 }, () =>
+    m.lathe(
+      0,
+      0,
+      0,
+      [
+        [0, -t * 0.9, face],
+        [r, -t / 2],
+        [r, t / 2, face],
+        [0, t * 0.9],
+      ],
+      p,
+      { sides },
+    ),
+  );
+}
+
+/** A standing figure: robe, shoulders and head. */
+export function statue(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  h: number,
+  p: Paint,
+  ry = 0,
+): void {
+  m.at(x, y, z, ry, () => {
+    m.lathe(
+      0,
+      0,
+      0,
+      [
+        [h * 0.17, 0],
+        [h * 0.11, h * 0.45],
+        [h * 0.17, h * 0.7],
+        [h * 0.05, h * 0.8],
+      ],
+      p,
+      { sides: 6, sz: 0.75 },
+    );
+    m.blob(0, h * 0.89, 0, h * 0.1, p, { rough: 0 });
+    m.beam([h * 0.13, h * 0.68, 0], [h * 0.26, h * 1.0, h * 0.08], h * 0.07, p);
+    m.beam(
+      [-h * 0.14, h * 0.68, 0],
+      [-h * 0.18, h * 0.4, h * 0.1],
+      h * 0.07,
+      p,
+    );
+  });
+}
+
+export function container(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  p: Paint,
+  ry = 0,
+  s = 1,
+): void {
+  m.box(x, y, z, 1.15 * s, 0.42 * s, 0.44 * s, p, { ry });
+}
+
+export function rails(m: Mesh, a: V2, b: V2, y = 0.08): void {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const ry = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+  m.at((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, ry, () => {
+    m.box(0, -0.05, 0, len, 0.08, 0.6, P.stoneDark, { taper: [1, 0.85] });
+    const n = Math.round(len / 0.36);
+    for (let i = 0; i < n; i++) {
+      const x = -len / 2 + (len * (i + 0.5)) / n;
+      m.quad(
+        [x - 0.06, 0.045, 0.24],
+        [x + 0.06, 0.045, 0.24],
+        [x + 0.06, 0.045, -0.24],
+        [x - 0.06, 0.045, -0.24],
+        P.timber,
+      );
+    }
+    for (const s of [-1, 1]) m.box(0, 0.03, s * 0.15, len, 0.06, 0.05, P.steel);
+  });
+}
+
+/** Low curved sandbag wall. */
+export function sandbags(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  from: number,
+  to: number,
+  h = 0.34,
+): void {
+  const n = Math.max(3, Math.round(((to - from) * r) / 0.7));
+  m.at(x, y, z, 0, () => {
+    around(
+      n,
+      r,
+      (px, pz, a, i) => {
+        m.box(px, 0, pz, 0.8, h * 0.5, 0.3, i % 2 ? P.sand : P.limestoneDark, {
+          ry: a,
+          taper: [0.95, 0.8],
+        });
+        m.box(
+          px * 0.99,
+          h * 0.5,
+          pz * 0.99,
+          0.68,
+          h * 0.5,
+          0.26,
+          i % 2 ? P.limestoneDark : P.sand,
+          { ry: a, taper: [0.85, 0.6] },
+        );
+      },
+      from,
+      to,
+    );
+  });
+}
+
+/** An A-frame tent, open toward +z. */
+export function tent(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  ry: number,
+  p: Paint = P.owner,
+): void {
+  m.at(x, y, z, ry, () => {
+    const a = w / 2;
+    const b = d / 2;
+    m.sheet([a, 0, b], [a, 0, -b], [0, h, -b], [0, h, b], p, 0.9, 1);
+    m.sheet([-a, 0, -b], [-a, 0, b], [0, h, b], [0, h, -b], p, 0.9, 1);
+    m.tri([a, 0, -b], [-a, 0, -b], [0, h, -b], P.cloth);
+    m.tri(
+      [-a, 0, b - 0.04],
+      [-a * 0.25, 0, b - 0.04],
+      [0, h, b - 0.04],
+      P.cloth,
+    );
+    m.tri([a * 0.25, 0, b - 0.04], [a, 0, b - 0.04], [0, h, b - 0.04], P.cloth);
+    m.tri(
+      [-a * 0.25, 0, b - 0.1],
+      [a * 0.25, 0, b - 0.1],
+      [0, h, b - 0.1],
+      P.timberDark,
+    );
+    m.beam([0, 0, b], [0, h * 1.12, b], 0.06, P.wood);
+  });
+}

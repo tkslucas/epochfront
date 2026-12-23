@@ -1,0 +1,821 @@
+import type { Mesh, ProfilePoint, V2, V3 } from "./Mesh";
+import { SKIRT } from "./Mesh";
+import { P, type Paint, shade, tinted } from "./Paint";
+
+const TAU = Math.PI * 2;
+
+/** An inlaid band in the owner's color along the edge of a pad. */
+function trim(m: Mesh, outline: readonly V2[], y: number): void {
+  const at = (q: V2, k: number): V3 => [q[0] * k, y + 0.02, q[1] * k];
+  outline.forEach((a, i) => {
+    const b = outline[(i + 1) % outline.length];
+    m.quad(at(a, 0.965), at(b, 0.965), at(b, 0.885), at(a, 0.885), P.owner);
+  });
+}
+
+/** An irregular ground pad that ties a cluster together. */
+export function pad(
+  m: Mesh,
+  r: number,
+  p: Paint,
+  o: {
+    sides?: number;
+    rough?: number;
+    h?: number;
+    sx?: number;
+    sz?: number;
+    rot?: number;
+    trim?: boolean;
+  } = {},
+): void {
+  const n = o.sides ?? 14;
+  const rough = o.rough ?? 0.05;
+  const h = o.h ?? 0.1;
+  const outline = Array.from({ length: n }, (_, i): V2 => {
+    const a = (o.rot ?? 0) + (i / n) * TAU;
+    const k = r * (1 - m.random() * rough);
+    return [Math.sin(a) * k * (o.sx ?? 1), Math.cos(a) * k * (o.sz ?? 1)];
+  });
+  m.prism(outline, -SKIRT, SKIRT + h, shade(p, 0.9), { top: p, taper: 0.985 });
+  if (o.trim) trim(m, outline, h);
+}
+
+export interface PaneOptions {
+  w?: number;
+  h?: number;
+  lit?: number;
+  arched?: boolean;
+  off?: number;
+}
+
+/** Panes on a wall whose foot is centered on (x, y, z) and faces `ry`. */
+export function panes(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  ry: number,
+  w: number,
+  h: number,
+  cols: number,
+  rows: number,
+  p: Paint,
+  o: PaneOptions = {},
+): void {
+  const cw = w / cols;
+  const ch = h / rows;
+  const pw = (cw * (o.w ?? 0.5)) / 2;
+  const ph = (ch * (o.h ?? 0.6)) / 2;
+  const f = o.off ?? 0.03;
+  m.at(x, y, z, ry, () => {
+    for (let i = 0; i < cols; i++)
+      for (let j = 0; j < rows; j++) {
+        const cx = -w / 2 + cw * (i + 0.5);
+        const cy = ch * (j + 0.5);
+        const on = m.random() < (o.lit ?? 0.15) ? P.lamp : m.vary(p, 0.08);
+        m.quad(
+          [cx - pw, cy - ph, f],
+          [cx + pw, cy - ph, f],
+          [cx + pw, cy + ph, f],
+          [cx - pw, cy + ph, f],
+          on,
+        );
+        if (o.arched)
+          m.tri(
+            [cx - pw, cy + ph, f],
+            [cx + pw, cy + ph, f],
+            [cx, cy + ph + pw * 1.1, f],
+            on,
+          );
+      }
+  });
+}
+
+/** Panes on the four sides of a box. `cols` is [front, side]; 0 skips one. */
+export function panesAround(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  cols: V2,
+  rows: number,
+  p: Paint,
+  o: PaneOptions & { ry?: number; back?: boolean } = {},
+): void {
+  m.at(x, y, z, o.ry ?? 0, () => {
+    if (cols[0] > 0) {
+      panes(m, 0, 0, d / 2, 0, w, h, cols[0], rows, p, o);
+      if (o.back !== false)
+        panes(m, 0, 0, -d / 2, Math.PI, w, h, cols[0], rows, p, o);
+    }
+    if (cols[1] > 0) {
+      panes(m, w / 2, 0, 0, Math.PI / 2, d, h, cols[1], rows, p, o);
+      panes(m, -w / 2, 0, 0, -Math.PI / 2, d, h, cols[1], rows, p, o);
+    }
+  });
+}
+
+/** A strip that circles a box, for floors and cornices. */
+export function band(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  p: Paint,
+  out = 0.04,
+  ry = 0,
+): void {
+  m.box(x, y, z, w + out * 2, h, d + out * 2, p, { ry });
+}
+
+export function column(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  h: number,
+  p: Paint,
+  sides = 6,
+): void {
+  m.lathe(
+    x,
+    y,
+    z,
+    [
+      [r, 0],
+      [r * 0.82, h],
+    ],
+    p,
+    { sides },
+  );
+}
+
+/** Columns around a rectangle, `nx` along the front and `nz` along the sides. */
+export function colonnade(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+  nx: number,
+  nz: number,
+  r: number,
+  h: number,
+  p: Paint,
+  sides = 6,
+): void {
+  for (let i = 0; i < nx; i++)
+    for (let j = 0; j < nz; j++) {
+      if (i > 0 && i < nx - 1 && j > 0 && j < nz - 1) continue;
+      column(
+        m,
+        x + (nx === 1 ? 0 : -w / 2 + (w * i) / (nx - 1)),
+        y,
+        z + (nz === 1 ? 0 : -d / 2 + (d * j) / (nz - 1)),
+        r,
+        h,
+        p,
+        sides,
+      );
+    }
+}
+
+export function steps(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+  h: number,
+  count: number,
+  p: Paint,
+  run = 0.16,
+): void {
+  for (let i = 0; i < count; i++) {
+    const k = count - 1 - i;
+    m.box(
+      x,
+      y + (h * i) / count,
+      z,
+      w + k * run * 2,
+      h / count,
+      d + k * run * 2,
+      p,
+    );
+  }
+}
+
+/** A temple: stepped base, columns all around, gabled roof. */
+export function temple(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+  h: number,
+  o: {
+    nx?: number;
+    nz?: number;
+    roof?: Paint;
+    stone?: Paint;
+    ry?: number;
+    base?: number;
+    sides?: number;
+  } = {},
+): void {
+  const stone = o.stone ?? P.marble;
+  const base = o.base ?? 0.36;
+  m.at(x, y, z, o.ry ?? 0, () => {
+    steps(m, 0, 0, 0, w + 0.3, d + 0.3, base, 3, stone, 0.13);
+    m.box(0, base, 0, w * 0.62, h, d * 0.72, P.marbleShade, { top: false });
+    colonnade(
+      m,
+      0,
+      base,
+      0,
+      w - 0.24,
+      d - 0.24,
+      o.nx ?? 4,
+      o.nz ?? 5,
+      0.12,
+      h,
+      stone,
+      o.sides ?? 5,
+    );
+    m.box(0, base + h, 0, w, 0.18, d, stone, { bottom: true });
+    m.roof(0, base + h + 0.18, 0, d, w * 0.24, w, o.roof ?? P.owner, {
+      ry: Math.PI / 2,
+      gable: stone,
+      over: 0.1,
+      lip: 0.05,
+    });
+    panes(m, 0, base, d * 0.36, 0, w * 0.3, h * 0.85, 1, 1, P.door, {
+      w: 1,
+      h: 1,
+      lit: 0,
+    });
+  });
+}
+
+export interface HouseOptions {
+  ry?: number;
+  roofH?: number;
+  over?: number;
+  hip?: number;
+  rows?: number;
+  cols?: number;
+  chimney?: Paint;
+  window?: Paint;
+  sideWindows?: boolean;
+  lip?: number;
+  gable?: Paint;
+}
+
+/** Walls, a roof and a row or two of windows; ridge along the longer side. */
+export function house(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  wall: Paint,
+  roof: Paint,
+  o: HouseOptions = {},
+): void {
+  const roofH = o.roofH ?? Math.min(w, d) * 0.45;
+  m.at(x, y, z, o.ry ?? 0, () => {
+    m.box(0, 0, 0, w, h, d, wall, { top: false });
+    const turn = d > w;
+    m.roof(0, h, 0, turn ? d : w, roofH, turn ? w : d, roof, {
+      ry: turn ? Math.PI / 2 : 0,
+      over: o.over ?? 0.12,
+      hip: o.hip,
+      gable: o.gable ?? shade(wall, 0.96),
+      lip: o.lip,
+    });
+    if (o.cols !== 0) {
+      const cols = o.cols ?? Math.max(1, Math.round(w / 0.55));
+      const rows = o.rows ?? 1;
+      panes(
+        m,
+        0,
+        0.05,
+        d / 2,
+        0,
+        w * 0.92,
+        h - 0.08,
+        cols,
+        rows,
+        o.window ?? P.window,
+        { w: 0.42, h: 0.5 },
+      );
+      if (o.sideWindows)
+        for (const s of [1, -1])
+          panes(
+            m,
+            (s * w) / 2,
+            0.05,
+            0,
+            (s * Math.PI) / 2,
+            d * 0.92,
+            h - 0.08,
+            Math.max(1, Math.round(d / 0.6)),
+            rows,
+            o.window ?? P.window,
+            { w: 0.42, h: 0.5 },
+          );
+    }
+    if (o.chimney) {
+      const s = m.chance(0.5) ? 1 : -1;
+      const cx = turn ? w * 0.22 * s : w * 0.3 * s;
+      const cz = turn ? d * 0.28 * s : -d * 0.18;
+      m.box(cx, h, cz, 0.2, roofH + 0.28, 0.2, o.chimney);
+    }
+  });
+}
+
+/** Pole with a waving cloth in the owner's color. */
+export function flag(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  h: number,
+  o: {
+    w?: number;
+    d?: number;
+    ry?: number;
+    pole?: Paint;
+    cloth?: Paint;
+    t?: number;
+  } = {},
+): void {
+  const w = o.w ?? h * 0.55;
+  const d = o.d ?? w * 0.6;
+  const t = o.t ?? 0.07;
+  const cloth = o.cloth ?? P.owner;
+  m.at(x, y, z, o.ry ?? 0, () => {
+    m.lathe(
+      0,
+      0,
+      0,
+      [
+        [t, 0],
+        [t * 0.7, h],
+        [0, h + t * 2],
+      ],
+      o.pole ?? P.wood,
+      { sides: 4 },
+    );
+    const wave = [0, 0.13, -0.05, 0.1];
+    for (let i = 0; i < 3; i++) {
+      const a = (w * i) / 3;
+      const b = (w * (i + 1)) / 3;
+      const drop = (q: number) => q * 0.08;
+      m.sheet(
+        [a, h - d - drop(a), wave[i] * w],
+        [b, h - d - drop(b), wave[i + 1] * w],
+        [b, h - drop(b), wave[i + 1] * w],
+        [a, h - drop(a), wave[i] * w],
+        cloth,
+        i % 2 ? 1 : 0.88,
+        i % 2 ? 1 : 0.88,
+      );
+    }
+  });
+}
+
+/** A hanging banner on a wall facing `ry`. */
+export function banner(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  ry: number,
+  w: number,
+  h: number,
+  p: Paint = P.owner,
+  off = 0.05,
+): void {
+  m.at(x, y, z, ry, () => {
+    const a = w / 2;
+    m.quad(
+      [-a, -h * 0.8, off],
+      [a, -h * 0.8, off],
+      [a, 0, off],
+      [-a, 0, off],
+      p,
+    );
+    m.tri([-a, -h * 0.8, off], [0, -h, off], [a, -h * 0.8, off], p);
+  });
+}
+
+/** Sloping striped cloth over a stall front facing +z. */
+export function awning(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  ry: number,
+  w: number,
+  d: number,
+  drop: number,
+  stripes = 5,
+  a: Paint = P.owner,
+  b: Paint = P.cloth,
+): void {
+  m.at(x, y, z, ry, () => {
+    for (let i = 0; i < stripes; i++) {
+      const l = -w / 2 + (w * i) / stripes;
+      const r = l + w / stripes;
+      const p = i % 2 === 0 ? a : b;
+      m.quad([l, -drop, d], [r, -drop, d], [r, 0, 0], [l, 0, 0], p, 0.95, 1.03);
+      m.quad(
+        [l, -drop - 0.1, d],
+        [r, -drop - 0.1, d],
+        [r, -drop, d],
+        [l, -drop, d],
+        p,
+        0.8,
+        0.85,
+      );
+    }
+  });
+}
+
+/** A market stall with four posts, a table of goods and a peaked cloth. */
+export function stall(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  ry: number,
+  o: { w?: number; d?: number; h?: number; cloth?: Paint; goods?: Paint } = {},
+): void {
+  const w = o.w ?? 1.1;
+  const d = o.d ?? 0.8;
+  const h = o.h ?? 0.75;
+  m.at(x, y, z, ry, () => {
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1])
+        m.box((sx * w) / 2.2, 0, (sz * d) / 2.2, 0.07, h, 0.07, P.wood, {
+          top: false,
+        });
+    m.box(0, 0, 0.05, w * 0.8, h * 0.42, d * 0.55, P.woodLight, {
+      top: o.goods ?? m.pick([P.ochre, P.red, P.leafLight, P.gold]),
+    });
+    m.roof(0, h, 0, w, d * 0.42, d, o.cloth ?? P.owner, {
+      over: 0.12,
+      gable: P.cloth,
+      lip: 0.09,
+    });
+  });
+}
+
+/** An arched opening as points of an outline, left to right at height 0. */
+export function archPoints(
+  x: number,
+  w: number,
+  spring: number,
+  segments = 5,
+  y0 = 0,
+): V2[] {
+  const r = w / 2;
+  const pts: V2[] = [[x - r, y0]];
+  for (let i = 0; i <= segments; i++) {
+    const a = Math.PI - (i / segments) * Math.PI;
+    pts.push([x + Math.cos(a) * r, spring + Math.sin(a) * r]);
+  }
+  pts.push([x + r, y0]);
+  return pts;
+}
+
+/** A wall of `count` arches between x = -w/2 and w/2, open at the bottom. */
+export function arcade(
+  m: Mesh,
+  w: number,
+  h: number,
+  depth: number,
+  count: number,
+  p: Paint,
+  o: { open?: number; spring?: number; segments?: number; side?: Paint } = {},
+): void {
+  const cell = w / count;
+  const aw = cell * (o.open ?? 0.62);
+  const spring = o.spring ?? h * 0.55;
+  const outline: V2[] = [[-w / 2, 0]];
+  for (let i = 0; i < count; i++)
+    outline.push(
+      ...archPoints(-w / 2 + cell * (i + 0.5), aw, spring, o.segments ?? 4),
+    );
+  outline.push([w / 2, 0], [w / 2, h], [-w / 2, h]);
+  m.slab(outline, depth, p, { side: o.side });
+}
+
+export interface WallOptions {
+  h?: number;
+  t?: number;
+  merlon?: number;
+  cap?: Paint;
+}
+
+/** A crenellated wall between two points on the ground. */
+export function wall(
+  m: Mesh,
+  a: V2,
+  b: V2,
+  p: Paint,
+  o: WallOptions = {},
+): void {
+  const h = o.h ?? 0.9;
+  const t = o.t ?? 0.35;
+  const size = o.merlon ?? 0.32;
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const ry = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+  m.at((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, ry, () => {
+    m.box(0, -SKIRT, 0, len, h + SKIRT, t, p, { top: o.cap ?? shade(p, 1.06) });
+    if (size <= 0) return;
+    const n = Math.max(1, Math.round(len / (size * 2.1)));
+    for (let i = 0; i < n; i++) {
+      const x = -len / 2 + (len * (i + 0.5)) / n;
+      m.box(x, h, t / 2 - 0.06, size, size * 0.75, 0.12, p);
+    }
+  });
+}
+
+/** Round or square tower with a flared crown; roofed when `roof` is given. */
+export function tower(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  h: number,
+  p: Paint,
+  o: {
+    sides?: number;
+    roof?: Paint;
+    roofH?: number;
+    merlons?: number;
+    rot?: number;
+  } = {},
+): void {
+  const n = o.sides ?? 8;
+  const rot = o.rot ?? 0;
+  const k = r * 1.2;
+  m.lathe(
+    x,
+    y - SKIRT,
+    z,
+    [
+      [r * 1.08, 0],
+      [r * 0.96, SKIRT + h * 0.8],
+      [k, SKIRT + h * 0.93],
+      [k, SKIRT + h],
+      ...(o.roof ? [] : [[0, SKIRT + h] as const]),
+    ],
+    p,
+    { sides: n, rot },
+  );
+  if (o.roof)
+    m.lathe(
+      x,
+      y + h,
+      z,
+      [
+        [k * 1.14, -0.04],
+        [k * 0.5, (o.roofH ?? r * 2.4) * 0.52],
+        [0, o.roofH ?? r * 2.4],
+      ],
+      o.roof,
+      { sides: n, rot },
+    );
+  else {
+    const count = o.merlons ?? n;
+    for (let i = 0; i < count; i++) {
+      const a = rot + (i / count) * TAU;
+      const q = k * Math.cos(Math.PI / n) - 0.07;
+      m.box(
+        x + Math.sin(a) * q,
+        y + h,
+        z + Math.cos(a) * q,
+        r * 0.42,
+        r * 0.36,
+        0.14,
+        p,
+        { ry: a },
+      );
+    }
+  }
+}
+
+export function domeProfile(
+  r: number,
+  h: number,
+  rings = 4,
+  y = 0,
+  tip = 0,
+): ProfilePoint[] {
+  const out: ProfilePoint[] = [];
+  for (let i = 0; i <= rings; i++) {
+    const a = (i / rings) * (Math.PI / 2);
+    out.push([Math.max(tip, Math.cos(a) * r), y + Math.sin(a) * h]);
+  }
+  return out;
+}
+
+export function onionProfile(r: number, h: number, y = 0): ProfilePoint[] {
+  const shape: V2[] = [
+    [0.82, 0],
+    [1, 0.13],
+    [1.06, 0.28],
+    [0.96, 0.46],
+    [0.7, 0.63],
+    [0.36, 0.78],
+    [0.12, 0.9],
+    [0, 1],
+  ];
+  return shape.map(([a, b]) => [a * r, y + b * h]);
+}
+
+/** Points on a circle, a = 0 toward +z. */
+export function around(
+  count: number,
+  r: number,
+  draw: (x: number, z: number, a: number, i: number) => void,
+  from = 0,
+  to = TAU,
+): void {
+  const closed = Math.abs(to - from - TAU) < 1e-6;
+  for (let i = 0; i < count; i++) {
+    const a =
+      from + ((to - from) * i) / (closed ? count : Math.max(1, count - 1));
+    draw(Math.sin(a) * r, Math.cos(a) * r, a, i);
+  }
+}
+
+/** Seeded, non-overlapping spots on a disc. */
+export class Plots {
+  private readonly taken: { x: number; z: number; r: number }[] = [];
+  constructor(
+    private readonly m: Mesh,
+    private readonly radius: number,
+  ) {}
+
+  block(x: number, z: number, r: number): this {
+    this.taken.push({ x, z, r });
+    return this;
+  }
+  blockLine(ax: number, az: number, bx: number, bz: number, r: number): this {
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / r);
+    for (let i = 0; i <= n; i++)
+      this.block(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, r);
+    return this;
+  }
+  free(x: number, z: number, r: number): boolean {
+    return (
+      Math.hypot(x, z) + r <= this.radius &&
+      this.taken.every((q) => Math.hypot(q.x - x, q.z - z) >= q.r + r)
+    );
+  }
+  /** Tries to place `count` circles of radius `r`; returns how many fit. */
+  scatter(
+    count: number,
+    r: number | (() => number),
+    draw: (x: number, z: number, r: number, i: number) => void,
+    from = 0,
+  ): number {
+    let placed = 0;
+    for (let t = 0; t < count * 40 && placed < count; t++) {
+      const size = typeof r === "number" ? r : r();
+      const a = this.m.random() * TAU;
+      const q = from + (this.radius - from) * Math.sqrt(this.m.random());
+      const x = Math.sin(a) * q;
+      const z = Math.cos(a) * q;
+      if (!this.free(x, z, size)) continue;
+      this.block(x, z, size);
+      draw(x, z, size, placed++);
+    }
+    return placed;
+  }
+}
+
+/** Roofs alternate between the owner's color and the age's material. */
+export function roofPaint(m: Mesh, material: Paint, share = 0.6): Paint {
+  return m.chance(share) ? tinted(material, m.range(0.85, 0.97)) : material;
+}
+
+export function lampPost(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  h = 0.5,
+): void {
+  m.box(x, y, z, 0.06, h, 0.06, P.ironDark, { top: false });
+  m.box(x, y + h, z, 0.13, 0.13, 0.13, P.lamp);
+}
+
+/** Lattice mast: four legs and cross braces, tapering up. */
+export function lattice(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  w2: number,
+  h: number,
+  levels: number,
+  p: Paint,
+  t = 0.08,
+): void {
+  const at = (k: number, sx: number, sz: number): V3 => {
+    const q = (w + (w2 - w) * k) / 2;
+    return [x + sx * q, y + h * k, z + sz * q];
+  };
+  const c: V2[] = [
+    [-1, 1],
+    [1, 1],
+    [1, -1],
+    [-1, -1],
+  ];
+  for (const [sx, sz] of c) m.beam(at(0, sx, sz), at(1, sx, sz), t, p);
+  for (let i = 0; i < levels; i++)
+    for (let j = 0; j < 4; j++) {
+      const a = c[j];
+      const b = c[(j + 1) % 4];
+      const flip = (i + j) % 2 === 0;
+      m.beam(
+        at(i / levels, ...(flip ? a : b)),
+        at((i + 1) / levels, ...(flip ? b : a)),
+        t * 0.7,
+        p,
+      );
+    }
+}
+
+/** A rounded-square pad for planned cities; corners reach `r`. */
+export function squarePad(
+  m: Mesh,
+  r: number,
+  p: Paint,
+  h = 0.06,
+  trimmed = false,
+): number {
+  const a = r * 0.76;
+  const b = r * 0.65;
+  const outline: V2[] = [
+    [-b, a],
+    [b, a],
+    [a, b],
+    [a, -b],
+    [b, -a],
+    [-b, -a],
+    [-a, -b],
+    [-a, b],
+  ];
+  m.prism(outline, -SKIRT, SKIRT + h, shade(p, 0.85), { top: p });
+  if (trimmed) trim(m, outline, h);
+  return a;
+}
+
+/** Sharpened stakes over a low plank wall. */
+export function palisade(
+  m: Mesh,
+  a: V2,
+  b: V2,
+  h: number,
+  spacing = 0.62,
+): void {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const ry = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+  m.at((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, ry, () => {
+    m.box(0, -SKIRT, 0, len, h * 0.78 + SKIRT, 0.12, P.wood);
+    const n = Math.max(1, Math.round(len / spacing));
+    for (let i = 0; i < n; i++)
+      m.lathe(
+        -len / 2 + (len * (i + 0.5)) / n,
+        -0.1,
+        0.06,
+        [
+          [0.21, 0],
+          [0.19, h + m.range(0, 0.14)],
+          [0, h + 0.36],
+        ],
+        m.chance(0.3) ? P.woodLight : P.wood,
+        { sides: 3 },
+      );
+  });
+}
