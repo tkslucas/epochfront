@@ -516,10 +516,10 @@ export class TechTree extends PanelElement {
   private ways(s: TechState): TemplateResult | typeof nothing {
     if (s.status === "known") return nothing;
     const ways = [
-      ...(s.status === "researching" ? [] : [["Click", "learn it next"]]),
+      ...(s.status === "researching" ? [] : [["Click", "to learn it next"]]),
       ...(s.order > 0
-        ? [["Right-click", "take it out"]]
-        : [["Shift-click", "queue it last"]]),
+        ? [["Right-click", "to take it out of the queue"]]
+        : [["Shift-click", "to queue it last"]]),
     ];
     return html`<div class="hairline my-2"></div>
       <p class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-paper-dim">
