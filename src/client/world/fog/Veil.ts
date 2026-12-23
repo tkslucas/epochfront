@@ -11,7 +11,7 @@ interface Tones {
   ink: number[];
 }
 const DAY: Tones = { land: [232, 214, 174], sea: [208, 200, 170], shallow: [188, 188, 162], ink: [84, 60, 40] };
-const NIGHT: Tones = { land: [28, 35, 45], sea: [16, 24, 35], shallow: [20, 32, 44], ink: [163, 136, 90] };
+const NIGHT: Tones = { land: [46, 44, 41], sea: [16, 24, 35], shallow: [20, 32, 44], ink: [163, 136, 90] };
 
 /** An old chart, a pixel a tile: land, sea and the coast between, nothing else. */
 function chart(width: number, height: number, isLand: (tile: number) => boolean): HTMLCanvasElement {

@@ -55,7 +55,7 @@ A cartographer's map that comes alive: a warm, sunlit tabletop diorama, never gr
 - **Settled land:** fields around cities, and a way from each building to the nearest city of the same people: dirt at first, then gravel, then asphalt.
 - **Things grow out of the land**, with no disc under them: grass, sand or snow comes up to the walls, paving crumbles into it, trees close in unevenly, and what reaches over the sea gets a beach with rocks.
 - **Turned buildings** show it: a market gives way to a factory, an airfield to a missile silo, and a fort gets a siege engine of its age before its walls. Caravans walk the dirt roads until railways replace them.
-- **Dark mode** is night on the same map: light, haze and sky turn blue and dim, and more windows are lit.
+- **Dark mode** is night on the same map: light, haze and sky turn blue and dim, and more windows are lit. Unexplored land is warm gray and the sea dark blue, so neither passes for the other.
 - **Ownership** reads at a glance: roofs, sails and banners in the owner's color, a bright ribbon on borders, territory tinted.
 - **Interface:** dark ink panels `rgba(17,23,27,.88)`, brass hairlines `#b08d57`, text `#f1e8d6`, muted `#b5a990`, good `#8fc27a`, bad `#e2705a`. The accent is the current age's (`AGES[].accent`).
 - **Type:** IM Fell English for titles and map names, Alegreya Sans for everything else, tabular numbers.

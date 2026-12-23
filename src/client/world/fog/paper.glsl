@@ -55,9 +55,9 @@ vec3 paper(vec2 p, float coast, float px) {
   vec2 worn = exp(-abs(panel) / max(0.5, 0.9 * px)) * (0.3 + 0.9 * vec2(middle.g));
   sheet *= 1.0 + 0.075 * max(worn.x, worn.y);
 
-  // By night the sheet is dark blue, its stains and folds as faint shades.
+  // By night land is warm gray and the sea dark blue, stains and folds as faint shades.
   float shade = dot(sheet, vec3(0.30, 0.59, 0.11)) / 0.80;
-  sheet = mix(sheet, mix(vec3(0.062, 0.092, 0.138), vec3(0.108, 0.136, 0.178), land) * shade * shade, uNight);
+  sheet = mix(sheet, mix(vec3(0.062, 0.092, 0.138), vec3(0.182, 0.174, 0.160), land) * shade * shade, uNight);
 
   vec3 ink = inkColor();
   // The hand wavers and the nib bears down unevenly.

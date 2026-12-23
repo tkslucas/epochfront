@@ -533,7 +533,7 @@ void main() {
     sheet = mix(sheet, sheet * wash * 1.12, soak * soak * 0.78);
     float w = max(0.5, 1.6 * px);
     float rim = smoothstep(-w * 3.6, -w * 1.2, edge);
-    sheet = mix(sheet, mix(vec3(0.965, 0.925, 0.83), vec3(0.23, 0.27, 0.33), uNight), rim * 0.7);
+    sheet = mix(sheet, mix(vec3(0.965, 0.925, 0.83), field.y > 0.0 ? vec3(0.32, 0.305, 0.28) : vec3(0.20, 0.25, 0.32), uNight), rim * 0.7);
     float scorch = smoothstep(-w * 7.0, 0.0, edge) * heat;
     sheet = mix(sheet, vec3(0.30, 0.17, 0.08), scorch * 0.75);
     float ink = 1.0 - smoothstep(w * 0.25, w * 0.62, abs(edge));

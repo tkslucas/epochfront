@@ -78,7 +78,7 @@ void main() {
   lines += 0.12 * ink(out_ - 24.0, 0.36);
   sea = mix(sea, sepia, lines * step(0.01, out_) * (0.75 + 0.5 * fine.g));
 
-  vec3 ground = mix(paper, mix(vec3(0.965, 0.92, 0.80), vec3(0.17, 0.20, 0.245), uNight), 0.45);
+  vec3 ground = mix(paper, mix(vec3(0.965, 0.92, 0.80), vec3(0.27, 0.258, 0.235), uNight), 0.45);
   ground *= 1.0 - 0.10 * exp(-max(coast, 0.0) / 7.0);
 
   // Watercolor: thin inside, gathered where the brush stopped.
