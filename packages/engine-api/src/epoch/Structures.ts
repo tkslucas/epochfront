@@ -194,9 +194,10 @@ interface Known {
 
 /** How many of its turns a building has taken, for who knows these. */
 export const stageOf = (type: UnitType, known: Known): number =>
-  (BY_TYPE.get(type)?.turns ?? []).findLastIndex((t) =>
-    known.includes(t.tech),
-  ) + 1;
+  (BY_TYPE.get(type)?.turns ?? []).reduce(
+    (stage, t, i) => (known.includes(t.tech) ? i + 1 : stage),
+    0,
+  );
 
 /** A building in this age, for whoever knows these technologies. */
 export function lookOf(
