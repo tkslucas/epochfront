@@ -111,6 +111,8 @@ export class EpochSystem {
 
   private moments: (Moment & { tick: Tick })[] = [];
   private movedFeatures = new Set<number>();
+  /** Whether the client has been told who everyone is. */
+  private introduced = false;
   private pendingVictory: { player: number; how: VictoryKind } | null = null;
 
   constructor(
@@ -912,7 +914,8 @@ export class EpochSystem {
       update.victory = this.pendingVictory;
       this.pendingVictory = null;
     }
-    if (now % 5 === 0 || update.moments !== undefined) {
+    if (now % 5 === 0 || update.moments !== undefined || !this.introduced) {
+      this.introduced = true;
       const players: EpochPublic[] = [];
       for (const [smallID, e] of this.byPlayer) {
         if (!e.changed) continue;
@@ -936,6 +939,7 @@ export class EpochSystem {
 
   /** Resends everything, for a client whose view starts now. */
   resync(): void {
+    this.introduced = false;
     for (const f of this.features) this.movedFeatures.add(f.id);
     for (const e of this.byPlayer.values()) e.changed = true;
   }

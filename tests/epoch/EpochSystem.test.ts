@@ -239,7 +239,7 @@ describe("wonders", () => {
     expect(w.a.mod("buildSpeed")).toBeCloseTo(0.5 + 0.15);
   });
 
-  test("six held for three minutes win the game", async () => {
+  test("seven held for three minutes win the game", async () => {
     const w = await world();
     grant(w.game, w.a, 20, 20, 110);
     teach(w, w.a, ...TECHS.map((t) => t.id));
@@ -250,15 +250,16 @@ describe("wonders", () => {
       "colosseum",
       "great_wall",
       "angkor_wat",
+      "big_ben",
     ] as const;
     for (const [i, id] of ids.entries()) {
       w.a.addGold(5_000_000n);
       w.game.addExecution(
-        new WonderExecution(w.a, id, w.game.ref(30 + i * 17, 40)),
+        new WonderExecution(w.a, id, w.game.ref(30 + i * 16, 40)),
       );
       w.run(620);
     }
-    expect(w.epoch.of(w.a)!.wonders).toHaveLength(6);
+    expect(w.epoch.of(w.a)!.wonders).toHaveLength(7);
     expect(w.game.getWinner()).toBeNull();
     w.run(1850);
     expect(w.game.getWinner()).toBe(w.a);

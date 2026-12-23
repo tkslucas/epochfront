@@ -24,12 +24,9 @@ export const SPEED_COST: Record<GameSpeed, number> = {
   epic: 1.6,
 };
 
-/** `base × factor^n`, capped. Multiplied out so every client agrees. */
-function grown(base: number, factor: number, n: number, cap: number): number {
-  let cost = base;
-  for (let i = 0; i < n && cost < cap; i++) cost *= factor;
-  return Math.min(cap, cost);
-}
+/** Each level costs more than the last, faster as they add up. */
+const grown = (base: number, n: number): number =>
+  base * (1 + 0.65 * n + 0.11 * n * n);
 
 /**
  * Price of the next structure or strike, before bonuses. `owned` counts
@@ -38,16 +35,16 @@ function grown(base: number, factor: number, n: number, cap: number): number {
 export function basePrice(type: UnitType, owned: number): number | null {
   switch (type) {
     case UnitType.City:
-      return grown(100_000, 1.9, owned, 1_000_000);
+      return Math.min(3_000_000, grown(100_000, owned));
     case UnitType.Campus:
-      return grown(80_000, 1.6, owned, 1_000_000);
+      return grown(80_000, owned);
     case UnitType.Monument:
-      return grown(70_000, 1.6, owned, 900_000);
+      return grown(70_000, owned);
     case UnitType.Market:
-      return grown(100_000, 1.6, owned, 1_000_000);
+      return grown(100_000, owned);
     case UnitType.Port:
     case UnitType.Factory:
-      return grown(125_000, 1.8, owned, 1_000_000);
+      return Math.min(3_000_000, grown(125_000, owned));
     case UnitType.DefensePost:
       return Math.min(250_000, (owned + 1) * 50_000);
     case UnitType.SiegeWorkshop:
@@ -94,9 +91,16 @@ export function discountOf(type: UnitType): "buildCost" | "strikeCost" | null {
 export const discounted = (price: number, off: number): number =>
   Math.floor(price * (1 - Math.min(0.6, Math.max(0, off))));
 
+/** Each wonder already held makes the next one dearer. */
 export function wonderPrice(player: PlayerLike, id: WonderId): number {
   const { age } = wonderDef(id);
-  return discounted(WONDER_COST[age], player.mod("wonderCost"));
+  const held = player
+    .units(UnitType.Wonder)
+    .filter((w) => !w.isUnderConstruction()).length;
+  return discounted(
+    WONDER_COST[age] * (1 + 0.3 * held),
+    player.mod("wonderCost"),
+  );
 }
 
 export function wonderTicks(player: PlayerLike, id: WonderId): number {
