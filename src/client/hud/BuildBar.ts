@@ -66,7 +66,13 @@ export function isOffered(
 const GLINT_MS = 9000;
 const COST_EVERY_MS = 900;
 
-/** Everything the player can put on the map, in one row that grows. */
+/** Widths in rem, gap included, of an open slot and a locked one. */
+const OPEN = 3.6;
+const LOCKED = 2.25;
+/** Pixels kept free on each side, for the map and the small news. */
+const SIDES = 250;
+
+/** Everything there is to put on the map: what isn't known yet waits, locked. */
 @customElement("ef-build-bar")
 export class BuildBar extends HudElement {
   @state() private costs = new Map<UnitType, number>();
@@ -156,33 +162,36 @@ export class BuildBar extends HudElement {
     if (me === null) return nothing;
     const first = this.since.size === 0 && game.epoch.own !== null;
     if (game.epoch.own === null) return nothing;
-    const offered = BUILDINGS.filter((b) => isOffered(game, me, b));
-    const districts = offered.filter((b) => b.group === "district");
-    const military = offered.filter((b) => b.group === "military");
-    const strikes = offered.filter((b) => b.group === "strike");
+    const all = BUILDINGS.filter((b) => !game.config().isUnitDisabled(b.type));
     const wonders = WONDERS.some((w) => game.epoch.knows(w.tech));
-    const next = this.next();
-    const slots =
-      offered.length + 1 + (wonders ? 1 : 0) + (next === null ? 0 : 1);
+    const next = this.next()?.def.type;
+    const open = all.filter((b) => isUnlocked(game, b.type)).length;
+    const wide = (open + 2) * OPEN + (all.length - open) * LOCKED + 2;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const tall = wide * rem > innerWidth - 2 * SIDES;
     const group = (defs: readonly BuildingDef[], extra?: unknown) =>
-      defs.length === 0 && extra === undefined
-        ? nothing
-        : html`<div class="hud-group" role="group">
-            ${repeat(
-              defs,
-              (d) => d.type,
-              (d) => this.item(me, d, first),
-            )}${extra ?? nothing}
-          </div>`;
+      html`<div class="hud-group" role="group">
+        ${repeat(
+          defs,
+          (d) => d.type,
+          (d) =>
+            isUnlocked(game, d.type)
+              ? this.item(me, d, first)
+              : this.locked(d, d.type === next),
+        )}${extra ?? nothing}
+      </div>`;
+    const of = (name: BuildingDef["group"]) =>
+      all.filter((b) => b.group === name);
     return html`<div
-      class="hud-build scroll-thin ${slots > 11 ? "hud-build-tall" : ""}"
+      class="hud-build scroll-thin ${tall ? "hud-build-tall" : ""}"
       role="toolbar"
       aria-label="Build"
     >
-      <div class="hud-group" role="group">${this.scout(me, first)}</div>
-      ${group(districts, wonders ? this.wonders(first) : undefined)}
-      ${group(military)} ${group(strikes)}
-      ${next === null ? nothing : this.silhouette(next.def, next.tech)}
+      <div class="hud-tier">
+        <div class="hud-group" role="group">${this.scout(me, first)}</div>
+        ${group(of("district"), wonders ? this.wonders(first) : undefined)}
+      </div>
+      <div class="hud-tier">${group(of("military"))} ${group(of("strike"))}</div>
     </div>`;
   }
 
@@ -331,12 +340,12 @@ export class BuildBar extends HudElement {
     </button>`;
   }
 
-  private silhouette(def: BuildingDef, tech: TechId): TemplateResult {
-    const { name, age } = techDef(tech);
+  private locked(def: BuildingDef, next: boolean): TemplateResult {
+    const { name, age } = techDef(techFor(def.type)!);
     const title = buildingName(def.type, Math.max(def.from, age));
     return html`<button
-      class="hud-slot hud-next"
-      aria-label="Next: ${title}, with ${name}"
+      class="hud-slot hud-locked ${next ? "hud-next" : ""}"
+      aria-label="${title}, comes with ${name}"
       @click=${() => this.emit(new TogglePanelEvent("research"))}
       ${tip(() =>
         tipCard(title, [
@@ -345,7 +354,7 @@ export class BuildBar extends HudElement {
         ]),
       )}
     >
-      ${icon(def.icon, "size-7")}
+      ${icon(def.icon, "size-5")}
       <span class="hud-cost">${icon("padlock", "size-3")}</span>
     </button>`;
   }

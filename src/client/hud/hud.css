@@ -435,25 +435,27 @@ ef-feed {
   gap: 0.45rem;
   margin-top: 0.4rem;
 }
-.hud-build-tall {
-  display: grid;
-  grid-template-columns: repeat(2, auto);
-  justify-content: start;
+.hud-tier {
+  display: contents;
 }
-.hud-build-tall .hud-group:first-child {
-  grid-column: 1 / -1;
+/* Too many for one row: what builds a land above, what defends it below. */
+.hud-build-tall {
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.hud-build-tall .hud-tier {
+  display: flex;
+  justify-content: center;
+  gap: 0.45rem;
 }
 .hud-group {
   display: flex;
   gap: 0.25rem;
 }
-.hud-group + .hud-group {
+.hud-group + .hud-group,
+.hud-build:not(.hud-build-tall) .hud-tier + .hud-tier > .hud-group:first-child {
   padding-left: 0.45rem;
   border-left: 1px solid rgb(176 141 87 / 0.28);
-}
-.hud-build-tall .hud-group:nth-child(2) {
-  padding-left: 0;
-  border-left: 0;
 }
 .hud-slot {
   position: relative;
@@ -546,16 +548,26 @@ ef-feed {
   transform-origin: left;
   transition: transform 0.2s linear;
 }
-.hud-next {
-  border-style: dashed;
+/* Not known yet: small and dim, in the place it will have. */
+.hud-locked {
+  width: 2rem;
+  border-color: rgb(176 141 87 / 0.14);
   background: transparent;
 }
-.hud-next > .ef-icon {
+.hud-locked > .ef-icon {
   color: var(--color-paper-faint);
   opacity: 0.5;
 }
-.hud-next .hud-cost {
+.hud-locked .hud-cost {
   color: var(--color-paper-faint);
+  opacity: 0.6;
+}
+.hud-next {
+  border: 1px dashed rgb(116 187 228 / 0.6);
+}
+.hud-next > .ef-icon {
+  color: var(--color-science);
+  opacity: 0.75;
 }
 .hud-new {
   border-color: var(--color-age);
@@ -881,16 +893,21 @@ ef-feed {
   }
   .hud-build,
   .hud-build-tall {
-    display: flex;
+    flex-direction: row;
     justify-content: flex-start;
+    gap: 0.35rem;
     margin: 0.3rem -0.45rem 0;
     padding: 0 0.45rem;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .hud-build-tall .hud-group:nth-child(2) {
-    padding-left: 0.45rem;
-    border-left: 1px solid rgb(176 141 87 / 0.28);
+  /* What can be built comes first, the locked ones at the end of the scroll. */
+  .hud-build .hud-tier,
+  .hud-build .hud-group {
+    display: contents;
+  }
+  .hud-locked {
+    order: 1;
   }
   .hud-rows > :nth-last-child(n + 4) {
     display: none;
@@ -941,6 +958,9 @@ ef-feed {
   .hud-slot {
     width: 3rem;
     height: 3rem;
+  }
+  .hud-locked {
+    width: 1.9rem;
   }
   .hud-wait {
     top: 0.65rem;
