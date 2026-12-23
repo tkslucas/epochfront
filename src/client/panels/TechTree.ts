@@ -60,10 +60,25 @@ const DRAG_PX = 6;
 
 const rowOf = (def: TechDef): number => pathIndex(def.path);
 
-/** Each technology needs only the one before it in its row. */
+/** Each technology needs the one before it in its row, and some another's. */
 const EDGES = ALL_TECHS.flatMap((def) =>
   def.requires.map((r) => ({ from: r as TechId, to: def.id })),
 );
+
+/** A path through right angles, their corners rounded. */
+function rounded(points: readonly [number, number][], radius: number): string {
+  let d = `M${points[0]}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [[ax, ay], [x, y], [bx, by]] = points.slice(i - 1, i + 2);
+    const before = Math.abs(x - ax) + Math.abs(y - ay);
+    const after = Math.abs(bx - x) + Math.abs(by - y);
+    const r = Math.min(radius, before / 2, after / 2);
+    const from = [x - Math.sign(x - ax) * r, y - Math.sign(y - ay) * r];
+    const to = [x + Math.sign(bx - x) * r, y + Math.sign(by - y) * r];
+    d += `L${from}Q${x},${y} ${to}`;
+  }
+  return `${d}L${points[points.length - 1]}`;
+}
 
 /** Every technology in three rows: attack, gold and science. */
 @customElement("ef-tech-tree")
@@ -138,6 +153,38 @@ export class TechTree extends PanelElement {
   private side(age: number, side: -1 | 1): number {
     const half = age === this.hub!.age ? (OPEN_W - GAP_X) / 2 : SEAL / 2 + 5;
     return this.left(age) + this.width(age) / 2 + side * half;
+  }
+
+  /** Straight along a row; between rows, through the gaps around the cards. */
+  private line(from: TechDef, to: TechDef): string {
+    const level = (def: TechDef) => HEAD + rowOf(def) * ROW + SEAL_Y;
+    const [y, end] = [level(from), level(to)];
+    const [start, stop] = [this.side(from.age, 1), this.side(to.age, -1)];
+    if (y === end) return `M${start},${y}H${stop}`;
+    // Lines that share a gap keep to tracks of their own.
+    const track = (age: number, place: number) => {
+      const now = this.hub!.age;
+      const narrow = age === now || age - 1 === now;
+      return this.left(age) + place * (narrow ? 2.5 : 7);
+    };
+    const near = from.age + 1 === to.age;
+    const out = track(from.age + 1, near ? 0 : rowOf(from) === 0 ? -2 : -1);
+    const into = near ? out : track(to.age, 1);
+    const above = end > y ? rowOf(to) : rowOf(to) + 1;
+    const gap =
+      HEAD + above * ROW - ROW_GAP / 2 + (rowOf(from) === 0 ? -2.5 : 2.5);
+    const corners: [number, number][] = near
+      ? [
+          [out, y],
+          [out, end],
+        ]
+      : [
+          [out, y],
+          [out, gap],
+          [into, gap],
+          [into, end],
+        ];
+    return rounded([[start, y], ...corners, [stop, end]], 8);
   }
 
   // ---- Parts ----
@@ -249,8 +296,7 @@ export class TechTree extends PanelElement {
       ${drawn.map((e) => {
         const to = techDef(e.to);
         const from = techDef(e.from);
-        const y = HEAD + rowOf(to) * ROW + SEAL_Y;
-        const d = `M${this.side(from.age, 1)},${y}H${this.side(to.age, -1)}`;
+        const d = this.line(from, to);
         return svg`<path class="ef-edge ef-edge-${e.kind}" style="--c:${e.color}" d=${d}></path>`;
       })}
     </svg>`;
@@ -365,6 +411,9 @@ export class TechTree extends PanelElement {
     const path = researchPath(def.id, new Set(own.known));
     const total = path.reduce((sum, id) => sum + states.get(id)!.seconds, 0);
     const count = eurekaCount(s);
+    const missing = def.requires.filter(
+      (r) => !own.known.includes(r as TechId),
+    );
     return html`
       <div class="flex items-baseline justify-between gap-3">
         <h3 class="font-title text-xl leading-6">${def.name}</h3>
@@ -428,6 +477,18 @@ export class TechTree extends PanelElement {
                   ></span
                 >
               </p>
+              ${
+                missing.length > 0
+                  ? html`<p class="mt-2 flex items-center gap-2">
+                      ${icon("padlock", "size-4 text-paper-dim")}<span
+                        >Needs
+                        ${missing
+                          .map((r) => techDef(r as TechId).name)
+                          .join(" and ")}</span
+                      >
+                    </p>`
+                  : nothing
+              }
               ${
                 path.length > 1
                   ? html`<p class="mt-2 text-sm text-paper-dim">

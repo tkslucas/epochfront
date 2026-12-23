@@ -86,7 +86,10 @@ export const TECHS = [
     icon: "quill-ink",
     requires: [],
     unlocks: [UnitType.Campus],
-    eureka: { text: "Border another civilization", rule: { kind: "meet", n: 1 } },
+    eureka: {
+      text: "Border another civilization",
+      rule: { kind: "meet", n: 1 },
+    },
     line: "Now the dead can be asked for advice.",
   },
   // Classical
@@ -108,7 +111,7 @@ export const TECHS = [
     age: 1,
     path: "gold",
     icon: "two-coins",
-    requires: ["sailing"],
+    requires: ["sailing", "writing"],
     mods: { gold: 0.1 },
     unlocks: [UnitType.Market, UnitType.Port],
     eureka: { text: "Reach 2 villages", rule: { kind: "villages", n: 2 } },
@@ -134,7 +137,10 @@ export const TECHS = [
     icon: "castle",
     requires: ["iron_working"],
     mods: { defense: 0.12, troopCap: 0.12, postRange: 10 },
-    eureka: { text: "Raise 3 fortifications", rule: { kind: "levels", type: UnitType.DefensePost, n: 3 } },
+    eureka: {
+      text: "Raise 3 fortifications",
+      rule: { kind: "levels", type: UnitType.DefensePost, n: 3 },
+    },
     line: "Built to outlast the quarrel, and it did.",
   },
   {
@@ -143,9 +149,12 @@ export const TECHS = [
     age: 2,
     path: "gold",
     icon: "gear-hammer",
-    requires: ["currency"],
+    requires: ["currency", "bronze_working"],
     mods: { gold: 0.12, trade: 0.15, buildCost: 0.1 },
-    eureka: { text: "Own 2 market levels", rule: { kind: "levels", type: UnitType.Market, n: 2 } },
+    eureka: {
+      text: "Own 2 market levels",
+      rule: { kind: "levels", type: UnitType.Market, n: 2 },
+    },
     line: "Good work, a fair price, and a very long apprenticeship.",
   },
   {
@@ -156,7 +165,10 @@ export const TECHS = [
     icon: "graduate-cap",
     requires: ["philosophy"],
     mods: { science: 0.18, vision: 30 },
-    eureka: { text: "Own 3 campus levels", rule: { kind: "levels", type: UnitType.Campus, n: 3 } },
+    eureka: {
+      text: "Own 3 campus levels",
+      rule: { kind: "levels", type: UnitType.Campus, n: 3 },
+    },
     line: "They argued so well that the town charged admission.",
   },
   // Renaissance
@@ -166,9 +178,12 @@ export const TECHS = [
     age: 3,
     path: "attack",
     icon: "musket",
-    requires: ["castles"],
+    requires: ["castles", "currency"],
     mods: { attack: 0.16, troopGrowth: 0.14 },
-    eureka: { text: "Own 2 siege workshop levels", rule: { kind: "levels", type: UnitType.SiegeWorkshop, n: 2 } },
+    eureka: {
+      text: "Own 2 siege workshop levels",
+      rule: { kind: "levels", type: UnitType.SiegeWorkshop, n: 2 },
+    },
     line: "Courage was suddenly less of an advantage.",
   },
   {
@@ -177,10 +192,13 @@ export const TECHS = [
     age: 3,
     path: "gold",
     icon: "astrolabe",
-    requires: ["guilds"],
+    requires: ["guilds", "education"],
     mods: { gold: 0.1, trade: 0.2, boatCount: 1, vision: 40 },
     unlocks: [UnitType.Warship],
-    eureka: { text: "Own 2 port levels", rule: { kind: "levels", type: UnitType.Port, n: 2 } },
+    eureka: {
+      text: "Own 2 port levels",
+      rule: { kind: "levels", type: UnitType.Port, n: 2 },
+    },
     line: "They sailed off the map and drew a new one.",
   },
   {
@@ -189,10 +207,13 @@ export const TECHS = [
     age: 3,
     path: "science",
     icon: "bookshelf",
-    requires: ["education"],
+    requires: ["education", "iron_working"],
     effect: "Your scouts become spies",
     mods: { science: 0.16, buildSpeed: 0.2 },
-    eureka: { text: "Be allied with 2 civilizations", rule: { kind: "allies", n: 2 } },
+    eureka: {
+      text: "Be allied with 2 civilizations",
+      rule: { kind: "allies", n: 2 },
+    },
     line: "An idea can be burned once. A thousand copies cannot.",
   },
   // Industrial
@@ -216,7 +237,10 @@ export const TECHS = [
     requires: ["navigation"],
     mods: { gold: 0.12, train: 0.25, boatSpeed: 0.5 },
     unlocks: [UnitType.Factory],
-    eureka: { text: "Own 4 market levels", rule: { kind: "levels", type: UnitType.Market, n: 4 } },
+    eureka: {
+      text: "Own 4 market levels",
+      rule: { kind: "levels", type: UnitType.Market, n: 4 },
+    },
     line: "The clock moved into the workshop, and never left.",
   },
   {
@@ -240,7 +264,10 @@ export const TECHS = [
     requires: ["rifling"],
     mods: { attackSpeed: 0.16, vision: 50 },
     unlocks: [UnitType.Airfield, UnitType.Bomber],
-    eureka: { text: "Conquer a civilization", rule: { kind: "conquer", n: 1, nation: true } },
+    eureka: {
+      text: "Conquer a civilization",
+      rule: { kind: "conquer", n: 1, nation: true },
+    },
     line: "Twelve seconds in the air, and no border was high enough.",
   },
   {
@@ -249,7 +276,7 @@ export const TECHS = [
     age: 5,
     path: "gold",
     icon: "factory-arm",
-    requires: ["industrialization"],
+    requires: ["industrialization", "rifling"],
     mods: { gold: 0.15, train: 0.15, buildCost: 0.12, buildSpeed: 0.25 },
     eureka: { text: "Hold coal", rule: { kind: "resource", id: "coal" } },
     line: "Any color you like, as long as it ships today.",
@@ -263,7 +290,10 @@ export const TECHS = [
     requires: ["scientific_method"],
     mods: { science: 0.2, naval: 0.15, strikeResist: 0.3 },
     unlocks: [UnitType.SAMLauncher],
-    eureka: { text: "Own 6 campus levels", rule: { kind: "levels", type: UnitType.Campus, n: 6 } },
+    eureka: {
+      text: "Own 6 campus levels",
+      rule: { kind: "levels", type: UnitType.Campus, n: 6 },
+    },
     line: "They taught the dark to answer when called.",
   },
   // Atomic
@@ -273,7 +303,7 @@ export const TECHS = [
     age: 6,
     path: "attack",
     icon: "nuclear-bomb",
-    requires: ["flight"],
+    requires: ["flight", "scientific_method"],
     mods: { attack: 0.12 },
     unlocks: [UnitType.MissileSilo, UnitType.AtomBomb],
     eureka: { text: "Hold oil", rule: { kind: "resource", id: "oil" } },
@@ -287,7 +317,10 @@ export const TECHS = [
     icon: "earth-africa-europe",
     requires: ["mass_production"],
     mods: { gold: 0.2, trade: 0.3, troopCap: 0.1 },
-    eureka: { text: "Earn 10M from trade", rule: { kind: "tradeGold", n: 10_000_000 } },
+    eureka: {
+      text: "Earn 10M from trade",
+      rule: { kind: "tradeGold", n: 10_000_000 },
+    },
     line: "Everywhere became next door.",
   },
   {
@@ -296,11 +329,14 @@ export const TECHS = [
     age: 6,
     path: "science",
     icon: "rocket",
-    requires: ["radar"],
+    requires: ["radar", "flight"],
     mods: { science: 0.25 },
     unlocks: [UnitType.Spaceport],
     effect: "Launches the first two stages of the star voyage",
-    eureka: { text: "Own 2 flak battery levels", rule: { kind: "levels", type: UnitType.SAMLauncher, n: 2 } },
+    eureka: {
+      text: "Own 2 flak battery levels",
+      rule: { kind: "levels", type: UnitType.SAMLauncher, n: 2 },
+    },
     line: "It worked perfectly, except for landing on the wrong planet.",
   },
   // Space
@@ -322,9 +358,12 @@ export const TECHS = [
     age: 7,
     path: "gold",
     icon: "robot-grab",
-    requires: ["globalization"],
+    requires: ["globalization", "radar"],
     mods: { gold: 0.25, troopCap: 0.12, buildSpeed: 0.3 },
-    eureka: { text: "Own 6 factory levels", rule: { kind: "levels", type: UnitType.Factory, n: 6 } },
+    eureka: {
+      text: "Own 6 factory levels",
+      rule: { kind: "levels", type: UnitType.Factory, n: 6 },
+    },
     line: "They never sleep, and they never ask why.",
   },
   {
