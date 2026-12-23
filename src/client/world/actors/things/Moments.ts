@@ -251,6 +251,8 @@ export class Moments {
       const d = models.at(x, y, l.z, 0, size, env.context.colorOf(l.owner).fill);
       d.roll = -lean;
       d.glow = 2.2;
+      // Below 0 nothing of it reaches down to the ground.
+      d.char = fly > 0 ? -0.001 : 0;
       models.push(rocket(l.stage));
       shadows.cast(l.x, l.z, 1.6, 6, 0.4 * (1 - smooth(0, 3, fly)));
       const big = 1 + l.stage * 0.4;

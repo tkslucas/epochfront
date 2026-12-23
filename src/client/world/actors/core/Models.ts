@@ -1,21 +1,23 @@
 import {
   BackSide,
-  type BufferGeometry,
+  BufferGeometry,
   type Color,
   CustomBlending,
   DoubleSide,
   FrontSide,
   Group,
+  Mesh,
   OneFactor,
   OneMinusSrcAlphaFactor,
   Scene,
   ShaderMaterial,
 } from "three";
+import { bake, REACH, SPAN } from "../../models/kit/Bake";
 import type { Env } from "./Env";
 import { FINISH, GROUND, LIGHT, NOISE } from "./Glsl";
-import { lodOf } from "./Lod";
+import { Versions } from "./Lod";
 import { Stream } from "./Stream";
-import { Sunlight } from "./Sunlight";
+import { shows, Sunlight } from "./Sunlight";
 
 /** Where a vertex goes: from per-frame instances, or marching on its own. */
 const PLACE = /* glsl */ `
@@ -32,7 +34,7 @@ const PLACE = /* glsl */ `
   float scale = iC.w * grow;
   float pitch = 0.10 * moving;
   float roll = sin(pace) * 0.10 * moving;
-  vec3 local = position * scale;
+  vec3 local = spot * scale;
   vec3 origin = vec3(at.x, groundAt(at) + abs(sin(pace)) * 0.09 * iC.w * moving, at.y);
   vTint3 = iC.rgb;
   vGain = 1.0;
@@ -44,10 +46,10 @@ const PLACE = /* glsl */ `
   float yaw = iA.w;
   float pitch = iB.y;
   float roll = iB.z;
-  vec3 local = position;
+  vec3 local = spot;
   local.y *= iD.z * (1.0 - iD.y * 0.9);
   local.xz *= (1.0 + (1.0 - iD.z) * 0.35) * (1.0 + iD.y * 0.18);
-  if (iD.y > 0.0) local.xz += (hash31(floor(position.x * 1.3) + floor(position.z * 1.3) * 7.0).xy - 0.5) * iD.y * 1.2;
+  if (iD.y > 0.0) local.xz += (hash31(floor(spot.x * 1.3) + floor(spot.z * 1.3) * 7.0).xy - 0.5) * iD.y * 1.2;
   local *= iB.x;
   vec3 origin = iA.xyz;
   vTint3 = iC.rgb;
@@ -63,10 +65,31 @@ const PLACE = /* glsl */ `
   mat3 turned = ry * rx * rz;
 `;
 
+/** By `Grain`: shift from row to row, dark of joints, slope of a row, differences; below 0 the shader has a drawing of its own. */
+const GRAINS = [
+  [0, 0, 0, 0],
+  [0.5, 0.2, 0.34, 0.2],
+  [0.37, 0, 0.3, 0.3],
+  [0.41, 0.3, 0.12, 0.18],
+  [0.3, 0.3, 0, 0.18],
+  [0.5, 0.2, 0, 0.13],
+  [0.5, 0.16, 0, 0.2],
+  [0.37, 0.18, 0, 0.13],
+  [0, 0.26, 0, 0.04],
+  [0.37, 0, 0.05, 0.2],
+  [-1, 0, 0, 0],
+  [-2, 0.2, 0.27, 0],
+  [-3, 0.2, 0.27, 0],
+  [-4, 0.44, 0.44, 0],
+];
+const vec = (a: number[]): string => `vec${a.length}(${a.map((v) => v.toFixed(4)).join(", ")})`;
+const table = (name: string, type: string, rows: number[][]): string => `const ${type} ${name}[${rows.length}] = ${type}[${rows.length}](${rows.map(vec).join(", ")});`;
+
 const VERTEX = /* glsl */ `
-attribute vec3 color;
-attribute float tint;
-attribute float glow;
+attribute vec4 aSpot; // place, grain and how open to the sky
+attribute vec4 aFace; // normal; glow above 0, gloss below: metal to -0.5, glass to -1
+attribute vec4 aHue; // root of the color, share of the owner's
+attribute vec2 aCell; // place among the cells of its grain
 attribute vec4 iA;
 attribute vec4 iB;
 attribute vec4 iC;
@@ -78,26 +101,42 @@ uniform float uPuff;
 ${GROUND}
 ${NOISE}
 ${LIGHT}
-// Faces are flat, so light is worked out here and pixels only add the shadow.
+${table("LOOK", "vec4", GRAINS)}
+// Faces are flat, so light is worked out here and pixels only add shadows, grain and gloss.
 #ifndef DEPTH
 varying vec3 vSun;
 varying vec3 vRest;
 varying vec3 vShade;
+varying vec4 vGloss; // what it mirrors, how well: metal below 0
+varying vec2 vCell;
+varying vec4 vLook; // one per face, but not flat: Windows and macOS are slow at that
 #endif
 #ifdef CUT
 varying vec4 vMore; // height, height built, rim light, world height
 #endif
+#ifdef MIRROR
+varying vec3 vWater; // place on the water, height above it
+#endif
 void main() {
+  vec3 spot = aSpot.xyz * ${SPAN}.0;
   vec3 vTint3;
   float vGain, vFlash, vCut, vChar;
 ${PLACE}
 #ifdef HULL
-  local += normalize(vec3(position.x, position.y * 0.7, position.z) + normal * 0.3) * uPuff;
+  local += normalize(vec3(spot.x, spot.y * 0.7, spot.z) + aFace.xyz * 0.3) * uPuff;
 #endif
   vec3 world = origin + turned * local;
 #ifndef MARCH
   // Foundations reach down to whatever slope they stand on.
-  if (position.y < -0.15 && iD.w >= 0.0 && pitch == 0.0) world.y = min(world.y, groundAt(world.xz) - 0.15);
+  if (spot.y < -0.15 && iD.w >= 0.0 && pitch == 0.0) world.y = min(world.y, groundAt(world.xz) - 0.15);
+#endif
+  vec3 eye = normalize(cameraPosition - world);
+#ifdef MIRROR
+  // Upside down in the water, but laid on it, where the eye finds it.
+  float high = max(world.y, 0.0);
+  vec3 deep = vec3(world.x + sin(world.z * 4.0 + uClock * 2.3) * 0.07 * high, -high, world.z);
+  world = cameraPosition + (deep - cameraPosition) * ((cameraPosition.y - 0.04) / (cameraPosition.y - deep.y));
+  vWater = vec3(world.xz, high);
 #endif
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 #ifdef HULL
@@ -106,20 +145,37 @@ ${PLACE}
   vSun = vec3(0.0);
   vRest = vTint3;
   vShade = vec3(0.0);
+  vGloss = vec4(0.0);
+  vCell = vec2(0.0);
+  vLook = vec4(0.0);
 #elif !defined(DEPTH)
-  vec3 n = turned * normal;
-  vec3 base = mix(color, vTint3 * (0.82 + 0.3 * dot(color, vec3(0.33))), tint);
+  vec3 n = turned * aFace.xyz;
+  vec3 color = aHue.rgb * aHue.rgb;
+  vec3 base = mix(color, vTint3 * (0.82 + 0.3 * dot(color, vec3(0.33))), aHue.a);
   if (vChar > 0.0) base = mix(base, vec3(0.05, 0.045, 0.04), vChar * (0.55 + 0.45 * hash21(floor(world.xz * 2.0))));
-  float rim = 1.0 - abs(dot(n, normalize(cameraPosition - world)));
+  float rim = 1.0 - abs(dot(n, eye));
   rim *= rim;
-  vec3 lit = base * mix(0.72, 1.0, smoothstep(-0.05, 0.9, position.y + max(n.y, 0.0)));
-  vSun = lit * uSunColor * max(dot(n, uSun), 0.0) * 0.95;
-  vRest = lit * skyOn(n) + vFlash * vec3(1.0, 0.86, 0.55) * (0.35 + 0.65 * rim);
+  float code = aSpot.w * 32767.0 + 0.5;
+  int kind = int(code / 128.0);
+  float open = floor(code - float(kind) * 128.0) / 127.0;
+  vCell = aCell * ${REACH}.0;
+  vLook = LOOK[kind];
+  vSun = base * uSunColor * max(dot(n, uSun), 0.0) * 0.95 * mix(0.62, 1.0, open);
+  // Corners go warm as they darken: light in them has bounced around.
+  vRest = base * ambient(n) * mix(vec3(0.30, 0.235, 0.225), vec3(1.0), open) + vFlash * vec3(1.0, 0.86, 0.55) * (0.35 + 0.65 * rim);
+  float glow = max(aFace.w, 0.0);
   if (glow > 0.0) vRest += base * glow * vGain * (1.0 + 1.4 * uNight) * (1.0 - vChar) * (0.94 + 0.06 * sin(uClock * 7.0 + floor(world.x * 2.0) * 3.0 + floor(world.z * 2.0)));
+  float gloss = max(-aFace.w, 0.0) * (1.0 - vChar);
+  // Glass mirrors most at a slant, metal from everywhere.
+  vGloss = vec4(reflect(-eye, n), gloss > 0.5 ? (gloss * 2.0 - 1.0) * (0.22 + 0.78 * rim * sqrt(rim)) : gloss * -2.0);
+  vGloss.w *= mix(0.4, 1.0, open);
   vShade = shadeAt(world, n);
+  float haze = hazeAt(world);
+  vSun *= 1.0 - haze;
+  vRest = mix(vRest, hazeColor(), haze);
 #endif
 #ifdef CUT
-  vMore = vec4(position.y, vCut, 0.0, world.y);
+  vMore = vec4(spot.y, vCut, 0.0, world.y);
 #ifndef DEPTH
   vMore.z = rim;
 #endif
@@ -134,9 +190,27 @@ ${LIGHT}
 varying vec3 vSun;
 varying vec3 vRest;
 varying vec3 vShade;
+varying vec4 vGloss;
+varying vec2 vCell;
+varying vec4 vLook;
+float lot(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 4375.85); }
+/** Light and dark of tiles, boards and blocks; level where they are too small to see. */
+float grainAt(vec2 px) {
+  float row = floor(vCell.y);
+  vec2 q = vec2(vCell.x + row * vLook.x, vCell.y);
+  vec2 f = fract(q);
+  vec2 clear = 1.0 - smoothstep(0.25, 0.7, px);
+  vec2 edge = min(f, 1.0 - f);
+  vec2 joint = (1.0 - smoothstep(vec2(0.0), 0.05 + px, edge)) * clear;
+  float own = lot(vec2(floor(q.x), row));
+  return 1.0 + vLook.y * (0.12 - max(joint.x, joint.y)) + (vLook.z * (0.5 - f.y) + vLook.w * (own - 0.5) * clear.x) * clear.y;
+}
 #endif
 #ifdef CUT
 varying vec4 vMore;
+#endif
+#ifdef MIRROR
+varying vec3 vWater;
 #endif
 void main() {
 #ifdef CUT
@@ -152,8 +226,62 @@ void main() {
   gl_FragColor = vec4(uGhost.rgb * (0.16 + bright * 0.75 + vMore.z * 0.55) * lines, 1.0);
 #elif defined(HULL)
   gl_FragColor = vec4(vRest, 1.0);
+#elif defined(MIRROR)
+  // Ripples break it into bands, the more the higher it stood.
+  float band = sin(vWater.y * 9.0 + sin(vWater.x * 2.7 + uClock * 0.9) * 1.6 - uClock * 2.6);
+  float a = 0.46 * exp(-vWater.z * 0.42) * mix(1.0, smoothstep(-0.5, 0.5, band), min(1.0, 0.25 + vWater.z * 0.5));
+  gl_FragColor = vec4(vSun * 0.8 + vRest, 1.0);
 #else
-  vec3 lit = vSun * sunIn(vShade) + vRest;
+  float open = sunIn(vShade);
+  vec3 lit = vSun * open + vRest;
+  vec2 px = fwidth(vCell);
+  if (vLook.w > 0.0) lit *= grainAt(px);
+  vec3 bars = lit;
+  if (vLook.x < -3.5) lit *= 0.86 + 0.3 * lot(floor(vCell));
+  if (vGloss.w != 0.0) {
+    vec3 r = vGloss.xyz;
+    // Panes never hang quite true, so each shows another bit of sky.
+    if (vLook.x < -3.5) r += 0.16 * vec3(lot(floor(vCell) + 3.1), lot(floor(vCell) + 7.7), lot(floor(vCell) + 5.3)) - 0.08;
+    else if (vLook.x < 0.0) r.xz += 0.10 * sin(vCell.yx * vec2(5.1, 4.3) + vCell * 2.6 + uClock * vec2(1.6, -1.3)) + 0.06 * sin(vCell * 9.7 - uClock * 2.1);
+    r = normalize(r);
+    vec3 sky = skyToward(r);
+    float glint = max(dot(r, uSun), 0.0);
+    glint *= glint;
+    glint *= glint;
+    glint *= glint;
+    glint = (glint * 0.25 + pow(glint, 12.0) * 2.5) * open;
+    float k = vGloss.w;
+    lit = k > 0.0
+      ? mix(lit, sky, k) + uSunColor * glint * k
+      : mix(lit, vRest * (sky * 2.4 + uSunColor * glint * 2.6) + vSun * open * 0.35, -k);
+  }
+  if (vLook.x < -1.5) {
+    vec2 at = floor(vCell);
+    vec2 f = vCell - at;
+    vec2 d = abs(f - 0.5) - vLook.yz;
+    float gone = smoothstep(0.35, 0.8, max(px.x, px.y));
+    float pane = mix(clamp(0.5 - max(d.x / px.x, d.y / px.y), 0.0, 1.0), 4.0 * vLook.y * vLook.z, gone);
+    // More people have a light on at night.
+    float lamps = 0.13 + 0.42 * uNight;
+    float on = mix(step(1.0 - lamps, lot(at + 0.5)), lamps, gone);
+    if (vLook.x < -3.5) {
+      lit += vec3(0.75, 0.46, 0.16) * on * 0.7;
+      lit = mix(bars * 1.15 + 0.06, lit, pane);
+    } else {
+      if (vLook.x < -2.5) {
+        vec2 b = vCell * vec2(2.0, 4.0);
+        b.x += floor(b.y) * 0.5;
+        vec2 e = min(fract(b), 1.0 - fract(b));
+        lit *= 1.0 + (0.18 * (lot(floor(b)) - 0.5) - 0.13 * (1.0 - smoothstep(0.0, 0.1 + px.y * 4.0, min(e.x * 2.0, e.y)))) * (1.0 - smoothstep(0.08, 0.2, px.y));
+      }
+      // The reveal throws its shade on the glass; below it a sill catches light.
+      float high = (f.y - 0.5) / vLook.z;
+      vec3 glass = lit * vec3(0.17, 0.20, 0.26) + skyToward(normalize(vGloss.xyz)) * 0.10;
+      glass = mix(glass * (1.0 - 0.45 * smoothstep(0.2, 1.0, high) * (1.0 - gone)), vec3(0.95, 0.62, 0.24), on);
+      float rim = (1.0 - smoothstep(0.03, 0.05 + px.x, max(d.x, d.y))) * (1.0 - gone);
+      lit = mix(lit * (1.0 + 0.22 * rim * (1.0 - smoothstep(-1.1, 0.0, high))), glass, pane);
+    }
+  }
 #ifdef CUT
   // The inside of what is being built, and fresh timber along its edge.
   if (!gl_FrontFacing) lit = lit * 0.3 + vec3(0.10, 0.06, 0.03);
@@ -162,7 +290,7 @@ void main() {
   gl_FragColor = vec4(lit, 1.0);
 #endif
   ${FINISH}
-#ifdef GHOST
+#if defined(GHOST) || defined(MIRROR)
   gl_FragColor *= a;
 #endif
 #endif
@@ -174,6 +302,7 @@ interface Look {
   hull?: boolean;
   open?: boolean;
   depth?: boolean;
+  mirror?: boolean;
 }
 
 export function modelMaterial(env: Env, look: Look = {}): ShaderMaterial {
@@ -182,6 +311,7 @@ export function modelMaterial(env: Env, look: Look = {}): ShaderMaterial {
   if (look.ghost) defines.GHOST = "";
   if (look.hull) defines.HULL = "";
   if (look.depth) defines.DEPTH = "";
+  if (look.mirror) defines.MIRROR = "";
   if (look.open || look.ghost || (look.depth && !look.march)) defines.CUT = "";
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
@@ -192,16 +322,20 @@ export function modelMaterial(env: Env, look: Look = {}): ShaderMaterial {
       uGhost: { value: { x: 0.5, y: 1, z: 0.5, w: 0.8 } },
       uPuff: { value: 0.1 },
     },
-    side: look.hull ? BackSide : look.open || look.depth ? DoubleSide : FrontSide,
+    side: look.hull || look.mirror ? BackSide : look.open || look.depth ? DoubleSide : FrontSide,
   });
-  if (look.ghost) {
+  if (look.ghost || look.mirror) {
     material.transparent = true;
-    material.toneMapped = false;
+    material.toneMapped = look.mirror === true;
+    material.depthWrite = look.mirror !== true;
     material.blending = CustomBlending;
     material.blendSrc = OneFactor;
     material.blendDst = OneMinusSrcAlphaFactor;
     material.premultipliedAlpha = true;
   }
+  // Compiled ahead, or the first frame that shows it would have to wait.
+  const { renderer, camera } = env.context;
+  if (look.depth !== true) renderer.compile(new Mesh(new BufferGeometry(), material), camera);
   return material;
 }
 
@@ -238,9 +372,12 @@ export class Models {
   private readonly open: ShaderMaterial;
   private readonly hull: ShaderMaterial;
   private readonly depth: ShaderMaterial;
+  private readonly water: ShaderMaterial;
   private readonly batches = new Map<BufferGeometry, Stream>();
   private readonly opened = new Map<BufferGeometry, Stream>();
   private readonly hulls = new Map<BufferGeometry, Stream>();
+  private readonly mirrors = new Map<BufferGeometry, Stream>();
+  private readonly versions = new Versions();
 
   /** Its own scene, so that the sun can look at the models alone. */
   private readonly casters = new Scene();
@@ -253,31 +390,38 @@ export class Models {
     this.depth = modelMaterial(env, { depth: true });
     this.casters.overrideMaterial = this.depth;
     this.sunlight = new Sunlight(env, [this.casters]);
+    if (env.context.shade) this.alsoCasts(env.context.shade);
     this.solid = modelMaterial(env);
     this.open = modelMaterial(env, { open: true });
     this.hull = modelMaterial(env, { hull: true });
+    this.water = modelMaterial(env, { mirror: true });
   }
 
   begin(): void {
     this.drawn = this.triangles = 0;
-    for (const s of this.batches.values()) s.begin();
-    for (const s of this.opened.values()) s.begin();
-    for (const s of this.hulls.values()) s.begin();
+    this.versions.begin();
+    for (const list of this.lists) for (const s of list.values()) s.begin();
   }
 
   end(): void {
-    for (const s of this.batches.values()) s.end();
-    for (const s of this.opened.values()) s.end();
-    for (const s of this.hulls.values()) s.end();
+    for (const list of this.lists) for (const s of list.values()) s.end();
   }
+  private readonly lists = [this.batches, this.opened, this.hulls, this.mirrors];
 
   alsoCasts(scene: Scene): void {
     this.sunlight.casters.push(scene);
   }
 
+  /** Tells of a model that moves so fast that its shadow must not lag a frame behind. */
+  rush(): void {
+    this.rushed = true;
+  }
+  private rushed = false;
+
   /** `on` from 0 to 1, by how close the camera is. */
   cast(on: number): void {
-    this.sunlight.frame(this.env.context.quality.high && this.drawn > 0 ? on : 0);
+    this.sunlight.frame(this.env.context.quality.high && this.sunlight.casters.some(shows) ? on : 0, this.rushed);
+    this.rushed = false;
   }
 
   /** A clean draw at a place. */
@@ -300,10 +444,26 @@ export class Models {
   /** `pixels` a tile covers where it stands; small things are drawn simpler. */
   push(model: BufferGeometry, pixels = Infinity): void {
     const open = this.draw.cut < FULL;
-    const geometry = open ? model : lodOf(model, pixels * this.draw.scale);
-    this.write(open ? this.opened : this.batches, open ? this.open : this.solid, geometry, 0);
+    const geometry = open ? bake(model) : this.versions.of(model, pixels * this.draw.scale);
+    // Before trees and ground: what they hide is then never shaded.
+    this.write(open ? this.opened : this.batches, open ? this.open : this.solid, geometry, -2);
     this.drawn++;
-    this.triangles += geometry.attributes.position.count / 3;
+    this.triangles += geometry.index!.count / 3;
+  }
+
+  /** Tells of a model that is out of view, so that it's ready when it comes. */
+  expect(model: BufferGeometry): void {
+    this.versions.expect(model);
+  }
+
+  /** Has a model made once there is time to spare. */
+  plan(make: () => BufferGeometry): void {
+    this.versions.plan(make);
+  }
+
+  /** What the water under the model that was just drawn shows of it. */
+  mirror(model: BufferGeometry, pixels: number): void {
+    this.write(this.mirrors, this.water, this.versions.of(model, pixels * this.draw.scale * 0.5), 11);
   }
 
   /** The rim around the model that was just drawn. */
@@ -313,7 +473,7 @@ export class Models {
     d.g = g;
     d.b = b;
     this.hull.uniforms.uPuff.value = width;
-    this.write(this.hulls, this.hull, geometry, 1);
+    this.write(this.hulls, this.hull, bake(geometry), 1);
   }
 
   private write(into: Map<BufferGeometry, Stream>, material: ShaderMaterial, geometry: BufferGeometry, order: number): void {
@@ -322,7 +482,7 @@ export class Models {
       stream = new Stream(geometry, material, 4, 8);
       stream.mesh.renderOrder = order;
       into.set(geometry, stream);
-      (into === this.hulls ? this.rims : this.casters).add(stream.mesh);
+      (into === this.batches || into === this.opened ? this.casters : this.rims).add(stream.mesh);
     }
     const o = stream.push();
     if (o < 0) return;
@@ -347,11 +507,12 @@ export class Models {
   }
 
   dispose(): void {
-    for (const list of [this.batches, this.opened, this.hulls]) for (const s of list.values()) s.dispose();
+    for (const list of this.lists) for (const s of list.values()) s.dispose();
     this.sunlight.dispose();
     this.depth.dispose();
     this.solid.dispose();
     this.open.dispose();
     this.hull.dispose();
+    this.water.dispose();
   }
 }

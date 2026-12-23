@@ -21,3 +21,27 @@ it("covers the view anywhere on the map", () => {
       for (const k of ["x", "y", "z"] as const) { expect.soft(lo[k]).toBeGreaterThan(0); expect.soft(hi[k]).toBeLessThan(1); }
     }
 });
+
+it("draws a map for every other frame, or when the last one won't do", () => {
+  const view = new PerspectiveCamera(40, 1.6, 1, 4000);
+  const look = (x: number) => {
+    view.position.set(x, 60, 640);
+    view.lookAt(x, 0, 600);
+    view.updateMatrixWorld(true);
+  };
+  let maps = 0;
+  const env = { uniforms: { uShadowOn: { value: 0 }, uShadowMatrix: { value: new Matrix4() }, uShadowMap: { value: null }, uSun: { value: new Vector3(-0.56, 0.62, -0.55).normalize() } },
+    context: { camera: view, renderer: { getRenderTarget: () => null, setRenderTarget() {}, clear: () => maps++, render() {}, autoClear: true } } };
+  const sunlight = new Sunlight(env as never, []);
+  const frames = (n: number, each: (i: number) => void) => {
+    maps = 0;
+    for (let i = 0; i < n; i++) each(i);
+    return maps;
+  };
+  look(500);
+  expect(frames(10, () => sunlight.frame(1))).toBe(5);
+  expect(frames(10, () => sunlight.frame(1, true))).toBe(10);
+  expect(frames(10, (i) => (look(540 + i * 40), sunlight.frame(1)))).toBe(10);
+  sunlight.frame(0);
+  expect(frames(1, () => sunlight.frame(1))).toBe(1);
+});

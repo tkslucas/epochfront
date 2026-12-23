@@ -1,4 +1,4 @@
-import { buildingLook } from "@openfront/engine-api/epoch/Structures";
+import { buildingDef, buildingLook } from "@openfront/engine-api/epoch/Structures";
 import { WONDERS } from "@openfront/engine-api/epoch/Wonders";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import { fortRange } from "@openfront/engine-lib/epoch/Rules";
@@ -7,8 +7,9 @@ import { type BufferGeometry, Color } from "three";
 import { STRUCTURE_TYPES, type UnitState } from "../../../render/types";
 import type { PlayerView } from "../../../view";
 import type { EpochView } from "../../../view/EpochView";
-import { hasStructureModel, structureModel, wonderModel } from "../../models";
+import { hasStructureModel, modelsOf, structureModel, tierOf, wonderModel } from "../../models";
 import { clamp01, hash, lerp, rand, smooth } from "../core/Env";
+import { HASTE } from "../core/Lod";
 import { SMOKE, SOOT, STEAM } from "../fx/Puffs";
 import { Spark } from "../fx/Sparks";
 import { iconCell } from "../overlay/Atlas";
@@ -56,8 +57,6 @@ export interface Site {
   nextSmoke: number;
   hover: number;
 }
-
-const tierOf = (level: number): number => (level >= 10 ? 3 : level >= 5 ? 2 : level >= 2 ? 1 : 0);
 
 /** Everything that stands on the map: districts, defenses and wonders. */
 export class Structures {
@@ -169,7 +168,21 @@ export class Structures {
     const s = shapeOf(site.geometry);
     site.radius = s.radius;
     site.height = s.height;
+    if (site.wonder !== null) return;
+    const { type, age, tier, turned } = site;
+    const next = (a: number, t: number, now: boolean) => this.foresee(`${type}/${a}/${t}/${now}`, () => [() => structureModel(type, a, t, now)]);
+    next(age + 1, tier, turned);
+    next(age, tier + 1, turned);
+    if (!turned && buildingDef(type)?.turn !== undefined) next(age, tier, true);
   }
+
+  /** Has models made while there is time, or a new age would hold up the frames it begins in. */
+  private foresee(what: string, makers: () => (() => BufferGeometry)[]): void {
+    if (this.foreseen.has(what)) return;
+    this.foreseen.add(what);
+    for (const make of makers()) this.kit.models.plan(make);
+  }
+  private readonly foreseen = new Set<string>();
 
   /** Stands on the high side of its slope; the foundation fills the rest. */
   private settle(site: Site): void {
@@ -284,6 +297,7 @@ export class Structures {
       if (this.ages.get(s.owner) === age && !late(s, age)) continue;
       const known = this.ages.has(s.owner);
       this.ages.set(s.owner, age);
+      for (const a of [age, age + 1]) this.foresee(`${a}`, () => modelsOf(a));
       const heart = this.capital(s.owner);
       for (const t of this.sites.values()) {
         if (t.owner !== s.owner || t.nextAt !== Infinity || !late(t, age)) continue;
@@ -370,9 +384,11 @@ export class Structures {
     const { context } = env;
     const now = env.time;
     const over = this.hovered();
+    const start = performance.now();
     let gone = false;
     for (const s of this.sorted) {
-      if (now >= s.nextAt) this.renew(s);
+      // New models take a while to make: a nation that changes at once does so over several frames.
+      if (now >= s.nextAt && performance.now() - start < HASTE) this.renew(s);
       const falling = now - s.fell;
       if (falling > DYING) {
         this.sites.delete(s.id);
@@ -383,10 +399,12 @@ export class Structures {
       // Before it is culled, so that it doesn't flash its old color when it comes into view.
       const taken = clamp01((now - s.taken) / 0.9);
       s.color.lerp(context.colorOf(s.owner).fill, taken >= 1 ? 1 : Math.min(1, env.dt * 5));
-      if (!env.visible(s.x, s.y + s.height * 0.4, s.z, Math.max(s.radius * 1.8, s.height))) continue;
-      const seen = env.seenAt(s.x, s.z);
-      if (seen < 0.1) continue;
       const px = env.pixelsAt(s.x, s.y, s.z);
+      const seen = env.visible(s.x, s.y + s.height * 0.4, s.z, Math.max(s.radius * 1.8, s.height)) ? env.seenAt(s.x, s.z) : 0;
+      if (seen < 0.1) {
+        models.expect(s.geometry);
+        continue;
+      }
       const show = 1 - smooth(FAR, NEAR, px);
       const lit = this.highlight === null ? 0 : this.highlight.has(s.type) ? 1 : -1;
       const progress = this.progress(s);

@@ -11,6 +11,7 @@ import {
   Vector3,
 } from "three";
 import paper from "../fog/paper.glsl?raw";
+import light from "../light.glsl?raw";
 import common from "./common.glsl?raw";
 import { PEAK } from "./Field";
 import fragment from "./ground.frag.glsl?raw";
@@ -81,7 +82,7 @@ export class Ground {
       new ShaderMaterial({
         uniforms,
         vertexShader: `${common}\n${vertex}`,
-        fragmentShader: `${common}\n${paper}\n${fragment}`,
+        fragmentShader: `${common}\n${paper}\n${light}\n${fragment}`,
       }),
     );
     this.mesh.frustumCulled = false;

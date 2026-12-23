@@ -5,19 +5,23 @@ uniform vec2 uClimateScale;
 uniform sampler2D uBorders;
 uniform usampler2D uTiles;
 uniform sampler2D uPalette;
+uniform sampler2D uDetail;
+uniform sampler2D uSoil;
 uniform float uClock;
-uniform float uTilt;
-uniform float uReach; // distance from the eye to the middle of the view
 uniform float uPolitical;
 uniform float uAlt;
 uniform float uGrid;
 uniform float uLocal;
 uniform float uTintNear;
+uniform float uStain; // how far territory color has soaked in
 uniform vec2 uScreen;
 uniform highp sampler2DShadow uShadowMap;
 uniform mat4 uShadowMatrix;
 uniform float uShadowOn;
 varying vec3 vPos;
+varying vec4 vClimate;
+varying vec2 vBroad;
+varying float vClouds;
 
 /** What the actors' shadow map leaves of the sun. */
 float actorSun(vec3 p) {
@@ -26,20 +30,22 @@ float actorSun(vec3 p) {
   vec2 e = min(q.xy, 1.0 - q.xy);
   if (min(e.x, e.y) < 0.0 || q.z > 1.0) return 1.0;
   float s = 1.2 / 2048.0;
-  float l = 0.25 * (texture(uShadowMap, q + vec3(s, s, 0.0)) + texture(uShadowMap, q + vec3(-s, s, 0.0))
-    + texture(uShadowMap, q + vec3(s, -s, 0.0)) + texture(uShadowMap, q + vec3(-s, -s, 0.0)));
+  float l = 0.5 * (texture(uShadowMap, q + vec3(s, s, 0.0)) + texture(uShadowMap, q + vec3(-s, -s, 0.0)));
+  // Only the edge of a shadow is worth two more looks.
+  if (l > 0.0 && l < 1.0) l = 0.5 * l + 0.25 * (texture(uShadowMap, q + vec3(-s, s, 0.0)) + texture(uShadowMap, q + vec3(s, -s, 0.0)));
   return mix(1.0, l, uShadowOn * smoothstep(0.0, 0.04, min(e.x, e.y)));
 }
 
-const vec3 GRASS = vec3(0.215, 0.330, 0.092);
-const vec3 LUSH = vec3(0.128, 0.258, 0.072);
-const vec3 DRY = vec3(0.480, 0.365, 0.140);
-const vec3 WOOD = vec3(0.066, 0.180, 0.060);
-const vec3 ROCK = vec3(0.290, 0.238, 0.185);
-const vec3 SCREE = vec3(0.420, 0.345, 0.250);
-const vec3 SNOW = vec3(0.905, 0.900, 0.860);
-const vec3 SAND = vec3(0.800, 0.640, 0.370);
-const vec3 TUNDRA = vec3(0.400, 0.405, 0.265);
+const vec3 GRASS = vec3(0.121, 0.206, 0.068);
+const vec3 LUSH = vec3(0.068, 0.142, 0.050);
+const vec3 DRY = vec3(0.275, 0.222, 0.096);
+const vec3 DESERT = vec3(0.496, 0.350, 0.176);
+const vec3 WOOD = vec3(0.040, 0.078, 0.032);
+const vec3 ROCK = vec3(0.158, 0.136, 0.126);
+const vec3 SCREE = vec3(0.300, 0.256, 0.208);
+const vec3 SNOW = vec3(0.880, 0.900, 0.930);
+const vec3 SAND = vec3(0.640, 0.462, 0.250);
+const vec3 TUNDRA = vec3(0.178, 0.186, 0.120);
 
 vec3 toLinear(vec3 c) { return pow(c, vec3(2.2)); }
 
@@ -54,6 +60,11 @@ Owner ownerAt(vec2 p) {
   ivec2 lo = clamp(ivec2(f), ivec2(0), last);
   ivec2 hi = clamp(ivec2(f) + 1, ivec2(0), last);
   vec4 a = texelFetch(uBorders, lo, 0);
+  if (a.b > 0.99 && a.g < 0.06) {
+    // Nothing but this owner around.
+    float whose = floor(a.r * 255.0 + 0.5) + floor(a.g * 255.0 + 0.5) * 256.0;
+    return Owner(whose, whose, 4.0, 0.0);
+  }
   vec4 b = texelFetch(uBorders, ivec2(hi.x, lo.y), 0);
   vec4 c = texelFetch(uBorders, ivec2(lo.x, hi.y), 0);
   vec4 d = texelFetch(uBorders, hi, 0);
@@ -90,161 +101,342 @@ Owner ownerAt(vec2 p) {
 }
 
 /** Broad, near and fine noise, read once a pixel and shared. */
-struct Grain { vec4 broad; vec4 near; vec4 fine; };
+struct Grain { vec2 broad; vec4 near; vec4 fine; };
 
-vec3 landColor(vec2 p, float h, float coast, vec3 n, Grain g, out float grain, out float trees) {
-  vec4 climate = texture2D(uClimate, p * uClimateScale);
-  vec4 broad = g.broad;
-  vec4 near = g.near;
-  vec4 fine = g.fine;
-  float detail = smoothstep(1.0, 5.0, uTilePixels);
-  float wet = climate.r + (near.r - 0.5) * 0.22;
-  float cold = 1.0 - climate.g;
-  float slope = 1.0 - n.y;
-
-  vec3 c = mix(DRY, GRASS, smoothstep(0.24, 0.50, wet));
-  c = mix(c, LUSH, smoothstep(0.50, 0.80, wet) * 0.75);
-  // Meadows: drifts of taller, drier and flowering grass.
-  float drift = near.r * 0.6 + broad.g * 0.4;
-  c = mix(c, c * vec3(0.70, 0.84, 0.72), smoothstep(0.50, 0.62, drift) * 0.75);
-  c = mix(c, c * vec3(1.26, 1.12, 0.82), (1.0 - smoothstep(0.34, 0.46, drift)) * 0.7);
-  if (uTilePixels > 3.0) {
-    c *= 1.0 - 0.20 * detail * smoothstep(0.60, 0.72, texture2D(uNoise, p / 5.1).g);
-  }
-  c = mix(c, c * vec3(1.16, 1.04, 0.78), smoothstep(0.45, 0.8, climate.a) * 0.5);
-  c = mix(c, TUNDRA, smoothstep(0.15, 0.6, cold + (near.g - 0.5) * 0.3));
-
-  // Highlands dry out, then turn to scree and rock.
-  c = mix(c, c * vec3(1.05, 0.93, 0.80), smoothstep(1.4, 3.6, h) * 0.8);
-  float stony = smoothstep(0.16, 0.34, slope + (near.g - 0.5) * 0.12) * smoothstep(1.6, 3.2, h);
-  stony = max(stony, smoothstep(4.6, 6.6, h + (near.r - 0.5) * 2.2));
-  vec3 rock = mix(ROCK, SCREE, smoothstep(0.35, 0.65, fine.r * 0.5 + near.g * 0.5));
-  c = mix(c, rock, stony);
-
-  // Painted woods: dabs of light over dark, ragged at the edge.
-  trees = smoothstep(0.16, 0.46, climate.b + (fine.g - 0.5) * 0.35 + (near.g - 0.5) * 0.3) * (1.0 - stony) * smoothstep(0.8, 2.2, coast);
-  float crowns = 0.95 * fine.g + 0.45 * near.g;
-  c = mix(c, WOOD * mix(1.15, 0.55 + 0.95 * crowns, mix(0.45, 1.0, detail)), trees * 0.88);
-
-  float snowline = mix(8.2, 0.9, smoothstep(0.45, 1.0, cold)) + (near.r - 0.5) * 3.2 + slope * 3.0;
-  c = mix(c, SNOW, smoothstep(snowline, snowline + 1.1, h));
-
-  float beach = 1.0 - smoothstep(0.55, 1.25, coast + (near.g - 0.5) * 1.1);
-  beach *= 1.0 - smoothstep(1.2, 2.0, h);
-  c = mix(c, SAND * (0.92 + 0.16 * fine.g), beach * (1.0 - 0.6 * smoothstep(0.4, 0.8, cold)));
-  c *= mix(1.0, 0.66, (1.0 - smoothstep(0.0, 0.34, coast)));
-
-  grain = (broad.g - 0.5) * 0.18 + (near.g - 0.5) * 0.16 + (fine.g - 0.5) * 0.20 * detail;
-  return c * (1.0 + grain);
+vec2 dice(vec2 c) {
+  vec3 q = fract(vec3(c.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.xx + q.yz) * q.zy);
 }
 
-vec3 seaColor(vec2 p, float coast, vec3 eye, out vec3 shine) {
-  float depth = -coast;
-  vec2 drift = vec2(uTime * 0.0045, uTime * 0.0031);
-  vec4 broad = texture2D(uNoise, p / 410.0 + drift * 0.3);
-  vec4 swell = texture2D(uNoise, p / 46.0 + drift);
-  vec4 ripple = texture2D(uNoise, p / 17.0 - drift * 2.3);
-  float d = depth + (broad.r - 0.5) * 10.0 + (swell.r - 0.5) * 2.0;
-  vec3 c = mix(vec3(0.120, 0.450, 0.420), vec3(0.036, 0.235, 0.285), smoothstep(-0.5, 4.5, d));
-  c = mix(c, vec3(0.022, 0.084, 0.132), smoothstep(3.0, 22.0, d));
-  c *= 0.93 + 0.22 * swell.g * smoothstep(0.5, 3.0, uTilePixels);
+const float FACE = 2.5;
 
+/** Where a corner of the loose net of triangles lies. */
+vec2 cornerAt(vec2 c) {
+  return (vec2(c.x - c.y * 0.5, c.y * 0.8660254) + (dice(c) - 0.5) * 0.66) * FACE;
+}
+
+vec3 raised(vec2 p) { return vec3(p.x, textureLod(uField, p / uMapSize, 0.0).r, p.y); }
+
+float fromEdge(vec2 a, vec2 b, vec2 p) {
+  vec2 e = b - a;
+  return (e.x * (p.y - a.y) - e.y * (p.x - a.x)) / length(e);
+}
+
+struct Rock { float stony; float snow; vec3 c; vec3 n; vec2 shade; };
+
+/** One flat face of rock, `id` tells it from others; `stony` and `snowline` are those of the ground. */
+Rock faceOf(vec2 id, vec3 a, vec3 b, vec3 c, float stony, float snowline, float broad) {
+  vec3 n = cross(c - a, b - a);
+  vec3 mid = (a + b + c) / 3.0;
+  float tone = dice(id).x;
+  Rock r;
+  r.n = normalize(n * sign(n.y) * vec3(1.3, 1.0, 1.3));
+  r.stony = smoothstep(0.35, 0.5, stony + (tone - 0.5) * 0.35 + (0.78 - r.n.y) * 0.6);
+  // Snow lies on whole faces, and slides off the steep ones.
+  r.snow = smoothstep(-0.25, 0.25, mid.y - snowline - 0.4 - (0.80 - r.n.y) * 5.0 + (tone - 0.5) * 1.6);
+  float strata = 0.5 + 0.5 * sin(mid.y * 3.7 + broad * 9.0);
+  r.c = mix(ROCK, SCREE, clamp(tone * 0.55 + strata * 0.28 + (r.n.y - 0.72) * 0.9, 0.0, 1.0));
+  r.shade = textureLod(uLight, mid.xz / uMapSize, 0.0).ba;
+  return r;
+}
+
+/** Broken rock is made of flat faces, the same ones from every distance. `rim` is how far the nearest edge is. */
+Rock rockAt(vec2 p, float px, float stony, float snowline, float broad, out float rim) {
+  vec2 q = vec2(p.x + p.y * 0.5773503, p.y * 1.1547005) / FACE;
+  vec2 u = floor(q);
+  vec2 f = q - u;
+  vec2 v = u + 1.0;
+  vec2 w = u + (f.x > f.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+  float turn = f.x > f.y ? -1.0 : 1.0;
+  vec2 a = cornerAt(u);
+  vec2 b = cornerAt(v);
+  vec2 c = cornerAt(w);
+  vec3 in_ = vec3(0.0);
+  // Corners stray, so the point may lie across an edge: step over it.
+  for (int i = 0; i < 4; i++) {
+    in_ = vec3(fromEdge(a, b, p), fromEdge(b, c, p), fromEdge(c, a, p)) * turn;
+    if (in_.x < 0.0) { w = u + v - w; c = cornerAt(w); }
+    else if (in_.y < 0.0) { u = v + w - u; a = cornerAt(u); }
+    else if (in_.z < 0.0) { v = w + u - v; b = cornerAt(v); }
+    else break;
+    turn = -turn;
+  }
+  vec3 ha = raised(a);
+  vec3 hb = raised(b);
+  vec3 hc = raised(c);
+  Rock r = faceOf(u + v + w, ha, hb, hc, stony, snowline, broad);
+  rim = min(in_.x, min(in_.y, in_.z));
+  float across = 0.5 - rim / px;
+  if (across > 0.0 && rim >= 0.0) {
+    // The pixel sees some of the next face too.
+    if (rim == in_.x) { w = u + v - w; hc = raised(cornerAt(w)); }
+    else if (rim == in_.y) { u = v + w - u; ha = raised(cornerAt(u)); }
+    else { v = w + u - v; hb = raised(cornerAt(v)); }
+    Rock o = faceOf(u + v + w, ha, hb, hc, stony, snowline, broad);
+    r = Rock(mix(r.stony, o.stony, across), mix(r.snow, o.snow, across), mix(r.c, o.c, across), mix(r.n, o.n, across), mix(r.shade, o.shade, across));
+  }
+  return r;
+}
+
+/** Fields side by side, each with its own crop and furrows. Soil.ts knows the same plots. */
+vec3 tilled(vec3 c, vec2 p, float px, Grain g) {
+  const vec2 PLOT = vec2(3.6, 2.6);
+  vec2 q = vec2(p.x * 0.934 + p.y * 0.358, p.y * 0.934 - p.x * 0.358);
+  float row = floor(q.y / PLOT.y);
+  q.x += dice(vec2(row, 7.0)).x * 40.0;
+  vec2 plot = vec2(floor(q.x / PLOT.x), row);
+  vec2 off = q - (plot + 0.5) * PLOT;
+  vec2 mid = p - vec2(off.x * 0.934 - off.y * 0.358, off.y * 0.934 + off.x * 0.358);
+  if (textureLod(uSoil, mid / uMapSize, 0.0).g < 0.5) return c;
+  vec2 roll = dice(plot + 31.0);
+  vec3 crop = roll.x < 0.28 ? vec3(0.430, 0.292, 0.080) : roll.x < 0.50 ? vec3(0.110, 0.205, 0.042)
+    : roll.x < 0.66 ? vec3(0.205, 0.126, 0.066) : roll.x < 0.84 ? vec3(0.335, 0.285, 0.110) : vec3(0.058, 0.142, 0.050);
+  float along = roll.y > 0.45 ? q.x : q.y;
+  crop *= 1.0 + 0.17 * sin(along * 14.0) * smoothstep(9.0, 16.0, uTilePixels) + (g.fine.g - 0.5) * 0.36;
+  vec2 rim = PLOT * 0.5 - abs(off) + (g.fine.rb - 0.5) * 0.25;
+  float inside = smoothstep(0.10, 0.16 + 1.5 * px, min(rim.x, rim.y));
+  // Hedges and ditches run between them.
+  return mix(c * vec3(0.66, 0.74, 0.74), crop, inside);
+}
+
+/** Earth trodden bare, paved better in every age. */
+vec3 trodden(float age, float worn, float paved, Grain g) {
+  vec3 dirt = mix(vec3(0.225, 0.148, 0.078), vec3(0.385, 0.262, 0.132), clamp(worn * 0.5 + g.fine.g * 0.7 - 0.2, 0.0, 1.0));
+  vec3 gravel = mix(vec3(0.225, 0.192, 0.150), vec3(0.350, 0.300, 0.232), g.fine.g);
+  vec3 c = mix(dirt, gravel, smoothstep(1.2, 2.8, age));
+  return mix(c, vec3(0.088, 0.088, 0.092) * (0.8 + 0.4 * g.fine.g), paved);
+}
+
+/** `cover` tells what lies on the ground: trees, and rock, snow or sand. */
+vec3 landColor(vec2 p, float px, float h, float coast, inout vec3 n, inout vec2 shade, Grain g, out vec2 cover) {
+  // From afar the ground has fewer corners than the climate has cells.
+  vec4 climate = vClimate;
+  if (uTilePixels < 5.0) climate = textureLod(uClimate, p * uClimateScale, 0.0);
+  vec2 broad = g.broad;
+  vec4 near = g.near;
+  vec4 fine = g.fine;
+  float detail = smoothstep(2.5, 9.0, uTilePixels);
+  float wet = climate.r + (near.r - 0.5) * 0.20;
+  float cold = 1.0 - climate.g;
+
+  vec3 c = mix(DESERT, DRY, smoothstep(0.10, 0.27, wet));
+  c = mix(c, GRASS, smoothstep(0.26, 0.47, wet));
+  c = mix(c, LUSH, smoothstep(0.48, 0.80, wet) * 0.85);
+  // Meadows: drifts of taller, darker grass and of dry, pale grass.
+  float drift = near.r * 0.6 + broad.g * 0.4;
+  c = mix(c, c * vec3(0.70, 0.86, 0.86), smoothstep(0.49, 0.63, drift) * 0.75);
+  c = mix(c, c * vec3(1.36, 1.20, 1.10), (1.0 - smoothstep(0.34, 0.47, drift)) * 0.75);
+  c = mix(c, c * vec3(1.22, 1.06, 0.88), smoothstep(0.45, 0.8, climate.a) * 0.5);
+  c = mix(c, TUNDRA, smoothstep(0.15, 0.6, cold + (near.g - 0.5) * 0.3));
+
+  // Highlands dry out, then break up into faces of rock.
+  float stony = 0.0;
+  float snow = 0.0;
+  float rim = 0.0;
+  if (h > 1.4 || cold > 0.5) {
+    c *= mix(vec3(1.0), vec3(1.06, 0.94, 0.82), smoothstep(1.4, 3.6, h) * 0.7);
+    float steep = 1.0 - n.y;
+    stony = smoothstep(0.15, 0.30, steep + (near.g - 0.5) * 0.10) * smoothstep(1.5, 2.8, h);
+    stony = max(stony, smoothstep(4.2, 6.0, h + (near.r - 0.5) * 2.4));
+    float snowline = mix(9.4, 0.9, smoothstep(0.45, 1.0, cold)) + (broad.r - 0.5) * 3.0;
+    snow = smoothstep(snowline, snowline + 1.2, h - steep * 3.0);
+    if (stony > 0.0 && uTilePixels > 2.6) {
+      Rock rock = rockAt(p, px, stony, snowline, broad.g, rim);
+      float faced = smoothstep(2.6, 5.0, uTilePixels);
+      stony = mix(stony, rock.stony, faced);
+      float flat_ = stony * faced;
+      n = normalize(mix(n, rock.n, flat_));
+      shade = mix(shade, rock.shade, flat_);
+      c = mix(c, rock.c, stony);
+      snow = mix(snow, rock.snow, flat_);
+      rim = (1.0 - smoothstep(0.0, 0.05 + 1.4 / uTilePixels, rim)) * flat_;
+    } else {
+      c = mix(c, mix(ROCK, SCREE, smoothstep(0.35, 0.65, fine.r * 0.5 + near.g * 0.5)), stony);
+    }
+  }
+
+  float trees = 0.0;
+  if (climate.b > 0.02) {
+    // The floor of the woods: moss and shade, ragged at the edge.
+    trees = smoothstep(0.16, 0.42, climate.b + (fine.g - 0.5) * 0.35 + (near.g - 0.5) * 0.3) * (1.0 - stony) * smoothstep(0.8, 2.2, coast);
+    vec3 floor_ = WOOD * (0.62 + 0.85 * mix(0.5, fine.g, 0.35 + 0.65 * detail));
+    c = mix(c, floor_ * mix(vec3(1.0), vec3(1.5, 1.15, 0.9), 1.0 - smoothstep(0.2, 0.55, wet)), trees * mix(0.94, 0.80, detail));
+  }
+  c = mix(c, SNOW, snow);
+
+  float beach = 0.0;
+  if (coast < 1.8) {
+    beach = (1.0 - smoothstep(0.60, 1.15, coast + (near.g - 0.5) * 1.1)) * (1.0 - smoothstep(1.2, 2.0, h));
+    // Darker where the last wave has been.
+    vec3 sand = SAND * (0.90 + 0.20 * fine.g) * mix(vec3(0.62, 0.58, 0.56), vec3(1.0), smoothstep(0.10, 0.42, coast + (fine.r - 0.5) * 0.25));
+    c = mix(c, sand, beach * (1.0 - 0.6 * smoothstep(0.4, 0.8, cold)));
+  }
+  cover = vec2(trees, max(stony, max(snow * 0.6, beach)));
+
+  vec4 small = texture2D(uDetail, p / 21.0);
+  // Tufts stand in the drifts, not everywhere alike.
+  float tufts = (0.25 + 0.75 * smoothstep(0.38, 0.62, near.g * 0.5 + broad.r * 0.5)) * (1.0 - 0.8 * trees) * smoothstep(0.12, 0.30, wet);
+  float relief = mix((small.r - 0.5) * tufts, (small.g - 0.5) * 0.36, stony) * detail * (1.0 - 0.8 * max(beach, snow));
+  float grain = (broad.g - 0.5) * 0.20 + (near.g - 0.5) * 0.14 + (fine.g - 0.5) * 0.10;
+  return c * (1.0 + grain * (1.0 - 0.6 * stony)) * (1.0 + relief * 0.9) * (1.0 + rim * 0.10);
+}
+
+const vec3 ABYSS = vec3(0.010, 0.062, 0.125);
+const vec3 DEEP = vec3(0.016, 0.170, 0.225);
+
+vec3 seaColor(vec2 p, float coast, vec3 eye, float px, out vec3 shine) {
+  float depth = -coast;
   float near = smoothstep(1.4, 5.0, uTilePixels);
-  vec2 w = (swell.rg + ripple.gr - 1.0) * mix(0.06, 0.20, near);
-  vec3 n = normalize(vec3(w.x, 1.0, w.y));
+  vec2 wind = vec2(0.77, 0.64) * uTime;
+  vec4 swell = texture2D(uNoise, p / 46.0 + wind * 0.006);
+  vec4 ripple = texture2D(uNoise, p / 17.0 - wind * 0.012);
+
+  // Light dies on the way down to the sand: red first, then green.
+  vec4 floor_ = texture2D(uNoise, p / 120.0);
+  float reef = (floor_.r - 0.5) * 7.4 + (floor_.g - 0.5) * 1.4;
+  float down = max(0.0, depth * 0.72 + reef * smoothstep(1.0, 9.0, depth));
+  vec3 left = exp(-down * vec3(0.92, 0.215, 0.185));
+  vec3 bed = SAND * mix(vec3(1.0), vec3(0.42, 0.62, 0.50), smoothstep(0.50, 0.66, ripple.r * 0.3 + swell.g * 0.7) * smoothstep(1.0, 3.0, depth) * mix(0.3, 1.0, near));
+  vec3 c = mix(mix(DEEP, ABYSS, smoothstep(4.0, 26.0, down)), bed, left);
+  vec2 turned = vec2(p.x * 0.83 - p.y * 0.56, p.x * 0.56 + p.y * 0.83);
+  float clear = left.g * left.g * near;
+  if (clear > 0.02) {
+    // Crossing light on the sand.
+    float web = abs(texture2D(uDetail, p / 14.0 + wind * 0.006).b - texture2D(uDetail, turned / 18.0 - wind.yx * 0.007).a);
+    c += vec3(0.20, 0.30, 0.24) * (1.0 - smoothstep(0.0, 0.10, web)) * (clear - 0.02) * smoothstep(0.1, 0.8, depth) * 0.55;
+  }
+
+  // Two trains of ripples that never line up, only seen from close by.
+  float fades = 1.0 / (1.0 + 26.0 * px * px);
+  vec2 lean = (swell.rg - 0.5) * 0.20;
+  if (uTilePixels > 1.6) {
+    lean += (texture2D(uDetail, p / 25.0 + wind * 0.011).ba - 0.5) * 0.46 * fades;
+    lean += (texture2D(uDetail, turned / 11.3 - wind * 0.019).ba - 0.5) * 0.44 * fades;
+  }
+  // Small quick waves break the glare up into sparks.
+  float quick = smoothstep(4.5, 11.0, uTilePixels);
+  if (quick > 0.0) lean += (texture2D(uDetail, turned.yx / 4.7 + wind * 0.17).ba - 0.5) * 0.42 * quick;
+  float calm = mix(0.28, 1.0, near) * mix(0.55, 1.0, smoothstep(0.4, 5.0, depth));
+  vec3 n = normalize(vec3(lean.x * calm, 1.0, lean.y * calm));
+  float facing = clamp(dot(eye, n), 0.0, 1.0);
+  float fresnel = 0.035 + 0.75 * pow(1.0 - facing, 3.2);
+  vec3 r = reflect(-eye, n);
+  r.y = abs(r.y);
   vec3 half_ = normalize(uSun + eye);
-  float glint = pow(max(dot(n, half_), 0.0), 420.0);
-  float sheen = pow(max(dot(n, half_), 0.0), 40.0);
-  float fresnel = pow(1.0 - max(dot(eye, n), 0.0), 3.0);
-  shine = uSunColor * (glint * 0.30 * near * smoothstep(0.52, 0.72, ripple.g) + sheen * 0.07) + uSkyColor * fresnel * 0.35;
+  float spec = max(dot(n, half_), 0.0);
+  // Glitter keeps to the sun's path: far off it, a lone glint looks like litter.
+  float glint = pow(spec, 520.0) * 2.6 * near * smoothstep(0.915, 0.968, half_.y) + pow(spec, 60.0) * 0.10;
+  shine = uSunColor * glint;
+  // The side of a ripple that leans to the light is the brighter.
+  c *= 1.0 + dot(n.xz, uSun.xz) * 0.70;
+  // Clouds in two sizes, or their pattern would be seen to repeat.
+  vec3 sky = mix(skyToward(r), vec3(1.0, 0.97, 0.92) * (1.0 - 0.72 * uNight), smoothstep(0.50, 0.71, mix(floor_.b, swell.b, 0.55) + r.x * 0.3) * 0.6 * near);
+  c = mix(c, sky * 0.62, fresnel);
 
   // Waves roll in toward the shore, one behind the other.
-  float broken = smoothstep(0.36, 0.60, ripple.r * 0.55 + swell.g * 0.45);
+  float broken = smoothstep(0.38, 0.62, ripple.r * 0.55 + swell.g * 0.45);
   float roll = depth + uTime * 0.16 + (swell.r - 0.5) * 2.6;
-  float crest = 1.0 - smoothstep(0.0, 0.17, abs(fract(roll / 1.5) - 0.5) * 1.5);
-  float surf = crest * broken * (1.0 - smoothstep(0.7, 3.9, depth)) * near * 0.55;
-  float lap = 0.10 + 0.10 * sin(uTime * 0.8 + swell.r * 14.0);
-  surf = max(surf, (1.0 - smoothstep(lap, lap + 0.18, depth)) * 0.62 * near);
-  c = mix(c, vec3(0.86, 0.95, 0.92), surf);
-  return c;
+  float at = abs(fract(roll / 1.6) - 0.5) * 1.6;
+  float surf = (1.0 - smoothstep(0.02, 0.17, at)) * broken * (1.0 - smoothstep(0.8, 4.2, depth)) * 0.62;
+  // A veil of foam trails behind each.
+  surf += (1.0 - smoothstep(0.0, 0.62, at)) * smoothstep(0.52, 0.70, ripple.g) * broken * (1.0 - smoothstep(0.6, 3.2, depth)) * 0.30;
+  float lap = 0.12 + 0.12 * sin(uTime * 0.8 + swell.r * 14.0);
+  surf = max(surf, (1.0 - smoothstep(lap, lap + 0.20, depth)) * 0.80);
+  // Out at sea the steepest crests break, where the wind is up; close by they would look torn.
+  float gust = smoothstep(0.52, 0.66, swell.r * 0.6 + ripple.g * 0.4);
+  surf = max(surf, smoothstep(0.17, 0.46, dot(lean, vec2(0.77, 0.64))) * gust * smoothstep(5.0, 13.0, depth) * 0.50 * (1.0 - smoothstep(7.0, 12.0, uTilePixels)) * fades);
+  return mix(c, vec3(0.83, 0.90, 0.90), min(1.0, surf) * near);
 }
 
 vec3 world(vec2 p, vec2 field, float px, vec3 eye) {
   float h = field.x;
   Grain g;
-  g.broad = texture2D(uNoise, p / 230.0);
-  g.near = texture2D(uNoise, p / 38.0);
-  g.fine = texture2D(uNoise, p / 9.5);
+  g.fine = field.y > -5.0 ? texture2D(uNoise, p / 9.5) : vec4(0.5);
   float coast = field.y + (g.fine.r - 0.5) * 0.55 * smoothstep(1.5, 5.0, uTilePixels) * exp(-abs(field.y) * 0.6);
-  vec4 light = texture2D(uLight, p / uMapSize);
-  vec3 n = vec3(light.r * 2.0 - 1.0, 0.0, light.g * 2.0 - 1.0);
-  n.y = sqrt(max(0.05, 1.0 - dot(n.xz, n.xz)));
-  float clouds = smoothstep(0.50, 0.74, texture2D(uNoise, p / 620.0 + vec2(uTime * 0.0016, uTime * 0.0009)).r);
-  float sunlit = 1.0 - 0.20 * clouds * smoothstep(0.7, 2.5, uTilePixels);
+  float sunlit = 1.0 - 0.20 * vClouds * smoothstep(0.7, 2.5, uTilePixels);
   sunlit *= actorSun(vPos);
   float land = smoothstep(-px * 0.6, px * 0.6, coast);
 
   vec3 color = vec3(0.0);
   vec3 shine = vec3(0.0);
   if (land < 1.0) {
-    vec3 c = seaColor(p, min(coast, 0.0), eye, shine);
-    color = c * (uSunColor * 0.60 * sunlit + uSkyColor * 0.62) + shine * sunlit;
+    vec3 c = seaColor(p, min(coast, 0.0), eye, px, shine);
+    color = c * (uSunColor * 0.62 * sunlit + uSkyColor * 0.60) + shine * sunlit;
   }
   if (land > 0.0) {
-    float grain;
-    float trees;
-    vec3 c = landColor(p, h, max(coast, 0.0), n, g, grain, trees);
-    n = normalize(n + vec3(grain * 0.9, 0.0, -grain * 0.7) * smoothstep(2.0, 8.0, uTilePixels));
+    g.broad = vBroad;
+    g.near = texture2D(uNoise, p / 38.0);
+    vec4 light = texture2D(uLight, p / uMapSize);
+    vec3 n = vec3(light.r * 2.0 - 1.0, 0.0, light.g * 2.0 - 1.0);
+    n.y = sqrt(max(0.05, 1.0 - dot(n.xz, n.xz)));
+    vec2 cover;
+    vec2 shade = light.ba;
+    vec3 c = landColor(p, px, h, max(coast, 0.0), n, shade, g, cover);
 
     vec2 bent = p + (g.near.rg - 0.5) * 1.2 + (g.fine.rg - 0.5) * 0.4;
     Owner o = ownerAt(bent);
-    c = mix(c, vec3(0.034, 0.028, 0.026) * (0.6 + g.fine.g), smoothstep(0.1, 0.6, o.burnt) * 0.94);
+    vec4 mark = o.id > 0.5 ? texelFetch(uPalette, ivec2(int(o.id), 2), 0) : vec4(0.0);
+    if (uTilePixels > 3.0 && cover.y < 1.0) {
+      vec2 soil = textureLod(uSoil, p / uMapSize, 0.0).rg;
+      float near = smoothstep(3.0, 6.0, uTilePixels) * (1.0 - cover.y);
+      if (soil.g > 0.02) c = mix(c, tilled(c, p, px, g), near);
+      // Feet leave ragged edges, road rollers straight ones.
+      float paved = smoothstep(2.4, 3.0, mark.b);
+      float tread = soil.r + ((g.near.g - 0.5) * 0.16 + (g.fine.r - 0.5) * 0.24) * (1.0 - 0.82 * paved);
+      float worn = smoothstep(0.52, mix(0.74, 0.60, paved), tread);
+      if (worn > 0.0) c = mix(c, trodden(mark.b, worn, paved * smoothstep(0.60, 0.65, tread), g), worn * near * 0.92);
+    }
+    if (o.burnt > 0.0) c = mix(c, vec3(0.034, 0.028, 0.026) * (0.6 + g.fine.g), smoothstep(0.1, 0.6, o.burnt) * 0.94);
 
     float flatness = uPolitical * 0.72;
     float sun = max(dot(n, uSun), 0.0) / uSun.y;
-    sun = mix(sun, 1.0, flatness) * mix(light.a, 1.0, flatness * 0.8) * sunlit;
-    float ao = mix(light.b, 1.0, flatness * 0.5);
-    vec3 lit = uSunColor * sun * 0.86 + uSkyColor * (0.34 + 0.22 * n.y) * ao + vec3(0.075, 0.055, 0.030);
+    sun = mix(sun, 1.0, flatness) * mix(shade.y, 1.0, flatness * 0.8) * sunlit;
+    float ao = mix(shade.x, 1.0, flatness * 0.5);
+    vec3 lit = uSunColor * sun * 0.92 + ambient(n) * ao;
 
     vec3 glow = vec3(0.0);
     if (o.id > 0.5) {
       ivec2 slot = ivec2(int(o.id), 0);
       vec3 fill = texelFetch(uPalette, slot, 0).rgb;
-      vec2 mark = texelFetch(uPalette, slot + ivec2(0, 2), 0).rg;
       bool mine = o.id == uLocal;
       vec3 side = mark.r == 3.0 ? vec3(0.09, 0.42, 0.10) : mark.r == 1.0 ? vec3(0.10, 0.30, 0.62) : mark.r == 2.0 ? vec3(0.62, 0.20, 0.03) : vec3(0.48, 0.05, 0.04);
       fill = mix(fill, side, uAlt);
-      float tint = mix(uTintNear * (1.0 - 0.6 * trees), 0.85, pow(uPolitical, 0.6));
+      float tint = mix(uTintNear * (1.0 - 0.6 * cover.x), 0.85, uStain);
       tint = max(tint, uAlt * 0.86) + mark.g * 0.10;
-      // Up close the color stains the ground, keeping its light and dark.
+      // Up close the color stains the ground, keeping its light and dark. From afar woods would look like another owner's land.
+      c *= 1.0 + 0.9 * cover.x * uStain;
       float value = dot(c, vec3(0.3, 0.6, 0.1));
-      vec3 tinted = mix(fill * (0.35 + 2.4 * value), fill * (0.90 + 0.35 * value), uPolitical);
+      vec3 tinted = mix(fill * (0.35 + 2.4 * value), fill * (0.90 + 0.35 * value), uStain);
       c = mix(c, tinted, clamp(tint, 0.0, 0.96) * (1.0 - 0.85 * o.burnt));
 
       float wide = min(max(mine ? 0.55 : 0.44, (mine ? 4.2 : 3.4) * px), mine ? 2.0 : 1.4);
       float shore = max(coast - 0.12, 0.0);
       float edge = min(o.away, mix(shore * 1.35, shore, uPolitical));
-      float inner = 1.0 - smoothstep(wide * 0.5, min(wide * 4.0, 3.9), edge);
-      vec3 bright = mix(fill, vec3(1.0, 0.93, 0.78), mine ? 0.48 : 0.10) * (1.0 + 0.45 * mark.g);
-      if (mine && o.away < 1.6) {
-        float to = o.other > 0.5 ? texelFetch(uPalette, ivec2(int(o.other), 2), 0).r : 0.0;
-        if (to == 1.0) bright = mix(bright, vec3(0.30, 0.75, 0.95), 0.75);
-        if (to == 2.0) bright = mix(bright, vec3(1.0, 0.42, 0.10), 0.75);
+      if (edge < 3.95) {
+        float inner = 1.0 - smoothstep(wide * 0.5, min(wide * 4.0, 3.9), edge);
+        vec3 bright = mix(fill, vec3(1.0, 0.93, 0.78), mine ? 0.48 : 0.10) * (1.0 + 0.45 * mark.g);
+        if (mine && o.away < 1.6) {
+          float to = o.other > 0.5 ? texelFetch(uPalette, ivec2(int(o.other), 2), 0).r : 0.0;
+          if (to == 1.0) bright = mix(bright, vec3(0.30, 0.75, 0.95), 0.75);
+          if (to == 2.0) bright = mix(bright, vec3(1.0, 0.42, 0.10), 0.75);
+        }
+        float line = 1.0 - smoothstep(wide - px * 0.7, wide + px * 0.7, edge);
+        float seam = 1.0 - smoothstep(px * 0.4, max(0.18, 1.3 * px), edge);
+        c = mix(c, fill * mix(1.0, 0.72, uPolitical), inner * inner * 0.72);
+        c = mix(c, bright, line * (edge < o.away - 0.01 ? 0.72 : 1.0));
+        c = mix(c, fill * 0.12, seam * 0.82);
+        glow += bright * line * (mine ? 0.10 : 0.05);
       }
-      float line = 1.0 - smoothstep(wide - px * 0.7, wide + px * 0.7, edge);
-      float seam = 1.0 - smoothstep(px * 0.4, max(0.18, 1.3 * px), edge);
-      c = mix(c, fill * mix(1.0, 0.72, uPolitical), inner * inner * 0.72);
-      c = mix(c, bright, line * (edge < o.away - 0.01 ? 0.72 : 1.0));
-      c = mix(c, fill * 0.12, seam * 0.82);
-      glow += bright * line * (mine ? 0.10 : 0.05);
       glow += fill * mark.g * 0.05;
     }
     // Just taken: a quick bright breath.
     float stamp = float(texelFetch(uTiles, clamp(ivec2(bent), ivec2(0), ivec2(uMapSize) - 1), 0).g);
     float age = uClock - stamp;
-    float flash = stamp > 0.5 && age >= 0.0 ? exp(-age * 0.28) : 0.0;
     color = mix(color, c * lit + glow, land);
-    color += (vec3(0.95, 0.80, 0.50) * 0.16 + c * 0.45) * flash * land * mix(1.0, 0.55, uPolitical);
+    if (stamp > 0.5 && age >= 0.0 && age < 24.0) {
+      color += (vec3(0.95, 0.80, 0.50) * 0.16 + c * 0.45) * exp(-age * 0.28) * land * mix(1.0, 0.55, uPolitical);
+    }
     if (o.burnt > 0.0) {
       // Cracks that still glow, breathing slowly.
       float vein = abs(g.near.g * 0.82 + g.fine.r * 0.18 - 0.5);
@@ -294,9 +486,7 @@ void main() {
   vec3 color = vec3(0.0);
   if (edge > -px) {
     vec3 c = world(p, field, px, eye);
-    float far = distance(cameraPosition, vPos) / uReach;
-    float haze = smoothstep(1.16, 2.0, far) * uTilt * 0.42;
-    c = mix(c, mix(vec3(0.92, 0.86, 0.70), vec3(0.09, 0.13, 0.21), uNight), haze);
+    c = mix(c, hazeColor(), hazeAt(vPos));
     if (!uComplete) c *= mix(0.42, 1.0, max(under, smoothstep(2.0, 5.0, edge)));
     color = toneMapping(c);
   }
@@ -319,6 +509,6 @@ void main() {
   }
 
   vec2 v = gl_FragCoord.xy / uScreen - 0.5;
-  color *= 1.0 - 0.38 * smoothstep(0.35, 1.0, dot(v, v) * 1.9);
+  color *= 1.0 - 0.24 * smoothstep(0.35, 1.0, dot(v, v) * 1.9);
   gl_FragColor = linearToOutputTexel(vec4(color, 1.0));
 }

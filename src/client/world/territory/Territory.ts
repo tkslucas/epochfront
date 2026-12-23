@@ -51,7 +51,7 @@ const pass = {
 export class Territory {
   readonly tiles: WebGLRenderTarget;
   readonly borders: WebGLRenderTarget;
-  /** Row 0 fill, row 1 border, row 2 [relation, highlight, 0, 0]. */
+  /** Row 0 fill, row 1 border, row 2 [relation, highlight, age, 0]. */
   readonly palette: DataTexture;
   readonly colors = new Float32Array(MAX_PLAYERS * 3 * 4);
 
@@ -337,6 +337,13 @@ export class Territory {
     const i = (2 * MAX_PLAYERS + id) * 4 + 1;
     if (this.colors[i] === amount) return;
     this.colors[i] = amount;
+    this.palette.needsUpdate = true;
+  }
+
+  setAge(id: number, age: number): void {
+    const i = (2 * MAX_PLAYERS + id) * 4 + 2;
+    if (this.colors[i] === age) return;
+    this.colors[i] = age;
     this.palette.needsUpdate = true;
   }
 

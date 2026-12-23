@@ -100,10 +100,12 @@ export class Features {
         this.spots.delete(s.feature.id);
         continue;
       }
-      if (!env.visible(s.x, s.y + s.height * 0.4, s.z, Math.max(s.radius * 1.8, s.height))) continue;
-      const seen = env.seenAt(s.x, s.z);
-      if (seen <= 0) continue;
       const px = env.pixelsAt(s.x, s.y, s.z);
+      const seen = env.visible(s.x, s.y + s.height * 0.4, s.z, Math.max(s.radius * 1.8, s.height)) ? env.seenAt(s.x, s.z) : 0;
+      if (seen <= 0) {
+        models.expect(s.geometry);
+        continue;
+      }
       const { kind } = s.feature;
       const landmark = kind === "landmark";
       const show = 1 - (landmark ? smooth(1.3, 1.9, px) : smooth(2.6, 3.6, px));

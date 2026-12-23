@@ -1,8 +1,6 @@
 import type { Mesh, V3 } from "./Mesh";
 import { SKIRT } from "./Mesh";
-import { P, type Paint, mix } from "./Paint";
-
-export type TreeKind = "pine" | "broadleaf" | "palm" | "dead";
+import { Grain, P, type Paint, grained, mix } from "./Paint";
 
 export function pine(
   m: Mesh,
@@ -13,7 +11,7 @@ export function pine(
   p: Paint = P.leafDark,
   tiers = 3,
 ): void {
-  m.box(x, y, z, h * 0.12, h * 0.25, h * 0.12, P.timber, { top: false });
+  m.box(x, y, z, h * 0.1, h * 0.25, h * 0.1, P.timber, { top: false });
   const rot = m.random() * 3;
   for (let i = 0; i < tiers; i++) {
     const k = i / tiers;
@@ -27,12 +25,13 @@ export function pine(
         [r, 0],
         [0, h * (0.46 - k * 0.08)],
       ],
-      mix(p, P.leafLight, k * 0.22),
-      { sides: 6, rot: rot + i },
+      mix(p, P.leafLight, k * 0.3),
+      { sides: 6, rot: rot + i, shade: [1.12, 0.72] },
     );
   }
 }
 
+/** A round tree, light on top and deep green underneath. */
 export function broadleaf(
   m: Mesh,
   x: number,
@@ -40,42 +39,72 @@ export function broadleaf(
   z: number,
   h: number,
   p: Paint = P.leaf,
-  blobs = 2,
+  blobs = 1,
 ): void {
   m.lathe(
     x,
     y,
     z,
     [
-      [h * 0.09, 0],
-      [h * 0.055, h * 0.5],
+      [h * 0.08, 0],
+      [h * 0.05, h * 0.5],
     ],
     P.timber,
-    { sides: 4 },
+    { sides: 3 },
   );
-  const r = h * 0.31;
-  m.blob(x, y + h * 0.66, z, [r * 1.05, r * 1.02, r * 1.05], p, {
-    rough: 0.12,
-    facets: 0.07,
-  });
-  if (blobs > 1)
-    m.blob(
-      x + r * 0.62,
-      y + h * 0.5,
-      z + r * 0.35,
-      r * 0.66,
-      mix(p, P.leafDark, 0.25),
-      { rough: 0.15, facets: 0.07 },
+  const lobe = (dx: number, up: number, dz: number, r: number) => {
+    const n = blobs > 1 ? 5 : 6;
+    const q = r * m.range(0.92, 1.08);
+    m.lathe(
+      x + dx,
+      y + up,
+      z + dz,
+      [
+        [q * 0.55, -r * 0.72],
+        [q, -r * 0.12],
+        [q * 0.74, r * 0.6],
+        [0, r * 0.95],
+      ],
+      m.vary(p, 0.1),
+      {
+        sides: n,
+        rot: m.random() * 3,
+        twist: Math.PI / n,
+        shade: [0.55, 1.18],
+      },
     );
-  if (blobs > 2)
-    m.blob(
-      x - r * 0.6,
-      y + h * 0.56,
-      z - r * 0.2,
-      r * 0.7,
-      mix(p, P.leafLight, 0.3),
-      { rough: 0.15, facets: 0.07 },
-    );
+  };
+  const r = h * 0.33;
+  lobe(0, h * 0.66, 0, r);
+  if (blobs > 1) lobe(r * 0.7, h * 0.52, r * 0.4, r * 0.7);
+  if (blobs > 2) lobe(-r * 0.66, h * 0.56, -r * 0.2, r * 0.72);
+}
+
+/** A clipped hedge between two points. */
+export function hedge(
+  m: Mesh,
+  a: readonly [number, number],
+  b: readonly [number, number],
+  y: number,
+  h = 0.22,
+  t = 0.16,
+  p: Paint = P.leafDark,
+): void {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  m.box(
+    (a[0] + b[0]) / 2,
+    y,
+    (a[1] + b[1]) / 2,
+    len,
+    h,
+    t,
+    grained(p, Grain.Turf),
+    {
+      ry: Math.atan2(-(b[1] - a[1]), b[0] - a[0]),
+      taper: [0.98, 0.8],
+      top: grained(mix(p, P.leafLight, 0.4), Grain.Turf),
+    },
+  );
 }
 
 export function cypress(
@@ -97,7 +126,7 @@ export function cypress(
       [0, h],
     ],
     p,
-    { sides: 5, rot: m.random() * 3 },
+    { sides: 5, rot: m.random() * 3, shade: [0.6, 1.15] },
   );
 }
 
@@ -155,46 +184,6 @@ export function palm(
   }
 }
 
-export function deadTree(
-  m: Mesh,
-  x: number,
-  y: number,
-  z: number,
-  h: number,
-): void {
-  const p = P.hide;
-  const lean = m.range(-0.08, 0.08) * h;
-  m.tube(
-    [
-      [x, y, z],
-      [x + lean, y + h * 0.5, z],
-      [x + lean * 0.3, y + h, z + lean],
-    ],
-    [h * 0.08, h * 0.05, 0.004],
-    p,
-    5,
-  );
-  for (let i = 0; i < 4; i++) {
-    const a = i * 1.7 + m.random();
-    const y0 = y + h * (0.36 + i * 0.12);
-    const l = h * (0.36 - i * 0.05);
-    m.tube(
-      [
-        [x + lean * 0.8, y0, z],
-        [
-          x + lean + Math.sin(a) * l * 0.7,
-          y0 + l * 0.45,
-          z + Math.cos(a) * l * 0.7,
-        ],
-        [x + lean + Math.sin(a) * l, y0 + l, z + Math.cos(a) * l],
-      ],
-      [h * 0.035, h * 0.022, 0.003],
-      p,
-      3,
-    );
-  }
-}
-
 export function bush(
   m: Mesh,
   x: number,
@@ -207,6 +196,7 @@ export function bush(
     rough: 0.18,
     open: true,
     facets: 0.07,
+    shade: [0.5, 1.16],
   });
 }
 

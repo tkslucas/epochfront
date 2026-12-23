@@ -1,3 +1,5 @@
+import light from "../../light.glsl?raw";
+
 /** Shader pieces every material here is made of. */
 export const GROUND = /* glsl */ `
 uniform sampler2D uHeightMap;
@@ -36,6 +38,9 @@ uniform float uNight;
 uniform highp sampler2DShadow uShadowMap;
 uniform mat4 uShadowMatrix;
 uniform float uShadowOn;
+uniform float uReach;
+uniform float uTilt;
+${light}
 /** Where a point is on the shadow map, moved off its own surface. */
 vec3 shadeAt(vec3 p, vec3 n) { return (uShadowMatrix * vec4(p + n * 0.09, 1.0)).xyz; }
 float sunIn(vec3 q) {
@@ -44,14 +49,15 @@ float sunIn(vec3 q) {
   if (min(e.x, e.y) < 0.0 || q.z > 1.0) return 1.0;
   q.z -= 0.00012;
   float s = 1.0 / 2048.0;
-  float l = (texture(uShadowMap, q + vec3(s, s, 0.0)) + texture(uShadowMap, q + vec3(-s, s, 0.0)) + texture(uShadowMap, q + vec3(s, -s, 0.0)) + texture(uShadowMap, q + vec3(-s, -s, 0.0))) * 0.25;
+  float l = 0.5 * (texture(uShadowMap, q + vec3(s, s, 0.0)) + texture(uShadowMap, q + vec3(-s, -s, 0.0)));
+  // Only the edge of a shadow is worth two more looks.
+  if (l > 0.0 && l < 1.0) l = 0.5 * l + 0.25 * (texture(uShadowMap, q + vec3(-s, s, 0.0)) + texture(uShadowMap, q + vec3(s, -s, 0.0)));
   return mix(1.0, l, uShadowOn * smoothstep(0.0, 0.04, min(e.x, e.y)));
 }
 float sunAt(vec3 p, vec3 n) { return sunIn(shadeAt(p, n)); }
-vec3 skyOn(vec3 n) { return uSkyColor * (0.42 + 0.22 * n.y) + vec3(0.085, 0.062, 0.035) * (1.4 - n.y); }
 vec3 lightOn(vec3 n, float open) {
   float sun = max(dot(n, uSun), 0.0) * open;
-  return uSunColor * sun * 0.95 + skyOn(n);
+  return uSunColor * sun * 0.95 + ambient(n);
 }
 `;
 

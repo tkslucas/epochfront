@@ -6,6 +6,7 @@ import "@fontsource/im-fell-english-sc/400.css";
 import * as THREE from "three";
 import type { UnitState } from "../../../render/types";
 import type { WorldContext } from "../../context";
+import { grade } from "../../Grade";
 import * as models from "../../models";
 import { lodOf } from "../core/Lod";
 import { Actors } from "../index";
@@ -25,8 +26,7 @@ const canvas = document.getElementById("c") as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Number(new URLSearchParams(location.search).get("dpr") ?? 1));
 renderer.setSize(innerWidth, innerHeight, false);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.92;
+grade(renderer);
 renderer.info.autoReset = false;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#15110e");
@@ -61,7 +61,7 @@ const config = {
   deletionMarkDuration: () => 50,
   defensePostRange: () => 30,
 };
-const game = { isWater: (t: number) => height((t % W) + 0.5, Math.floor(t / W) + 0.5) <= 0, playerBySmallID: () => player, frameData: () => ({ relationMatrix: relations, relationSize: 16 }) };
+const game = { isWater: (t: number) => height((t % W) + 0.5, Math.floor(t / W) + 0.5) <= 0, playerBySmallID: () => player, motionPlans: () => new Map(), frameData: () => ({ relationMatrix: relations, relationSize: 16 }) };
 let scale = 10;
 const context = {
   renderer, scene, camera, config, game, width: W, height: H, sun, uniforms,

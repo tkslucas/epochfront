@@ -37,6 +37,9 @@ export interface WorldContext {
     uShadowMap: { value: Texture | null };
     uShadowMatrix: { value: Matrix4 };
     uShadowOn: { value: number };
+    /** Distance from the eye to the middle of the view, and how much it leans: for haze. */
+    uReach: { value: number };
+    uTilt: { value: number };
   };
   /** Height of the ground in world units; water is 0. */
   heightAt(x: number, z: number): number;
@@ -57,6 +60,8 @@ export interface WorldContext {
   /** Shakes the view, less the farther off the place is. */
   shake(strength: number, x: number, z: number): void;
   readonly quality: { high: boolean; pixelRatio: number };
+  /** What grows on the ground, for the sun's depth map. */
+  readonly shade?: Scene;
 }
 
 /** The part of MapView each half takes care of. */

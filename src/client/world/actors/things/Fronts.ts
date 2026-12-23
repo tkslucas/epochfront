@@ -1,6 +1,7 @@
 import { type BufferGeometry, type Group, Scene, type ShaderMaterial } from "three";
 import { OWNER_MASK } from "../../../render/gl/utils/TileCodec";
 import { unitModel } from "../../models";
+import { bake } from "../../models/kit/Bake";
 import { rand } from "../core/Env";
 import { modelMaterial } from "../core/Models";
 import { Pool } from "../core/Stream";
@@ -144,7 +145,7 @@ export class Fronts {
   private pool(geometry: BufferGeometry, size: number): Pool {
     let p = this.pools.get(geometry);
     if (p === undefined) {
-      p = new Pool(geometry, this.material, 3, size);
+      p = new Pool(bake(geometry), this.material, 3, size);
       this.pools.set(geometry, p);
       this.field.add(p.mesh);
     }

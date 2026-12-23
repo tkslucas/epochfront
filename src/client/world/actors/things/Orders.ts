@@ -4,6 +4,7 @@ import { fortRange } from "@openfront/engine-lib/epoch/Rules";
 import { type BufferGeometry, Color, type Group, type ShaderMaterial } from "three";
 import type { AttackRingInput, GhostPreviewData, NukeTelegraphData, NukeTrajectoryData } from "../../../render/types";
 import { hasStructureModel, structureModel, unitModel, wonderModel } from "../../models";
+import { bake } from "../../models/kit/Bake";
 import { clamp01 } from "../core/Env";
 import { modelMaterial } from "../core/Models";
 import { Stream } from "../core/Stream";
@@ -192,7 +193,7 @@ export class Orders {
   private model(geometry: BufferGeometry, x: number, y: number, z: number, size: number, owner: number): void {
     let s = this.models.get(geometry);
     if (s === undefined) {
-      s = new Stream(geometry, this.material, 4, 2);
+      s = new Stream(bake(geometry), this.material, 4, 2);
       s.mesh.renderOrder = 34;
       this.models.set(geometry, s);
       this.group.add(s.mesh);

@@ -1,19 +1,10 @@
 import type { Mesh, ProfilePoint, V2, V3 } from "./Mesh";
 import { SKIRT } from "./Mesh";
-import { P, type Paint, shade, tinted } from "./Paint";
+import { Grain, P, type Paint, grained, plain, shade, tinted } from "./Paint";
 
 const TAU = Math.PI * 2;
 
-/** An inlaid band in the owner's color along the edge of a pad. */
-function trim(m: Mesh, outline: readonly V2[], y: number): void {
-  const at = (q: V2, k: number): V3 => [q[0] * k, y + 0.02, q[1] * k];
-  outline.forEach((a, i) => {
-    const b = outline[(i + 1) % outline.length];
-    m.quad(at(a, 0.965), at(b, 0.965), at(b, 0.885), at(a, 0.885), P.owner);
-  });
-}
-
-/** An irregular ground pad that ties a cluster together. */
+/** An irregular patch of ground that ties a cluster together; worn earth hides its edge in the game. */
 export function pad(
   m: Mesh,
   r: number,
@@ -25,19 +16,63 @@ export function pad(
     sx?: number;
     sz?: number;
     rot?: number;
-    trim?: boolean;
   } = {},
 ): void {
-  const n = o.sides ?? 14;
-  const rough = o.rough ?? 0.05;
-  const h = o.h ?? 0.1;
+  const n = o.sides ?? 18;
+  const rough = o.rough ?? 0.1;
+  const h = o.h ?? 0.05;
   const outline = Array.from({ length: n }, (_, i): V2 => {
     const a = (o.rot ?? 0) + (i / n) * TAU;
     const k = r * (1 - m.random() * rough);
     return [Math.sin(a) * k * (o.sx ?? 1), Math.cos(a) * k * (o.sz ?? 1)];
   });
-  m.prism(outline, -SKIRT, SKIRT + h, shade(p, 0.9), { top: p, taper: 0.985 });
-  if (o.trim) trim(m, outline, h);
+  m.prism(outline, -SKIRT, SKIRT + h, P.dirt, { top: p, taper: 0.975 });
+}
+
+/** A flat patch on a pad: a street, a lawn, a bed; `outline` runs through [x, z]. */
+export function patch(
+  m: Mesh,
+  outline: readonly V2[],
+  y: number,
+  p: Paint,
+): void {
+  const c = m.vary(p);
+  const cx = outline.reduce((s, q) => s + q[0], 0) / outline.length;
+  const cz = outline.reduce((s, q) => s + q[1], 0) / outline.length;
+  outline.forEach((a, i) => {
+    const b = outline[(i + 1) % outline.length];
+    const flip = (a[0] - cx) * (b[1] - cz) - (a[1] - cz) * (b[0] - cx) > 0;
+    const [q, t] = flip ? [b, a] : [a, b];
+    m.tri([cx, y, cz], [q[0], y, q[1]], [t[0], y, t[1]], c);
+  });
+}
+
+/** A path of even width through some points on a pad. */
+export function street(
+  m: Mesh,
+  path: readonly V2[],
+  w: number,
+  y: number,
+  p: Paint,
+): void {
+  const c = m.vary(p);
+  const side = path.map((_, i): V2 => {
+    const a = path[Math.max(0, i - 1)];
+    const b = path[Math.min(path.length - 1, i + 1)];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [((b[1] - a[1]) / l) * (w / 2), (-(b[0] - a[0]) / l) * (w / 2)];
+  });
+  for (let i = 0; i + 1 < path.length; i++) {
+    const [a, b] = [path[i], path[i + 1]];
+    const [s, t] = [side[i], side[i + 1]];
+    m.quad(
+      [a[0] - s[0], y, a[1] - s[1]],
+      [b[0] - t[0], y, b[1] - t[1]],
+      [b[0] + t[0], y, b[1] + t[1]],
+      [a[0] + s[0], y, a[1] + s[1]],
+      c,
+    );
+  }
 }
 
 export interface PaneOptions {
@@ -46,6 +81,8 @@ export interface PaneOptions {
   lit?: number;
   arched?: boolean;
   off?: number;
+  /** A surround, a little larger than the pane. */
+  frame?: Paint;
 }
 
 /** Panes on a wall whose foot is centered on (x, y, z) and faces `ry`. */
@@ -73,6 +110,18 @@ export function panes(
         const cx = -w / 2 + cw * (i + 0.5);
         const cy = ch * (j + 0.5);
         const on = m.random() < (o.lit ?? 0.15) ? P.lamp : m.vary(p, 0.08);
+        if (o.frame) {
+          const q = pw + 0.035;
+          const lo = cy - ph - 0.05;
+          const hi = cy + ph + (o.arched ? pw * 0.5 : 0.04);
+          m.quad(
+            [cx - q, lo, f * 0.6],
+            [cx + q, lo, f * 0.6],
+            [cx + q, hi, f * 0.6],
+            [cx - q, hi, f * 0.6],
+            o.frame,
+          );
+        }
         m.quad(
           [cx - pw, cy - ph, f],
           [cx + pw, cy - ph, f],
@@ -88,33 +137,6 @@ export function panes(
             on,
           );
       }
-  });
-}
-
-/** Panes on the four sides of a box. `cols` is [front, side]; 0 skips one. */
-export function panesAround(
-  m: Mesh,
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h: number,
-  d: number,
-  cols: V2,
-  rows: number,
-  p: Paint,
-  o: PaneOptions & { ry?: number; back?: boolean } = {},
-): void {
-  m.at(x, y, z, o.ry ?? 0, () => {
-    if (cols[0] > 0) {
-      panes(m, 0, 0, d / 2, 0, w, h, cols[0], rows, p, o);
-      if (o.back !== false)
-        panes(m, 0, 0, -d / 2, Math.PI, w, h, cols[0], rows, p, o);
-    }
-    if (cols[1] > 0) {
-      panes(m, w / 2, 0, 0, Math.PI / 2, d, h, cols[1], rows, p, o);
-      panes(m, -w / 2, 0, 0, -Math.PI / 2, d, h, cols[1], rows, p, o);
-    }
   });
 }
 
@@ -253,17 +275,48 @@ export function temple(
       o.sides ?? 5,
     );
     m.box(0, base + h, 0, w, 0.18, d, stone, { bottom: true });
-    m.roof(0, base + h + 0.18, 0, d, w * 0.24, w, o.roof ?? P.owner, {
+    m.roof(0, base + h + 0.18, 0, d, w * 0.26, w, o.roof ?? P.ownerTiles, {
       ry: Math.PI / 2,
       gable: stone,
-      over: 0.1,
-      lip: 0.05,
+      over: 0.12,
+      lip: 0.09,
+      edge: stone,
     });
     panes(m, 0, base, d * 0.36, 0, w * 0.3, h * 0.85, 1, 1, P.door, {
       w: 1,
       h: 1,
       lit: 0,
     });
+  });
+}
+
+/** A door with a lintel in a wall whose foot is centered on (x, y, z) and faces `ry`. */
+export function doorway(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  ry: number,
+  w: number,
+  h: number,
+  o: { door?: Paint; frame?: Paint; arched?: boolean } = {},
+): void {
+  m.at(x, y, z, ry, () => {
+    const a = w / 2;
+    const door = o.door ?? P.door;
+    if (o.frame) {
+      const b = a + 0.05;
+      m.quad(
+        [-b, 0, 0.02],
+        [b, 0, 0.02],
+        [b, h + 0.06, 0.02],
+        [-b, h + 0.06, 0.02],
+        o.frame,
+      );
+    }
+    m.quad([-a, 0, 0.04], [a, 0, 0.04], [a, h, 0.04], [-a, h, 0.04], door);
+    if (o.arched)
+      m.tri([-a, h, 0.04], [a, h, 0.04], [0, h + a * 1.1, 0.04], door);
   });
 }
 
@@ -276,9 +329,20 @@ export interface HouseOptions {
   cols?: number;
   chimney?: Paint;
   window?: Paint;
+  frame?: Paint;
   sideWindows?: boolean;
   lip?: number;
   gable?: Paint;
+  /** Boards along the edge of the roof. */
+  edge?: Paint;
+  /** A door in the front, left of the windows; true for the usual one. */
+  door?: Paint | boolean;
+  /** A band of stone around the foot. */
+  plinth?: Paint;
+  /** Timbers across a gable and front. */
+  timber?: Paint;
+  /** Little gabled windows in the front slope. */
+  dormers?: number;
 }
 
 /** Walls, a roof and a row or two of windows; ridge along the longer side. */
@@ -294,32 +358,53 @@ export function house(
   roof: Paint,
   o: HouseOptions = {},
 ): void {
-  const roofH = o.roofH ?? Math.min(w, d) * 0.45;
+  const roofH = o.roofH ?? Math.min(w, d) * 0.5;
+  const over = o.over ?? 0.12;
   m.at(x, y, z, o.ry ?? 0, () => {
     m.box(0, 0, 0, w, h, d, wall, { top: false });
+    if (o.plinth)
+      m.box(0, 0, 0, w + 0.08, Math.min(0.16, h * 0.25), d + 0.08, o.plinth);
     const turn = d > w;
-    m.roof(0, h, 0, turn ? d : w, roofH, turn ? w : d, roof, {
+    const deep = turn ? w : d;
+    m.roof(0, h, 0, turn ? d : w, roofH, deep, roof, {
       ry: turn ? Math.PI / 2 : 0,
-      over: o.over ?? 0.12,
+      over,
       hip: o.hip,
       gable: o.gable ?? shade(wall, 0.96),
       lip: o.lip,
+      edge: o.edge,
     });
+    const gap = o.door ? Math.min(0.34, w * 0.3) : 0;
+    if (o.door)
+      doorway(
+        m,
+        -w / 2 + gap * 0.72,
+        0,
+        d / 2,
+        0,
+        gap * 0.62,
+        Math.min(0.44, h * 0.62),
+        {
+          door: o.door === true ? undefined : o.door,
+          frame: o.frame,
+        },
+      );
+    const look = { w: 0.42, h: 0.5, frame: o.frame };
     if (o.cols !== 0) {
-      const cols = o.cols ?? Math.max(1, Math.round(w / 0.55));
-      const rows = o.rows ?? 1;
+      const wide = (w - gap) * 0.92;
+      const cols = o.cols ?? Math.max(1, Math.round(wide / 0.5));
       panes(
         m,
-        0,
+        gap / 2,
         0.05,
         d / 2,
         0,
-        w * 0.92,
+        wide,
         h - 0.08,
         cols,
-        rows,
+        o.rows ?? 1,
         o.window ?? P.window,
-        { w: 0.42, h: 0.5 },
+        look,
       );
       if (o.sideWindows)
         for (const s of [1, -1])
@@ -332,16 +417,76 @@ export function house(
             d * 0.92,
             h - 0.08,
             Math.max(1, Math.round(d / 0.6)),
-            rows,
+            o.rows ?? 1,
             o.window ?? P.window,
-            { w: 0.42, h: 0.5 },
+            look,
           );
     }
+    if (o.timber) {
+      const t = plain(o.timber);
+      const f = d / 2 + 0.015;
+      for (const s of [-1, 1])
+        m.box(s * (w / 2 - 0.04), 0, f, 0.08, h, 0.05, t, { top: false });
+      m.box(0, h - 0.1, f, w, 0.08, 0.05, t);
+    }
+    if (o.dormers && !turn)
+      for (let i = 0; i < o.dormers; i++) {
+        const q = -w / 2 + (w * (i + 0.5)) / o.dormers;
+        dormer(
+          m,
+          q,
+          h + roofH * 0.3,
+          (deep / 2 + over) * 0.62,
+          0,
+          0.26,
+          roof,
+          wall,
+        );
+      }
     if (o.chimney) {
       const s = m.chance(0.5) ? 1 : -1;
-      const cx = turn ? w * 0.22 * s : w * 0.3 * s;
-      const cz = turn ? d * 0.28 * s : -d * 0.18;
-      m.box(cx, h, cz, 0.2, roofH + 0.28, 0.2, o.chimney);
+      const cx = turn ? w * 0.2 * s : w * 0.32 * s;
+      const cz = turn ? d * 0.3 * s : -d * 0.16;
+      m.box(cx, h, cz, 0.18, roofH + 0.24, 0.18, o.chimney);
+      m.box(cx, h + roofH + 0.24, cz, 0.24, 0.06, 0.24, shade(o.chimney, 0.8), {
+        top: P.black,
+      });
+    }
+  });
+}
+
+/** A window with its own gable, standing out of a slope that falls toward `ry`. */
+export function dormer(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  ry: number,
+  w: number,
+  roof: Paint,
+  wall: Paint,
+): void {
+  m.at(x, y, z, ry, () => {
+    const a = w / 2;
+    const h = w * 0.95;
+    m.quad([-a, 0, 0], [a, 0, 0], [a, h, 0], [-a, h, 0], wall);
+    m.tri([-a, h, 0], [a, h, 0], [0, h + a, 0], wall);
+    m.quad(
+      [-a * 0.6, h * 0.25, 0.02],
+      [a * 0.6, h * 0.25, 0.02],
+      [a * 0.6, h * 0.95, 0.02],
+      [-a * 0.6, h * 0.95, 0.02],
+      P.window,
+    );
+    const b = a + 0.05;
+    const back = -w * 1.5;
+    for (const s of [1, -1]) {
+      const low: V3 = [s * b, h - 0.05, 0.06];
+      const lowBack: V3 = [s * b, h - 0.05, back];
+      const top: V3 = [0, h + a + 0.03, 0.06];
+      const topBack: V3 = [0, h + a + 0.03, back];
+      if (s > 0) m.quad(low, lowBack, topBack, top, roof, 0.95, 1.08);
+      else m.quad(lowBack, low, top, topBack, roof, 0.95, 1.08);
     }
   });
 }
@@ -479,7 +624,7 @@ export function stall(
     m.roof(0, h, 0, w, d * 0.42, d, o.cloth ?? P.owner, {
       over: 0.12,
       gable: P.cloth,
-      lip: 0.09,
+      lip: 0.07,
     });
   });
 }
@@ -636,20 +781,6 @@ export function domeProfile(
   return out;
 }
 
-export function onionProfile(r: number, h: number, y = 0): ProfilePoint[] {
-  const shape: V2[] = [
-    [0.82, 0],
-    [1, 0.13],
-    [1.06, 0.28],
-    [0.96, 0.46],
-    [0.7, 0.63],
-    [0.36, 0.78],
-    [0.12, 0.9],
-    [0, 1],
-  ];
-  return shape.map(([a, b]) => [a * r, y + b * h]);
-}
-
 /** Points on a circle, a = 0 toward +z. */
 export function around(
   count: number,
@@ -714,8 +845,11 @@ export class Plots {
 
 /** Roofs alternate between the owner's color and the age's material. */
 export function roofPaint(m: Mesh, material: Paint, share = 0.6): Paint {
-  return m.chance(share) ? tinted(material, m.range(0.85, 0.97)) : material;
+  return m.chance(share) ? tinted(material, m.range(0.78, 0.95)) : material;
 }
+
+/** Cloth of any color hanging or stretched in folds. */
+export const folds = (p: Paint): Paint => grained(p, Grain.Seams);
 
 export function lampPost(
   m: Mesh,
@@ -764,58 +898,4 @@ export function lattice(
         p,
       );
     }
-}
-
-/** A rounded-square pad for planned cities; corners reach `r`. */
-export function squarePad(
-  m: Mesh,
-  r: number,
-  p: Paint,
-  h = 0.06,
-  trimmed = false,
-): number {
-  const a = r * 0.76;
-  const b = r * 0.65;
-  const outline: V2[] = [
-    [-b, a],
-    [b, a],
-    [a, b],
-    [a, -b],
-    [b, -a],
-    [-b, -a],
-    [-a, -b],
-    [-a, b],
-  ];
-  m.prism(outline, -SKIRT, SKIRT + h, shade(p, 0.85), { top: p });
-  if (trimmed) trim(m, outline, h);
-  return a;
-}
-
-/** Sharpened stakes over a low plank wall. */
-export function palisade(
-  m: Mesh,
-  a: V2,
-  b: V2,
-  h: number,
-  spacing = 0.62,
-): void {
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const ry = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
-  m.at((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, ry, () => {
-    m.box(0, -SKIRT, 0, len, h * 0.78 + SKIRT, 0.12, P.wood);
-    const n = Math.max(1, Math.round(len / spacing));
-    for (let i = 0; i < n; i++)
-      m.lathe(
-        -len / 2 + (len * (i + 0.5)) / n,
-        -0.1,
-        0.06,
-        [
-          [0.21, 0],
-          [0.19, h + m.range(0, 0.14)],
-          [0, h + 0.36],
-        ],
-        m.chance(0.3) ? P.woodLight : P.wood,
-        { sides: 3 },
-      );
-  });
 }

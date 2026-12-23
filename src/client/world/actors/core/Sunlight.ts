@@ -3,6 +3,8 @@ import type { Env } from "./Env";
 
 const SIZE = 2048;
 
+export const shows = (scene: Scene): boolean => scene.visible && scene.children.some((c) => c.visible);
+
 /** The sun's view of what stands in sight, for real shadows on models and ground. */
 export class Sunlight {
   private readonly target = new WebGLRenderTarget(SIZE, SIZE, { format: RedFormat, depthBuffer: true, stencilBuffer: false });
@@ -11,6 +13,9 @@ export class Sunlight {
   private readonly up = new Vector3();
   private readonly corner = new Vector3();
   private readonly half = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+  /** What the map covers, along the sun's axes. */
+  private readonly covers = { u: 0, v: 0, w: 0, side: 0 };
+  private fresh = false;
 
   constructor(private readonly env: Env, readonly casters: Scene[]) {
     const depth = new DepthTexture(SIZE, SIZE, UnsignedIntType);
@@ -20,11 +25,16 @@ export class Sunlight {
     this.target.texture.generateMipmaps = false;
   }
 
-  /** Draws the shadow map around what the camera sees. `on` fades shadows out with distance. */
-  frame(on: number): void {
-    const { env, camera } = this;
+  /**
+   * Draws the shadow map around what the camera sees. `on` fades shadows out with distance.
+   * Each map serves two frames where it still reaches, unless something moves in a `rush`.
+   */
+  frame(on: number, rush = false): void {
+    const { env, camera, covers } = this;
     const { uShadowOn, uShadowMatrix, uShadowMap } = env.uniforms;
     uShadowOn.value = on;
+    const again = this.fresh && !rush;
+    this.fresh = false;
     if (on <= 0) return;
     const sun = env.uniforms.uSun.value;
     const view = env.context.camera;
@@ -52,6 +62,9 @@ export class Sunlight {
       low = Math.min(low, w);
       high = Math.max(high, w);
     }
+    const room = covers.side * 0.49;
+    if (again && Math.max(covers.u - l, r - covers.u, covers.v - b, t - covers.v) < room && Math.max(covers.w - low, high - covers.w) < 440) return;
+    this.fresh = true;
     // Whole texels in a stable size, or edges would crawl as the camera moves.
     const side = Math.max(r - l, t - b) + 8;
     const step = 2 ** (Math.ceil(Math.log2(side) * 4) / 4);
@@ -62,6 +75,7 @@ export class Sunlight {
     camera.right = camera.top = step / 2;
     // Follows the view along the sun's way too, or far from the origin all would lie out of reach.
     const w = Math.round((low + high) / 16) * 8;
+    Object.assign(covers, { u, v, w, side: step });
     camera.near = 1;
     camera.far = 900;
     camera.position.copy(this.right).multiplyScalar(u).addScaledVector(this.up, v).addScaledVector(sun, w + 450);
@@ -80,7 +94,7 @@ export class Sunlight {
     const { autoClear } = renderer;
     renderer.autoClear = false;
     // Each render is a pass of its own on tiled GPUs, so empty ones are skipped.
-    for (const scene of this.casters) if (scene.children.some((c) => c.visible)) renderer.render(scene, camera);
+    for (const scene of this.casters) if (shows(scene)) renderer.render(scene, camera);
     renderer.autoClear = autoClear;
     renderer.setRenderTarget(before);
     uShadowMap.value = this.target.depthTexture;

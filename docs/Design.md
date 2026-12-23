@@ -52,10 +52,34 @@ A cartographer's map that comes alive: a warm, sunlit tabletop diorama, never gr
 
 - **Unexplored:** parchment `#e6d5ae`, ink `#4a3423`, engraved coastlines.
 - **World:** stylised low-poly, flat-shaded, sun from the north-west, soft long shadows. Grass `#86a857`, dry grass `#c2ad66`, forest `#4b7747`, rock `#8e8579`, snow `#f4f1e8`, sand `#e7d3a1`, shallows `#55b5b4`, deep water `#1c4a66`.
-- **Ownership** reads at a glance: roofs, sails and banners in the owner's color, a bright ribbon on borders, territory tinted.
+- **Settled land:** fields around cities, and a way from each building to the nearest city of the same people: dirt at first, then gravel, then asphalt.
+- **Turned buildings** show it: a market gives way to a factory, an airfield to a missile silo, and a fort gets a siege engine of its age before its walls. Caravans walk the dirt roads until railways replace them.
+- **Dark mode** is night on the same map: light, haze and sky turn blue and dim, and more windows are lit.
+- **Ownership** reads at a glance: roofs, sails and banners in the owner's color, a rim of it around wonders, a bright ribbon on borders, territory tinted.
 - **Interface:** dark ink panels `rgba(17,23,27,.88)`, brass hairlines `#b08d57`, text `#f1e8d6`, muted `#b5a990`, good `#8fc27a`, bad `#e2705a`. The accent is the current age's (`AGES[].accent`).
 - **Type:** IM Fell English for titles and map names, Alegreya Sans for everything else, tabular numbers.
 - Icons are from game-icons.net (CC BY 3.0) by the names in the data files.
+
+## How the world is drawn
+
+Everything is drawn straight to the screen, without passes over the finished picture. No models or textures are loaded: all are made by code, at the start or shortly before they are needed.
+
+| Where, in `src/client/world` | What |
+| --- | --- |
+| `light.glsl`, `Grade.ts` | Light by day and night, haze and the film curve that ground, trees and models share |
+| `terrain/ground.frag.glsl` | Land, water and borders, all in one shader over a height map |
+| `terrain/Soil.ts`, `Trail.ts` | Ways and fields. The plots must match `tilled` in the ground shader |
+| `terrain/Trees.ts`, `Forest.ts` | Tree shapes, and where they stand |
+| `models/kit` | What models are built from: `Mesh`, `Parts`, `Props`, `Nature`, and `Paint` for color, grain, gloss and glow |
+| `models/kit/Bake.ts` | Packs a model for the GPU and bakes in the shade its parts throw on each other |
+| `models/index.ts` | Every model by name, and `padOf`: the ground each building covers, kept level and free of trees |
+| `models/structures` | Buildings, one drawing for each of the five ages, `Siege.ts` for forts that have turned |
+| `actors/core/Models.ts` | Draws all models of one shape at once |
+| `actors/core/Lod.ts` | Simpler versions of models for afar. What buildings may turn into next is made ahead, a little a frame |
+| `actors/core/Sunlight.ts` | The shadow map, drawn for every other frame |
+| `actors/things/Helm.ts` | Turns the engine's tile paths into the smooth courses boats are seen on |
+
+See the models side by side with `npx vite -c src/client/world/models/preview/vite.config.ts`. `models.test.ts` has the limits on their size and triangles.
 
 ## Conventions
 

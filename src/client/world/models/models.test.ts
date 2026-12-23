@@ -10,17 +10,27 @@ import {
   UNIT_MODEL_KINDS,
   bannerModel,
   landmarkModel,
+  padOf,
   resourceModel,
-  rockModel,
   structureModel,
-  treeModel,
+  tierOf,
   unitModel,
   villageModel,
   wonderModel,
 } from "./index";
+import { SPAN } from "./kit/Bake";
 
 const AGES = [0, 1, 2, 3, 4];
-const SIZES = { position: 3, normal: 3, color: 3, tint: 1, glow: 1 };
+const SIZES = {
+  position: 3,
+  normal: 3,
+  color: 3,
+  tint: 1,
+  glow: 1,
+  gloss: 1,
+  grain: 1,
+  cell: 2,
+};
 
 interface Limits {
   triangles: number;
@@ -52,12 +62,24 @@ function check(
   const p = g.attributes.position.array;
   let far = 0;
   let low = 0;
+  let high = 0;
   for (let i = 0; i < p.length; i += 3) {
     far = Math.max(far, Math.hypot(p[i], p[i + 2]));
     low = Math.min(low, p[i + 1]);
+    high = Math.max(high, p[i + 1]);
   }
   expect(far, `${name} radius`).toBeLessThanOrEqual(radius);
   expect(low, `${name} floor`).toBeGreaterThanOrEqual(-floor - 0.02);
+  expect(high, `${name} height`).toBeLessThanOrEqual(SPAN);
+}
+
+/** Radius of what a model lays on the ground. */
+function spread(g: BufferGeometry): number {
+  const p = g.attributes.position.array;
+  let r = 0;
+  for (let i = 0; i < p.length; i += 3)
+    if (p[i + 1] < 0.2) r = Math.max(r, Math.hypot(p[i], p[i + 2]));
+  return r;
 }
 
 /** Share of upward-facing area that takes the owner's color. */
@@ -84,15 +106,21 @@ describe("models", () => {
       `${type} in every age and size, turned %s`,
       (turned) => {
         const from = buildingDef(type)!.from;
+        const armed = turned && type === UnitType.DefensePost;
         for (const age of AGES)
           for (const tier of [0, 1, 2, 3]) {
             const g = structureModel(type, age, tier, turned);
             const name = `${type} ${age}.${tier}`;
             check(name, g, {
-              triangles: type === UnitType.City ? 1800 : 1500,
+              triangles: type === UnitType.City || armed ? 2800 : 2200,
               radius: 5.25,
             });
             expect(ownerShare(g), `${name} owner color`).toBeGreaterThan(0.03);
+            const level = [1, 2, 5, 10][tier];
+            expect(tierOf(level)).toBe(tier);
+            expect(spread(g), `${name} pad`).toBeLessThanOrEqual(
+              padOf(type, level) + 0.3,
+            );
             expect(g).toBe(
               structureModel(type, Math.max(age, from), tier, turned),
             );
@@ -102,24 +130,24 @@ describe("models", () => {
 
   it("wonders", () => {
     for (const id of WONDER_IDS)
-      check(id, wonderModel(id), { triangles: 4500, radius: 7.15 });
+      check(id, wonderModel(id), { triangles: 6000, radius: 7.15 });
   });
   it("landmarks", () => {
     for (const id of LANDMARK_IDS)
-      check(id, landmarkModel(id), { triangles: 3000, radius: 8 });
+      check(id, landmarkModel(id), { triangles: 4000, radius: 8 });
   });
   it("resources and villages", () => {
     for (const id of RESOURCE_IDS)
-      check(id, resourceModel(id), { triangles: 750, radius: 3 });
+      check(id, resourceModel(id), { triangles: 1000, radius: 3 });
     for (const v of [0, 1, 2] as const)
-      check(`village ${v}`, villageModel(v), { triangles: 500, radius: 3 });
+      check(`village ${v}`, villageModel(v), { triangles: 900, radius: 3 });
   });
   it("units", () => {
     for (const kind of UNIT_MODEL_KINDS)
       for (const age of AGES) {
         const figure = ["soldier", "heavy", "spy"].includes(kind);
         check(`${kind} ${age}`, unitModel(kind, age), {
-          triangles: figure ? 120 : 550,
+          triangles: figure ? 120 : 800,
           radius: figure ? 1.4 : 2.45,
         });
       }
@@ -143,16 +171,7 @@ describe("models", () => {
     }
     expect(unitModel("soldier", 0).userData.smoke).toBeUndefined();
   });
-  it("nature", () => {
-    for (const kind of ["pine", "broadleaf", "palm", "dead"] as const)
-      for (const v of [0, 1, 2, 3]) {
-        const g = treeModel(kind, v);
-        check(`${kind} ${v}`, g, { triangles: 70, radius: 1 });
-        expect(g.boundingBox!.max.y).toBeLessThanOrEqual(1.5);
-        expect(g.boundingBox!.max.y).toBeGreaterThanOrEqual(0.6);
-      }
-    for (const v of [0, 1, 2, 3])
-      check(`rock ${v}`, rockModel(v), { triangles: 70, radius: 1 });
+  it("banner", () => {
     check("banner", bannerModel(), { triangles: 100, radius: 1.6 });
   });
 });

@@ -10,13 +10,26 @@ import {
   hasStructureModel,
   landmarkModel,
   resourceModel,
-  rockModel,
   structureModel,
-  treeModel,
   unitModel,
   villageModel,
   wonderModel,
 } from "../index";
+import { Mesh } from "../kit/Mesh";
+import { broadleaf, bush, cypress, hedge, palm, pine } from "../kit/Nature";
+import { Grain, P, type Paint, grained, windowed } from "../kit/Paint";
+import { house, stall, temple, tower } from "../kit/Parts";
+import {
+  barrel,
+  cart,
+  crates,
+  fence,
+  fountain,
+  garden,
+  logs,
+  person,
+  well,
+} from "../kit/Props";
 
 export interface Item {
   label: string;
@@ -62,6 +75,101 @@ const units = (kinds: UnitModelKind[], span: number, from = 0): Sheet => ({
   ),
 });
 
+/** A small thing on its own patch of ground. */
+const part = (label: string, draw: (m: Mesh) => void): Item => ({
+  label,
+  build: () => {
+    const m = new Mesh(label.length);
+    draw(m);
+    return m.build();
+  },
+});
+
+const materials: [string, Paint, Paint][] = [
+  ["tiles", P.plaster, P.terracotta],
+  ["owner tiles", P.ochre, P.ownerTiles],
+  ["slate", P.brick, P.slate],
+  ["thatch", P.mud, P.thatch],
+  ["owner thatch", P.mudLight, P.ownerThatch],
+  ["boards", P.woodLight, P.ownerBoards],
+  ["planks", grained(P.wood, Grain.Planks), P.thatchDark],
+  ["blocks", P.limestone, P.copper],
+  ["owner seams", P.stone, P.ownerSeams],
+  ["windows", windowed(P.plaster), P.terracotta],
+  ["brick windows", windowed(P.brick, 0.36, 0.5), P.slateDark],
+  ["glass", P.glass, P.steel],
+  ["dark glass", P.glassDark, P.concrete],
+  ["pale glass", P.glassPale, P.ownerSeams],
+  ["gold", P.gold, P.bronze],
+  ["water", P.water, P.waterDeep],
+];
+
+const parts: Item[] = [
+  part("house", (m) =>
+    house(m, 0, 0, 0, 1.5, 0.8, 1.1, P.plaster, P.ownerTiles, {
+      door: true,
+      chimney: P.brick,
+      plinth: P.stone,
+    }),
+  ),
+  part("timber house", (m) =>
+    house(m, 0, 0, 0, 1.4, 0.95, 1.1, P.plaster, P.terracotta, {
+      door: true,
+      timber: P.timber,
+      rows: 1,
+      dormers: 2,
+      chimney: P.stone,
+    }),
+  ),
+  part("windowed house", (m) =>
+    house(m, 0, 0, 0, 1.7, 1.3, 1.1, windowed(P.ochre), P.ownerTiles, {
+      door: true,
+      cols: 0,
+      hip: 0.8,
+      frame: P.cloth,
+    }),
+  ),
+  part("temple", (m) => temple(m, 0, 0, 0, 1.8, 2.2, 1)),
+  part("trees", (m) => {
+    broadleaf(m, -0.8, 0, 0, 1.2);
+    broadleaf(m, 0, 0, 0.4, 1.1, P.leafLight, 3);
+    pine(m, 0.8, 0, -0.2, 1.4);
+    cypress(m, 0.3, 0, -0.7, 1.2);
+    bush(m, 0.9, 0, 0.6, 0.25);
+  }),
+  part("palms", (m) => palm(m, 0, 0, 0, 1.6)),
+  part("garden", (m) => {
+    garden(m, 0, 0.02, 0, 1.2, 0.9);
+    fence(
+      m,
+      [
+        [-0.8, 0.6],
+        [0.8, 0.6],
+        [0.8, -0.6],
+      ],
+      0,
+    );
+    hedge(m, [-0.8, -0.6], [0.8, -0.6], 0);
+  }),
+  part("fountain", (m) => fountain(m, 0, 0, 0, 0.6)),
+  part("well and people", (m) => {
+    well(m, -0.4, 0, 0);
+    person(m, 0.1, 0, 0.3);
+    person(m, 0.3, 0, -0.1);
+    person(m, 0.6, 0, 0.2);
+  }),
+  part("cart", (m) => {
+    cart(m, -0.4, 0, 0, 0.6);
+    logs(m, 0.5, 0, 0, 0.3);
+    barrel(m, 0.2, 0, 0.6, 0.14);
+    crates(m, -0.3, 0, 0.7, 0.7);
+  }),
+  part("stall", (m) => stall(m, 0, 0, 0, 0.3)),
+  part("tower", (m) =>
+    tower(m, 0, 0, 0, 0.5, 1.6, P.stone, { roof: P.ownerTiles }),
+  ),
+];
+
 export const SHEETS: Record<string, () => Sheet> = {
   city: () => byAge(UnitType.City, 0, [0, 1, 2, 3]),
   market: () => byAge(UnitType.Factory, 1, [1, 3]),
@@ -76,7 +184,7 @@ export const SHEETS: Record<string, () => Sheet> = {
       ...byAge(UnitType.MissileSilo, 3, [1, 3]).items,
       ...byAge(UnitType.SAMLauncher, 3, [1, 3]).items,
       ...byAge(UnitType.MissileSilo, 4, [1, 3], 12, true).items,
-      ...byAge(UnitType.Spaceport, 4, [1, 3]).items,
+      ...byAge(UnitType.Spaceport, 3, [1, 3]).items,
     ],
   }),
   wonders: () => ({
@@ -103,22 +211,22 @@ export const SHEETS: Record<string, () => Sheet> = {
       build: () => resourceModel(id),
     })),
   }),
-  nature: () => ({
-    columns: 6,
-    span: 3,
+  kit: () => ({
+    columns: 7,
+    span: 3.4,
     items: [
-      ...(["pine", "broadleaf", "palm", "dead"] as const).flatMap((kind) =>
-        [0, 1, 2, 3].map((v) => ({
-          label: `${kind} ${v}`,
-          build: () => treeModel(kind, v),
-        })),
+      ...materials.map(([label, wall, roof]) =>
+        part(label, (m) =>
+          house(m, 0, 0, 0, 1.8, 1.2, 1.4, wall, roof, { cols: 0, roofH: 0.8 }),
+        ),
       ),
-      ...[0, 1, 2, 3].map((v) => ({
-        label: `rock ${v}`,
-        build: () => rockModel(v),
-      })),
-      { label: "banner", build: bannerModel },
+      ...parts,
     ],
+  }),
+  props: () => ({
+    columns: 1,
+    span: 3,
+    items: [{ label: "banner", build: bannerModel }],
   }),
   villages: () => ({
     columns: 3,
@@ -129,7 +237,7 @@ export const SHEETS: Record<string, () => Sheet> = {
     })),
   }),
   ships: () => units(["transport", "tradeship", "warship"], 4.6),
-  figures: () => units(["soldier", "heavy"], 2.4),
+  figures: () => units(["soldier", "heavy", "spy"], 2.4),
   vehicles: () =>
     units(
       [

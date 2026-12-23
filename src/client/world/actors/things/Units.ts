@@ -9,6 +9,7 @@ import { Spark } from "../fx/Sparks";
 import { iconCell } from "../overlay/Atlas";
 import { Progress, Shape } from "../overlay/Badges";
 import { BOMBER_HEIGHT, flightHeight } from "./Flight";
+import { Helm } from "./Helm";
 import { type Kit, shapeOf } from "./Kit";
 
 const enum Way {
@@ -50,6 +51,10 @@ interface Track {
   over: number;
   /** After its end: sinking, or flying on. */
   ending: number;
+  /** Ships only. */
+  helm: Helm | null;
+  /** Out of sight, so nobody is at the helm. */
+  adrift: boolean;
 }
 
 const WAYS: Partial<Record<UnitType, Way>> = {
@@ -65,6 +70,8 @@ const WAYS: Partial<Record<UnitType, Way>> = {
   [UnitType.MIRVWarhead]: Way.Air,
   [UnitType.Bomber]: Way.Air,
 };
+/** Ships are drawn larger than life, or they would be lost beside a city. */
+const LARGER = 1.4;
 const STRIKES = new Set<UnitType>([UnitType.AtomBomb, UnitType.HydrogenBomb, UnitType.MIRVWarhead]);
 
 const SHIP = iconCell("galleon");
@@ -88,9 +95,12 @@ export class Units {
     this.selected = ids;
   }
 
+  private readonly wet = (tile: number): boolean => this.kit.env.context.game.isWater(tile);
+
   update(units: ReadonlyMap<number, UnitState>, tick: number): void {
     const { env } = this.kit;
-    const { width } = env.context;
+    const { width, game } = env.context;
+    const plans = game.motionPlans();
     this.told.clear();
     for (const u of units.values()) {
       if (STRUCTURE_TYPES.has(u.unitType)) continue;
@@ -126,6 +136,7 @@ export class Units {
         t.fx = x;
         t.fz = z;
       }
+      t.helm?.log(tick, x, z, plans.get(u.id) ?? null, u.targetTile);
       t.state = u;
       t.owner = u.ownerID;
       t.tick = tick;
@@ -147,6 +158,7 @@ export class Units {
     const t: Track = {
       id: u.id, type, way, state: u, owner: u.ownerID, x: fx, y, z: fz, vx: 0, vz: 0, yaw, bend: 0, pitch: 0, tx: x, tz: z, fx, fz,
       movedAt: env.time, gap: 0.15, travelled: Math.hypot(x - fx, z - fz), startY: y, born: env.time, hit: -10, health: u.health ?? 0, trail: 0, nextSmoke: env.time + rand(0, 0.5), tick: 0, over: 0, ending: 0,
+      helm: way === Way.Sea ? new Helm(width, this.wet, env.tick - 1, fx, fz, yaw) : null, adrift: true,
     };
     if (type === UnitType.MIRVWarhead) t.startY = flightHeight(300) * 0.9;
     if (env.visible(fx, y, fz, 6)) this.launch(t);
@@ -302,7 +314,8 @@ export class Units {
           t.bend += (Math.max(-0.7, Math.min(0.7, (-swing / Math.max(dt, 0.004)) * 0.35)) - t.bend) * Math.min(1, dt * 5);
           t.pitch += ((t.type === UnitType.Bomber ? -Math.atan2(dy, flat) * 0.6 : -Math.atan2(dy, flat)) - t.pitch) * k;
         }
-      } else this.glide(t, dt);
+      } else if (t.helm === null) this.glide(t, dt);
+      else if (!this.sail(t, t.helm)) continue;
       if (!env.visible(t.x, t.y, t.z, 7)) {
         // Trails still have to be there when the view comes back.
         if (t.way === Way.Air) this.exhaust(t, px0, py0, pz0, 0);
@@ -315,7 +328,31 @@ export class Units {
     this.selection();
   }
 
-  /** Follows its tiles like a boat on a loose rope, so corners come out round. */
+  /** Steers a ship on; false when it is out of sight. */
+  private sail(t: Track, helm: Helm): boolean {
+    const { env } = this.kit;
+    const size = 9 + 40 / Math.max(1, env.context.tilePixels());
+    if (!env.visible(t.tx, 0, t.tz, size)) {
+      t.x = t.tx;
+      t.z = t.tz;
+      t.adrift = true;
+      return false;
+    }
+    const now = env.ticksNow();
+    if (t.adrift) helm.place(now);
+    else helm.sail(now, env.dt / env.tickLength);
+    t.adrift = false;
+    t.x = helm.x;
+    t.z = helm.z;
+    t.yaw = helm.yaw;
+    t.vx = (Math.sin(t.yaw) * helm.speed) / env.tickLength;
+    t.vz = (Math.cos(t.yaw) * helm.speed) / env.tickLength;
+    // Ships heel slowly, and out of the turn.
+    t.bend += (Math.max(-1, Math.min(1, helm.swing * 4)) - t.bend) * (1 - Math.exp(-env.dt / 0.35));
+    return true;
+  }
+
+  /** Follows its tiles like a cart on a loose rope, so corners come out round. */
   private glide(t: Track, dt: number): void {
     const far = Math.hypot(t.tx - t.x, t.tz - t.z);
     if (far > 30) {
@@ -385,7 +422,7 @@ export class Units {
   }
 
   private show(t: Track, px0: number, py0: number, pz0: number): void {
-    const { env, models, shadows, wakes, fx, bars } = this.kit;
+    const { env, models, shadows, fx, bars } = this.kit;
     const { context } = env;
     const age = context.ageOf(t.owner);
     const color: Color = context.colorOf(t.owner).fill;
@@ -395,21 +432,24 @@ export class Units {
     const shape = shapeOf(geometry);
     const now = env.time;
     const seed = hash(t.id);
+    if (Math.hypot(t.x - px0, t.z - pz0) * px > 1.2) models.rush();
     if (t.way === Way.Sea) {
       const least = t.type === UnitType.Warship ? 24 : t.type === UnitType.TransportShip ? 19 : 14;
       const long = shape.radius * 2;
-      const size = Math.min(5, Math.max(1, least / (long * px)));
+      const size = Math.min(5, Math.max(LARGER, least / (long * px)));
       if (t.type === UnitType.Warship && this.sign(t, px, color)) return;
       const speed = Math.hypot(t.vx, t.vz);
-      const swell = Math.sin(now * 1.5 + seed * 6.3);
-      const d = models.at(t.x, Math.max(0, swell * 0.05) * size, t.z, t.yaw, size, color);
-      d.roll = Math.sin(now * 1.1 + seed * 9) * 0.045 - t.bend * 0.1;
-      d.pitch = Math.sin(now * 1.35 + seed * 4) * 0.03 - Math.min(0.04, speed * 0.004);
+      // A long swell, slower for longer ships.
+      const slow = now * (2.2 / Math.sqrt(long));
+      const d = models.at(t.x, Math.sin(slow + seed * 6.3) * 0.03 * size, t.z, t.yaw, size, color);
+      d.roll = Math.sin(slow * 0.83 + seed * 9) * 0.022 - t.bend * 0.075;
+      d.pitch = Math.sin(slow * 1.13 + seed * 4) * 0.014 - Math.min(0.03, speed * 0.003);
       d.flash = Math.max(0, 1 - (now - t.hit) / 0.25) * 0.8;
       models.push(geometry, px);
+      if (px > 7 && context.quality.high) models.mirror(geometry, px);
       if (this.selected.length > 0 && this.selected.includes(t.id)) models.outline(geometry, 1, 0.92, 0.6, Math.max(0.07, 1.6 / px / size));
       const strength = clamp01(speed / 3);
-      if (strength > 0.05) wakes.wake(t.x, t.z, t.yaw, size * long * (1 + strength * 0.9), size * shape.radius * 0.36, strength * 0.95, -t.bend * 0.07 / size, seed * 10);
+      if (strength > 0.05 && t.helm !== null) this.foam(t.helm, long * size, shape.radius * 0.36 * size, strength, seed);
       if (px > 3) shadows.cast(t.x, t.z, shape.radius * size * 0.5, shape.height * size * 0.4, 0.3);
       if (t.type === UnitType.Warship) {
         const most = maxHealthWithVeterancy(this.warshipHealth, t.state.veterancy, this.rankBonus);
@@ -452,6 +492,16 @@ export class Units {
     shadows.cast(t.x, t.z, shape.radius * size * (t.type === UnitType.Bomber ? 0.8 : 0.4), 0.2, 0.34 * (1 - smooth(20, 60, lift)), lift);
     this.exhaust(t, px0, py0, pz0, px);
   }
+
+  private foam(helm: Helm, long: number, hull: number, strength: number, seed: number): void {
+    const { spot } = this;
+    const at = (tiles: number) => {
+      helm.behind(tiles - long * 0.42, spot);
+      return spot;
+    };
+    this.kit.wakes.wake(at, long * (1.3 + strength * 1.5), hull, strength, seed * 10);
+  }
+  private readonly spot = { x: 0, z: 0 };
 
   private stack(t: Track, smoke: readonly (readonly [number, number, number])[], size: number, px: number, age: number): void {
     const { env, fx } = this.kit;
@@ -515,7 +565,7 @@ export class Units {
         d.roll = -0.4;
       } else {
         const least = t.type === UnitType.Warship ? 24 : 16;
-        const d = models.at(t.x, -k * k * 2.2, t.z, t.yaw, Math.min(5, Math.max(1, least / (long * px))), context.colorOf(t.owner).fill);
+        const d = models.at(t.x, -k * k * 3, t.z, t.yaw, Math.min(5, Math.max(LARGER, least / (long * px))), context.colorOf(t.owner).fill);
         d.pitch = -k * 0.7;
         d.roll = k * 0.5;
         d.char = smooth(0, 0.3, k);

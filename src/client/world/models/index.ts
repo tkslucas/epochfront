@@ -1,14 +1,13 @@
 import { LAST_AGE } from "@openfront/engine-api/epoch/Ages";
 import type { LandmarkId } from "@openfront/engine-api/epoch/Landmarks";
 import type { ResourceId } from "@openfront/engine-api/epoch/Resources";
-import type { WonderId } from "@openfront/engine-api/epoch/Wonders";
+import { WONDERS, type WonderId } from "@openfront/engine-api/epoch/Wonders";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import type { BufferGeometry } from "three";
 import { Mesh } from "./kit/Mesh";
-import type { TreeKind } from "./kit/Nature";
 import { P } from "./kit/Paint";
 import { landmark } from "./Landmarks";
-import { banner, rockPile, tree } from "./Props";
+import { banner } from "./Props";
 import { resource } from "./Resources";
 import {
   airDefense,
@@ -24,11 +23,10 @@ import { market } from "./structures/Market";
 import { port } from "./structures/Port";
 import { armed } from "./structures/Siege";
 import { jet, propBomber } from "./units/Aircraft";
+import { caravanCart, caravanLead } from "./units/Caravans";
 import { heavy, soldier, spy } from "./units/Figures";
 import { tradeShip, transport, warship } from "./units/Ships";
 import {
-  caravanCart,
-  caravanLead,
   hydrogen,
   interceptor,
   mirv,
@@ -41,8 +39,6 @@ import {
 } from "./units/Vehicles";
 import { village } from "./Village";
 import { wonder } from "./wonders";
-
-export type { TreeKind };
 
 type Maker = (m: Mesh, age: number, tier: number, turned: boolean) => void;
 
@@ -121,7 +117,21 @@ function cached(
 const clamp = (v: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, Math.floor(v)));
 
-/** `tier` is size: 0 = level 1, 3 = level 10+. */
+/** Where the models of each age start their dice: each was drawn to look good with its own. */
+const DICE = [0, 2, 3, 5, 6];
+
+/** The size a building is drawn in: 0 = level 1, 3 = level 10+. */
+export const tierOf = (level: number): number =>
+  level >= 10 ? 3 : level >= 5 ? 2 : level >= 2 ? 1 : 0;
+
+/** Radius of the ground that a building covers. */
+export function padOf(type: string, level: number): number {
+  if (type === UnitType.Wonder) return 7;
+  const pads =
+    type === UnitType.City ? [3, 3.7, 4.5, 5.1] : [3.7, 4.1, 4.5, 4.9];
+  return pads[tierOf(level)];
+}
+
 export function structureModel(
   type: UnitType,
   age: number,
@@ -133,10 +143,8 @@ export function structureModel(
   const [from, draw] = STRUCTURES[type];
   const a = clamp(age, from, LAST_AGE);
   const t = clamp(tier, 0, 3);
-  return cached(
-    `${type}/${a}/${t}/${turned}`,
-    (a > 2 ? a + 2 : a + 1) * 31 + t * 7 + 1,
-    (m) => draw(m, a, t, turned),
+  return cached(`${type}/${a}/${t}/${turned}`, DICE[a] * 31 + t * 7 + 1, (m) =>
+    draw(m, a, t, turned),
   );
 }
 
@@ -144,9 +152,61 @@ export function wonderModel(id: WonderId): BufferGeometry {
   return cached(`wonder/${id}`, 5, (m) => wonder(m, id));
 }
 
+const GROUNDED: ReadonlySet<UnitModelKind> = new Set([
+  "transport",
+  "tradeship",
+  "warship",
+  "caravan_lead",
+  "caravan_cart",
+  "train_engine",
+  "train_car",
+  "train_car_empty",
+  "rocket",
+  "soldier",
+  "heavy",
+  "spy",
+]);
+
 export function unitModel(kind: UnitModelKind, age: number): BufferGeometry {
   const a = clamp(age, 0, LAST_AGE);
-  return cached(`unit/${kind}/${a}`, a + 3, (m) => UNITS[kind](m, a));
+  const g = cached(`unit/${kind}/${a}`, DICE[a] + 3, (m) => UNITS[kind](m, a));
+  // No ground close by to darken what flies.
+  g.userData.aloft = !GROUNDED.has(kind);
+  return g;
+}
+
+/** What moves about in every age, and what only does from the Modern Age on. */
+const EARLY: readonly UnitModelKind[] = [
+  "transport",
+  "tradeship",
+  "warship",
+  "caravan_lead",
+  "caravan_cart",
+  "soldier",
+  "heavy",
+  "spy",
+];
+const LATE: readonly UnitModelKind[] = [
+  "train_engine",
+  "train_car",
+  "train_car_empty",
+  "bomber",
+  "missile",
+  "shell",
+  "interceptor",
+];
+
+/** Makers of what a nation can put on the map as soon as it is in an age. */
+export function modelsOf(age: number): (() => BufferGeometry)[] {
+  const types = STRUCTURE_TYPES.filter((type) => STRUCTURES[type][0] <= age);
+  const wonders = WONDERS.filter((w) => w.age === age);
+  return [
+    ...types.map((type) => () => structureModel(type, age, 0)),
+    ...[...EARLY, ...(age >= 3 ? LATE : [])].map(
+      (kind) => () => unitModel(kind, age),
+    ),
+    ...wonders.map((w) => () => wonderModel(w.id)),
+  ];
 }
 
 export function resourceModel(id: ResourceId): BufferGeometry {
@@ -159,17 +219,6 @@ export function landmarkModel(id: LandmarkId): BufferGeometry {
 
 export function villageModel(variant: 0 | 1 | 2): BufferGeometry {
   return cached(`village/${variant}`, variant + 23, (m) => village(m, variant));
-}
-
-/** Variants 0-3 differ in height, hue and shape. */
-export function treeModel(kind: TreeKind, variant: number): BufferGeometry {
-  const v = clamp(variant, 0, 3);
-  return cached(`tree/${kind}/${v}`, v + 29, (m) => tree(m, kind, v));
-}
-
-export function rockModel(variant: number): BufferGeometry {
-  const v = clamp(variant, 0, 3);
-  return cached(`rock/${v}`, v + 37, (m) => rockPile(m, v));
 }
 
 export function bannerModel(): BufferGeometry {

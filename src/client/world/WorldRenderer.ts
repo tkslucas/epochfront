@@ -1,10 +1,9 @@
 import "@fontsource/im-fell-english/400.css";
 import "@fontsource/im-fell-english/400-italic.css";
 import { buildingDef } from "@openfront/engine-api/epoch/Structures";
-import { PlayerType, type UnitType } from "@openfront/engine-api/game/GameTypes";
+import { PlayerType, UnitType } from "@openfront/engine-api/game/GameTypes";
 import type { Config } from "@openfront/engine-lib/configuration/Config";
 import {
-  ACESFilmicToneMapping,
   Color,
   DataTexture,
   LinearFilter,
@@ -54,13 +53,16 @@ import { Ornaments } from "./fog/Ornaments";
 import { Glyphs, ROMAN } from "./labels/Glyphs";
 import { Lettering } from "./labels/Lettering";
 import { Names } from "./labels/Names";
+import { grade } from "./Grade";
+import { padOf } from "./models";
 import { Quality } from "./Quality";
 import { Climate } from "./terrain/Climate";
 import { Field, type Rect } from "./terrain/Field";
 import { Forest } from "./terrain/Forest";
 import { Ground } from "./terrain/Ground";
-import { noiseTexture, tileHash } from "./terrain/Noise";
+import { detailTexture, noiseTexture, tileHash } from "./terrain/Noise";
 import { Relight } from "./terrain/Relight";
+import { Soil } from "./terrain/Soil";
 import { MAX_PLAYERS, STAMPS, Territory } from "./territory/Territory";
 import type { WorldTransform } from "./WorldTransform";
 
@@ -102,6 +104,7 @@ export class WorldRenderer implements MapView, WorldContext {
 
   private readonly field: Field;
   private readonly climate: Climate;
+  private readonly soil: Soil;
   private readonly relight: Relight;
   private readonly territory: Territory;
   private readonly ground: Ground;
@@ -155,8 +158,7 @@ export class WorldRenderer implements MapView, WorldContext {
       this.renderer.dispose();
       throw new Error("This device can't hold the map in one texture");
     }
-    this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.92;
+    grade(this.renderer);
     this.renderer.setClearColor(0x15110e);
     this.renderer.info.autoReset = false;
     this.quality = new Quality(this.renderer, () => settings.quality());
@@ -167,6 +169,7 @@ export class WorldRenderer implements MapView, WorldContext {
     let seed = this.width * 31 + this.height;
     for (let i = 0; i < terrain.length; i += 977) seed = (seed * 33 + terrain[i]) | 0;
     this.climate = new Climate(this.width, this.height, seed);
+    this.soil = new Soil(this.field, this.climate);
     this.territory = new Territory(this.renderer, this.field);
     this.tileState = game.tileStateBuffer();
     this.territory.load(this.tileState);
@@ -218,6 +221,8 @@ export class WorldRenderer implements MapView, WorldContext {
       ...this.uniforms,
       uLight: { value: this.relight.texture },
       uClimate: { value: this.climate.texture },
+      uDetail: { value: detailTexture() },
+      uSoil: { value: this.soil.texture },
       uClimateScale: { value: new Vector2(...this.climate.scale) },
       uBorders: { value: this.territory.borders.texture },
       uTiles: { value: this.territory.tiles.texture },
@@ -225,6 +230,7 @@ export class WorldRenderer implements MapView, WorldContext {
       uClock: { value: 0 },
       uPolitical: { value: 0 },
       uTintNear: { value: 0.14 },
+      uStain: { value: 0 },
       uAlt: { value: 0 },
       uGrid: { value: 0 },
       uLocal: { value: 0 },
@@ -232,7 +238,7 @@ export class WorldRenderer implements MapView, WorldContext {
     this.groundUniforms = groundUniforms;
     this.ground = new Ground(groundUniforms, this.width, this.height);
     this.scene.add(this.ground.mesh);
-    this.forest = new Forest(groundUniforms, this.field, this.climate);
+    this.forest = new Forest(groundUniforms, this.field, this.climate, this.soil);
     this.scene.add(this.forest.group);
     const frame = chartFrame(this.uniforms, this.width, this.height);
     this.scene.add(frame);
@@ -274,6 +280,7 @@ export class WorldRenderer implements MapView, WorldContext {
   private readonly groundUniforms: Record<string, { value: unknown }> & {
     uClock: { value: number };
     uPolitical: { value: number };
+    uStain: { value: number };
     uAlt: { value: number };
     uGrid: { value: number };
     uLocal: { value: number };
@@ -316,6 +323,10 @@ export class WorldRenderer implements MapView, WorldContext {
 
   tilt(): number {
     return this.transform.tilt();
+  }
+
+  get shade(): Scene {
+    return this.forest.shade;
   }
 
   /** Grows when nukes reshape the ground. */
@@ -363,6 +374,7 @@ export class WorldRenderer implements MapView, WorldContext {
     g.uClock.value = 1 + ((this.time * STAMPS) % 65534);
     g.uPolitical.value =
       1 - smooth(Math.log(fit * 1.5), Math.log(Math.max(6, fit * 4.2)), Math.log(scale));
+    g.uStain.value = Math.pow(g.uPolitical.value, 0.6);
     const k = 1 - Math.exp(-dt / 0.06);
     g.uAlt.value = this.alt += (this.altGoal - this.alt) * k;
     g.uGrid.value = this.grid += (Math.max(this.gridGoal, this.altGoal) - this.grid) * k;
@@ -527,15 +539,23 @@ export class WorldRenderer implements MapView, WorldContext {
     for (const p of epoch.players.values()) {
       this.ages[p.player] = p.age;
       this.turns[p.player] = p.turns;
+      this.territory.setAge(p.player, p.age);
     }
     for (const f of epoch.changedFeatures.length > 0 || this.unnamed ? epoch.features.values() : []) {
       this.unnamed = false;
-      if (f.gone) this.forest.release(f.tile);
-      else this.forest.clear(f.tile, f.kind === "landmark" ? 5 : 2.6);
+      const pad = f.kind === "landmark" ? 7.8 : 2.8;
+      if (f.gone) {
+        this.forest.release(f.tile);
+        if (!this.built.has(f.tile)) this.moved(this.field.release(f.tile));
+      } else {
+        this.forest.clear(f.tile, pad + 0.6);
+        if (!this.built.has(f.tile)) this.moved(this.field.level(f.tile, pad));
+      }
       if (f.kind === "landmark") {
         this.names.setWonder(f.id, f.name, game.x(f.tile) + 0.5, game.y(f.tile) + 0.5);
       }
     }
+    this.dug();
     this.actors.updateEpoch(epoch, game);
   }
 
@@ -574,7 +594,7 @@ export class WorldRenderer implements MapView, WorldContext {
     this.names.setAttacks(labels);
   }
 
-  /** Buildings and finds stand in a clearing. */
+  /** Buildings stand in a clearing, on level ground. */
   private clearSites(units: ReadonlyMap<number, UnitState>): void {
     const { built } = this;
     const before = new Set(built);
@@ -583,11 +603,35 @@ export class WorldRenderer implements MapView, WorldContext {
       if (!u.isActive || !STRUCTURE_TYPES.has(u.unitType)) continue;
       built.add(u.pos);
       before.delete(u.pos);
-      this.forest.clear(u.pos, 3.6 + Math.min(3, u.level * 0.4));
+      const pad = padOf(u.unitType, u.level);
+      this.forest.clear(u.pos, pad + 0.9);
+      if (u.unitType !== UnitType.Port) this.moved(this.field.level(u.pos, pad + 0.3));
+      this.soil.settle(u.pos, pad - 1.5, u.ownerID, u.unitType === UnitType.City ? 6 + Math.min(5, u.level * 0.5) : 0);
     }
-    for (const tile of before) this.forest.release(tile);
+    for (const tile of before) {
+      this.forest.release(tile);
+      this.moved(this.field.release(tile));
+      this.soil.leave(tile);
+    }
+    this.dug();
+    for (const area of this.soil.update()) this.forest.disturb(area);
   }
   private readonly built = new Set<number>();
+  private readonly fresh: Rect[] = [];
+
+  private moved(area: Rect | null): void {
+    if (area !== null) this.fresh.push(area);
+  }
+
+  /** Brings light up to date with ground that was leveled. */
+  private dug(): void {
+    const { fresh } = this;
+    if (fresh.length === 0) return;
+    if (fresh.length > 12) this.relight.draw();
+    else for (const area of fresh) this.relight.draw(area);
+    fresh.length = 0;
+    this.groundVersion++;
+  }
 
   // ---- For the actors ----
 

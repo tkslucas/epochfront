@@ -1,4 +1,10 @@
 import * as THREE from "three";
+import { Env } from "../../actors/core/Env";
+import { FINISH, GROUND, LIGHT } from "../../actors/core/Glsl";
+import { Models } from "../../actors/core/Models";
+import type { WorldContext } from "../../context";
+import { grade } from "../../Grade";
+import { bake } from "../kit/Bake";
 import { SHEETS } from "./Sheets";
 
 const OWNERS = [
@@ -10,35 +16,7 @@ const OWNERS = [
   "#e0662a",
   "#c43f86",
   "#2aa3c4",
-];
-
-const uniforms = { owner: { value: new THREE.Color() } };
-const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-material.onBeforeCompile = (s) => {
-  s.uniforms.owner = uniforms.owner;
-  s.vertexShader = s.vertexShader
-    .replace(
-      "#include <common>",
-      "#include <common>\nattribute float tint; attribute float glow; varying float vTint; varying float vGlow;",
-    )
-    .replace(
-      "#include <begin_vertex>",
-      "#include <begin_vertex>\nvTint = tint; vGlow = glow;",
-    );
-  s.fragmentShader = s.fragmentShader
-    .replace(
-      "#include <common>",
-      "#include <common>\nuniform vec3 owner; varying float vTint; varying float vGlow;",
-    )
-    .replace(
-      "#include <color_fragment>",
-      "#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, owner, vTint);",
-    )
-    .replace(
-      "#include <emissivemap_fragment>",
-      "totalEmissiveRadiance += diffuseColor.rgb * vGlow * 1.1;",
-    );
-};
+].map((c) => new THREE.Color(c));
 
 interface Options {
   cell: number;
@@ -47,6 +25,61 @@ interface Options {
   only?: string;
   columns?: number;
   span?: number;
+}
+
+const SUN = new THREE.Vector3(-0.56, 0.62, -0.55).normalize();
+
+/** Level ground under the game's own light, shadows and colors. */
+function stage(renderer: THREE.WebGLRenderer, sun = SUN) {
+  grade(renderer);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(24, 1, 1, 2000);
+  const white = new THREE.DataTexture(new Uint8Array(4).fill(255), 1, 1);
+  const flat = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  white.needsUpdate = flat.needsUpdate = true;
+  const context = {
+    renderer,
+    scene,
+    camera,
+    width: 1000,
+    height: 1000,
+    heightAt: () => 0,
+    seenAt: () => 1,
+    quality: { high: true, pixelRatio: 1 },
+    uniforms: {
+      uTime: { value: 0 },
+      uSun: { value: sun },
+      uSunColor: { value: new THREE.Color(1.62, 1.36, 0.98) },
+      uSkyColor: { value: new THREE.Color(0.5, 0.62, 0.76) },
+      uFogMap: { value: white },
+      uHeightMap: { value: flat },
+      uMapSize: { value: new THREE.Vector2(1000, 1000) },
+      uShadowMap: { value: null },
+      uShadowMatrix: { value: new THREE.Matrix4() },
+      uShadowOn: { value: 0 },
+    },
+  } as unknown as WorldContext;
+  const env = new Env(context);
+  const group = new THREE.Group();
+  const models = new Models(env, group);
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2),
+    new THREE.ShaderMaterial({
+      uniforms: env.uniforms,
+      vertexShader:
+        "varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }",
+      fragmentShader: `${GROUND}
+        ${LIGHT}
+        varying vec3 vAt;
+        void main() {
+          vec3 up = vec3(0.0, 1.0, 0.0);
+          gl_FragColor = vec4(vec3(0.121, 0.206, 0.068) * lightOn(up, sunAt(vAt, up)), 1.0);
+          ${FINISH}
+        }`,
+    }),
+  );
+  scene.add(ground, group);
+  return { scene, camera, models, ground };
 }
 
 function render(name: string, o: Options): number {
@@ -64,46 +97,17 @@ function render(name: string, o: Options): number {
   });
   renderer.setPixelRatio(1);
   renderer.setSize(columns * o.cell, rows * o.cell);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.setScissorTest(true);
   host.append(renderer.domElement);
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#d9cfae");
-  scene.add(new THREE.HemisphereLight("#e6eef5", "#c9b083", 2.3));
+  const { scene, camera, models } = stage(renderer);
   const span = o.span ?? sheet.span;
-  const sun = new THREE.DirectionalLight("#ffe6bd", 3);
-  sun.position.set(-span * 1.3, span * 1.7, -span * 0.35);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.radius = 2;
-  sun.shadow.normalBias = 0.03;
-  const c = sun.shadow.camera;
-  c.left = c.bottom = -span;
-  c.right = c.top = span;
-  c.far = span * 6;
-  scene.add(sun);
-  const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(span * 6, 40).rotateX(-Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color: "#9fae68" }),
-  );
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  const camera = new THREE.PerspectiveCamera(24, 1, 1, span * 20);
   const pitch = ((o.pitch ?? 38) * Math.PI) / 180;
   const yaw = ((o.yaw ?? 0) * Math.PI) / 180;
   const distance = span / (2 * Math.tan((12 * Math.PI) / 180));
 
   items.forEach((item, i) => {
     const geometry = item.build();
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.castShadow = mesh.receiveShadow = true;
-    scene.add(mesh);
-    uniforms.owner.value.set(OWNERS[i % OWNERS.length]);
     const mid = Math.min(geometry.boundingBox!.max.y * 0.42, span * 0.28);
     camera.position.set(
       Math.sin(yaw) * Math.cos(pitch) * distance,
@@ -111,28 +115,25 @@ function render(name: string, o: Options): number {
       Math.cos(yaw) * Math.cos(pitch) * distance,
     );
     camera.lookAt(0, mid, 0);
+    camera.updateMatrixWorld(true);
     const col = i % columns;
     const row = Math.floor(i / columns);
-    renderer.setViewport(
-      col * o.cell,
-      (rows - 1 - row) * o.cell,
-      o.cell,
-      o.cell,
-    );
-    renderer.setScissor(
-      col * o.cell,
-      (rows - 1 - row) * o.cell,
-      o.cell,
-      o.cell,
-    );
+    const at = [col * o.cell, (rows - 1 - row) * o.cell] as const;
+    renderer.setViewport(...at, o.cell, o.cell);
+    renderer.setScissor(...at, o.cell, o.cell);
+    models.begin();
+    models.at(0, 0, 0, 0, 1, OWNERS[i % OWNERS.length]).glow = 1.3;
+    models.push(geometry);
+    models.end();
+    models.cast(1);
     renderer.render(scene, camera);
-    scene.remove(mesh);
     if (o.cell >= 160) {
       const label = document.createElement("div");
       label.className = "label";
       label.style.left = `${col * o.cell}px`;
       label.style.top = `${row * o.cell}px`;
-      label.textContent = `${item.label}  ${geometry.attributes.position.count / 3}`;
+      const drawn = bake(geometry);
+      label.textContent = `${item.label}  ${geometry.attributes.position.count / 3} (${drawn.index!.count / 3}, ${drawn.attributes.aSpot.count})`;
       host.append(label);
     }
   });
@@ -150,26 +151,13 @@ function art(name: string, only: string, w: number, h: number): string {
   });
   renderer.setPixelRatio(2);
   renderer.setSize(w, h);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = true;
-  const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight("#e6eef5", "#c9b083", 2.3));
-  const sun = new THREE.DirectionalLight("#ffe6bd", 3);
-  sun.position.set(-span * 1.3, span * 1.7, span * 0.5);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.normalBias = 0.03;
-  const c = sun.shadow.camera;
-  c.left = c.bottom = -span;
-  c.right = c.top = span;
-  c.far = span * 6;
-  scene.add(sun);
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.castShadow = mesh.receiveShadow = true;
-  scene.add(mesh);
-  uniforms.owner.value.set("#c2913f");
-  const camera = new THREE.PerspectiveCamera(18, w / h, 1, span * 20);
+  // From the front, or the side on the card would lie in shade.
+  const sun = new THREE.Vector3(-0.6, 0.7, 0.34).normalize();
+  const { scene, camera, models, ground } = stage(renderer, sun);
+  ground.visible = false;
+  camera.fov = 18;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
   const pitch = 0.33;
   const yaw = 0.42;
   const look = new THREE.Vector3(
@@ -205,6 +193,11 @@ function art(name: string, only: string, w: number, h: number): string {
   }
   camera.position.copy(at).addScaledVector(look, far);
   camera.updateMatrixWorld();
+  models.begin();
+  models.at(0, 0, 0, 0, 1, new THREE.Color("#c2913f")).glow = 1.3;
+  models.push(geometry);
+  models.end();
+  models.cast(1);
   renderer.render(scene, camera);
   const small = document.createElement("canvas");
   small.width = w;

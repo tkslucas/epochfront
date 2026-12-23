@@ -41,6 +41,8 @@ export class Env {
     uShadowMap: { value: Texture | null };
     uShadowMatrix: { value: Matrix4 };
     uShadowOn: { value: number };
+    uReach: { value: number };
+    uTilt: { value: number };
     /** CSS pixels of a unit-high thing one unit away. */
     uFocal: { value: number };
     uViewport: { value: Vector2 };
@@ -73,6 +75,8 @@ export class Env {
       uShadowMap?: { value: Texture | null };
       uShadowMatrix?: { value: Matrix4 };
       uShadowOn?: { value: number };
+      uReach?: { value: number };
+      uTilt?: { value: number };
     };
     this.shadowed = u.uShadowMap !== undefined;
     this.version = this.extras.terrainVersion?.() ?? -1;
@@ -91,6 +95,8 @@ export class Env {
       uShadowMap: u.uShadowMap ?? { value: null },
       uShadowMatrix: u.uShadowMatrix ?? { value: new Matrix4() },
       uShadowOn: u.uShadowOn ?? { value: 0 },
+      uReach: u.uReach ?? { value: 1e6 },
+      uTilt: u.uTilt ?? { value: 0 },
       uFocal: { value: 1000 },
       uViewport: { value: this.size },
       uWind: { value: new Vector2(0.55, 0.22) },

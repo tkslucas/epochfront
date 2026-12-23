@@ -1,5 +1,5 @@
 import { DataTexture, LinearFilter, RGBAFormat, UnsignedByteType } from "three";
-import { fbm, tileHash, valueNoise } from "./Noise";
+import { fbm, valueNoise } from "./Noise";
 
 /** Tiles a climate sample covers. */
 const CELL = 4;
@@ -76,9 +76,5 @@ export class Climate {
   forest = (x: number, z: number): number => this.at(2, x, z);
   warmth = (x: number, z: number): number => this.at(1, x, z);
   moisture = (x: number, z: number): number => this.at(0, x, z);
-
-  /** Whether a tree stands on this tile. */
-  hasTree(x: number, y: number): boolean {
-    return tileHash(x, y, 91) < this.forest(x + 0.5, y + 0.5) * 1.05 - 0.14;
-  }
+  variation = (x: number, z: number): number => this.at(3, x, z);
 }

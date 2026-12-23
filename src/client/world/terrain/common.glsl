@@ -9,6 +9,8 @@ uniform vec3 uSun;
 uniform vec3 uSunColor;
 uniform vec3 uSkyColor;
 uniform bool uComplete;
+uniform float uReach; // distance from the eye to the middle of the view
+uniform float uTilt;
 
 vec4 cubic(float v) {
   vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v;

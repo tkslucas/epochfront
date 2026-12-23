@@ -1,6 +1,5 @@
 import type { Mesh, V2, V3 } from "./Mesh";
-import { P, type Paint, shade } from "./Paint";
-import { around, domeProfile } from "./Parts";
+import { Grain, P, type Paint, grained, plain, shade } from "./Paint";
 
 const TAU = Math.PI * 2;
 
@@ -125,56 +124,6 @@ export function dish(
   });
 }
 
-/** A drum and dome with an open slit and a telescope looking out of it. */
-export function observatory(
-  m: Mesh,
-  x: number,
-  y: number,
-  z: number,
-  r: number,
-  h: number,
-  drum: Paint,
-  dome: Paint,
-  ry = 0,
-): void {
-  m.at(x, y, z, ry, () => {
-    m.cylinder(0, 0, 0, r, h, drum, { sides: 10, top: false });
-    m.lathe(
-      0,
-      h,
-      0,
-      [
-        [r * 1.08, -0.02],
-        [r * 1.08, 0.08],
-        ...domeProfile(r * 1.02, r, 4, 0.08),
-      ],
-      dome,
-      { sides: 10 },
-    );
-    const w = r * 0.2;
-    const pts = domeProfile(r * 1.06, r * 1.04, 5, h + 0.08);
-    for (let i = 0; i < 4; i++)
-      m.quad(
-        [-w, pts[i][1], pts[i][0]],
-        [w, pts[i][1], pts[i][0]],
-        [w, pts[i + 1][1], pts[i + 1][0]],
-        [-w, pts[i + 1][1], pts[i + 1][0]],
-        P.ironDark,
-      );
-    m.tube(
-      [
-        [0, h + r * 0.45, r * 0.3],
-        [0, h + r * 1.05, r * 1.3],
-      ],
-      [r * 0.15, r * 0.17],
-      P.goldDark,
-      6,
-      0,
-      true,
-    );
-  });
-}
-
 /** Three crossed rings around a globe. */
 export function armillary(
   m: Mesh,
@@ -229,42 +178,6 @@ export function ring(
     ],
     p,
     { sides },
-  );
-}
-
-/** An open book on a plinth. */
-export function book(
-  m: Mesh,
-  x: number,
-  y: number,
-  z: number,
-  s: number,
-  ry = 0,
-): void {
-  m.at(
-    x,
-    y,
-    z,
-    ry,
-    () => {
-      m.box(0, 0, 0, 0.9, 0.4, 0.55, P.stone, { taper: 0.85 });
-      m.pose({ y: 0.62, rx: 0.65 }, () => {
-        for (const q of [-1, 1])
-          m.pose({ rz: q * 0.2 }, () => {
-            m.box(q * 0.42, -0.09, 0, 0.88, 0.08, 1.02, P.owner);
-            m.box(q * 0.39, -0.01, 0, 0.76, 0.12, 0.88, P.cloth);
-            for (let i = 0; i < 3; i++)
-              m.quad(
-                [q * 0.4 - 0.26, 0.125, 0.3 - i * 0.24],
-                [q * 0.4 + 0.26, 0.125, 0.3 - i * 0.24],
-                [q * 0.4 + 0.26, 0.125, 0.22 - i * 0.24],
-                [q * 0.4 - 0.26, 0.125, 0.22 - i * 0.24],
-                P.hide,
-              );
-          });
-      });
-    },
-    s,
   );
 }
 
@@ -430,18 +343,6 @@ export function statue(
   });
 }
 
-export function container(
-  m: Mesh,
-  x: number,
-  y: number,
-  z: number,
-  p: Paint,
-  ry = 0,
-  s = 1,
-): void {
-  m.box(x, y, z, 1.15 * s, 0.42 * s, 0.44 * s, p, { ry });
-}
-
 export function rails(m: Mesh, a: V2, b: V2, y = 0.08): void {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const ry = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
@@ -459,44 +360,6 @@ export function rails(m: Mesh, a: V2, b: V2, y = 0.08): void {
       );
     }
     for (const s of [-1, 1]) m.box(0, 0.03, s * 0.15, len, 0.06, 0.05, P.steel);
-  });
-}
-
-/** Low curved sandbag wall. */
-export function sandbags(
-  m: Mesh,
-  x: number,
-  y: number,
-  z: number,
-  r: number,
-  from: number,
-  to: number,
-  h = 0.34,
-): void {
-  const n = Math.max(3, Math.round(((to - from) * r) / 0.7));
-  m.at(x, y, z, 0, () => {
-    around(
-      n,
-      r,
-      (px, pz, a, i) => {
-        m.box(px, 0, pz, 0.8, h * 0.5, 0.3, i % 2 ? P.sand : P.limestoneDark, {
-          ry: a,
-          taper: [0.95, 0.8],
-        });
-        m.box(
-          px * 0.99,
-          h * 0.5,
-          pz * 0.99,
-          0.68,
-          h * 0.5,
-          0.26,
-          i % 2 ? P.limestoneDark : P.sand,
-          { ry: a, taper: [0.85, 0.6] },
-        );
-      },
-      from,
-      to,
-    );
   });
 }
 
@@ -533,4 +396,258 @@ export function tent(
     );
     m.beam([0, 0, b], [0, h * 1.12, b], 0.06, P.wood);
   });
+}
+
+/** Someone about their business; a robe, shoulders and a head. */
+export function person(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  p: Paint = m.pick([
+    P.cloth,
+    P.ochre,
+    P.owner,
+    P.terracottaDark,
+    P.white,
+    P.slate,
+  ]),
+  h = 0.3,
+): void {
+  const rot = m.random() * 6;
+  m.lathe(
+    x,
+    y,
+    z,
+    [
+      [h * 0.22, 0],
+      [h * 0.2, h * 0.62],
+      [h * 0.06, h * 0.74],
+    ],
+    plain(p),
+    { sides: 4, rot, sz: 0.8 },
+  );
+  m.box(x, y + h * 0.72, z, h * 0.22, h * 0.24, h * 0.22, P.rose, {
+    ry: rot,
+    top: P.timberDark,
+  });
+}
+
+/** A round well under a little roof. */
+export function well(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  r = 0.24,
+  roof: Paint = P.ownerBoards,
+): void {
+  m.lathe(
+    x,
+    y,
+    z,
+    [
+      [r, 0],
+      [r, r * 1.1],
+      [r * 0.7, r * 1.1],
+      [r * 0.7, r * 0.7, P.waterDeep],
+      [0, r * 0.7],
+    ],
+    P.stone,
+    { sides: 8 },
+  );
+  for (const s of [-1, 1])
+    m.box(x + s * r * 0.95, y, z, 0.05, r * 3, 0.05, P.timber, { top: false });
+  m.roof(x, y + r * 3, z, r * 2.2, r * 0.9, r * 1.5, roof, {
+    over: 0.08,
+    lip: 0.04,
+  });
+}
+
+/** A basin with a stem and an upper bowl. */
+export function fountain(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  p: Paint = P.marble,
+  sides = 8,
+): void {
+  m.lathe(
+    x,
+    y,
+    z,
+    [
+      [r, 0],
+      [r, r * 0.34],
+      [r * 0.86, r * 0.34],
+      [r * 0.86, r * 0.26, P.water],
+      [r * 0.16, r * 0.26],
+      [r * 0.12, r * 0.8],
+      [r * 0.42, r * 0.98],
+      [r * 0.36, r * 0.98, P.water],
+      [0, r * 1.02],
+    ],
+    p,
+    { sides },
+  );
+  m.cone(x, y + r, z, r * 0.1, r * 0.5, P.foam, { sides: 4 });
+}
+
+/** A two-wheeled cart, its shaft toward `ry`. */
+export function cart(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  ry: number,
+  load: Paint = P.thatch,
+  s = 1,
+): void {
+  m.at(
+    x,
+    y,
+    z,
+    ry,
+    () => {
+      m.box(0, 0.16, 0, 0.32, 0.12, 0.5, P.wood, {
+        top: P.timberDark,
+        taper: [1.15, 1.05],
+      });
+      m.blob(0, 0.28, 0, [0.15, 0.13, 0.22], load, { open: true, ry: 0 });
+      for (const q of [-1, 1])
+        wheel(m, q * 0.21, 0.14, 0, 0.14, 0.04, P.timber, 7);
+      m.beam([0, 0.2, 0.24], [0, 0.1, 0.62], 0.04, P.timber);
+    },
+    s,
+  );
+}
+
+/** Sawn logs in a heap, lying along x before `ry`. */
+export function logs(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  ry: number,
+  len = 0.7,
+  r = 0.09,
+): void {
+  m.at(x, y, z, ry, () => {
+    for (const [q, up] of [
+      [-1, 0],
+      [0, 0],
+      [1, 0],
+      [-0.5, 1],
+      [0.5, 1],
+    ] as const)
+      m.pose(
+        {
+          y: r + up * r * 1.7,
+          z: q * r * 2,
+          x: m.range(-0.04, 0.04),
+          rz: Math.PI / 2,
+        },
+        () =>
+          m.lathe(
+            0,
+            0,
+            0,
+            [
+              [0, -len / 2, P.woodLight],
+              [r, -len / 2],
+              [r, len / 2, P.woodLight],
+              [0, len / 2],
+            ],
+            plain(P.timber),
+            { sides: 5 },
+          ),
+      );
+  });
+}
+
+/** Rows of crops in a plot of turned earth, sunk into the ground a little. */
+export function garden(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+  ry = 0,
+  crop: Paint = P.leafLight,
+): void {
+  m.at(x, y, z, ry, () => {
+    m.box(0, -0.02, 0, w, 0.05, d, P.dirtDark);
+    const n = Math.max(2, Math.round(d / 0.2));
+    for (let i = 0; i < n; i++)
+      m.box(
+        0,
+        0.03,
+        -d / 2 + (d * (i + 0.5)) / n,
+        w * 0.88,
+        0.09,
+        (d / n) * 0.55,
+        grained(crop, Grain.Turf),
+        { taper: [0.98, 0.5] },
+      );
+  });
+}
+
+/** Posts and two rails between points. */
+export function fence(
+  m: Mesh,
+  path: readonly V2[],
+  y: number,
+  p: Paint = P.woodLight,
+  h = 0.24,
+): void {
+  const c = plain(p);
+  for (let i = 0; i + 1 < path.length; i++) {
+    const [a, b] = [path[i], path[i + 1]];
+    const n = Math.max(
+      1,
+      Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.42),
+    );
+    for (let k = i === 0 ? 0 : 1; k <= n; k++)
+      m.box(
+        a[0] + ((b[0] - a[0]) * k) / n,
+        y,
+        a[1] + ((b[1] - a[1]) * k) / n,
+        0.05,
+        h,
+        0.05,
+        c,
+        { top: false },
+      );
+    m.beam([a[0], y + h * 0.78, a[1]], [b[0], y + h * 0.78, b[1]], 0.04, c);
+  }
+}
+
+/** A car, its nose toward `ry`. */
+export function car(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  ry: number,
+  p: Paint,
+  s = 1,
+): void {
+  m.at(
+    x,
+    y,
+    z,
+    ry,
+    () => {
+      m.box(0, 0, 0, 0.3, 0.08, 0.46, P.black, { top: false });
+      m.box(0, 0.05, 0, 0.27, 0.12, 0.62, p);
+      m.box(0, 0.17, -0.05, 0.25, 0.12, 0.34, P.windowBlue, {
+        taper: [0.82, 0.68],
+        top: p,
+      });
+    },
+    s,
+  );
 }

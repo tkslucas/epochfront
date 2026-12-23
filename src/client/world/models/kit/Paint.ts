@@ -1,5 +1,53 @@
 import { Color } from "three";
 
+/** What a surface is made of; the shader draws it in rows, courses or boards. */
+export const enum Grain {
+  Plain,
+  /** Rows of roof tiles, each row overlapping the one below. */
+  Tiles,
+  Thatch,
+  /** Boards laid across. */
+  Boards,
+  /** Boards or staves standing up. */
+  Planks,
+  /** Dressed stone. */
+  Blocks,
+  Bricks,
+  /** Paving stones. */
+  Flags,
+  /** Standing seams of sheet metal or folds of cloth. */
+  Seams,
+  Turf,
+  /** Pools and basins: the reflection moves. */
+  Water,
+  /** A wall with rows of windows, fitted to each side. */
+  Windows,
+  BrickWindows,
+  /** A wall of glass in a grid of bars, fitted to each side. */
+  Panes,
+}
+
+/** How long and high a cell of each grain is, in units. */
+export const CELLS: readonly (readonly [number, number])[] = [
+  [1, 1],
+  [0.22, 0.2],
+  [0.055, 0.32],
+  [1.3, 0.15],
+  [0.16, 3],
+  [0.5, 0.25],
+  [0.3, 0.13],
+  [0.46, 0.36],
+  [0.18, 40],
+  [0.07, 0.22],
+  [1, 1],
+  [0.4, 0.46],
+  [0.4, 0.46],
+  [0.3, 0.32],
+];
+
+/** Whether cells are stretched so that whole ones cover a side. */
+export const fitted = (g: Grain): boolean => g >= Grain.Windows;
+
 export interface Paint {
   readonly r: number;
   readonly g: number;
@@ -8,13 +56,40 @@ export interface Paint {
   readonly tint: number;
   /** 0-1: emissive. */
   readonly glow: number;
+  /** Up to 1 for glass and water, down to -1 for metal; 0 is matte. */
+  readonly gloss?: number;
+  readonly grain?: Grain;
+  /** Another cell size than the grain's own: [across, up]. */
+  readonly cell?: readonly [number, number];
 }
 
-export function paint(hex: string, tint = 0, glow = 0): Paint {
+export function paint(
+  hex: string,
+  tint = 0,
+  glow = 0,
+  gloss = 0,
+  grain = Grain.Plain,
+): Paint {
   const c = new Color(hex);
-  return { r: c.r, g: c.g, b: c.b, tint, glow };
+  return { r: c.r, g: c.g, b: c.b, tint, glow, gloss, grain };
 }
 
+const made = (hex: string, grain: Grain, gloss = 0): Paint =>
+  paint(hex, 0, 0, gloss, grain);
+const clear = (hex: string, gloss: number, grain = Grain.Plain): Paint =>
+  paint(hex, 0, 0, gloss, grain);
+const metal = (hex: string, gloss: number, grain = Grain.Plain): Paint =>
+  paint(hex, 0, 0, -gloss, grain);
+
+/** The same color in another material. */
+export const grained = (p: Paint, grain: Grain): Paint => ({ ...p, grain });
+/** The same wall with rows of windows; `across` and `up` are the space each one takes. */
+export const windowed = (p: Paint, across = 0.4, up = 0.46): Paint => ({
+  ...p,
+  grain: p.grain === Grain.Bricks ? Grain.BrickWindows : Grain.Windows,
+  cell: [across, up],
+});
+export const plain = (p: Paint): Paint => ({ ...p, grain: Grain.Plain });
 export const tinted = (p: Paint, tint = 0.9): Paint => ({ ...p, tint });
 export const lit = (p: Paint, glow = 0.9): Paint => ({ ...p, glow });
 export const shade = (p: Paint, k: number): Paint => ({
@@ -29,69 +104,76 @@ export const mix = (a: Paint, b: Paint, k: number): Paint => ({
   b: a.b + (b.b - a.b) * k,
   tint: a.tint + (b.tint - a.tint) * k,
   glow: a.glow + (b.glow - a.glow) * k,
+  gloss: (a.gloss ?? 0) + ((b.gloss ?? 0) - (a.gloss ?? 0)) * k,
+  grain: k < 0.5 ? a.grain : b.grain,
+  cell: k < 0.5 ? a.cell : b.cell,
 });
 
 export const P = {
+  /** Cloth, painted wood and metal in the owner's color. */
   owner: paint("#d8c9a8", 0.95),
+  /** Roofs in the owner's color, by what they are made of. */
+  ownerTiles: paint("#d8c9a8", 0.93, 0, 0, Grain.Tiles),
+  ownerThatch: paint("#d8b878", 0.8, 0, 0, Grain.Thatch),
+  ownerBoards: paint("#d8c9a8", 0.9, 0, 0, Grain.Boards),
+  ownerSeams: paint("#d8c9a8", 0.93, 0, -0.2, Grain.Seams),
   ownerSoft: paint("#cdb48a", 0.7),
   ownerDark: paint("#4a3a2c", 0.72),
 
   dirt: paint("#bd9a66"),
   dirtDark: paint("#9c7a4d"),
-  field: paint("#dcb75a"),
-  furrow: paint("#b98f45"),
-  grass: paint("#86a857"),
-  dryGrass: paint("#c2ad66"),
+  field: made("#dcb75a", Grain.Thatch),
+  grass: made("#86a857", Grain.Turf),
+  dryGrass: made("#c2ad66", Grain.Turf),
   leaf: paint("#5f8f49"),
   leafDark: paint("#43703f"),
   leafLight: paint("#8db255"),
   cypress: paint("#3f6b46"),
-  water: paint("#55b5b4"),
-  waterDeep: paint("#3a8f9c"),
+  water: clear("#4fb3b6", 0.7, Grain.Water),
+  waterDeep: clear("#348a9a", 0.75, Grain.Water),
   foam: paint("#e4f5ef"),
   sand: paint("#e7d3a1"),
   rock: paint("#968c7f"),
   rockDark: paint("#6f675e"),
   rockLight: paint("#b8ac9a"),
-  snow: paint("#f4f1e8"),
 
   mud: paint("#c4935f"),
   mudLight: paint("#dcb27c"),
-  thatch: paint("#d9b15f"),
-  thatchDark: paint("#ae8440"),
+  thatch: made("#d9b15f", Grain.Thatch),
+  thatchDark: made("#ae8440", Grain.Thatch),
   timber: paint("#6d482c"),
   timberDark: paint("#4c3221"),
-  wood: paint("#a3713f"),
-  woodLight: paint("#c69a5f"),
+  wood: made("#a3713f", Grain.Boards),
+  woodLight: made("#c69a5f", Grain.Boards),
   cloth: paint("#efe3c6"),
   hide: paint("#a87849"),
 
-  marble: paint("#f5eedf"),
+  marble: clear("#f5eedf", 0.1),
   marbleShade: paint("#ddd0b6"),
-  limestone: paint("#e6d4a9"),
-  limestoneDark: paint("#c9b181"),
-  paving: paint("#d8c8a4"),
-  pavingDark: paint("#bba884"),
-  terracotta: paint("#cf6f43"),
-  terracottaDark: paint("#a9522f"),
+  limestone: made("#e6d4a9", Grain.Blocks),
+  limestoneDark: made("#c9b181", Grain.Blocks),
+  paving: made("#d8c8a4", Grain.Flags),
+  pavingDark: made("#bba884", Grain.Flags),
+  terracotta: made("#cf6f43", Grain.Tiles),
+  terracottaDark: made("#a9522f", Grain.Tiles),
 
-  stone: paint("#bdb09a"),
-  stoneLight: paint("#d3c8b3"),
-  stoneDark: paint("#93887a"),
+  stone: made("#bdb09a", Grain.Blocks),
+  stoneLight: made("#d3c8b3", Grain.Blocks),
+  stoneDark: made("#93887a", Grain.Blocks),
   plaster: paint("#f3e2bf"),
   ochre: paint("#e6b160"),
   rose: paint("#df9d7c"),
   sage: paint("#b8bd8a"),
 
-  brick: paint("#c56a48"),
-  brickDark: paint("#a35039"),
-  brickLight: paint("#d98c63"),
-  slate: paint("#5e6a75"),
-  slateDark: paint("#434c56"),
-  copper: paint("#6fb39b"),
-  copperDark: paint("#4c8a79"),
-  iron: paint("#4a4f55"),
-  ironDark: paint("#2f3338"),
+  brick: made("#c56a48", Grain.Bricks),
+  brickDark: made("#a35039", Grain.Bricks),
+  brickLight: made("#d98c63", Grain.Bricks),
+  slate: clear("#5e6a75", 0.12, Grain.Tiles),
+  slateDark: clear("#434c56", 0.12, Grain.Tiles),
+  copper: metal("#6fb39b", 0.3, Grain.Seams),
+  copperDark: metal("#4c8a79", 0.3, Grain.Seams),
+  iron: metal("#4a4f55", 0.35),
+  ironDark: metal("#2f3338", 0.3),
   rust: paint("#a65a36"),
 
   concrete: paint("#d3ccbd"),
@@ -100,26 +182,26 @@ export const P = {
   asphaltDark: paint("#827f79"),
   deco: paint("#e8d3a6"),
   decoDark: paint("#c79f68"),
-  steel: paint("#aeb7bb"),
-  steelDark: paint("#77828a"),
-  glass: paint("#79bccd"),
-  glassDark: paint("#4d8ba6"),
-  glassPale: paint("#b7dfe2"),
+  steel: metal("#aeb7bb", 0.55),
+  steelDark: metal("#77828a", 0.5),
+  glass: clear("#6fb2c6", 0.9, Grain.Panes),
+  glassDark: clear("#417d9a", 0.95, Grain.Panes),
+  glassPale: clear("#b7dfe2", 0.8, Grain.Panes),
   olive: paint("#7f8450"),
   oliveDark: paint("#5b6039"),
 
-  shell: paint("#f6f3ec"),
-  shellShade: paint("#d5d8dc"),
-  carbon: paint("#3c4350"),
+  shell: clear("#f6f3ec", 0.2),
+  shellShade: clear("#d5d8dc", 0.2),
+  carbon: clear("#3c4350", 0.4),
 
-  gold: paint("#e8b647"),
-  goldDark: paint("#b98330"),
-  bronze: paint("#c9953f"),
+  gold: metal("#e8b647", 0.9),
+  goldDark: metal("#b98330", 0.8),
+  bronze: metal("#c9953f", 0.75),
   white: paint("#faf6ec"),
   red: paint("#c9432f"),
   black: paint("#2a2826"),
-  window: paint("#4b4a4c"),
-  windowBlue: paint("#5b8fa3"),
+  window: clear("#434549", 0.55),
+  windowBlue: clear("#5b8fa3", 0.7),
   door: paint("#5a3a24"),
 
   lamp: paint("#ffc65c", 0, 0.75),
@@ -127,6 +209,5 @@ export const P = {
   ember: paint("#ff5a24", 0, 0.9),
   lava: paint("#ff6420", 0, 1),
   neon: paint("#4fdcd2", 0, 0.7),
-  violet: paint("#a184f7", 0, 0.7),
   radium: paint("#93d92f", 0, 0.6),
 } as const;
