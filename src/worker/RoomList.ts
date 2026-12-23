@@ -4,6 +4,7 @@ import {
   type OpenGame,
   openGame,
   type RoomInfo,
+  RoomInfoSchema,
 } from "@openfront/shared/Protocol";
 
 /** Rooms report at least every half hour, so one this quiet is gone. */
@@ -15,16 +16,27 @@ export interface Listing {
   at: number;
 }
 
+/**
+ * For a moment after a deploy, rooms still run the code before it and may say
+ * things this build doesn't understand. Nobody could enter those.
+ */
+export const readable = (room: RoomInfo): boolean =>
+  RoomInfoSchema.safeParse(room).success;
+
 /** What the open rooms last said of themselves. */
 export class RoomList {
   private readonly listings: Map<string, Listing>;
 
   constructor(saved: readonly Listing[] = []) {
-    this.listings = new Map(saved.map((listing) => [listing.room.id, listing]));
+    this.listings = new Map(
+      saved
+        .filter(({ room }) => readable(room))
+        .map((listing) => [listing.room.id, listing]),
+    );
   }
 
   report(room: RoomInfo, now: number): void {
-    this.listings.set(room.id, { room, at: now });
+    if (readable(room)) this.listings.set(room.id, { room, at: now });
   }
 
   /** True if it was listed. */

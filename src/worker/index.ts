@@ -6,6 +6,7 @@ import {
 import { z } from "zod";
 import { directory } from "./DirectoryObject";
 import { newID, newSeed } from "./Ids";
+import { readable } from "./RoomList";
 import { type RoomObject, WORKER_BUILD } from "./RoomObject";
 
 export { DirectoryObject } from "./DirectoryObject";
@@ -26,7 +27,9 @@ export default {
     const { pathname } = new URL(request.url);
     try {
       if (pathname === "/api/rooms") {
-        if (request.method === "GET") return json(await directory(env).rooms());
+        if (request.method === "GET") {
+          return json((await directory(env).rooms()).filter(readable));
+        }
         if (request.method === "POST") return await makeRoom(request, env);
         return fail(405, "GET or POST only");
       }

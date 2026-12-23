@@ -9,15 +9,18 @@ import {
 import { RoomList, STALE_MS } from "src/worker/RoomList";
 import { describe, expect, it } from "vitest";
 
+/** Ids are eight letters or more: "busy" is short for "busy0000". */
+const long = (id: string) => id.padEnd(8, "0");
+
 function room(id: string, people: number, more: Partial<RoomInfo> = {}) {
   const members = Array.from({ length: people }, (_, i) => ({
-    clientID: `player${i}`,
+    clientID: `player${10 + i}`,
     username: `Player ${i}`,
     civ: null,
     connected: true,
   }));
   return {
-    id,
+    id: long(id),
     name: id,
     open: true,
     phase: "playing",
@@ -30,7 +33,7 @@ function room(id: string, people: number, more: Partial<RoomInfo> = {}) {
   } satisfies RoomInfo;
 }
 
-const ids = (list: RoomList, now = 0) => list.open(now).map(({ id }) => id);
+const ids = (list: RoomList, now = 0) => list.open(now).map(({ name }) => name);
 
 describe("RoomList", () => {
   it("shows rooms one can join, the lobby first", () => {
@@ -51,6 +54,18 @@ describe("RoomList", () => {
     expect(list.missing(0)).toEqual([1, 2]);
     list.report(room("lobby", 12, { phase: "lobby" }), 0);
     expect(list.missing(0)).toEqual([0, 1, 2]);
+  });
+
+  it("forgets rooms of a build before this one", () => {
+    const { twists: _, ...old } = defaultRoomSettings(1);
+    const settings = { ...old, fog: true } as unknown as RoomInfo["settings"];
+    const stale = room("staleold", 0, { phase: "lobby", settings });
+    const fresh = room("freshnew", 0, { phase: "lobby" });
+    const saved = [stale, fresh].map((r) => ({ room: r, at: 0 }));
+    const list = new RoomList(saved);
+    expect(ids(list)).toEqual(["freshnew"]);
+    list.report(stale, 0);
+    expect(ids(list)).toEqual(["freshnew"]);
   });
 
   it("always offers three kinds of game", () => {
@@ -80,8 +95,8 @@ describe("RoomList", () => {
     const list = new RoomList();
     list.report(room("here", 1), 0);
     list.report(room("gone", 1), 0);
-    expect(list.drop("gone")).toBe(true);
-    expect(list.drop("gone")).toBe(false);
+    expect(list.drop(long("gone"))).toBe(true);
+    expect(list.drop(long("gone"))).toBe(false);
     const saved = new RoomList(list.save());
     expect(ids(saved, STALE_MS - 1)).toEqual(["here"]);
     expect(ids(saved, STALE_MS)).toEqual([]);
