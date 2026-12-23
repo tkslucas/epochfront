@@ -22,7 +22,7 @@ import "./Countdown";
 import { SOURCE } from "./Credits";
 import { NAME_MAX } from "./names";
 import { loadGame } from "./Play";
-import { clock, openRooms } from "./rooms";
+import { openRooms } from "./rooms";
 import { worldPicture } from "./WorldPicture";
 import { describeSettings, newSeed, worldName } from "./worlds";
 
@@ -219,21 +219,7 @@ export class HomePage extends LitElement {
   }
 
   private others() {
-    const running = this.rooms?.filter((r) => r.phase === "playing") ?? [];
-    return html`${running.slice(0, 2).map(
-        (room) =>
-          html`<button
-            class="btn hm-running"
-            @click=${() => this.tell("room", room.id)}
-          >
-            <span class="truncate"
-              >${room.name}, ${room.members.length} playing for
-              ${clock(room.elapsed)}</span
-            >
-            <span class="hm-change">Take command</span>
-          </button>`,
-      )}
-      ${
+    return html`${
         this.hint === ""
           ? nothing
           : html`<p class="hm-note" role="alert">${this.hint}</p>`

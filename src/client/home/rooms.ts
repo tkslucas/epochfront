@@ -58,9 +58,3 @@ export function readCode(text: string): string | null {
 }
 
 export const roomLink = (id: string): string => `${location.origin}/r/${id}`;
-
-export function clock(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  if (m === 0) return `${Math.max(1, Math.floor(seconds))} s`;
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
-}

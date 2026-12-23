@@ -242,7 +242,7 @@ const checks: Record<string, () => Promise<void>> = {
     await settle(a);
     await tickOver(a, 150, 60);
     const b = await open("Boris", room);
-    await press(b, "Take command");
+    await press(b, "Join");
     const from = Date.now();
     await inGame(b);
     say("in after", Date.now() - from, "ms");

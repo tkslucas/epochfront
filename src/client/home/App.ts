@@ -657,7 +657,7 @@ export class App extends LitElement {
                 ? "One player is in it."
                 : `${people} players are in it.`
           }
-          You take command of a nation the AI has been leading. What you missed,
+          You take over a nation from the AI. What you missed,
           ${minutes(found.elapsed)}, plays out first, in moments.
         </p>`,
         foot: html`<button class="btn btn-quiet" @click=${() => this.goHome()}>
@@ -668,7 +668,7 @@ export class App extends LitElement {
             autofocus
             @click=${() => this.join(place.id, true)}
           >
-            Take command
+            Join
           </button>`,
       });
     }

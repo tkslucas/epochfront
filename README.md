@@ -24,7 +24,7 @@ npm run dev        # http://localhost:5173, with the rooms server on 8787
 ## How it works
 
 - Every client runs the same deterministic simulation in a worker. The server collects orders, seals them into a turn every 100 ms and relays them, so a room costs almost nothing.
-- Rooms are Cloudflare Durable Objects and fit the free plan. Someone joining late replays the log, then takes command of an AI nation.
+- Rooms are Cloudflare Durable Objects and fit the free plan. Someone joining late replays the log, then takes over an AI nation.
 - Content is data in `packages/engine-api/src/epoch`. See [docs/Design.md](docs/Design.md).
 
 ```bash

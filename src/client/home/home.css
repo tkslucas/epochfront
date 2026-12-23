@@ -148,15 +148,6 @@ ef-map[data-ready] {
   border-color: var(--color-brass-light);
   outline: none;
 }
-.hm-running {
-  display: flex;
-  width: min(100%, 40rem);
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-  color: var(--color-paper-dim);
-  text-align: left;
-}
 .hm-change {
   flex: none;
   color: var(--color-brass-light);
@@ -312,7 +303,6 @@ button.hm-game:is(:hover, :focus-visible) {
   justify-content: center;
   gap: 0.6rem;
 }
-.hm-front > .btn,
 .hm-ways .btn {
   min-height: 2.75rem;
   background-color: rgb(17 23 27 / 0.93);

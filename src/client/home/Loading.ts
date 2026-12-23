@@ -74,8 +74,8 @@ function underWay(name: string): TemplateResult {
     >
     ${heading(name)}
     <p class="mx-auto mt-3 max-w-xs text-lg leading-snug">
-      This world is already turning. You take command of a nation the AI has
-      been leading.
+      This world is already turning. You take over a nation the AI has been
+      leading.
     </p>`;
 }
 
