@@ -73,6 +73,8 @@ const WAYS: Partial<Record<UnitType, Way>> = {
 };
 /** Ships are drawn larger than life, or they would be lost beside a city. */
 const LARGER = 1.4;
+/** How many trade ships long a warship is, up close. */
+const WARSHIP = 2.2;
 const STRIKES = new Set<UnitType>([UnitType.AtomBomb, UnitType.HydrogenBomb, UnitType.MIRVWarhead]);
 
 const SHIP = iconCell("galleon");
@@ -238,7 +240,7 @@ export class Units {
           if (near && t.type === UnitType.TransportShip) fx.dust(x, z, 1.4, 6, 0.3, 0.25);
           else if (near) fx.glint(x, 1, z, 5, 1.2, undefined, 0.35);
         } else if (near) {
-          fx.blast(t.x, t.z, t.type === UnitType.Warship ? 2.4 : 1.5, 0.4);
+          fx.blast(t.x, t.z, t.type === UnitType.Warship ? 4.2 : 1.5, 0.4);
           fx.splash(t.x, t.z, 1.6);
           fx.smokeColumn(t.x, t.z, 0.6, 3, 0.2);
         }
@@ -410,6 +412,13 @@ export class Units {
     }
   }
 
+  private shipSize(t: Track, age: number, long: number, px: number): number {
+    const war = t.type === UnitType.Warship;
+    const least = war ? 24 : t.type === UnitType.TransportShip ? 19 : 14;
+    const near = war ? (LARGER * WARSHIP * 2 * shapeOf(unitModel("tradeship", age)).radius) / long : LARGER;
+    return Math.min(5, Math.max(near, least / (long * px)));
+  }
+
   /** From afar a warship is a sign, as scouts are. True when that is all to draw. */
   private sign(t: Track, px: number, color: Color): boolean {
     const show = 1 - smooth(1.6, 2.6, px);
@@ -434,9 +443,8 @@ export class Units {
     const seed = hash(t.id);
     if (Math.hypot(t.x - px0, t.z - pz0) * px > 1.2) models.rush();
     if (t.way === Way.Sea) {
-      const least = t.type === UnitType.Warship ? 24 : t.type === UnitType.TransportShip ? 19 : 14;
       const long = shape.radius * 2;
-      const size = Math.min(5, Math.max(LARGER, least / (long * px)));
+      const size = this.shipSize(t, age, long, px);
       if (t.type === UnitType.Warship && this.sign(t, px, color)) return;
       const speed = Math.hypot(t.vx, t.vz);
       // A long swell, slower for longer ships.
@@ -455,7 +463,7 @@ export class Units {
         const most = maxHealthWithVeterancy(this.warshipHealth, t.state.veterancy, this.rankBonus);
         const health = t.health / most;
         const hurt = health < 0.995;
-        if ((hurt || t.state.veterancy > 0) && px > 1.1) bars.bar(t.x, shape.height * size, t.z, 9, hurt ? health : -1, Math.min(34, Math.max(18, long * size * px * 0.8)), t.state.veterancy, smooth(1.1, 1.8, px));
+        if ((hurt || t.state.veterancy > 0) && px > 1.1) bars.bar(t.x, shape.height * size, t.z, 9, hurt ? health : -1, Math.min(56, Math.max(18, long * size * px * 0.5)), t.state.veterancy, smooth(1.1, 1.8, px));
         if (hurt && health < 0.5 && now > t.nextSmoke && px > 4) {
           t.nextSmoke = now + 0.11;
           fx.puffs.puff(t.x, shape.height * 0.4 * size, t.z, t.vx * 0.5, rand(1, 1.7), t.vz * 0.5, 1.7, 0.12 * size, rand(0.3, 0.48) * size, health < 0.25 ? 0.9 : 0.15, SOOT, 0.7);
@@ -586,8 +594,7 @@ export class Units {
         d.pitch = -0.08;
         d.roll = -t.bend * side;
       } else {
-        const least = t.type === UnitType.Warship ? 24 : t.type === UnitType.TransportShip ? 19 : 14;
-        const size = Math.min(5, Math.max(LARGER, least / (long * px)));
+        const size = this.shipSize(t, context.ageOf(t.owner), long, px);
         const { fill } = context.colorOf(t.owner);
         if (t.state.reachedTarget) {
           // Glides in, ties up, and is gone.
@@ -614,7 +621,9 @@ export class Units {
       const t = this.tracks.get(id);
       if (t === undefined) continue;
       const px = env.pixelsAt(t.x, 0, t.z);
-      const r = Math.max(2.9, 17 / px) + Math.sin(env.time * 4) * 0.12;
+      const age = env.context.ageOf(t.owner);
+      const long = shapeOf(unitModel(this.kindOf(t), age)).radius * 2;
+      const r = Math.max(long * this.shipSize(t, age, long, px) * 0.75, 17 / px) + Math.sin(env.time * 4) * 0.12;
       fx.rings.ring(t.x, t.z, r, 0.16, 1, 0.86, 0.45, 1, r * 0.9, 1.6, 2.2);
     }
   }
