@@ -29,8 +29,10 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - if: matrix.other != ''
-        run: npx playwright-core install --with-deps ${{ matrix.other }}
-      - run: npm run live -- ${{ matrix.check }} "$ADDRESS" ${{ matrix.other }}
+        run: |
+          npx playwright-core install --with-deps ${{ matrix.other }}
+          sudo apt-get install -y xvfb libegl1 libgl1-mesa-dri
+      - run: ${{ matrix.other && 'xvfb-run -a' }} npm run live -- ${{ matrix.check }} "$ADDRESS" ${{ matrix.other }}
         env:
           ADDRESS: ${{ inputs.address }}
       - uses: actions/upload-artifact@v4

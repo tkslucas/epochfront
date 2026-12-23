@@ -73,6 +73,8 @@ const second: Browser =
     ? await webkit.launch({ executablePath: process.env.WEBKIT })
     : other === "firefox"
       ? await firefox.launch({
+          // Without a display it has no WebGL.
+          headless: process.env.DISPLAY === undefined,
           firefoxUserPrefs: { "webgl.force-enabled": true },
         })
       : browser;
