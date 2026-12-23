@@ -18,6 +18,7 @@ import {
   HOME_GROUND,
   REACH_FLOOR,
   REACH_SHARES,
+  TRADE_CEILING,
   WAR_PACE,
 } from "@openfront/engine-lib/epoch/Rules";
 import { generateWorld } from "@openfront/engine-lib/worldgen/index";
@@ -53,6 +54,7 @@ const tables: Record<string, number[]> = {
   HOME_GROUND,
   REACH_SHARES,
   REACH_FLOOR,
+  TRADE_CEILING,
 };
 for (const [table, row] of Object.entries(JSON.parse(arg.tune) as object)) {
   Object.assign(tables[table], row);
@@ -159,7 +161,7 @@ function report(i: number): void {
     const e = game.epoch()!.of(p)!;
     const lv = (t: UnitType) => p.unitsOwned(t);
     log(
-      `${p.name().padEnd(11)} ${((100 * p.numTilesOwned()) / land).toFixed(1).padStart(5)}%  ${AGES[e.age].id.padEnd(11)} techs ${String(e.known.size).padStart(2)}  sci ${e.science.toFixed(1).padStart(5)}  cul ${e.culture.toFixed(1).padStart(4)}  doc ${e.doctrines.size}  gold/s ${String(Number(game.config().goldAdditionRate(p)) * 10).padStart(5)} bank ${String(Math.round(Number(p.gold()) / 1000)).padStart(5)}K  troops ${String(Math.round(p.troops() / 10000)).padStart(4)}K  city ${lv(UnitType.City)} camp ${lv(UnitType.Campus)} mon ${lv(UnitType.Monument)} mkt ${lv(UnitType.Market)} port ${lv(UnitType.Port)} fact ${lv(UnitType.Factory)} fort ${lv(UnitType.DefensePost)} siege ${lv(UnitType.SiegeWorkshop)} air ${lv(UnitType.Airfield)} sam ${lv(UnitType.SAMLauncher)} silo ${lv(UnitType.MissileSilo)} wonders ${e.wonders.length}`,
+      `${p.name().padEnd(11)} ${((100 * p.numTilesOwned()) / land).toFixed(1).padStart(5)}%  ${AGES[e.age].id.padEnd(11)} techs ${String(e.known.size).padStart(2)}  sci ${e.science.toFixed(1).padStart(5)}  cul ${e.culture.toFixed(1).padStart(4)}  doc ${e.doctrines.size}  gold/s ${String(Number(game.config().goldAdditionRate(p)) * 10).padStart(5)} trade/s ${String(Math.round(e.tradeRate / 1000)).padStart(4)}K  bank ${String(Math.round(Number(p.gold()) / 1000)).padStart(5)}K  troops ${String(Math.round(p.troops() / 10000)).padStart(4)}K  city ${lv(UnitType.City)} camp ${lv(UnitType.Campus)} mon ${lv(UnitType.Monument)} mkt ${lv(UnitType.Market)} port ${lv(UnitType.Port)} fact ${lv(UnitType.Factory)} fort ${lv(UnitType.DefensePost)} siege ${lv(UnitType.SiegeWorkshop)} air ${lv(UnitType.Airfield)} sam ${lv(UnitType.SAMLauncher)} silo ${lv(UnitType.MissileSilo)} wonders ${e.wonders.length}`,
     );
   }
 }

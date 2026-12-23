@@ -17,6 +17,7 @@ function own(over: Partial<EpochPrivate> = {}): EpochPrivate {
     science: 2,
     culture: 1,
     goldRate: 0,
+    tradeRate: 0,
     cultureStored: 0,
     cultureNext: 40,
     doctrines: [],

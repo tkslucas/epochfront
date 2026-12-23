@@ -1,7 +1,11 @@
 import { AGES, TECHS_TO_ADVANCE } from "@openfront/engine-api/epoch/Ages";
 import { describeMods } from "@openfront/engine-api/epoch/Mods";
 import { techDef, TECHS } from "@openfront/engine-api/epoch/Techs";
-import { strain, techCost } from "@openfront/engine-lib/epoch/Rules";
+import {
+  strain,
+  techCost,
+  tradeShare,
+} from "@openfront/engine-lib/epoch/Rules";
 import { renderNumber, renderTroops } from "@openfront/engine-lib/Format";
 import { html, nothing, type TemplateResult } from "lit";
 import { customElement } from "lit/decorators.js";
@@ -87,6 +91,7 @@ export class TopBar extends HudElement {
   private gold(me: PlayerView): TemplateResult {
     const own = this.game.epoch.own;
     const rate = own?.goldRate ?? 0;
+    const trade = own?.tradeRate ?? 0;
     const mods = me.epoch()?.mods ?? {};
     return this.figure({
       name: "Gold",
@@ -97,8 +102,12 @@ export class TopBar extends HudElement {
       about: () => {
         const districts = own === null ? [] : districtParts(me, own, "gold");
         const earned = me.tradeGold() + me.trainGold() + me.piracyGold();
+        const share = tradeShare(trade, me.age());
         return tipCard("Gold", [
           tipRow("Every second", `+${renderNumber(rate)}`),
+          ...(trade > 0
+            ? [tipRow("Ships and trains", `+${renderNumber(trade)}`)]
+            : []),
           ...districts.map((p) =>
             tipRow(p.label, `+${renderNumber(p.perSecond)}`),
           ),
@@ -108,6 +117,9 @@ export class TopBar extends HudElement {
           ...modsAbout(mods, "gold", "trade", "train"),
           earned > 0
             ? tipRow("Earned by ships and trains", renderNumber(earned))
+            : nothing,
+          share < 0.9
+            ? `The more trade brings in, the less each ship adds: now ${Math.round(share * 100)}%`
             : nothing,
         ]);
       },

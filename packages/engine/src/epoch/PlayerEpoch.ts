@@ -68,6 +68,10 @@ export class PlayerEpoch {
   culture = 0;
   /** From markets, resources and interest, per second. */
   goldFlat = 0;
+  /** From ships, trains and piracy, per second over the last half minute. */
+  tradeRate = 0;
+  /** The same, in the second under way. */
+  tradeNow = 0;
   score = 0;
   voyage = 0;
   reach = 0;
@@ -108,6 +112,8 @@ export class PlayerEpoch {
       science: this.science,
       culture: this.culture,
       goldFlat: this.goldFlat,
+      tradeRate: this.tradeRate,
+      tradeNow: this.tradeNow,
       score: this.score,
       voyage: this.voyage,
       reach: this.reach,
@@ -139,6 +145,8 @@ export class PlayerEpoch {
     e.science = s.science;
     e.culture = s.culture;
     e.goldFlat = s.goldFlat;
+    e.tradeRate = s.tradeRate;
+    e.tradeNow = s.tradeNow;
     e.score = s.score;
     e.voyage = s.voyage;
     e.reach = s.reach;

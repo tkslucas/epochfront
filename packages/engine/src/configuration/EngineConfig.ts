@@ -293,7 +293,10 @@ export class EngineConfig extends Config {
     const distPenalty = citiesVisited * 5_000;
     const gold = Math.max(5000, baseGold - distPenalty);
     return toInt(
-      gold * this.goldMultiplierFor(player) * (1 + player.mod("train")),
+      gold *
+        this.goldMultiplierFor(player) *
+        (1 + player.mod("train")) *
+        (player.tradeShare?.() ?? 1),
     );
   }
 
@@ -310,7 +313,10 @@ export class EngineConfig extends Config {
     const baseGold = 75_000 / (1 + exp(-0.03 * (dist - debuff))) + 50 * dist;
     return BigInt(
       Math.floor(
-        baseGold * this.goldMultiplierFor(player) * (1 + player.mod("trade")),
+        baseGold *
+          this.goldMultiplierFor(player) *
+          (1 + player.mod("trade")) *
+          (player.tradeShare?.() ?? 1),
       ),
     );
   }
@@ -406,9 +412,7 @@ export class EngineConfig extends Config {
           }
           const price =
             MIRV_BASE_COST + BigInt(game.mirvsLaunched()) * 15_000_000n;
-          return BigInt(
-            discounted(Number(price), player.mod("strikeCost")),
-          );
+          return BigInt(discounted(Number(price), player.mod("strikeCost")));
         };
       case UnitType.MissileSilo:
         return this.costWrapper(() => 1_000_000, UnitType.MissileSilo);
@@ -513,7 +517,8 @@ export class EngineConfig extends Config {
           Math.min(player.unitsOwned(type), player.unitsConstructed(type)),
         0,
       );
-      if (game.epoch() !== null) return this.epochCost(player, types[0], numUnits + extraUnits);
+      if (game.epoch() !== null)
+        return this.epochCost(player, types[0], numUnits + extraUnits);
       return BigInt(costFn(numUnits + extraUnits));
     };
   }
@@ -651,7 +656,8 @@ export class EngineConfig extends Config {
   attackLogic(input: AttackLogicInput): AttackLogicResult {
     const { attackTroops, attacker, defender } = input;
     let { mag, tileCost } = terrainAttackBase(
-      input.epoch?.highlander === true && input.terrain !== TerrainType.Impassable
+      input.epoch?.highlander === true &&
+        input.terrain !== TerrainType.Impassable
         ? TerrainType.Plains
         : input.terrain,
     );

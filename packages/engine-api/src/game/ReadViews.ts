@@ -32,6 +32,8 @@ export interface PlayerLike {
   mod(key: ModKey): number;
   /** Index into AGES. */
   age(): number;
+  /** What a ship or train is still worth to them, 0 to 1. Engine only. */
+  tradeShare?(): number;
 }
 
 export interface UnitLike {

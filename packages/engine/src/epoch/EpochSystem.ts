@@ -92,6 +92,8 @@ const BANK_SECONDS = 90;
 const LANDMARK_SIGHT = 14;
 /** Ticks an adjacency bonus is trusted before it is worked out again. */
 const ADJACENCY_TICKS = 50;
+/** Over how long trade income is averaged. */
+const TRADE_SECONDS = 30;
 
 /** Ages, research, culture, wonders and map features. */
 export class EpochSystem {
@@ -424,6 +426,8 @@ export class EpochSystem {
     if (!e.deeds.attacked && player.incomingAttacks().length > 0) {
       e.deeds.attacked = true;
     }
+    e.tradeRate += (e.tradeNow - e.tradeRate) / TRADE_SECONDS;
+    e.tradeNow = 0;
     this.refresh(player, e);
     const pace = this.paceOf(player);
     this.addScience(player, e, e.science * pace);
@@ -986,7 +990,8 @@ export class EpochSystem {
       eurekaProgress: eurekas,
       science: e.science,
       culture: e.culture,
-      goldRate: perTick * 10,
+      goldRate: perTick * 10 + Math.round(e.tradeRate),
+      tradeRate: Math.round(e.tradeRate),
       cultureStored: e.cultureStored,
       cultureNext: this.doctrinePrice(e),
       doctrines: [...e.doctrines],

@@ -40,7 +40,8 @@ export interface EpochPrivate {
   eurekaProgress: Partial<Record<TechId, [number, number]>>;
   science: number; // per second
   culture: number; // per second
-  goldRate: number; // per second: workers, markets, resources
+  goldRate: number; // per second, all of it
+  tradeRate: number; // of that, from ships, trains and piracy
   cultureStored: number;
   cultureNext: number;
   doctrines: DoctrineId[];

@@ -48,6 +48,8 @@ export const PlayerEpochSchema = z.object({
   science: zFinite(),
   culture: zFinite(),
   goldFlat: zFinite(),
+  tradeRate: zFinite(),
+  tradeNow: zFinite(),
   score: zInt(),
   voyage: zInt(),
   reach: zInt(),

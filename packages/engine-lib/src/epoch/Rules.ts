@@ -1,3 +1,5 @@
+import type { FeatureKind } from "@openfront/engine-api/epoch/State";
+import { VOYAGE } from "@openfront/engine-api/epoch/Structures";
 import {
   EUREKA_SHARE,
   TECH_BASE_COST,
@@ -10,11 +12,12 @@ import {
   type WonderId,
   wonderDef,
 } from "@openfront/engine-api/epoch/Wonders";
-import type { FeatureKind } from "@openfront/engine-api/epoch/State";
-import { VOYAGE } from "@openfront/engine-api/epoch/Structures";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import { TerrainType, UnitType } from "@openfront/engine-api/game/GameTypes";
-import type { GameLike, PlayerLike } from "@openfront/engine-api/game/ReadViews";
+import type {
+  GameLike,
+  PlayerLike,
+} from "@openfront/engine-api/game/ReadViews";
 import type { GameSpeed } from "@openfront/engine-api/Schemas";
 
 /** Science and culture prices by game speed. */
@@ -23,6 +26,19 @@ export const SPEED_COST: Record<GameSpeed, number> = {
   standard: 1,
   epic: 1.6,
 };
+
+/**
+ * Gold a second from ships, trains and piracy that the world will bear, by
+ * age: the closer to it, the less each ship adds. Without it ports pay for
+ * ports, and gold soon means nothing.
+ */
+export const TRADE_CEILING = [
+  40_000, 40_000, 60_000, 80_000, 100_000, 120_000, 150_000, 180_000,
+];
+
+/** What a ship or train is worth to someone who already earns `rate`. */
+export const tradeShare = (rate: number, age: number): number =>
+  Math.max(0.1, 1 - rate / TRADE_CEILING[age]);
 
 /** Each level costs more than the last, faster as they add up. */
 const grown = (base: number, n: number): number =>
@@ -152,7 +168,14 @@ export const ADJACENT = [
   UnitType.Market,
 ] as const;
 
-const LUXURIES = new Set(["gems", "silk", "spices", "wine", "incense", "coffee"]);
+const LUXURIES = new Set([
+  "gems",
+  "silk",
+  "spices",
+  "wine",
+  "incense",
+  "coffee",
+]);
 const half = (x: number): number => Math.round(x * 2) / 2;
 
 /** Bonus a district would get on this tile, with its reasons. */
@@ -319,7 +342,10 @@ export const REACH_FLOOR = [0, 0, 0.1, 0.15, 0.2, 0.28, 0.4, 1];
 
 /** Tiles a civilization can hold without strain. */
 export function reach(land: number, civs: number, age: number): number {
-  const share = Math.max(REACH_FLOOR[age], REACH_SHARES[age] / Math.max(2, civs));
+  const share = Math.max(
+    REACH_FLOOR[age],
+    REACH_SHARES[age] / Math.max(2, civs),
+  );
   return Math.round(land * Math.min(1, share));
 }
 

@@ -499,6 +499,7 @@ export class FakeWorld {
       science: this.science(),
       culture: 0.6 + me.ageNow * 0.7,
       goldRate: 1200,
+      tradeRate: 0,
       cultureStored: this.culture,
       cultureNext: doctrineCost(this.bought),
       doctrines: [...me.doctrines],

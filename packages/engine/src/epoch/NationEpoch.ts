@@ -251,7 +251,9 @@ export class NationEpoch {
     for (const id of open) {
       const price = epoch.wonderCost(this.player, id);
       const gold = Number(this.player.gold());
-      const income = Number(this.game.config().goldAdditionRate(this.player));
+      const income =
+        Number(this.game.config().goldAdditionRate(this.player)) +
+        (epoch.of(this.player)?.tradeRate ?? 0) / 10;
       if (gold < price) {
         // Within half a minute's income: hold the gold for it.
         if (gold + income * 300 >= price) return true;

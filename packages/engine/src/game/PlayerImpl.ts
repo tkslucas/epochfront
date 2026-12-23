@@ -35,6 +35,7 @@ import {
 } from "@openfront/engine-api/game/GameUpdates";
 import { ReadonlyTileSet } from "@openfront/engine-api/game/ReadViews";
 import { ClientID } from "@openfront/engine-api/Schemas";
+import { tradeShare } from "@openfront/engine-lib/epoch/Rules";
 import { andFN, manhattanDistFN } from "@openfront/engine-lib/game/GameMapImpl";
 import {
   LaunchCandidate,
@@ -1373,6 +1374,17 @@ export class PlayerImpl implements Player {
 
   addTradeGold(toAdd: Gold): void {
     this._tradeGold += toAdd;
+    this.countTrade(toAdd);
+  }
+
+  tradeShare(): number {
+    const epoch = this.mg.epoch()?.of(this);
+    return epoch ? tradeShare(epoch.tradeRate, epoch.age) : 1;
+  }
+
+  private countTrade(gold: Gold): void {
+    const epoch = this.mg.epoch()?.of(this);
+    if (epoch) epoch.tradeNow += Number(gold);
   }
 
   trainGold(): Gold {
@@ -1381,6 +1393,7 @@ export class PlayerImpl implements Player {
 
   addTrainGold(toAdd: Gold): void {
     this._trainGold += toAdd;
+    this.countTrade(toAdd);
   }
 
   piracyGold(): Gold {
@@ -1389,6 +1402,7 @@ export class PlayerImpl implements Player {
 
   addPiracyGold(toAdd: Gold): void {
     this._piracyGold += toAdd;
+    this.countTrade(toAdd);
   }
 
   goldEarned(): Gold {
