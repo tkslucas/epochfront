@@ -181,7 +181,7 @@ export function tell(m: Moment, t: Teller): Story | null {
     case "village":
       if (!mine) return null;
       return aside(
-        "village",
+        "three-huts",
         m.tech === undefined
           ? `Gift of a village: ${reward(m.reward, m.amount)}`
           : `A village explains ${techDef(m.tech).name}`,

@@ -77,7 +77,7 @@ export class Features {
       geometry,
       radius,
       height,
-      icon: iconCell(resource?.icon ?? landmark?.icon ?? "house"),
+      icon: iconCell(resource?.icon ?? landmark?.icon ?? "three-huts"),
       color: resource !== undefined ? new Color(resource.color) : landmark !== undefined ? STONE : TAN,
       shown: env.tick > 5 ? env.time : -10,
       gone: Infinity,

@@ -362,7 +362,7 @@ export class HoverCard extends HudElement {
 
   private feature(f: Feature): TemplateResult {
     if (f.kind === "village") {
-      return html`${this.heading("house", "#e6d5ae", f.name || "Village", "Village")}
+      return html`${this.heading("three-huts", "#e6d5ae", f.name || "Village", "Village")}
       ${this.lines(["A gift for whoever reaches it first"])}`;
     }
     if (f.kind === "landmark") {

@@ -25,6 +25,7 @@ export const UI_ICONS = [
   "world",
   "treasure-map",
   "village",
+  "three-huts",
   "footprint",
   "upgrade",
   "trash-can",
