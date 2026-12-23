@@ -112,7 +112,7 @@ describe("models", () => {
   it("units", () => {
     for (const kind of UNIT_MODEL_KINDS)
       for (const age of AGES) {
-        const figure = kind === "soldier" || kind === "heavy";
+        const figure = ["soldier", "heavy", "spy"].includes(kind);
         check(`${kind} ${age}`, unitModel(kind, age), {
           triangles: figure ? 120 : 550,
           radius: figure ? 1.4 : 2.45,

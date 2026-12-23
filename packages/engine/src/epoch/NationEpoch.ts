@@ -16,6 +16,7 @@ import {
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
 import { wonderGround } from "@openfront/engine-lib/epoch/Rules";
+import { SPY_TARGETS, SPY_TECH } from "@openfront/engine-lib/epoch/Spies";
 import type { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import { simpleHash } from "@openfront/engine-lib/Util";
 import { ConstructionExecution } from "../execution/ConstructionExecution";
@@ -138,6 +139,7 @@ export class NationEpoch {
       epoch.callEdict(this.player, this.pickEdict());
     }
     if (e.scoutsSent === 0) this.scout(epoch);
+    else if (e.known.has(SPY_TECH)) this.spy(epoch);
     if (this.threatened()) {
       this.maybeStrike();
       return false;
@@ -187,6 +189,34 @@ export class NationEpoch {
       best = f.tile;
     }
     if (best !== null) epoch.sendScout(this.player, best);
+  }
+
+  /** Now and then, a spy to a neighbor's building no fort looks after. */
+  private spy(epoch: EpochSystem): void {
+    const { difficulty } = this.game.config().gameConfig();
+    if (difficulty === Difficulty.Easy || !this.random.chance(15)) return;
+    if (epoch.scoutsOf(this.player) > 0) return;
+    const price = BigInt(epoch.priceOfScout(this.player));
+    if (this.player.gold() < price * 3n) return;
+    const { spying } = epoch;
+    const fighting = this.player.outgoingAttacks().map((a) => a.target());
+    const rivals = this.player
+      .nearby()
+      .filter((p): p is Player => p.isPlayer() && !this.player.isFriendly(p));
+    const targets = rivals.flatMap((p) =>
+      SPY_TARGETS.flatMap((type) => [...p.units(type)]).filter((unit) => {
+        const fort = unit.type() === UnitType.DefensePost;
+        // A fort is only worth it with an army at the border.
+        if (fort && !fighting.includes(p)) return false;
+        const but = fort ? unit.id() : undefined;
+        return (
+          spying.open(this.player, unit) &&
+          spying.watched(this.player, unit.tile(), but) === null
+        );
+      }),
+    );
+    if (targets.length === 0) return;
+    epoch.sendScout(this.player, this.random.randElement(targets).tile());
   }
 
   private pickEdict(): EdictId {

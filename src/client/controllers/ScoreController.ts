@@ -120,6 +120,10 @@ export class ScoreController implements Controller {
         return "golden_age";
       case "wonder_fallen":
         return "wonder_lost";
+      case "spy_stole":
+        return "village";
+      case "spy_fort":
+      case "spy_caught":
       case "takeover":
       case "abandoned":
         return null;

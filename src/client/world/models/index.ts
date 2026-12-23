@@ -24,7 +24,7 @@ import { market } from "./structures/Market";
 import { port } from "./structures/Port";
 import { siege } from "./structures/Siege";
 import { drone, jet, propBomber } from "./units/Aircraft";
-import { heavy, soldier } from "./units/Figures";
+import { heavy, soldier, spy } from "./units/Figures";
 import { tradeShip, transport, warship } from "./units/Ships";
 import {
   hydrogen,
@@ -85,6 +85,7 @@ const UNITS = {
   starship,
   soldier,
   heavy,
+  spy,
 } as const satisfies Record<string, (m: Mesh, age: number) => void>;
 
 export type UnitModelKind = keyof typeof UNITS;

@@ -1,4 +1,8 @@
-import type { Feature, Scout } from "@openfront/engine-api/epoch/State";
+import type {
+  Feature,
+  Scout,
+  SpyTask,
+} from "@openfront/engine-api/epoch/State";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import type { Tick } from "@openfront/engine-api/game/GameTypes";
 import {
@@ -14,6 +18,7 @@ import {
 } from "@openfront/engine-lib/epoch/Scouts";
 import type { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import type { Game, Player } from "../game/Game";
+import type { Spying } from "./Spying";
 
 /** What a find adds to the supplies, up to what they set out with. */
 const RESUPPLY = 100;
@@ -42,12 +47,15 @@ export interface ScoutingWorld {
   collect(f: Feature, player: number): void;
   ageOf(player: number): number;
   sails(player: number): boolean;
+  /** Whether their scouts are spies by now. */
+  spies(player: number): boolean;
 }
 
 /**
  * Scouts go where they are sent, then wander: to a village or natural wonder
  * in sight, else to new ground, until their supplies run out. On their own and
- * their friends' land they live off it, and supplies last.
+ * their friends' land they live off it, and supplies last. So they do for a
+ * spy with a task.
  */
 export class Scouting {
   /** Scouts whose way the clients don't know yet. */
@@ -55,6 +63,7 @@ export class Scouting {
 
   constructor(
     private readonly world: ScoutingWorld,
+    private readonly spying: Spying,
     private walkers: Walker[] = [],
   ) {}
 
@@ -66,11 +75,14 @@ export class Scouting {
   send(player: Player, to: TileRef, id: number): boolean {
     const { game } = this.world;
     const me = player.smallID();
-    const from = home(game, player, to);
+    const spy = this.world.spies(me);
+    const task = spy ? this.spying.task(player, to) : null;
+    const goal = task?.tile ?? to;
+    const from = home(game, [player], goal);
     if (from === null || this.of(me) >= MAX_SCOUTS) return false;
     const supplies = scoutSupplies(this.world.ageOf(me));
     const sails = this.world.sails(me);
-    const path = scoutPath(game.map(), from, to, FAR, sails);
+    const path = scoutPath(game.map(), from, goal, FAR, sails);
     if (path.length < 2) return false;
     const now = game.ticks();
     // The first steps, in sight of home, are free.
@@ -86,6 +98,8 @@ export class Scouting {
       until: now + pathTicks(game.width(), path),
       left: free + supplies,
       away: null,
+      spy,
+      task,
       trail: [from],
     });
     this.told.add(id);
@@ -103,8 +117,18 @@ export class Scouting {
     const step = w.path.slice(index, index + 2);
     const at = step[step.length - 1];
     const sails = this.world.sails(w.player);
-    const path = scoutPath(game.map(), at, to, FAR, sails);
-    if (path.length < 2) return;
+    // Hands full, they only change the way home.
+    const task =
+      w.task !== null && w.task.loot !== null
+        ? w.task
+        : w.spy
+          ? this.spying.task(player, to)
+          : null;
+    const goal = task?.loot === null ? task.tile : to;
+    const path = scoutPath(game.map(), at, goal, FAR, sails);
+    // Already beside the building they are asked to visit.
+    if (path.length < 2 && task === null) return;
+    w.task = task;
     this.remember(w, w.path.slice(0, index + 1));
     w.from += pathTicks(game.width(), w.path.slice(0, index + 1));
     if (step.length === 1) w.from = now;
@@ -139,6 +163,7 @@ export class Scouting {
   walk(now: Tick): void {
     const { world } = this;
     const { game } = world;
+    this.spying.settle(now);
     for (const w of this.walkers) {
       if (suppliesLeft(w, now) <= 0) continue;
       const player = game.playerBySmallID(w.player);
@@ -147,7 +172,20 @@ export class Scouting {
         continue;
       }
       const at = w.path[scoutAt(game.width(), w.path, now - w.from).index];
-      const fed = this.friendly(w.player, at);
+      if (!w.spy && world.spies(w.player)) {
+        w.spy = true;
+        this.told.add(w.id);
+      }
+      const safe = this.friendly(w.player, at);
+      if (w.spy && !safe && this.spying.caught(player, w, at)) {
+        this.supply(w, 0, now);
+        continue;
+      }
+      if (w.task !== null && !this.spy(player, w, w.task, at, safe, now)) {
+        this.supply(w, 0, now);
+        continue;
+      }
+      const fed = safe || w.task !== null;
       if (fed !== (w.away === null)) {
         this.supply(w, suppliesLeft(w, now), fed ? null : now);
       }
@@ -162,7 +200,7 @@ export class Scouting {
         const more = Math.max(left, Math.min(most, left + RESUPPLY));
         this.supply(w, more, w.away === null ? null : now);
       }
-      if (now >= w.until) this.wander(w, at, now);
+      if (w.task === null && now >= w.until) this.wander(w, at, now);
     }
     // One that ended early goes once the clients have heard.
     const over = (w: Walker) =>
@@ -170,6 +208,48 @@ export class Scouting {
     if (this.walkers.some(over)) {
       this.walkers = this.walkers.filter((w) => !over(w));
     }
+  }
+
+  /** One step of a spy's task; false when they are done, or lost. */
+  private spy(
+    player: Player,
+    w: Walker,
+    task: SpyTask,
+    at: TileRef,
+    safe: boolean,
+    now: Tick,
+  ): boolean {
+    const { game } = this.world;
+    const { hides } = task;
+    const step = this.spying.step(player, w, task, at, safe, now);
+    if (step === "over") return false;
+    if (step === "free") {
+      w.task = null;
+      this.told.add(w.id);
+    }
+    if (step === "on" && task.hides !== hides) {
+      this.remember(w, w.path);
+      w.path = [at];
+      w.from = now;
+      w.until = task.hides!;
+      this.told.add(w.id);
+    }
+    if (step === "homeward") {
+      const friends = game.players().filter((p) => player.isFriendly(p));
+      const to = home(game, [player, ...friends], at);
+      if (to === null) return false;
+      const sails = this.world.sails(w.player);
+      const path = scoutPath(game.map(), at, to, FAR, sails);
+      // Cut off from home: nobody will hear from them.
+      const end = path[path.length - 1];
+      if (game.euclideanDistSquared(end, to) > 32) return false;
+      path.push(to);
+      w.path = path;
+      w.from = now;
+      w.until = now + Math.max(10, pathTicks(game.width(), path));
+      this.told.add(w.id);
+    }
+    return true;
   }
 
   private wander(w: Walker, at: TileRef, now: Tick): void {
@@ -241,7 +321,10 @@ export class Scouting {
   news(): Scout[] {
     const news = this.walkers
       .filter((w) => this.told.has(w.id))
-      .map(({ trail: _, ...scout }) => scout);
+      .map(({ trail: _, ...scout }) => ({
+        ...scout,
+        task: scout.task === null ? null : { ...scout.task },
+      }));
     this.told.clear();
     return news;
   }
@@ -254,21 +337,28 @@ export class Scouting {
     return this.walkers.map((w) => ({
       ...w,
       path: [...w.path],
+      task: w.task === null ? null : { ...w.task },
       trail: [...w.trail],
     }));
   }
 }
 
-/** The player's border tile nearest to where the scout is going. */
-function home(game: Game, player: Player, to: TileRef): TileRef | null {
+/** The border tile nearest to a place, of any of these players. */
+function home(
+  game: Game,
+  players: readonly Player[],
+  to: TileRef,
+): TileRef | null {
   let best: TileRef | null = null;
   let least = Infinity;
-  for (const tile of player.borderTiles()) {
-    if (!game.isLand(tile)) continue;
-    const d = game.euclideanDistSquared(tile, to);
-    if (d > least || (d === least && tile > (best ?? -1))) continue;
-    least = d;
-    best = tile;
+  for (const player of players) {
+    for (const tile of player.borderTiles()) {
+      if (!game.isLand(tile)) continue;
+      const d = game.euclideanDistSquared(tile, to);
+      if (d > least || (d === least && tile > (best ?? -1))) continue;
+      least = d;
+      best = tile;
+    }
   }
   return best;
 }

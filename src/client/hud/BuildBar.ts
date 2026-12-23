@@ -35,6 +35,7 @@ import { wait, withArticle } from "./format";
 import { HudElement } from "./HudElement";
 import { BUILD_ACTION, keyFor } from "./keys";
 import { priceWords, scoutState } from "./ScoutAim";
+import { hasSpies } from "./spyTarget";
 import { tip, tipCard } from "./Tooltip";
 
 /** What must stand before a unit can be used. */
@@ -273,13 +274,15 @@ export class BuildBar extends HudElement {
     const { out, price, why } = scoutState(this.game, me);
     const key = keyFor(this.context.settings, "sendScout");
     const aiming = this.context.uiState.aiming === "new";
+    const spies = hasSpies(this.game);
+    const name = spies ? "Spy" : "Scout";
     return html`<button
       class="hud-slot ${aiming ? "on" : ""} ${
         this.glints("scout", first) ? "hud-new" : ""
       }"
       aria-disabled=${why !== "" && !aiming}
       aria-pressed=${aiming}
-      aria-label="Scout, ${priceWords(price)}"
+      aria-label="${name}, ${priceWords(price)}"
       @click=${() => {
         this.emit(new AimScoutEvent());
         (document.activeElement as HTMLElement | null)?.blur();
@@ -287,9 +290,11 @@ export class BuildBar extends HudElement {
       }}
       ${tip(() =>
         tipCard(
-          "Scout",
+          name,
           [
-            "Goes where you send them, then wanders until supplies run out. Your land and your allies' use none. Villages and natural wonders restock them. Click a scout to send it elsewhere",
+            spies
+              ? "Send one to a rival's building. In a market they steal gold, in an elders' hall they copy science, and a fort they stop for 20 s. What they take counts once they are back on your land or an ally's. Forts catch spies who come close"
+              : "Goes where you send them, then wanders until supplies run out. Your land and your allies' use none. Villages and natural wonders restock them. Click a scout to send it elsewhere",
             html`<span class="text-gold"
               >${price === 0 ? "The first is free" : `${renderNumber(price)} gold`}</span
             >`,
@@ -301,7 +306,7 @@ export class BuildBar extends HudElement {
     >
       ${key === "" ? nothing : html`<span class="hud-key">${key}</span>`}
       ${out > 0 ? html`<span class="hud-count">${out}</span>` : nothing}
-      ${icon("spyglass", "size-7")}
+      ${icon(spies ? "spy" : "spyglass", "size-7")}
       <span class="hud-cost">${priceWords(price)}</span>
     </button>`;
   }

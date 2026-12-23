@@ -366,6 +366,147 @@ describe("scouts", () => {
   });
 });
 
+describe("spies", () => {
+  /** Two neighbors, one with spies, the other with something to take. */
+  const rivals = async (...built: [UnitType, number, number][]) => {
+    const w = await world();
+    grant(w.game, w.a, 20, 20, 70);
+    grant(w.game, w.b, 90, 20, 80);
+    teach(w, w.a, "printing_press");
+    w.epoch.of(w.a)!.scoutsSent = 1;
+    w.a.addGold(100_000n);
+    w.b.addGold(1_000_000n);
+    const units = built.map(([type, x, y]) =>
+      w.b.buildUnit(type as UnitType.Market, w.game.ref(x, y), {}),
+    );
+    const spy = (x: number, y: number) =>
+      w.epoch.sendScout(w.a, w.game.ref(x, y));
+    const told = (kind: Moment["kind"]) =>
+      w.moments.filter((m) => m.kind === kind);
+    return { ...w, w, units, spy, told };
+  };
+
+  test("gold from a market counts once they are home", async () => {
+    const { w, a, b, spy, told } = await rivals([UnitType.Market, 120, 50]);
+    expect(w.epoch.priceOfScout(a)).toBe(30_000);
+    // Near enough means the building.
+    spy(126, 54);
+    expect(w.epoch.scoutsOf(a)).toBe(1);
+    w.run(120);
+    expect(told("spy_stole")).toHaveLength(0);
+    let before = b.gold();
+    for (let i = 0; i < 300 && told("spy_stole").length === 0; i++) {
+      before = b.gold();
+      w.run(1);
+    }
+    const [stolen] = told("spy_stole");
+    expect(stolen).toMatchObject({ victim: b.smallID(), what: "gold" });
+    const { amount } = stolen as { amount: number };
+    expect(amount).toBeGreaterThan(80_000);
+    expect(amount).toBeLessThan(130_000);
+    expect(Number(before - b.gold())).toBeGreaterThan(amount * 0.9);
+    w.run(10);
+    expect(w.epoch.scoutsOf(a)).toBe(0);
+  });
+
+  test("science from an elders' hall goes to what is being learned", async () => {
+    const { w, a, b, spy, told } = await rivals([UnitType.Campus, 110, 50]);
+    w.epoch.research(a, "writing", "first");
+    w.epoch.of(b)!.science = 5;
+    spy(110, 50);
+    w.run(400);
+    expect(told("spy_stole")).toHaveLength(1);
+    expect(told("spy_stole")[0]).toMatchObject({ what: "science" });
+  });
+
+  test("a fort is out for 20 seconds, and doesn't catch its own visitor", async () => {
+    const { w, units, spy, told } = await rivals([
+      UnitType.DefensePost,
+      110,
+      50,
+    ]);
+    const fort = units[0].id();
+    spy(110, 50);
+    let ticks = 0;
+    for (; ticks < 400 && !w.epoch.spying.fortDown(fort); ticks++) w.run(1);
+    expect(told("spy_fort")).toHaveLength(1);
+    expect(told("spy_caught")).toHaveLength(0);
+    w.run(190);
+    expect(w.epoch.spying.fortDown(fort)).toBe(true);
+    w.run(15);
+    expect(w.epoch.spying.fortDown(fort)).toBe(false);
+  });
+
+  test("a fort nearby catches them, and nothing is lost", async () => {
+    const { w, a, b, spy, told } = await rivals(
+      [UnitType.Market, 120, 50],
+      [UnitType.DefensePost, 125, 50],
+    );
+    spy(120, 50);
+    w.run(500);
+    expect(told("spy_caught")).toEqual([
+      expect.objectContaining({ player: a.smallID(), by: b.smallID() }),
+    ]);
+    expect(told("spy_stole")).toHaveLength(0);
+    expect(w.epoch.scoutsOf(a)).toBe(0);
+  });
+
+  test("allies and buildings on their guard are left alone", async () => {
+    const { w, a, b, units, spy, told } = await rivals([
+      UnitType.Market,
+      110,
+      50,
+    ]);
+    expect(w.epoch.spying.open(a, units[0])).toBe(true);
+    spy(110, 50);
+    for (let i = 0; i < 400 && told("spy_stole").length === 0; i++) w.run(1);
+    expect(told("spy_stole")).toHaveLength(1);
+    expect(w.epoch.spying.open(a, units[0])).toBe(false);
+    w.run(600);
+    expect(w.epoch.spying.open(a, units[0])).toBe(true);
+    a.createAllianceRequest(b)!.accept();
+    expect(w.epoch.spying.open(a, units[0])).toBe(false);
+    a.addGold(100_000n);
+    spy(110, 50);
+    w.run(400);
+    expect(told("spy_stole")).toHaveLength(1);
+  });
+
+  test("scouts already out become spies, and can be sent to a building", async () => {
+    const { w, a, spy, told } = await rivals([UnitType.Market, 120, 50]);
+    w.epoch.of(a)!.known.delete("printing_press");
+    spy(110, 80);
+    w.run(20);
+    teach(w, a, "printing_press");
+    w.run(10);
+    w.epoch.sendScout(a, w.game.ref(120, 50), 2000 + a.smallID());
+    w.run(500);
+    expect(told("spy_stole")).toHaveLength(1);
+  });
+
+  test("a game saved while one hides, or a fort is out, goes on the same", async () => {
+    const { w, spy } = await rivals(
+      [UnitType.Market, 110, 40],
+      [UnitType.DefensePost, 110, 80],
+    );
+    spy(110, 80);
+    w.a.addGold(100_000n);
+    w.run(80);
+    spy(110, 40);
+    for (let i = 0; i < 400 && !w.epoch.spying.anyFortDown(); i++) w.run(1);
+    w.run(10);
+    expect(w.epoch.spying.anyFortDown()).toBe(true);
+    const { bytes, restored, again } = await roundTrip(w.game, "big_plains");
+    expect(diffSnapshots(bytes, again)).toEqual([]);
+    for (let i = 0; i < 250; i++) {
+      w.game.executeNextTick();
+      restored.executeNextTick();
+    }
+    const [x, y] = [snapshotGame(w.game), snapshotGame(restored)];
+    expect(diffSnapshots(x, y)).toEqual([]);
+  });
+});
+
 describe("wonders", () => {
   test("only the first to finish keeps it; the other is refunded", async () => {
     const w = await world();

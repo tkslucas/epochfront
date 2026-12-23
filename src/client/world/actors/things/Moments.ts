@@ -1,4 +1,5 @@
 import { AGES } from "@openfront/engine-api/epoch/Ages";
+import { FORT_DOWN } from "@openfront/engine-lib/epoch/Spies";
 import { type BufferGeometry, Color } from "three";
 import type { BonusEvent, ConquestFx } from "../../../render/types";
 import type { EpochView, TimedMoment } from "../../../view/EpochView";
@@ -121,6 +122,18 @@ export class Moments {
         fx.collapse(p.x, p.z, 7);
         fx.smokeColumn(p.x, p.z, 2.4, 10);
         env.shake(0.3, p.x, p.z);
+        break;
+      }
+      case "spy_fort": {
+        const p = this.at(m.tile);
+        fx.dust(p.x, p.z, 3, 18);
+        rings.wave(p.x, p.z, 0.6, 12, 1.4, 1, 1, 0.45, 0.2, 1, 0.4);
+        fx.smokeColumn(p.x, p.z, 1.8, FORT_DOWN / 10);
+        break;
+      }
+      case "spy_caught": {
+        const p = this.at(m.tile);
+        rings.wave(p.x, p.z, 0.6, 9, 1.2, 0.9, 1, 0.25, 0.14, 1, 0.4);
         break;
       }
       case "landmark": {

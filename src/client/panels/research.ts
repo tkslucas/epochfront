@@ -217,7 +217,7 @@ export function suggestTechs(
           ? first.kind === "resource"
             ? first.does
             : `Unlocks ${first.name}`
-          : (bonusesOf(def)[0] ?? def.effect ?? "");
+          : (def.effect ?? bonusesOf(def)[0] ?? "");
     }
     return { state, why, score };
   });

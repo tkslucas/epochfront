@@ -23,9 +23,9 @@ const WAYS = [
   [1, -1],
 ] as const;
 
-/** Free the first time; then dearer with every age. */
-export const scoutPrice = (sent: number, age: number): number =>
-  sent === 0 ? 0 : 20_000 + 10_000 * age;
+/** Free the first time; then dearer with every age, and for a spy. */
+export const scoutPrice = (sent: number, age: number, spy: boolean): number =>
+  sent === 0 ? 0 : (spy ? 30_000 : 20_000) + 10_000 * age;
 
 /** How far a civilization sees from its border. */
 export const HOME_SIGHT = 30;

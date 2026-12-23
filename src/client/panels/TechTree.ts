@@ -324,7 +324,7 @@ export class TechTree extends PanelElement {
                 class="ef-tech-gift ${gift?.kind === "wonder" ? "text-gold" : ""}"
                 >${
                   gift === undefined || gift.kind === "effect"
-                    ? (bonusesOf(def)[0] ?? def.effect)
+                    ? (def.effect ?? bonusesOf(def)[0])
                     : html`${icon(gift.icon, "size-4")}${gift.name}`
                 }</span
               >

@@ -102,7 +102,7 @@ const runner = await createGameRunner(start, undefined, files, (gu) => {
   for (const u of gu.updates[GameUpdateType.Epoch]) {
     for (const m of (u.moments ?? []) as (Moment & { tick: number })[]) {
       if (m.kind === "age") ageAt[m.age].push(m.tick);
-      if (/wonder_(built|taken|fallen)|conquest|voyage|heritage/.test(m.kind)) {
+      if (/wonder_(built|taken|fallen)|conquest|voyage|heritage|spy_/.test(m.kind)) {
         const who = runner.game.playerBySmallID(m.player);
         const { kind, player: _, tick, ...rest } = m;
         moments.push(

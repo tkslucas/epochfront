@@ -7,6 +7,7 @@ import {
 import { techFor } from "@openfront/engine-api/epoch/Techs";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import { PlayerType, UnitType } from "@openfront/engine-api/game/GameTypes";
+import { SPY_TECH } from "@openfront/engine-lib/epoch/Spies";
 import { Platform } from "../Platform";
 import { sendTo, spreadTo } from "../ui/gestures";
 import { landOf } from "./bits";
@@ -169,6 +170,19 @@ export const HINTS: readonly HintRule[] = [
             text: `Send a scout into the unknown${key(hub, "sendScout")}. They go there, then wander, and villages they find keep them going. The first is free.`,
           }
         : null,
+  },
+  {
+    id: "spies",
+    when: (hub) => {
+      const { epoch } = hub.context.game;
+      const price = hub.own?.scoutPrice ?? 0;
+      if (!epoch.knows(SPY_TECH) || epoch.scouts.size > 0) return null;
+      return Number(hub.me?.gold() ?? 0) < price * 2
+        ? null
+        : {
+            text: `Your scouts are spies now${key(hub, "sendScout")}. Send one to a rival's market, elders' hall or fort, where no other fort is close. What they take counts once they are home.`,
+          };
+    },
   },
   {
     id: "strong",

@@ -361,4 +361,24 @@ const HEAVIES: ((m: Mesh) => void)[] = [
 ];
 
 export const soldier = (m: Mesh, age: number): void => SOLDIERS[age](m);
+/** A long coat, a hat pulled low and a band in their people's color. */
+export function spy(m: Mesh): void {
+  body(m, { legs: P.black, torso: P.black, arms: P.black, right: [0.56, 0.1] });
+  m.box(0, 0.14, -0.03, 0.56, 0.78, 0.4, P.timberDark, { taper: 0.72 });
+  m.box(0, 0.84, 0, 0.44, 0.16, 0.34, COAT);
+  m.lathe(
+    0,
+    1.13,
+    0,
+    [
+      [0.42, 0],
+      [0.23, 0.04, COAT],
+      [0.21, 0.13],
+      [0.17, 0.3],
+      [0, 0.31],
+    ],
+    P.black,
+    { sides: 6 },
+  );
+}
 export const heavy = (m: Mesh, age: number): void => HEAVIES[age](m);

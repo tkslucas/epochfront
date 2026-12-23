@@ -89,9 +89,24 @@ export const EpochStateSchema = z.object({
       until: zInt(),
       left: zInt(),
       away: zInt().nullable(),
+      spy: z.boolean(),
+      task: z
+        .object({
+          unit: zInt(),
+          job: z.enum(["gold", "science", "fort"]),
+          tile: zInt(),
+          owner: zInt(),
+          hides: zInt().nullable(),
+          loot: zInt().nullable(),
+        })
+        .nullable(),
       trail: zInt().array(),
     })
     .array(),
+  spying: z.object({
+    guarded: z.tuple([zInt(), zInt()]).array(),
+    down: z.tuple([zInt(), zInt()]).array(),
+  }),
   players: PlayerEpochSchema.array(),
 });
 export type EpochState = z.infer<typeof EpochStateSchema>;

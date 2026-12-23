@@ -26,6 +26,12 @@ export class EpochView {
   starts: readonly TileRef[] = [];
   /** Everyone's scouts who are out. */
   readonly scouts = new Map<number, Scout>();
+  /** Forts a spy knocked out, and until when. */
+  readonly forts = new Map<number, Tick>();
+  /** Buildings no spy can visit, and until when. */
+  readonly guarded = new Map<number, Tick>();
+  /** The player is choosing where a spy goes. */
+  aimingSpy = false;
   /** Everything told so far, oldest first. */
   readonly chronicle: TimedMoment[] = [];
   /** What this tick brought. */
@@ -52,6 +58,10 @@ export class EpochView {
         this.changedFeatures.push(f);
       }
       for (const s of u.scouts ?? []) this.scouts.set(s.id, s);
+      for (const [unit, until] of u.forts ?? []) this.forts.set(unit, until);
+      for (const [unit, until] of u.guarded ?? []) {
+        this.guarded.set(unit, until);
+      }
       for (const own of u.own ?? []) {
         if (own.player !== mySmallID) continue;
         this.own = own;
@@ -61,6 +71,9 @@ export class EpochView {
     }
     for (const s of this.scouts.values()) {
       if (suppliesLeft(s, now) <= 0) this.scouts.delete(s.id);
+    }
+    for (const list of [this.forts, this.guarded]) {
+      for (const [unit, until] of list) if (until <= now) list.delete(unit);
     }
     this.chronicle.push(...this.moments);
   }

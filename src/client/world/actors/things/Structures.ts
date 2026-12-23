@@ -2,8 +2,11 @@ import { buildingDef } from "@openfront/engine-api/epoch/Structures";
 import { WONDERS } from "@openfront/engine-api/epoch/Wonders";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import { fortRange, siegeRange } from "@openfront/engine-lib/epoch/Rules";
+import { FORT_DOWN, SPY_CAUGHT } from "@openfront/engine-lib/epoch/Spies";
 import { type BufferGeometry, Color } from "three";
 import { STRUCTURE_TYPES, type UnitState } from "../../../render/types";
+import type { PlayerView } from "../../../view";
+import type { EpochView } from "../../../view/EpochView";
 import { hasStructureModel, structureModel, wonderModel } from "../../models";
 import { clamp01, hash, lerp, rand, smooth } from "../core/Env";
 import { SMOKE, SOOT, STEAM } from "../fx/Puffs";
@@ -341,9 +344,17 @@ export class Structures {
       out.kind = Progress.Loading;
       out.value = clamp01(ready / Math.max(1, u.level));
       if (out.value >= 0.999) out.value = -1;
+    } else {
+      const until = this.epoch?.forts.get(site.id);
+      if (until !== undefined && until > now) {
+        out.kind = Progress.Leaving;
+        out.value = clamp01((until - now) / FORT_DOWN);
+      }
     }
     return out;
   }
+  /** Knocked out forts, and whether a spy is being sent. */
+  epoch: EpochView | null = null;
   private readonly answer = { value: -1, kind: Progress.Building };
 
   frame(): void {
@@ -436,8 +447,26 @@ export class Structures {
     fx.puffs.puff(s.x + (lx * c + lz * n) * size, s.y + ly * size, s.z + (-lx * n + lz * c) * size, 0.12, rand(0.9, 1.3), 0.05, rand(2.4, 3.6), 0.1 * size, rand(0.34, 0.55) * size, 0, tone, 0.35);
   }
 
+  /** Where rival forts would catch a spy, while one is being sent. */
+  private watches(): void {
+    const { epoch } = this;
+    if (epoch === null || !epoch.aimingSpy) return;
+    const { env, fx } = this.kit;
+    const { game } = env.context;
+    const me = game.playerBySmallID(env.context.localPlayer() ?? 0);
+    if (!me.isPlayer()) return;
+    for (const s of this.sorted) {
+      if (s.type !== UnitType.DefensePost || s.fell !== Infinity || s.building || epoch.forts.has(s.id)) continue;
+      const owner = game.playerBySmallID(s.owner);
+      if (!owner.isPlayer() || owner === me || (me as PlayerView).isFriendly(owner as PlayerView)) continue;
+      if (!env.visible(s.x, s.y, s.z, SPY_CAUGHT) || env.seenAt(s.x, s.z) < 0.1) continue;
+      fx.rings.ring(s.x, s.z, SPY_CAUGHT, 0.3, 1, 0.22, 0.12, 0.85, 3, 0.8, 2);
+    }
+  }
+
   /** Reach of fortifications and siege workshops, while asked for. */
   ranges(): void {
+    this.watches();
     if (this.highlight === null) return;
     const { env, fx } = this.kit;
     const forts = this.highlight.has(UnitType.DefensePost);

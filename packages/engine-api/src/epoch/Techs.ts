@@ -187,6 +187,7 @@ export const TECHS = [
     path: "science",
     icon: "bookshelf",
     requires: ["education"],
+    effect: "Your scouts become spies",
     mods: { science: 0.16, buildSpeed: 0.2 },
     eureka: { text: "Be allied with 2 civilizations", rule: { kind: "allies", n: 2 } },
     line: "An idea can be burned once. A thousand copies cannot.",

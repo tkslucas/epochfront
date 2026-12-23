@@ -72,6 +72,7 @@ export class Actors implements ActorsView {
 
   updateEpoch(epoch: EpochView, game: GameView): void {
     this.structures.syncAges();
+    this.structures.epoch = epoch;
     this.features.update(epoch);
     this.moments.update(epoch);
     this.scouts.update(epoch, game.myPlayer()?.smallID() ?? null);

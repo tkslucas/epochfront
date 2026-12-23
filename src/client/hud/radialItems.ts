@@ -31,6 +31,7 @@ import { isOffered } from "./BuildBar";
 import { OpenDiplomacyEvent, PickEmojiEvent } from "./events";
 import { isTribe, nameOf } from "./format";
 import { priceWords, scoutState } from "./ScoutAim";
+import { hasSpies, spyWords } from "./spyTarget";
 
 export type Tone = "plain" | "good" | "bad" | "gold";
 export interface RadialItem {
@@ -195,12 +196,14 @@ export function rootItems(t: RadialTarget): RadialItem[] {
     });
   }
   const scout = scoutState(context.game, me);
+  const spies = hasSpies(context.game);
+  const does = spyWords(context.game, me, tile) || "Explore here";
   items.push({
     id: "scout",
-    label: "Scout",
-    icon: "spyglass",
+    label: spies ? "Spy" : "Scout",
+    icon: spies ? "spy" : "spyglass",
     detail:
-      scout.why === "" ? `Explore here: ${priceWords(scout.price)}` : scout.why,
+      scout.why === "" ? `${does}: ${priceWords(scout.price)}` : scout.why,
     disabled: scout.why !== "",
     run: new SendScoutEvent(tile),
   });

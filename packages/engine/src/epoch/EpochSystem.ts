@@ -75,6 +75,7 @@ import {
   wonderPrice,
 } from "@openfront/engine-lib/epoch/Rules";
 import { scoutPrice } from "@openfront/engine-lib/epoch/Scouts";
+import { SPY_TECH } from "@openfront/engine-lib/epoch/Spies";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import type { Game, Player, Unit } from "../game/Game";
 import type {
@@ -85,6 +86,7 @@ import type { EpochState, PlayerEpochState } from "./EpochState";
 import { eurekaProgress } from "./Eurekas";
 import { PlayerEpoch } from "./PlayerEpoch";
 import { Scouting, type ScoutingWorld, type Walker } from "./Scouting";
+import { Spying, type SpyingState } from "./Spying";
 
 /** A feature as the world generator places it. */
 export interface PlacedFeature {
@@ -119,6 +121,7 @@ export class EpochSystem {
   private adjacencyAt = new Map<number, Tick>();
   /** Which nation each player who left had, in case they return. */
   private left = new Map<ClientID, number>();
+  spying: Spying;
   private scouting: Scouting;
   private announced = false;
   private started = false;
@@ -136,6 +139,7 @@ export class EpochSystem {
     private readonly speed: GameSpeed,
     restored?: readonly PlayerEpochState[],
   ) {
+    this.spying = this.spies();
     this.scouting = this.scouts();
     if (restored !== undefined) {
       // Restoring: the game's players may still be empty shells.
@@ -262,7 +266,7 @@ export class EpochSystem {
   priceOfScout(player: Player): number {
     const e = this.of(player);
     if (e === undefined || this.game.config().infiniteGold()) return 0;
-    return scoutPrice(e.scoutsSent, e.age);
+    return scoutPrice(e.scoutsSent, e.age, e.known.has(SPY_TECH));
   }
 
   scoutsOf(player: Player): number {
@@ -298,8 +302,31 @@ export class EpochSystem {
       ageOf: (player) => this.byPlayer.get(player)?.age ?? 0,
       sails: (player) =>
         this.byPlayer.get(player)?.known.has("sailing") ?? false,
+      spies: (player) =>
+        this.byPlayer.get(player)?.known.has(SPY_TECH) ?? false,
     };
-    return new Scouting(world, walkers);
+    return new Scouting(world, this.spying, walkers);
+  }
+
+  private spies(state?: SpyingState): Spying {
+    return new Spying(
+      {
+        game: this.game,
+        plays: (player) => this.of(player) !== undefined,
+        scienceOf: (player) => this.of(player)?.science ?? 0,
+        learning: (player) => {
+          const e = this.of(player);
+          const tech = e?.current((t) => this.costOf(player, t)) ?? null;
+          return tech === null ? Infinity : this.costOf(player, tech);
+        },
+        learn: (player, science) => {
+          const e = this.of(player);
+          if (e !== undefined) this.addScience(player, e, science);
+        },
+        tell: (moment) => this.tell(moment),
+      },
+      state,
+    );
   }
 
   // ---- What the rest of the engine reports ----
@@ -910,6 +937,9 @@ export class EpochSystem {
     }
     const scouts = this.scouting.news();
     if (scouts.length > 0) update.scouts = scouts;
+    const { guarded, down } = this.spying.news();
+    if (guarded.length > 0) update.guarded = guarded;
+    if (down.length > 0) update.forts = down;
     if (this.pendingVictory !== null) {
       update.victory = this.pendingVictory;
       this.pendingVictory = null;
@@ -941,6 +971,7 @@ export class EpochSystem {
     for (const f of this.features) this.movedFeatures.add(f.id);
     for (const e of this.byPlayer.values()) e.changed = true;
     this.scouting.resync();
+    this.spying.resync();
   }
 
   private publicView(player: number, e: PlayerEpoch): EpochPublic {
@@ -1010,6 +1041,7 @@ export class EpochSystem {
       adjacencyAt: [...this.adjacencyAt],
       left: [...this.left],
       scouts: this.scouting.save(),
+      spying: this.spying.save(),
       players: [...this.byPlayer].map(([id, e]) => e.save(id)),
     };
   }
@@ -1035,6 +1067,7 @@ export class EpochSystem {
     system.holders = new Map(s.holders);
     system.adjacencyAt = new Map(s.adjacencyAt);
     system.left = new Map(s.left);
+    system.spying = system.spies(s.spying);
     system.scouting = system.scouts(s.scouts);
     return system;
   }

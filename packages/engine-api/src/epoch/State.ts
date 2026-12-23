@@ -69,6 +69,21 @@ export interface Feature {
 
 export type VillageReward = "gold" | "troops" | "science" | "eureka" | "map";
 
+export type SpyJob = "gold" | "science" | "fort";
+
+/** What a spy is after, in one building. */
+export interface SpyTask {
+  unit: number;
+  job: SpyJob;
+  tile: TileRef;
+  /** smallID of whose building it is. */
+  owner: number;
+  /** When they are done hiding there; null on the way. */
+  hides: Tick | null;
+  /** Gold or science on the way home; null before that. */
+  loot: number | null;
+}
+
 /** Someone sent to look around. Where it is follows from the time. */
 export interface Scout {
   id: number;
@@ -81,6 +96,8 @@ export interface Scout {
   left: number;
   /** Since when supplies run down; null on friendly land, where they don't. */
   away: Tick | null;
+  spy: boolean;
+  task: SpyTask | null;
 }
 
 /** Things worth telling: feed, banners, sounds, and the final chronicle. */
@@ -121,6 +138,16 @@ export type Moment =
     }
   | { kind: "wonder_fallen"; player: number; wonder: WonderId; tile: TileRef }
   | { kind: "conquest"; player: number; loser: number }
+  | {
+      kind: "spy_stole";
+      player: number;
+      victim: number;
+      what: "gold" | "science";
+      amount: number;
+      tile: TileRef;
+    }
+  | { kind: "spy_fort"; player: number; victim: number; tile: TileRef }
+  | { kind: "spy_caught"; player: number; by: number; tile: TileRef }
   | { kind: "voyage"; player: number; stage: number; tile: TileRef }
   | { kind: "voyage_countdown"; player: number; at: Tick; tile: TileRef }
   | { kind: "voyage_failed"; player: number }
@@ -139,6 +166,10 @@ export interface EpochUpdate {
   moments?: (Moment & { tick: Tick })[];
   /** Scouts who just set out. */
   scouts?: Scout[];
+  /** Forts a spy just knocked out. */
+  forts?: [unit: number, until: Tick][];
+  /** Buildings a spy just visited, which none can visit until then. */
+  guarded?: [unit: number, until: Tick][];
   victory?: { player: number; how: VictoryKind };
   /** Good places to start, sent once at the beginning. */
   starts?: TileRef[];

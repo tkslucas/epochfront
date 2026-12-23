@@ -10,6 +10,7 @@ import {
 import { techDef } from "@openfront/engine-api/epoch/Techs";
 import { wonderDef } from "@openfront/engine-api/epoch/Wonders";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
+import { FORT_DOWN } from "@openfront/engine-lib/epoch/Spies";
 import { renderNumber, renderTroops } from "@openfront/engine-lib/Format";
 import type { PlayerView } from "../view";
 import { colorOf, landOf } from "./bits";
@@ -107,6 +108,10 @@ export function tell(m: Moment, t: Teller): Story | null {
     look,
   });
 
+  const nameOf = (id: number): string => {
+    const them = t.player(id);
+    return them === null ? "a distant people" : landOf(them);
+  };
   const aside = (icon: string, title: string, look: Aside["look"]): Aside => ({
     kind: "aside",
     icon,
@@ -150,7 +155,7 @@ export function tell(m: Moment, t: Teller): Story | null {
         line:
           gives.length > 0
             ? `Unlocks ${gives.join(", ")}`
-            : (bonusesOf(def)[0] ?? def.effect ?? ""),
+            : (def.effect ?? bonusesOf(def)[0] ?? ""),
       };
     }
     case "eureka": {
@@ -303,6 +308,40 @@ export function tell(m: Moment, t: Teller): Story | null {
       return aside("crossed-swords", `${land} conquers ${name}`, {
         player: m.player,
       });
+    }
+    case "spy_stole": {
+      const took = `${renderNumber(m.amount)} ${m.what}`;
+      const look = { tile: m.tile };
+      const verb = m.what === "gold" ? "stole" : "copied";
+      if (m.victim === t.me)
+        return aside("spy", `A spy from ${land} ${verb} ${took}`, look);
+      if (!mine) return null;
+      const from = nameOf(m.victim);
+      return aside("spy", `Your spy ${verb} ${took} from ${from}`, look);
+    }
+    case "spy_fort": {
+      const look = { tile: m.tile };
+      const time = `${FORT_DOWN / 10} s`;
+      if (m.victim === t.me)
+        return aside(
+          "spy",
+          `A spy from ${land} stopped a fort for ${time}`,
+          look,
+        );
+      if (!mine) return null;
+      const from = nameOf(m.victim);
+      return aside(
+        "spy",
+        `Your spy stopped a fort of ${from} for ${time}`,
+        look,
+      );
+    }
+    case "spy_caught": {
+      const look = { tile: m.tile };
+      if (m.by === t.me)
+        return aside("spy", `Your fort caught a spy from ${land}`, look);
+      if (!mine) return null;
+      return aside("spy", `A fort of ${nameOf(m.by)} caught your spy`, look);
     }
     case "voyage": {
       if (m.stage >= VOYAGE.length) return null; // The countdown says it.
