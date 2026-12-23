@@ -8,7 +8,7 @@ import {
   resourceDef,
   type ResourceId,
 } from "@openfront/engine-api/epoch/Resources";
-import type { Feature } from "@openfront/engine-api/epoch/State";
+import type { Feature, Scout } from "@openfront/engine-api/epoch/State";
 import { techDef, type TechId } from "@openfront/engine-api/epoch/Techs";
 import { WONDERS, type WonderDef } from "@openfront/engine-api/epoch/Wonders";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
@@ -20,6 +20,7 @@ import {
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
 import { renderNumber, renderTroops } from "@openfront/engine-lib/Format";
+import { maxHealthWithVeterancy } from "@openfront/engine-lib/game/Veterancy";
 import { html, nothing, type TemplateResult } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { on } from "../Lifecycle";
@@ -30,6 +31,7 @@ import { beside } from "./beside";
 import { civOf, emblem, isTribe, small, wait } from "./format";
 import { gainRows } from "./gainRows";
 import { HudElement } from "./HudElement";
+import { placeOf, scoutNear } from "./scoutNear";
 import { tradeGains } from "./trade";
 import { armyBar, armyOf } from "./troops";
 import { income, upgradeGains } from "./upgrades";
@@ -38,6 +40,7 @@ import { income, upgradeGains } from "./upgrades";
  * tiles once they are bigger. */
 const REACH_PX = 20;
 const REACH_TILES = 4.5;
+const WARSHIP_REACH = 7;
 const ASIDE_PX = 18;
 /** Land is everywhere: its owner shows only once the cursor rests. */
 const REST_MS = 350;
@@ -59,6 +62,7 @@ const MOODS: Record<Relation, readonly [string, string]> = {
 interface Under {
   owner: PlayerView | null;
   unit: UnitView | null;
+  scout: Scout | null;
   feature: Feature | null;
 }
 
@@ -160,17 +164,24 @@ export class HoverCard extends HudElement {
     ) {
       return null;
     }
-    const { transform } = this.context.stage;
+    const { transform, seen } = this.context.stage;
     const cell = transform.screenToWorldCoordinates(pointer.x, pointer.y);
     if (!game.isValidCoord(cell.x, cell.y)) return null;
-    if (this.context.stage.seen(cell.x, cell.y) < 0.5) return null;
+    if (seen(cell.x, cell.y) < 0.5) return null;
     const tile = game.ref(cell.x, cell.y);
     const owner = game.owner(tile);
     const found: Under = {
       owner: owner.isPlayer() ? (owner as PlayerView) : null,
-      unit: this.unitNear(tile, pointer),
+      unit: null,
+      scout: this.scoutNear(pointer),
       feature: null,
     };
+    if (found.scout !== null) {
+      const theirs = game.playerBySmallID(found.scout.player);
+      found.owner = theirs.isPlayer() ? (theirs as PlayerView) : null;
+      return found;
+    }
+    found.unit = this.unitNear(tile, pointer);
     if (found.unit !== null) found.owner = found.unit.owner();
     else found.feature = this.featureNear(pointer);
     if (found.unit === null && found.owner === this.me) found.owner = null;
@@ -186,12 +197,23 @@ export class HoverCard extends HudElement {
     return Math.hypot(at.x - p.x, at.y - p.y);
   }
 
-  private reach(p: { x: number; y: number }): number {
+  /** Someone else's scout in sight; our own say what they do (ScoutAim). */
+  private scoutNear(p: { x: number; y: number }): Scout | null {
+    const { me } = this;
+    return scoutNear(this.context, p, this.reach(p), (s) => {
+      if (s.player === me?.smallID() || (s.task?.hides ?? null) !== null)
+        return false;
+      const { x, y } = placeOf(this.context, s);
+      return this.context.stage.seen(Math.floor(x), Math.floor(y)) >= 0.5;
+    });
+  }
+
+  private reach(p: { x: number; y: number }, tiles = REACH_TILES): number {
     const { transform } = this.context.stage;
     const a = transform.screenToWorldCoordinates(p.x, p.y);
     const at = (x: number) =>
       transform.worldToScreenCoordinates(new Cell(x, a.y)).x;
-    return Math.max(REACH_PX, (at(a.x + 1) - at(a.x)) * REACH_TILES);
+    return Math.max(REACH_PX, (at(a.x + 1) - at(a.x)) * tiles);
   }
 
   private unitNear(
@@ -199,9 +221,14 @@ export class HoverCard extends HudElement {
     p: { x: number; y: number },
   ): UnitView | null {
     let best: UnitView | null = null;
-    let least = this.reach(p);
+    // Of how far each kind reaches, the smallest share.
+    let least = 1;
+    const reach = this.reach(p);
+    const ship = this.reach(p, WARSHIP_REACH);
     for (const { unit } of this.game.nearbyUnits(tile, 24, HOVERED_TYPES)) {
-      const d = this.distance(unit.tile(), p);
+      const d =
+        this.distance(unit.tile(), p) /
+        (unit.type() === UnitType.Warship ? ship : reach);
       if (d < least) {
         least = d;
         best = unit;
@@ -244,22 +271,25 @@ export class HoverCard extends HudElement {
 
   render() {
     if (this.under === null || this.game.inSpawnPhase()) return nothing;
-    const { unit, feature, owner } = this.under;
+    const { unit, scout, feature, owner } = this.under;
+    const thing = scout ?? unit ?? feature;
     return html`<section class="panel hud-hover" aria-live="off">
       ${
-        unit !== null
-          ? this.building(unit)
-          : feature !== null
-            ? this.feature(feature)
-            : nothing
+        scout !== null
+          ? this.scout(scout)
+          : unit?.type() === UnitType.Warship
+            ? this.warship(unit)
+            : unit !== null
+              ? this.building(unit)
+              : feature !== null
+                ? this.feature(feature)
+                : nothing
       }
       ${
         owner === null
           ? nothing
           : html`${
-              unit !== null || feature !== null
-                ? html`<div class="hairline my-2"></div>`
-                : nothing
+              thing !== null ? html`<div class="hairline my-2"></div>` : nothing
             }${this.player(owner)}`
       }
     </section>`;
@@ -383,6 +413,55 @@ export class HoverCard extends HudElement {
     ${this.lines(describeMods(def.mods))}`;
   }
 
+  private scout(s: Scout): TemplateResult {
+    return html`${this.heading(
+      s.spy ? "spy" : "spyglass",
+      "#f1e8d6",
+      s.spy ? "Spy" : "Scout",
+      s.spy ? "Out to steal" : "Exploring",
+    )}
+    ${this.lines([
+      s.spy
+        ? "Takes gold or science, or stops a fort. Your own forts catch it"
+        : "Looks for villages and natural wonders. It can't attack",
+    ])}`;
+  }
+
+  private warship(unit: UnitView): TemplateResult {
+    const owner = unit.owner();
+    const look = owner.building(UnitType.Warship);
+    const config = this.game.config();
+    const rank = unit.veterancy();
+    const most = maxHealthWithVeterancy(
+      config.unitInfo(UnitType.Warship).maxHealth ?? 1000,
+      rank,
+      config.warshipVeterancyHealthBonus(),
+    );
+    const health = Math.min(1, unit.health() / most);
+    const tone = health > 0.6 ? "bg-good" : health > 0.3 ? "bg-warn" : "bg-bad";
+    return html`${this.heading(
+      look.icon,
+      "#f1e8d6",
+      look.name,
+      rank > 0 ? `Warship, rank ${rank}` : "Warship",
+    )}
+    ${this.lines([
+      owner === this.me
+        ? look.does
+        : "Sinks boats and warships, and captures trade",
+    ])}
+    ${
+      unit.isUnderConstruction()
+        ? this.progress(unit)
+        : html`<div class="mt-2 flex items-center gap-2 text-sm">
+            <span class="meter flex-1"
+              ><i class=${tone} style="width:${Math.round(health * 100)}%"></i
+            ></span>
+            ${Math.ceil(health * 100)}% health
+          </div>`
+    }`;
+  }
+
   private building(unit: UnitView): TemplateResult {
     const type = unit.type();
     const owner = unit.owner();
@@ -410,7 +489,7 @@ export class HoverCard extends HudElement {
       look.icon,
       "#f1e8d6",
       look.name,
-      type === UnitType.Warship ? "Warship" : `Level ${level}`,
+      `Level ${level}`,
     )}
     ${this.lines(makes.length > 0 ? makes : [look.does])}
     ${

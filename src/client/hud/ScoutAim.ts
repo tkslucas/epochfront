@@ -1,10 +1,5 @@
 import type { Scout } from "@openfront/engine-api/epoch/State";
-import { Cell } from "@openfront/engine-api/game/GameTypes";
-import {
-  MAX_SCOUTS,
-  scoutAt,
-  suppliesLeft,
-} from "@openfront/engine-lib/epoch/Scouts";
+import { MAX_SCOUTS, suppliesLeft } from "@openfront/engine-lib/epoch/Scouts";
 import { renderNumber } from "@openfront/engine-lib/Format";
 import { html, nothing } from "lit";
 import { customElement } from "lit/decorators.js";
@@ -20,6 +15,7 @@ import { icon } from "../ui/Icon";
 import type { GameView, PlayerView } from "../view";
 import { beside } from "./beside";
 import { HudElement } from "./HudElement";
+import { scoutNear } from "./scoutNear";
 import { hasSpies, spyWords } from "./spyTarget";
 
 export interface ScoutState {
@@ -86,34 +82,11 @@ export class ScoutAim extends HudElement {
     this.keep(() => this.stop());
   }
 
-  /** The nearest of the player's scouts to a point of the screen. */
   private scoutAt(x: number, y: number, reach: number): number | null {
-    const { game, me } = this;
-    let best: number | null = null;
-    let least = reach;
-    for (const s of game.epoch.scouts.values()) {
-      if (s.player !== me?.smallID()) continue;
-      const at = this.onScreen(s);
-      // The figure stands on its place.
-      const d = Math.hypot(at.x - x, at.y - 8 - y);
-      if (d >= least) continue;
-      least = d;
-      best = s.id;
-    }
-    return best;
-  }
-
-  private onScreen(s: Scout): { x: number; y: number } {
-    const { game } = this;
-    const width = game.width();
-    const { index, toward } = scoutAt(width, s.path, game.ticks() - s.from);
-    const a = s.path[index];
-    const b = s.path[Math.min(index + 1, s.path.length - 1)];
-    return this.context.stage.transform.worldToScreenCoordinates(
-      new Cell(
-        game.x(a) + (game.x(b) - game.x(a)) * toward,
-        game.y(a) + (game.y(b) - game.y(a)) * toward,
-      ),
+    const mine = this.me?.smallID();
+    return (
+      scoutNear(this.context, { x, y }, reach, (s) => s.player === mine)?.id ??
+      null
     );
   }
 

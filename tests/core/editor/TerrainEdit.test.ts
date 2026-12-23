@@ -238,6 +238,9 @@ function expectExported(e: Editor, s: Shipped): void {
   }
 }
 
+// Whole maps, which take seconds on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe("terrain edits reproduce a stock map's files", () => {
   // Tutorial and More Than Luck are two of the stock maps whose minimap
   // the generator didn't change after downscaling (see the Germany test).
