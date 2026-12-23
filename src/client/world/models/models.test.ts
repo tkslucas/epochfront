@@ -119,6 +119,28 @@ describe("models", () => {
         });
       }
   });
+  it("smoke comes from inside the model", () => {
+    const smoking = [
+      structureModel(UnitType.City, 4, 3),
+      structureModel(UnitType.Port, 4, 3),
+      ...[4, 5, 6].map((age) => structureModel(UnitType.Factory, age, 3)),
+      unitModel("transport", 4),
+      unitModel("train_engine", 4),
+      landmarkModel("volcano"),
+      landmarkModel("geysers"),
+    ];
+    for (const g of smoking) {
+      const smoke = g.userData.smoke as [number, number, number][];
+      expect(smoke.length, g.name).toBeGreaterThan(0);
+      const box = g.boundingBox!.clone().expandByScalar(0.2);
+      for (const [x, y, z] of smoke) {
+        expect(x > box.min.x && x < box.max.x, g.name).toBe(true);
+        expect(y > 0 && y < box.max.y, g.name).toBe(true);
+        expect(z > box.min.z && z < box.max.z, g.name).toBe(true);
+      }
+    }
+    expect(unitModel("soldier", 0).userData.smoke).toBeUndefined();
+  });
   it("nature", () => {
     for (const kind of ["pine", "broadleaf", "palm", "dead"] as const)
       for (const v of [0, 1, 2, 3]) {

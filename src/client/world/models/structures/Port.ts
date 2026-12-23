@@ -387,6 +387,7 @@ function steamDocks(m: Mesh, tier: number): void {
       lit: 0,
     });
   }
+  m.smokeAt(0.2, 3.1, -2.35);
   m.lathe(
     0.2,
     0.1,

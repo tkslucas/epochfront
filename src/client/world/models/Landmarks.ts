@@ -121,6 +121,7 @@ function volcano(m: Mesh): void {
   flow(0, 1, 0.3);
   flow(12, 2, 0.24);
   flow(3, 3, 0.2);
+  m.smokeAt(0, 6.2, -0.4);
   puff(m, 0.1, 7, -0.5, 0.95, mix(SMOKE, P.ember, 0.25));
   puff(m, 0.75, 8, -0.8, 1.25, SMOKE);
   puff(m, 1.75, 9.1, -1.1, 1.45, mix(SMOKE, STEAM, 0.35));
@@ -364,6 +365,7 @@ function geysers(m: Mesh): void {
   pool(4.8, -0.4, 0.8);
   pool(-4.6, 3.6, 0.7);
   const vent = (x: number, z: number, h: number, s: number) => {
+    m.smokeAt(x, 1.2 + h, z);
     m.lathe(
       x,
       0.35,

@@ -498,7 +498,7 @@ export function silo(m: Mesh, age: number, tier: number): void {
   );
 }
 
-function rocket(
+export function rocket(
   m: Mesh,
   x: number,
   y: number,

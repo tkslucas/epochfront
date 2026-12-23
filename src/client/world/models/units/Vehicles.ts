@@ -1,7 +1,7 @@
 import type { Mesh } from "../kit/Mesh";
 import { P, type Paint, lit } from "../kit/Paint";
 import { panes } from "../kit/Parts";
-import { wheel } from "../kit/Props";
+import { ring, wheel } from "../kit/Props";
 
 /** Lies along z with its profile running toward +z. */
 function along(m: Mesh, y: number, z: number, draw: () => void): void {
@@ -20,6 +20,7 @@ function bogies(
 }
 
 function steamEngine(m: Mesh): void {
+  m.smokeAt(0, 1.18, 0.66);
   m.box(0, 0.24, 0, 0.52, 0.1, 1.9, P.owner);
   along(m, 0.56, -0.25, () =>
     m.lathe(
@@ -213,14 +214,16 @@ export function trainEngine(m: Mesh, age: number): void {
   else maglev(m, true);
 }
 
-export function trainCar(m: Mesh, age: number): void {
+/** Coal, boxes or pods; empty cars show their floor. */
+export function trainCar(m: Mesh, age: number, loaded = true): void {
   if (age >= 7) return maglev(m, false);
   m.box(0, 0.2, 0, 0.52, 0.1, 1.7, P.ironDark);
   bogies(m, [-0.6, -0.35, 0.35, 0.6], 0.14);
   m.beam([0, 0.24, 0.8], [0, 0.24, 1], 0.07, P.black);
   if (age <= 4) {
     m.box(0, 0.3, 0, 0.58, 0.36, 1.6, P.wood, { taper: 1.05, top: false });
-    m.box(0, 0.5, 0, 0.56, 0.18, 1.5, P.black, { taper: 0.55 });
+    if (loaded) m.box(0, 0.5, 0, 0.56, 0.18, 1.5, P.black, { taper: 0.55 });
+    else m.box(0, 0.3, 0, 0.56, 0.04, 1.5, P.woodLight);
     for (const z of [-0.5, 0, 0.5])
       m.box(0, 0.32, z, 0.64, 0.34, 0.07, P.owner);
   } else if (age === 5) {
@@ -236,7 +239,8 @@ export function trainCar(m: Mesh, age: number): void {
         h: 0.95,
         lit: 0,
       });
-  } else {
+  } else if (!loaded) m.box(0, 0.3, 0, 0.54, 0.05, 1.65, P.owner);
+  else {
     m.box(0, 0.3, 0.42, 0.56, 0.46, 0.78, P.owner);
     m.box(0, 0.3, -0.42, 0.56, 0.46, 0.78, P.rust);
     for (const s of [-1, 1])
@@ -294,6 +298,139 @@ export function missile(m: Mesh, age: number): void {
       { sides: 9 },
     );
     fins(m, 4, 0.24, 0.15, 0.55, 0.3, P.owner);
+  });
+}
+
+/** The hydrogen bomb: thicker, with glowing bands. */
+export function hydrogen(m: Mesh): void {
+  along(m, 0.45, -1.4, () => {
+    m.lathe(
+      0,
+      0,
+      0,
+      [
+        [0, 0.02, P.fire],
+        [0.24, -0.05, P.ironDark],
+        [0.32, 0.14],
+        [0.36, 0.25, P.owner],
+        [0.36, 0.75, P.radium],
+        [0.36, 0.9, P.shell],
+        [0.36, 1.55, P.radium],
+        [0.36, 1.7, P.carbon],
+        [0.34, 1.95, P.owner],
+        [0.2, 2.55, P.owner],
+        [0, 2.8],
+      ],
+      P.shell,
+      { sides: 10 },
+    );
+    fins(m, 4, 0.33, 0.18, 0.6, 0.34, P.owner);
+  });
+}
+
+/** The guided-warhead bus: five warheads on one booster. */
+export function mirv(m: Mesh): void {
+  along(m, 0.5, -1.4, () => {
+    m.lathe(
+      0,
+      0,
+      0,
+      [
+        [0, 0.02, P.fire],
+        [0.24, -0.05, P.ironDark],
+        [0.3, 0.14],
+        [0.34, 0.25, P.owner],
+        [0.34, 0.7, P.shell],
+        [0.34, 1.45, P.neon],
+        [0.34, 1.55, P.carbon],
+        [0.46, 1.75, P.carbon],
+        [0, 1.8],
+      ],
+      P.shell,
+      { sides: 10 },
+    );
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      m.cone(
+        Math.sin(a) * 0.27,
+        1.75,
+        Math.cos(a) * 0.27,
+        0.16,
+        0.85,
+        i % 2 ? P.ember : P.owner,
+        { sides: 6 },
+      );
+    }
+    fins(m, 4, 0.31, 0.18, 0.55, 0.32, P.owner);
+  });
+}
+
+/** The generation ship of the last voyage stage: spine, habitat ring, sails. */
+export function starship(m: Mesh): void {
+  along(m, 1.3, -2, () => {
+    m.lathe(
+      0,
+      0,
+      0,
+      [
+        [0.42, 0, P.neon],
+        [0.34, 0.06, P.carbon],
+        [0.26, 0.5],
+        [0.14, 0.7],
+        [0.14, 2.5, P.owner],
+        [0.36, 2.8, P.shell],
+        [0.36, 3.3, P.glass],
+        [0.22, 3.75, P.shell],
+        [0, 4.1],
+      ],
+      P.shell,
+      { sides: 10 },
+    );
+    m.lathe(
+      0,
+      0.02,
+      0,
+      [
+        [0, 0],
+        [0.42, 0],
+      ],
+      P.neon,
+      { sides: 10 },
+    );
+    for (const [y, r] of [
+      [1.35, 1.1],
+      [2.1, 0.85],
+    ]) {
+      ring(m, y, r, 0.2, P.shell, 14);
+      m.lathe(
+        0,
+        y,
+        0,
+        [
+          [r + 0.01, -0.06],
+          [r + 0.01, 0.06],
+        ],
+        P.neon,
+        { sides: 18 },
+      );
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        m.beam(
+          [0, y, 0],
+          [Math.sin(a) * r * 0.85, y, Math.cos(a) * r * 0.85],
+          0.08,
+          P.steel,
+        );
+      }
+    }
+    for (const s of [-1, 1])
+      m.sheet(
+        [s * 0.2, 0.25, 0],
+        [s * 1.5, 0.1, 0],
+        [s * 1.5, 0.75, 0],
+        [s * 0.2, 0.9, 0],
+        P.owner,
+      );
   });
 }
 

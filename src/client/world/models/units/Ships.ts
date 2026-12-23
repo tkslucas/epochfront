@@ -398,6 +398,7 @@ function funnel(
     P.ironDark,
     { sides: 8 },
   );
+  m.smokeAt(x, y + h, z);
 }
 
 function steamer(m: Mesh, trade: boolean): void {

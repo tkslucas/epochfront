@@ -5,10 +5,17 @@ import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import type { BufferGeometry } from "three";
 import { Mesh } from "./kit/Mesh";
 import type { TreeKind } from "./kit/Nature";
+import { P } from "./kit/Paint";
 import { landmark } from "./Landmarks";
 import { banner, rockPile, tree } from "./Props";
 import { resource } from "./Resources";
-import { airDefense, airfield, silo, spaceport } from "./structures/Air";
+import {
+  airDefense,
+  airfield,
+  rocket,
+  silo,
+  spaceport,
+} from "./structures/Air";
 import { campus } from "./structures/Campus";
 import { city } from "./structures/City";
 import { factory } from "./structures/Factory";
@@ -21,9 +28,12 @@ import { drone, jet, propBomber } from "./units/Aircraft";
 import { heavy, soldier } from "./units/Figures";
 import { tradeShip, transport, warship } from "./units/Ships";
 import {
+  hydrogen,
   interceptor,
+  mirv,
   missile,
   shell,
+  starship,
   trainCar,
   trainEngine,
   warhead,
@@ -61,13 +71,20 @@ const UNITS = {
   tradeship: tradeShip,
   warship,
   train_engine: trainEngine,
-  train_car: trainCar,
+  train_car: (m: Mesh, age: number) => trainCar(m, age),
+  train_car_empty: (m: Mesh, age: number) => trainCar(m, age, false),
   bomber: (m: Mesh, age: number) =>
     age >= 7 ? drone(m) : age === 6 ? jet(m) : propBomber(m),
   missile,
+  hydrogen,
+  mirv,
   warhead,
   shell,
   interceptor,
+  /** Stands on y = 0 with its nose up. */
+  rocket: (m: Mesh, age: number) =>
+    rocket(m, 0, 0.1, 0, 5.2, age >= 7 ? 0.72 : 0.55, P.white),
+  starship,
   soldier,
   heavy,
 } as const satisfies Record<string, (m: Mesh, age: number) => void>;

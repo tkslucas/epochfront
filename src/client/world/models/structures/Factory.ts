@@ -146,7 +146,8 @@ function assembly(m: Mesh, tier: number): void {
 
 function complex(m: Mesh, tier: number): void {
   squarePad(m, 4.9, P.concreteDark, 0.1);
-  const tower = (x: number, z: number, s: number) =>
+  const tower = (x: number, z: number, s: number) => {
+    m.smokeAt(x, 0.1 + 3.05 * s, z);
     m.lathe(
       x,
       0.1,
@@ -164,6 +165,7 @@ function complex(m: Mesh, tier: number): void {
       P.concrete,
       { sides: 12 },
     );
+  };
   tower(-2.2, -1.8, 1.1);
   if (tier >= 1) tower(0.4, -2.1, 0.95);
   m.box(2.5, 0.1, -1.7, 2.1, 1.9, 2.2, P.steel, { top: P.owner });
@@ -172,7 +174,8 @@ function complex(m: Mesh, tier: number): void {
   for (const [x, h] of [
     [2, 3.6],
     [2.9, 3.1],
-  ] as const)
+  ] as const) {
+    m.smokeAt(x, 1.9 + h * 0.8, -2.1);
     m.lathe(
       x,
       1.9,
@@ -188,6 +191,7 @@ function complex(m: Mesh, tier: number): void {
       P.white,
       { sides: 8 },
     );
+  }
   for (let i = 0; i < 2 + Math.min(2, tier); i++)
     tank(
       m,

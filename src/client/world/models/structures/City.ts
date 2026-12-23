@@ -841,6 +841,7 @@ export function smokestack(
     p,
     { sides: 7 },
   );
+  m.smokeAt(x, y + h, z);
 }
 
 export function sawtooth(

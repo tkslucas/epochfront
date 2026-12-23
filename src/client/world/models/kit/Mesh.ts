@@ -101,6 +101,14 @@ export class Mesh {
     this.random = mulberry(seed * 7919 + 13);
   }
 
+  private readonly smoke: [number, number, number][] = [];
+
+  /** Marks a stack top; the renderer reads `geometry.userData.smoke`. */
+  smokeAt(x: number, y: number, z: number): void {
+    this.v.set(x, y, z).applyMatrix4(this.matrix);
+    this.smoke.push([this.v.x, this.v.y, this.v.z]);
+  }
+
   get triangles(): number {
     return this.position.length / 9;
   }
@@ -577,6 +585,7 @@ export class Mesh {
     geometry.computeVertexNormals();
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
+    if (this.smoke.length > 0) geometry.userData.smoke = this.smoke;
     return geometry;
   }
 }
