@@ -12,24 +12,23 @@ permissions:
 jobs:
   live:
     name: ${{ matrix.check }} ${{ matrix.other }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
         check: [meet, drop, late, again, end]
         other: [""]
         include:
-          - { os: macos-latest, check: meet, other: webkit }
-          - { os: macos-latest, check: meet, other: firefox }
+          - { check: meet, other: webkit }
+          - { check: meet, other: firefox }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - if: matrix.other != ''
-        run: npx playwright-core install ${{ matrix.other }}
+        run: npx playwright-core install --with-deps ${{ matrix.other }}
       - run: npm run live -- ${{ matrix.check }} "$ADDRESS" ${{ matrix.other }}
         env:
           ADDRESS: ${{ inputs.address }}
