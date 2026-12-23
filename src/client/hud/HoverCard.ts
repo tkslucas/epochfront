@@ -28,7 +28,9 @@ import { icon } from "../ui/Icon";
 import type { PlayerView, UnitView } from "../view";
 import { beside } from "./beside";
 import { civOf, emblem, isTribe, small, wait } from "./format";
+import { gainRows } from "./gainRows";
 import { HudElement } from "./HudElement";
+import { tradeGains } from "./trade";
 import { armyBar, armyOf } from "./troops";
 import { income, upgradeGains } from "./upgrades";
 
@@ -384,6 +386,7 @@ export class HoverCard extends HudElement {
   private building(unit: UnitView): TemplateResult {
     const type = unit.type();
     const owner = unit.owner();
+    const { stage } = this.context;
     if (type === UnitType.Wonder) {
       const def = WONDERS[unit.variant() ?? 0] as WonderDef;
       return html`${this.heading(def.icon, "#dcc08a", def.name, "Wonder")}
@@ -410,7 +413,13 @@ export class HoverCard extends HudElement {
       type === UnitType.Warship ? "Warship" : `Level ${level}`,
     )}
     ${this.lines(makes.length > 0 ? makes : [look.does])}
-    ${owner === this.me && !unit.isUnderConstruction() ? this.next(unit) : nothing}
+    ${
+      owner === this.me && !unit.isUnderConstruction()
+        ? html`${gainRows(
+            tradeGains(this.game, owner, type, unit.tile(), stage.seen),
+          )}${this.next(unit)}`
+        : nothing
+    }
     ${this.progress(unit)}`;
   }
 

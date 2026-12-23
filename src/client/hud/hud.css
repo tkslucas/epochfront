@@ -603,6 +603,17 @@ ef-feed {
   font-size: 0.9rem;
   pointer-events: none !important;
 }
+.hud-gains {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.1rem 0.5rem;
+  margin-top: 0.25rem;
+  color: var(--color-paper-dim);
+}
+.hud-gains > b {
+  color: var(--color-paper);
+  text-align: right;
+}
 .hud-aim {
   position: fixed;
   top: 0;

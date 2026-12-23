@@ -33,11 +33,14 @@ import { PlayCueEvent } from "../sound/Sounds";
 import { icon } from "../ui/Icon";
 import type { GameView, PlayerView } from "../view";
 import { wait, withArticle } from "./format";
+import { gainRows } from "./gainRows";
 import { HudElement } from "./HudElement";
 import { BUILD_ACTION, keyFor } from "./keys";
 import { priceWords, scoutState } from "./ScoutAim";
 import { hasSpies } from "./spyTarget";
 import { tip, tipCard } from "./Tooltip";
+import { tradeGains } from "./trade";
+import { buildGains } from "./upgrades";
 
 /** What must stand before a unit can be used. */
 export const NEEDS: Partial<Record<UnitType, UnitType>> = {
@@ -267,6 +270,10 @@ export class BuildBar extends HudElement {
           name,
           [
             stage === null ? does : `${stage.name}. ${does}`,
+            gainRows([
+              ...buildGains(this.game, me, type),
+              ...tradeGains(this.game, me, type, null, () => 1),
+            ]),
             cost === undefined
               ? nothing
               : html`<span class="text-gold">${renderNumber(cost)} gold</span

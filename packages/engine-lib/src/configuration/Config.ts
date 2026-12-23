@@ -1,5 +1,6 @@
 import { LEFT_OUT, VOYAGE } from "@openfront/engine-api/epoch/Structures";
 import {
+  type Gold,
   Difficulty,
   GameType,
   PlayerType,
@@ -9,9 +10,9 @@ import {
 } from "@openfront/engine-api/game/GameTypes";
 import { PlayerLike } from "@openfront/engine-api/game/ReadViews";
 import { GameConfig } from "@openfront/engine-api/Schemas";
-import { pow } from "../DetMath";
+import { exp, pow } from "../DetMath";
 import { DoomsdayClockSpeed } from "../game/DoomsdayClock";
-import { assertNever, within } from "../Util";
+import { assertNever, toInt, within } from "../Util";
 
 export interface NukeMagnitude {
   inner: number;
@@ -510,5 +511,70 @@ export class Config {
 
   allianceExtensionPromptOffset(): number {
     return 300; // 30 seconds before expiration
+  }
+
+  goldMultiplier(): number {
+    return this._gameConfig.goldMultiplier ?? 1;
+  }
+
+  protected goldMultiplierFor(player: PlayerLike): number {
+    const base = this.goldMultiplier();
+    const hc = this._gameConfig.hostCheats;
+    if (hc?.goldMultiplier && player.isLobbyCreator()) {
+      return hc.goldMultiplier;
+    }
+    return base;
+  }
+
+  trainGold(
+    rel: "self" | "team" | "ally" | "other",
+    citiesVisited: number,
+    player: PlayerLike,
+  ): Gold {
+    // No penalty for the first 10 cities.
+    citiesVisited = Math.max(0, citiesVisited - 9);
+    let baseGold: number;
+    switch (rel) {
+      case "ally":
+        baseGold = 35_000;
+        break;
+      case "team":
+      case "other":
+        baseGold = 25_000;
+        break;
+      case "self":
+        baseGold = 10_000;
+        break;
+    }
+    const distPenalty = citiesVisited * 5_000;
+    const gold = Math.max(5000, baseGold - distPenalty);
+    return toInt(
+      gold *
+        this.goldMultiplierFor(player) *
+        (1 + player.mod("train")) *
+        (player.tradeShare?.() ?? 1),
+    );
+  }
+
+  tradeShipGold(dist: number, player: PlayerLike): Gold {
+    // Sigmoid: concave start, sharp S-curve middle, linear end - heavily punishes trades under range debuff.
+    const debuff = this.tradeShipShortRangeDebuff();
+    const baseGold = 75_000 / (1 + exp(-0.03 * (dist - debuff))) + 50 * dist;
+    return BigInt(
+      Math.floor(
+        baseGold *
+          this.goldMultiplierFor(player) *
+          (1 + player.mod("trade")) *
+          (player.tradeShare?.() ?? 1),
+      ),
+    );
+  }
+
+  tradeShipShortRangeDebuff(): number {
+    return 300;
+  }
+
+  proximityBonusPortsNb(totalPorts: number) {
+    return within(totalPorts / 3, 4, totalPorts);
   }
 }

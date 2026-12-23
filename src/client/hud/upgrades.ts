@@ -3,6 +3,7 @@ import { districtYield } from "@openfront/engine-lib/epoch/Rules";
 import { renderNumber, renderTroops } from "@openfront/engine-lib/Format";
 import type { GameView, PlayerView, UnitView } from "../view";
 import { small } from "./format";
+import type { Gain } from "./trade";
 
 /** What one building brings in, with its owner's bonuses. */
 export function income(
@@ -22,6 +23,34 @@ const levels = (owner: PlayerView, type: UnitType): number =>
   owner
     .units(type)
     .reduce((sum, u) => sum + (u.isUnderConstruction() ? 0 : u.level()), 0);
+
+const cityTroops = (game: GameView, owner: PlayerView): number =>
+  game.config().cityTroopIncrease() *
+  (1 + owner.mod("cityTroops")) *
+  (1 + owner.mod("troopCap"));
+
+/** What a new building adds wherever it stands. */
+export function buildGains(
+  game: GameView,
+  owner: PlayerView,
+  type: UnitType,
+): Gain[] {
+  const y = income(owner, type, 1, 0);
+  const gains: Gain[] = [];
+  if (type === UnitType.City) {
+    const troops = renderTroops(cityTroops(game, owner));
+    gains.push({ amount: `+${troops}`, label: "maximum troops" });
+  }
+  if (y.science > 0) {
+    const label = "science per second";
+    gains.push({ amount: `+${small(y.science)}`, label });
+  }
+  if (y.gold > 0) {
+    const label = "gold per second";
+    gains.push({ amount: `+${renderNumber(y.gold)}`, label });
+  }
+  return gains;
+}
 
 /** What `more` levels of a building of one's own would add, a line each. */
 export function upgradeGains(
@@ -46,11 +75,7 @@ export function upgradeGains(
   };
   switch (type) {
     case UnitType.City: {
-      const troops =
-        more *
-        config.cityTroopIncrease() *
-        (1 + owner.mod("cityTroops")) *
-        (1 + owner.mod("troopCap"));
+      const troops = more * cityTroops(game, owner);
       lines.push(`+${renderTroops(troops)} maximum troops`);
       break;
     }

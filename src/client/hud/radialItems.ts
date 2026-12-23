@@ -29,7 +29,8 @@ import { OpenDiplomacyEvent, PickEmojiEvent } from "./events";
 import { isTribe, nameOf } from "./format";
 import { priceWords, scoutState } from "./ScoutAim";
 import { hasSpies, spyWords } from "./spyTarget";
-import { upgradeGains } from "./upgrades";
+import { tradeGains } from "./trade";
+import { buildGains, upgradeGains } from "./upgrades";
 
 export type Tone = "plain" | "good" | "bad" | "gold";
 export interface RadialItem {
@@ -297,6 +298,15 @@ function upgradeText(t: RadialTarget, id: number, first: string): string {
   return gains.length === 0 ? first : `${first}, ${gains.join(", ")}`;
 }
 
+function buildText(t: RadialTarget, type: UnitType): string {
+  const { game, stage } = t.context;
+  const gains = [
+    ...buildGains(game, t.me, type),
+    ...tradeGains(game, t.me, type, t.tile, stage.seen).slice(0, 1),
+  ].map(({ amount, label }) => `${amount} ${label}`.trim());
+  return [t.me.building(type).name, ...gains].join(", ");
+}
+
 function buildItem(t: RadialTarget, u: BuildableUnit): RadialItem {
   const { uiState } = t.context;
   const def = BUILDINGS.find((b) => b.type === u.type)!;
@@ -309,7 +319,7 @@ function buildItem(t: RadialTarget, u: BuildableUnit): RadialItem {
     tone: strike ? "bad" : upgrades ? "good" : "plain",
     detail: upgrades
       ? upgradeText(t, u.canUpgrade as number, "Upgrade")
-      : t.me.building(u.type).name,
+      : buildText(t, u.type),
     disabled: (u.canBuild === false && !upgrades) || t.me.gold() < u.cost,
     run: upgrades
       ? new SendUpgradeStructureIntentEvent(u.canUpgrade as number, u.type)

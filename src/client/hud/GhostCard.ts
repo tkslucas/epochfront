@@ -25,9 +25,11 @@ import {
 import { icon } from "../ui/Icon";
 import { beside } from "./beside";
 import { signed, small } from "./format";
+import { gainRows } from "./gainRows";
 import { HudElement } from "./HudElement";
 import { placementProblem } from "./placement";
-import { income, upgradeGains } from "./upgrades";
+import { tradeGains } from "./trade";
+import { buildGains, income, upgradeGains } from "./upgrades";
 
 const ADJACENT_TYPES: readonly UnitType[] = ADJACENT;
 
@@ -160,6 +162,7 @@ export class GhostCard extends HudElement {
 
   private body(type: PlayerBuildableUnitType): TemplateResult | null {
     const { answer, near } = this;
+    const { stage } = this.context;
     const why = this.problem(type);
     const grown =
       answer?.type === type &&
@@ -169,7 +172,13 @@ export class GhostCard extends HudElement {
         : undefined;
     const level = grown?.level();
     const more = this.context.uiState.upgradeMultiplier || 1;
-    if (why === null && level === undefined && !ADJACENT_TYPES.includes(type)) {
+    const gains = [
+      ...(level === undefined && !ADJACENT_TYPES.includes(type)
+        ? buildGains(this.game, this.me!, type)
+        : []),
+      ...tradeGains(this.game, this.me!, type, this.tile, stage.seen),
+    ];
+    if (why === null && level === undefined && gains.length === 0) {
       // Nothing the ghost itself doesn't already say.
       return type === UnitType.Wonder ? html`${this.nameOf(type)}` : null;
     }
@@ -217,6 +226,7 @@ export class GhostCard extends HudElement {
             </div>`
           : nothing
       }
+      ${gainRows(gains, why !== null)}
     `;
   }
 

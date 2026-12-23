@@ -29,12 +29,7 @@ import {
   TRIBAL_PACE,
   WAR_PACE,
 } from "@openfront/engine-lib/epoch/Rules";
-import {
-  assertNever,
-  sigmoid,
-  toInt,
-  within,
-} from "@openfront/engine-lib/Util";
+import { assertNever, sigmoid, within } from "@openfront/engine-lib/Util";
 import type { EngineUnitInfo, Game, Player, Unit } from "../game/Game";
 
 export interface AttackLogicInput {
@@ -207,9 +202,6 @@ export class EngineConfig extends Config {
   donateGold(): boolean {
     return this._gameConfig.donateGold;
   }
-  goldMultiplier(): number {
-    return this._gameConfig.goldMultiplier ?? 1;
-  }
   startingGold(playerInfo: PlayerInfo): Gold {
     if (playerInfo.playerType === PlayerType.Bot) {
       return 0n;
@@ -257,55 +249,11 @@ export class EngineConfig extends Config {
     );
   }
 
-  trainGold(
-    rel: "self" | "team" | "ally" | "other",
-    citiesVisited: number,
-    player: PlayerLike,
-  ): Gold {
-    // No penalty for the first 10 cities.
-    citiesVisited = Math.max(0, citiesVisited - 9);
-    let baseGold: number;
-    switch (rel) {
-      case "ally":
-        baseGold = 35_000;
-        break;
-      case "team":
-      case "other":
-        baseGold = 25_000;
-        break;
-      case "self":
-        baseGold = 10_000;
-        break;
-    }
-    const distPenalty = citiesVisited * 5_000;
-    const gold = Math.max(5000, baseGold - distPenalty);
-    return toInt(
-      gold *
-        this.goldMultiplierFor(player) *
-        (1 + player.mod("train")) *
-        (player.tradeShare?.() ?? 1),
-    );
-  }
-
   trainStationMinRange(): number {
     return 15;
   }
   railroadMaxSize(): number {
     return this.trainStationMaxRange() * 1.4142;
-  }
-
-  tradeShipGold(dist: number, player: PlayerLike): Gold {
-    // Sigmoid: concave start, sharp S-curve middle, linear end - heavily punishes trades under range debuff.
-    const debuff = this.tradeShipShortRangeDebuff();
-    const baseGold = 75_000 / (1 + exp(-0.03 * (dist - debuff))) + 50 * dist;
-    return BigInt(
-      Math.floor(
-        baseGold *
-          this.goldMultiplierFor(player) *
-          (1 + player.mod("trade")) *
-          (player.tradeShare?.() ?? 1),
-      ),
-    );
   }
 
   /**
@@ -451,15 +399,6 @@ export class EngineConfig extends Config {
       (this._gameConfig.hostCheats?.infiniteTroops ?? false) &&
       playerInfo.isLobbyCreator
     );
-  }
-
-  private goldMultiplierFor(player: PlayerLike): number {
-    const base = this.goldMultiplier();
-    const hc = this._gameConfig.hostCheats;
-    if (hc?.goldMultiplier && player.isLobbyCreator()) {
-      return hc.goldMultiplier;
-    }
-    return base;
   }
 
   public conquerGoldAmount(captured: PlayerLike): Gold {
@@ -736,14 +675,6 @@ export class EngineConfig extends Config {
 
   warshipShellLifetime(): number {
     return 20; // in ticks (one tick is 100ms)
-  }
-
-  tradeShipShortRangeDebuff(): number {
-    return 300;
-  }
-
-  proximityBonusPortsNb(totalPorts: number) {
-    return within(totalPorts / 3, 4, totalPorts);
   }
 
   attackAmount(attacker: PlayerLike, defender: PlayerLike | TerraNullius) {
