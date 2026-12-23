@@ -375,7 +375,7 @@ describe("scouts", () => {
     expect(restored.epoch()!.allFeatures()[0].gone).toBe(true);
   });
 
-  test("two at a time, paid for, and none for nonsense", async () => {
+  test("as many as they pay for, each dearer, and none for nonsense", async () => {
     const w = await world();
     w.epoch.sendScout(w.a, 0.5);
     w.epoch.sendScout(w.a, -4);
@@ -387,10 +387,18 @@ describe("scouts", () => {
     w.a.addGold(90_000n);
     w.epoch.sendScout(w.a, w.game.ref(50, 120));
     expect(w.epoch.scoutsOf(w.a)).toBe(2);
-    expect(w.a.gold()).toBe(70_000n);
+    // 20K, and half of it more for the one already out.
+    expect(w.a.gold()).toBe(60_000n);
     w.epoch.sendScout(w.a, w.game.ref(10, 10));
-    expect(w.epoch.scoutsOf(w.a)).toBe(2);
-    expect(w.a.gold()).toBe(70_000n);
+    expect(w.epoch.scoutsOf(w.a)).toBe(3);
+    expect(w.a.gold()).toBe(20_000n);
+    w.epoch.sendScout(w.a, w.game.ref(100, 100));
+    expect(w.epoch.scoutsOf(w.a)).toBe(3);
+    // Cheaper again once they are gone.
+    expect(w.epoch.priceOfScout(w.a)).toBe(50_000);
+    w.run(500);
+    expect(w.epoch.scoutsOf(w.a)).toBe(0);
+    expect(w.epoch.priceOfScout(w.a)).toBe(20_000);
   });
 });
 

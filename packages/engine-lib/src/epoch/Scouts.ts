@@ -1,7 +1,7 @@
 import type { GameMap, TileRef } from "@openfront/engine-api/game/GameMap";
 
-/** Scouts one civilization can have out at once. */
-export const MAX_SCOUTS = 2;
+/** Only endless gold gets this many out: it keeps the game from slowing down. */
+export const MAX_SCOUTS = 40;
 /** How near a scout must come to a village. */
 export const SCOUT_REACH = 14;
 /** How far they see, which is enough to find a natural wonder. */
@@ -23,9 +23,18 @@ const WAYS = [
   [1, -1],
 ] as const;
 
-/** Free the first time; then dearer with every age, and for a spy. */
-export const scoutPrice = (sent: number, age: number, spy: boolean): number =>
-  sent === 0 ? 0 : (spy ? 30_000 : 20_000) + 10_000 * age;
+/** Free the first time; then dearer with every age, for a spy, and for each out. */
+export const scoutPrice = (
+  sent: number,
+  age: number,
+  spy: boolean,
+  out: number,
+): number =>
+  sent === 0
+    ? 0
+    : ((spy ? 30_000 : 20_000) + 10_000 * age) * (1 + EACH_OUT * out);
+/** What each one already out adds to the price of the next. */
+const EACH_OUT = 0.5;
 
 /** How far a civilization sees from its border. */
 export const HOME_SIGHT = 30;

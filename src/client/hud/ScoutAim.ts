@@ -36,7 +36,7 @@ export function scoutState(game: GameView, me: PlayerView): ScoutState {
   const price = game.epoch.own?.scoutPrice ?? 0;
   const why =
     out >= MAX_SCOUTS
-      ? `Both ${hasSpies(game) ? "spies" : "scouts"} are out`
+      ? "No more can go out"
       : Number(me.gold()) < price
         ? "Not enough gold"
         : "";

@@ -267,7 +267,12 @@ export class EpochSystem {
   priceOfScout(player: Player): number {
     const e = this.of(player);
     if (e === undefined || this.game.config().infiniteGold()) return 0;
-    return scoutPrice(e.scoutsSent, e.age, e.known.has(SPY_TECH));
+    return scoutPrice(
+      e.scoutsSent,
+      e.age,
+      e.known.has(SPY_TECH),
+      this.scoutsOf(player),
+    );
   }
 
   scoutsOf(player: Player): number {

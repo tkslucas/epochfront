@@ -176,7 +176,9 @@ export const HINTS: readonly HintRule[] = [
     when: (hub) => {
       const { epoch } = hub.context.game;
       const price = hub.own?.scoutPrice ?? 0;
-      if (!epoch.knows(SPY_TECH) || epoch.scouts.size > 0) return null;
+      const me = hub.me?.smallID();
+      const out = [...epoch.scouts.values()].some((s) => s.player === me);
+      if (!epoch.knows(SPY_TECH) || out) return null;
       return Number(hub.me?.gold() ?? 0) < price * 2
         ? null
         : {
