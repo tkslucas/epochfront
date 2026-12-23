@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import type { Joint } from "./Joints";
+import { type Motion, Move, phaseAt } from "./Motion";
 import { CELLS, Grain, type Paint, fitted } from "./Paint";
 
 export type V2 = readonly [number, number];
@@ -76,6 +78,22 @@ function mulberry(seed: number): () => number {
   };
 }
 
+/** Motions whose amount is a length. */
+const SIZED: ReadonlySet<Move> = new Set([
+  Move.Slide,
+  Move.Walk,
+  Move.Ride,
+  Move.Bob,
+  Move.Cheer,
+  Move.Arc,
+]);
+/** Motions that are out of step with their like by where they are. */
+const SCATTERED: ReadonlySet<Move> = new Set([
+  Move.Cloth,
+  Move.Flame,
+  Move.Bob,
+  Move.Sway,
+]);
 const BASE_SHADE = 0.9;
 /** Corners there is room for at first. */
 const ROOM = 3 * 1024;
@@ -102,9 +120,18 @@ function icosphere(detail: number): Ball {
   return ball;
 }
 
+/** A place on a model that the renderer brings to life with a few particles. */
+export interface Source {
+  /** Smoke of a house, embers of a fire, sparks of work, mist of falling water, steam, incense. */
+  readonly what: "hearth" | "fire" | "forge" | "mist" | "steam" | "incense";
+  readonly at: V3;
+}
+
 /** Collects painted triangles in a local frame, then bakes one geometry. */
 export class Mesh {
-  readonly random: () => number;
+  random: () => number;
+  /** Dice for what is added to a finished drawing, so that the rest of it stays as it was. */
+  private readonly spare: () => number;
   /** Brightness variation between parts. */
   jitter = 0.06;
   /** Corners so far, three to a triangle; the arrays have room for more. */
@@ -117,15 +144,21 @@ export class Mesh {
   private grain = new Uint8Array(ROOM);
   /** Where a corner is among the cells of its grain. */
   private cell = new Float32Array(ROOM * 2);
+  /** Number of the joint each corner hangs on, from 1. */
+  private joint = new Uint16Array(ROOM);
+  private readonly joints: Joint[] = [];
+  private on = 0;
   private matrix = new THREE.Matrix4();
   private mirrored = false;
   private readonly v = new THREE.Vector3();
 
   constructor(seed: number) {
     this.random = mulberry(seed * 7919 + 13);
+    this.spare = mulberry(seed * 104729 + 7);
   }
 
   private readonly smoke: [number, number, number][] = [];
+  private readonly sources: Source[] = [];
 
   /** Marks a stack top; the renderer reads `geometry.userData.smoke`. */
   smokeAt(x: number, y: number, z: number): void {
@@ -133,12 +166,133 @@ export class Mesh {
     this.smoke.push([this.v.x, this.v.y, this.v.z]);
   }
 
+  /** What `draw` adds moves; within another motion it is carried along. */
+  move(o: Motion, draw: () => void): void {
+    const before = this.on;
+    const { v, matrix } = this;
+    const place = (a: V3): V3 => {
+      const [x, y, z] = v
+        .set(...a)
+        .applyMatrix4(matrix)
+        .toArray();
+      return [x, y, z];
+    };
+    const toward = (a: V3): V3 => {
+      const [x, y, z] = v
+        .set(...a)
+        .transformDirection(matrix)
+        .toArray();
+      return [x, y, z];
+    };
+    const size = Math.cbrt(Math.abs(matrix.determinant()));
+    // A turn seen in a mirror goes the other way.
+    const turns = o.move === Move.Spin || o.move === Move.Swing;
+    const [x, y, z] = o.axis;
+    const path = o.path?.map(place);
+    const at = place(o.at);
+    this.joints.push({
+      ...o,
+      at,
+      phase: SCATTERED.has(o.move) ? o.phase + phaseAt(at[0], at[2]) : o.phase,
+      axis:
+        o.move === Move.Swell
+          ? o.axis
+          : toward(this.mirrored && turns ? [-x, -y, -z] : o.axis),
+      way: o.move === Move.Ride ? place(o.way) : toward(o.way),
+      path,
+      amount: path
+        ? path.reduce(
+            (sum, p, i) =>
+              i === 0
+                ? 0
+                : sum + Math.hypot(...p.map((q, k) => q - path[i - 1][k])),
+            0,
+          )
+        : SIZED.has(o.move)
+          ? o.amount * size
+          : o.amount,
+      more:
+        o.move === Move.Cloth || o.move === Move.Glow
+          ? o.more / size
+          : o.move === Move.Arc
+            ? o.more * size
+            : o.more,
+      legs: o.legs * size,
+      loose: o.loose || (before > 0 && this.joints[before - 1].loose),
+      small: o.small || (before > 0 && this.joints[before - 1].small),
+      on: before,
+    });
+    this.on = this.joints.length;
+    draw();
+    this.on = before;
+  }
+
+  /** A steady phase from where a point of the present frame is. */
+  phase(x = 0, z = 0): number {
+    this.v.set(x, 0, z).applyMatrix4(this.matrix);
+    return phaseAt(this.v.x, this.v.z);
+  }
+
+  /** Draws something more with dice of its own. */
+  aside(draw: () => void): void {
+    const before = this.random;
+    this.random = this.spare;
+    draw();
+    this.random = before;
+  }
+
+  /** Tops of what stands still, seen from above in cells of `size`; NaN over water, -Infinity where nothing is. */
+  tops(size: number, side: number): Float32Array {
+    const top = new Float32Array(side * side).fill(-Infinity);
+    const { position: q, joint, joints, grain } = this;
+    const half = side / 2 - 0.5;
+    for (let c = 0; c < this.corners; c += 3) {
+      if (joint[c] > 0 && joints[joint[c] - 1].loose) continue;
+      const [ax, az, bx, bz, cx, cz] = [0, 2, 3, 5, 6, 8].map(
+        (k) => q[c * 3 + k] / size + half,
+      );
+      const high = Math.max(q[c * 3 + 1], q[c * 3 + 4], q[c * 3 + 7]);
+      const wet = grain[c] === Grain.Water;
+      const z1 = Math.min(side - 1, Math.floor(Math.max(az, bz, cz) + 0.5));
+      const x1 = Math.min(side - 1, Math.floor(Math.max(ax, bx, cx) + 0.5));
+      const turn = Math.sign((bx - ax) * (cz - az) - (bz - az) * (cx - ax));
+      if (turn === 0) continue;
+      for (
+        let z = Math.max(0, Math.ceil(Math.min(az, bz, cz) - 0.5));
+        z <= z1;
+        z++
+      )
+        for (
+          let x = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5));
+          x <= x1;
+          x++
+        ) {
+          const u = ((cx - bx) * (z - bz) - (cz - bz) * (x - bx)) * turn;
+          const v = ((ax - cx) * (z - cz) - (az - cz) * (x - cx)) * turn;
+          const w = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) * turn;
+          if (u < 0 || v < 0 || w < 0) continue;
+          const o = z * side + x;
+          const now = Number.isNaN(top[o]) ? 0.02 : top[o];
+          if (high > now) top[o] = wet ? NaN : high;
+        }
+    }
+    return top;
+  }
+
+  /** Marks where something rises or flies off; the renderer reads `geometry.userData.sources`. */
+  source(what: Source["what"], x: number, y: number, z: number): void {
+    this.v.set(x, y, z).applyMatrix4(this.matrix);
+    this.sources.push({ what, at: [this.v.x, this.v.y, this.v.z] });
+  }
+
   get triangles(): number {
     return this.corners / 3;
   }
 
   private grow(): void {
-    const more = <T extends Float64Array | Float32Array | Uint8Array>(
+    const more = <
+      T extends Float64Array | Float32Array | Uint8Array | Uint16Array,
+    >(
       a: T,
     ): T => {
       const b = new (a.constructor as new (n: number) => T)(a.length * 2);
@@ -152,6 +306,7 @@ export class Mesh {
     this.gloss = more(this.gloss);
     this.grain = more(this.grain);
     this.cell = more(this.cell);
+    this.joint = more(this.joint);
   }
 
   range(lo: number, hi: number): number {
@@ -277,6 +432,7 @@ export class Mesh {
     this.glow[i] = p.glow;
     this.gloss[i] = p.gloss ?? 0;
     this.grain[i] = p.grain ?? 0;
+    this.joint[i] = this.on;
   }
 
   /** Counterclockwise from outside; `lo` shades the first edge, `hi` the second. */
@@ -728,8 +884,11 @@ export class Mesh {
   build(): THREE.BufferGeometry {
     const geometry = new THREE.BufferGeometry();
     const n = this.corners;
-    const give = (name: string, a: Float32Array | Uint8Array, size: number) =>
-      geometry.setAttribute(name, new THREE.BufferAttribute(a, size));
+    const give = (
+      name: string,
+      a: Float32Array | Uint8Array | Uint16Array,
+      size: number,
+    ) => geometry.setAttribute(name, new THREE.BufferAttribute(a, size));
     give("position", new Float32Array(this.position.subarray(0, n * 3)), 3);
     give("color", this.color.slice(0, n * 3), 3);
     give("tint", this.tint.slice(0, n), 1);
@@ -738,9 +897,20 @@ export class Mesh {
     give("grain", this.grain.slice(0, n), 1);
     give("cell", this.cell.slice(0, n * 2), 2);
     geometry.computeVertexNormals();
-    geometry.computeBoundingBox();
+    // Its size is that of what stays in place.
+    const box = (geometry.boundingBox = new THREE.Box3());
+    for (let i = 0; i < n; i++) {
+      const j = this.joint[i];
+      if (j === 0 || !this.joints[j - 1].loose)
+        box.expandByPoint(this.v.fromArray(this.position, i * 3));
+    }
+    if (this.joints.length > 0) {
+      give("joint", this.joint.slice(0, n), 1);
+      geometry.userData.joints = this.joints;
+    }
     geometry.computeBoundingSphere();
     if (this.smoke.length > 0) geometry.userData.smoke = this.smoke;
+    if (this.sources.length > 0) geometry.userData.sources = this.sources;
     return geometry;
   }
 }

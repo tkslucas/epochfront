@@ -1,8 +1,18 @@
+import {
+  figure,
+  flock,
+  folk,
+  follow,
+  ringPath,
+  rounds,
+  worker,
+} from "./kit/Life";
 import type { Mesh, V2, V3 } from "./kit/Mesh";
+import { Beat, Run, bob, cloth, swing } from "./kit/Motion";
 import { broadleaf } from "./kit/Nature";
 import { Grain, P, type Paint, grained, paint, shade } from "./kit/Paint";
 import { doorway, house, patch, street } from "./kit/Parts";
-import { fence, garden, person, well } from "./kit/Props";
+import { fence, fire, garden, person, well } from "./kit/Props";
 import {
   TURF,
   bands,
@@ -102,18 +112,8 @@ function hearth(m: Mesh, x: number, z: number, r: number): void {
     P.rock,
     { sides: 7 },
   );
-  m.lathe(
-    x,
-    0.08,
-    z,
-    [
-      [r * 0.45, 0],
-      [r * 0.36, 0.14, P.lamp],
-      [0, 0.44],
-    ],
-    P.fire,
-    { sides: 5 },
-  );
+  fire(m, x, 0.08, z, r * 0.45, 0.5);
+  m.source("fire", x, 0.5, z);
 }
 
 /** A hide stretched to dry in a frame. */
@@ -122,12 +122,14 @@ function rack(m: Mesh, x: number, z: number, ry: number, hide: Paint): void {
     for (const s of [-1, 1])
       m.beam([s * 0.46, 0, 0.06], [s * 0.4, 0.86, -0.05], 0.07, P.timber);
     m.beam([-0.54, 0.76, -0.03], [0.54, 0.76, -0.03], 0.06, P.timber);
-    m.sheet(
-      [-0.3, 0.16, 0.05],
-      [0.26, 0.12, 0.05],
-      [0.33, 0.73, -0.02],
-      [-0.34, 0.73, -0.02],
-      hide,
+    m.move(cloth([0, 0.73, 0], [0, -1, 0], [0, 0, 1], 0.12, 3, 2.4, x), () =>
+      m.sheet(
+        [-0.3, 0.16, 0.05],
+        [0.26, 0.12, 0.05],
+        [0.33, 0.73, -0.02],
+        [-0.34, 0.73, -0.02],
+        hide,
+      ),
     );
   });
 }
@@ -155,6 +157,18 @@ function camp(m: Mesh): void {
     m.box(x, 0.05, z, 0.6, 0.13, 0.15, P.timber, { ry, top: P.wood });
   rack(m, -1, 1.45, 0.35, P.hide);
   horse(m, 1.55, 0.7, -1.15, paint("#8f5a38"), P.timberDark, false, 0.92);
+  // Two dance around the fire.
+  for (const [phase, p] of [
+    [0.05, DYES[0]],
+    [0.6, DYES[1]],
+  ] as const)
+    follow(
+      m,
+      ringPath(0.15, 0.066, 0.5, 0.5, 14),
+      { speed: 0.3, run: Run.Round, phase, legs: 0.17 },
+      () => figure(m, 0.4, p),
+    );
+  folk(m, 0, 3, { h: 0.42, high: 0.12, reach: 2.2 });
   for (const [x, z, p] of [
     [-0.5, 0.95, P.ochre],
     [0.55, 1.3, P.terracottaDark],
@@ -201,7 +215,11 @@ function sheep(m: Mesh, x: number, z: number, ry: number, s = 1): void {
     () => {
       m.box(0, 0, 0, 0.17, 0.2, 0.3, P.timberDark, { top: false });
       m.blob(0, 0.28, 0, [0.18, 0.16, 0.26], P.white, { rough: 0.12 });
-      m.box(0, 0.25, 0.27, 0.12, 0.14, 0.17, P.timberDark, { taper: 0.8 });
+      m.move(
+        swing([0, 0.33, 0.2], [1, 0, 0], 1.1, 0.42, Beat.Lift, m.phase()),
+        () =>
+          m.box(0, 0.25, 0.27, 0.12, 0.14, 0.17, P.timberDark, { taper: 0.8 }),
+      );
     },
     s,
   );
@@ -297,7 +315,13 @@ function farm(m: Mesh): void {
   sheep(m, -0.85, 1.25, -0.6);
   sheep(m, -1.45, 1.15, 2.4, 0.8);
   broadleaf(m, -2, 0.03, -0.55, 1.35, P.leaf, 2);
-  person(m, 0.6, 0.05, 1, P.terracottaDark, 0.42);
+  worker(m, 0.62, 0.05, 0.85, 1.5, {
+    h: 0.42,
+    paint: P.terracottaDark,
+    speed: 2.6,
+  });
+  folk(m, 1, 3, { h: 0.42, high: 0.12, reach: 2.2 });
+  flock(m, 0, 2.5, -0.3, 1.6, 3, { size: 0.18, paint: P.timberDark });
   person(m, -0.5, 0.05, 0.75, P.ochre, 0.42);
 }
 
@@ -395,22 +419,26 @@ function duck(m: Mesh, x: number, z: number, ry: number): void {
 /** Fish hung up to dry on a pole. */
 function drying(m: Mesh, x: number, z: number, ry: number): void {
   m.at(x, 0, z, ry, () => {
+    const breeze = (i: number) =>
+      swing([0, 0.68, 0], [1, 0, 0], 0.16, 1.7, Beat.Even, i * 0.8);
     for (const s of [-0.5, 0.5])
       m.beam([s, 0, 0], [s * 0.94, 0.72, 0], 0.07, P.timber);
     m.beam([-0.6, 0.68, 0], [0.6, 0.68, 0], 0.06, P.timber);
     for (let i = 0; i < 4; i++)
-      m.pose({ x: -0.33 + i * 0.22, y: 0.66, z: 0.03, rx: Math.PI }, () =>
-        m.lathe(
-          0,
-          0,
-          0,
-          [
-            [0, 0],
-            [0.09, 0.2],
-            [0, 0.4],
-          ],
-          i % 2 ? P.rockLight : paint("#c98b6a"),
-          { sides: 4, sx: 0.6 },
+      m.move(breeze(i), () =>
+        m.pose({ x: -0.33 + i * 0.22, y: 0.66, z: 0.03, rx: Math.PI }, () =>
+          m.lathe(
+            0,
+            0,
+            0,
+            [
+              [0, 0],
+              [0.09, 0.2],
+              [0, 0.4],
+            ],
+            i % 2 ? P.rockLight : paint("#c98b6a"),
+            { sides: 4, sx: 0.6 },
+          ),
         ),
       );
   });
@@ -467,9 +495,15 @@ function lake(m: Mesh): void {
     0.36,
     0.36,
   );
-  skiff(m, 1.0, 0.055, 0.6, 1.05, 0.7, DYES[0]);
-  duck(m, -0.62, 0.55, 0.8);
-  duck(m, -0.75, 0.15, 2.2);
+  m.move(bob([1, 0.055, 0.6], 0.02, 0.07), () =>
+    skiff(m, 1.0, 0.055, 0.6, 1.05, 0.7, DYES[0]),
+  );
+  // Ducks paddle about, one behind the other.
+  rounds(m, [-0.62, 0, 0.36], 0.24, 0.12, [0.1, 0.42, 0.62], () =>
+    m.move(bob([0, 0, 0], 0.01, 0.06, 2.2), () => duck(m, 0, 0, 0)),
+  );
+  folk(m, 0, 2, { h: 0.42, high: 0.12, reach: 2.2 });
+  flock(m, 0.2, 2.3, 0, 1.6, 3, { size: 0.18 });
   for (const [x, z, r] of [
     [0.7, 0.75, 0.13],
     [0.55, 0.45, 0.1],

@@ -7,9 +7,12 @@ import {
   RedFormat,
   type Texture,
   Vector2,
+  Vector3,
   DataUtils,
 } from "three";
+import { onReducedMotionChange, prefersReducedMotion } from "../../../utilities/ReducedMotion";
 import type { WorldContext } from "../../context";
+import { joints } from "../../models/kit/Joints";
 
 /** What the ground may offer beyond the contract. */
 interface Extras {
@@ -28,6 +31,9 @@ export class Env {
   readonly uniforms: {
     uTime: { value: number };
     uClock: { value: number };
+    /** Runs on while life goes on: it stops where less motion is asked for. */
+    uAlive: { value: number };
+    uJoints: { value: Texture };
     uSun: WorldContext["uniforms"]["uSun"];
     uSunColor: WorldContext["uniforms"]["uSunColor"];
     uSkyColor: WorldContext["uniforms"]["uSkyColor"];
@@ -47,9 +53,14 @@ export class Env {
     uTilt: { value: number };
     /** CSS pixels of a unit-high thing one unit away. */
     uFocal: { value: number };
+    /** Where the player looks from, for passes that look from elsewhere. */
+    uEye: { value: Vector3 };
     uViewport: { value: Vector2 };
     uWind: { value: Vector2 };
   };
+  /** Whether what is only for show may move. */
+  lively = !prefersReducedMotion();
+  private readonly unwatch = onReducedMotionChange(() => (this.lively = !prefersReducedMotion()));
   private tickAt = 0;
   private lastTickAt = 0;
   private readonly planes = new Float32Array(20);
@@ -85,6 +96,8 @@ export class Env {
     this.uniforms = {
       uTime: u.uTime,
       uClock: { value: 0 },
+      uAlive: { value: 0 },
+      uJoints: { value: joints },
       uSun: u.uSun,
       uSunColor: u.uSunColor,
       uSkyColor: u.uSkyColor,
@@ -102,6 +115,7 @@ export class Env {
       uReach: u.uReach ?? { value: 1e6 },
       uTilt: u.uTilt ?? { value: 0 },
       uFocal: { value: 1000 },
+      uEye: { value: new Vector3() },
       uViewport: { value: this.size },
       uWind: { value: new Vector2(0.55, 0.22) },
     };
@@ -158,6 +172,7 @@ export class Env {
     this.dt = dt;
     this.time += dt;
     this.uniforms.uClock.value = this.time;
+    if (this.lively) this.uniforms.uAlive.value += dt;
     const { camera, renderer } = this.context;
     renderer.getSize(this.size);
     camera.updateMatrixWorld();
@@ -170,6 +185,7 @@ export class Env {
     this.cx = w[12];
     this.cy = w[13];
     this.cz = w[14];
+    this.uniforms.uEye.value.set(this.cx, this.cy, this.cz);
     this.fx = -w[8];
     this.fy = -w[9];
     this.fz = -w[10];
@@ -229,6 +245,7 @@ export class Env {
   }
 
   dispose(): void {
+    this.unwatch();
     this.baked?.dispose();
   }
 }

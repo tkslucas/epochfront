@@ -1,8 +1,13 @@
 import type { Mesh, V3 } from "../kit/Mesh";
+import { Beat, swing } from "../kit/Motion";
 import { P, type Paint, plain } from "../kit/Paint";
 import { folds, pad } from "../kit/Parts";
 import { wheel } from "../kit/Props";
 import { fortification } from "./Fortification";
+
+/** The arm of a trebuchet, wound down slowly and let go; what hangs from it turns back by as much. */
+const hurl = (at: V3, way = 1) =>
+  swing(at, [1, 0, 0], -1.3 * way, -0.5, Beat.Stroke);
 
 /** The great trebuchet: a box of stones on the short arm, the sling on the long one. */
 function trebuchet(
@@ -42,42 +47,52 @@ function trebuchet(
         m.box(0, 0.02, t, t === 0 ? 2.6 : 1.64, 0.2, 0.22, P.wood);
       m.beam([-0.62, top, 0], [0.62, top, 0], 0.17, P.iron);
       // The arm has swung: the weight is down, the sling flies.
-      m.pose({ y: top, rx: -0.5 }, () => {
-        m.box(0, -1.05, 0, 0.32, 4.45, 0.34, P.woodLight, { taper: 0.4 });
-        for (const h of [-0.55, 0.4, 1.3, 2.2])
-          m.box(0, h, 0, 0.36 - h * 0.03, 0.12, 0.38 - h * 0.03, P.ironDark);
+      m.move(hurl([0, top, 0]), () => {
+        m.pose({ y: top, rx: -0.5 }, () => {
+          m.box(0, -1.05, 0, 0.32, 4.45, 0.34, P.woodLight, { taper: 0.4 });
+          for (const h of [-0.55, 0.4, 1.3, 2.2])
+            m.box(0, h, 0, 0.36 - h * 0.03, 0.12, 0.38 - h * 0.03, P.ironDark);
+        });
       });
       const [by, bz] = [top - 0.92 * Math.cos(0.5), 0.92 * Math.sin(0.5)];
-      for (const q of [-1, 1])
-        m.beam([q * 0.2, by, bz], [q * 0.34, by - 0.42, bz], 0.09, P.iron);
-      m.box(0, by - 1.3, bz, 0.8, 0.98, 1.2, P.owner, {
-        taper: 1.1,
-        top: false,
-        bottom: true,
-      });
-      for (const h of [0.08, 0.72])
-        m.box(
-          0,
-          by - 1.3 + h,
-          bz,
-          0.86 + h * 0.08,
-          0.12,
-          1.26 + h * 0.12,
-          P.ironDark,
-          { top: false },
-        );
-      m.blob(0, by - 0.38, bz, [0.44, 0.22, 0.62], plain(P.stoneDark), {
-        rough: 0.2,
-        open: true,
-        ry: 0,
-      });
+      m.move(hurl([0, top, 0]), () =>
+        m.move(hurl([0, by, bz], -1), () => {
+          for (const q of [-1, 1])
+            m.beam([q * 0.2, by, bz], [q * 0.34, by - 0.42, bz], 0.09, P.iron);
+          m.box(0, by - 1.3, bz, 0.8, 0.98, 1.2, P.owner, {
+            taper: 1.1,
+            top: false,
+            bottom: true,
+          });
+          for (const h of [0.08, 0.72])
+            m.box(
+              0,
+              by - 1.3 + h,
+              bz,
+              0.86 + h * 0.08,
+              0.12,
+              1.26 + h * 0.12,
+              P.ironDark,
+              { top: false },
+            );
+          m.blob(0, by - 0.38, bz, [0.44, 0.22, 0.62], plain(P.stoneDark), {
+            rough: 0.2,
+            open: true,
+            ry: 0,
+          });
+        }),
+      );
       const tip: V3 = [0, top + 3.4 * Math.cos(0.5), -3.4 * Math.sin(0.5)];
       const load: V3 = [0, tip[1] - 0.72, tip[2] - 0.5];
-      for (const q of [-0.1, 0.1])
-        m.beam(tip, [q, load[1], load[2]], 0.05, P.cloth);
-      m.blob(load[0], load[1] - 0.12, load[2], 0.26, plain(P.stoneLight), {
-        rough: 0.06,
-      });
+      m.move(hurl([0, top, 0]), () =>
+        m.move(hurl(tip, -1), () => {
+          for (const q of [-0.1, 0.1])
+            m.beam(tip, [q, load[1], load[2]], 0.05, P.cloth);
+          m.blob(load[0], load[1] - 0.12, load[2], 0.26, plain(P.stoneLight), {
+            rough: 0.06,
+          });
+        }),
+      );
       // Windlass at the tail.
       m.pose({ y: 0.5, z: -1.18, rz: Math.PI / 2 }, () =>
         m.lathe(
@@ -185,40 +200,42 @@ function bombard(
       }
       m.beam([-0.78, 0.62, 0.42], [0.78, 0.62, 0.42], 0.13, P.ironDark);
       m.box(0, 0.44, -1.3, 0.8, 0.2, 0.2, P.timber);
-      m.pose({ y: 1.12, z: 0.3, rx: Math.PI / 2 - 0.24 }, () => {
-        m.lathe(
-          0,
-          0,
-          0,
-          [
-            [0, -1.74],
-            [0.14, -1.66],
-            [0.12, -1.54],
-            [0.43, -1.4],
-            [0.46, -1.1, P.goldDark],
-            [0.53, -1.08, P.goldDark],
-            [0.53, -0.92, P.bronze],
-            [0.44, -0.9],
-            [0.41, -0.08, P.goldDark],
-            [0.48, -0.06, P.goldDark],
-            [0.48, 0.1, P.bronze],
-            [0.39, 0.12],
-            [0.36, 1.2, P.goldDark],
-            [0.47, 1.48, P.black],
-            [0, 1.2],
-          ],
-          P.bronze,
-          { sides: 11 },
-        );
-        for (const q of [-1, 1])
-          m.beam(
-            [q * 0.3, -0.45, 0.32],
-            [q * 0.12, -0.6, 0.42],
-            0.08,
-            P.goldDark,
-            0.08,
-            true,
+      m.move(swing([0, 1.12, 0.3], [1, 0, 0], 0.13, 0.35, Beat.Rest), () => {
+        m.pose({ y: 1.12, z: 0.3, rx: Math.PI / 2 - 0.24 }, () => {
+          m.lathe(
+            0,
+            0,
+            0,
+            [
+              [0, -1.74],
+              [0.14, -1.66],
+              [0.12, -1.54],
+              [0.43, -1.4],
+              [0.46, -1.1, P.goldDark],
+              [0.53, -1.08, P.goldDark],
+              [0.53, -0.92, P.bronze],
+              [0.44, -0.9],
+              [0.41, -0.08, P.goldDark],
+              [0.48, -0.06, P.goldDark],
+              [0.48, 0.1, P.bronze],
+              [0.39, 0.12],
+              [0.36, 1.2, P.goldDark],
+              [0.47, 1.48, P.black],
+              [0, 1.2],
+            ],
+            P.bronze,
+            { sides: 11 },
           );
+          for (const q of [-1, 1])
+            m.beam(
+              [q * 0.3, -0.45, 0.32],
+              [q * 0.12, -0.6, 0.42],
+              0.08,
+              P.goldDark,
+              0.08,
+              true,
+            );
+        });
       });
     },
     s,
@@ -271,40 +288,42 @@ function howitzer(
         m.box(q * 0.62, 0.72, 0.36, 0.62, 0.86, 0.07, P.owner, {
           lean: [0, -0.2],
         });
-      m.pose({ y: 1.3, rx: Math.PI / 2 - 0.68 }, () => {
-        m.lathe(
-          0,
-          0,
-          0,
-          [
-            [0, -0.98],
-            [0.26, -0.94],
-            [0.36, -0.82],
-            [0.38, 0.32, P.goldDark],
-            [0.32, 0.38, P.steel],
-            [0.26, 1.72, P.goldDark],
-            [0.34, 1.76, P.goldDark],
-            [0.34, 1.98, P.black],
-            [0, 1.7],
-          ],
-          P.steelDark,
-          { sides: 10 },
-        );
-        m.pose({ z: -0.42 }, () =>
+      m.move(swing([0, 1.3, 0], [1, 0, 0], 0.22, 0.35, Beat.Rest), () => {
+        m.pose({ y: 1.3, rx: Math.PI / 2 - 0.68 }, () => {
           m.lathe(
             0,
             0,
             0,
             [
-              [0, -0.52],
-              [0.13, -0.5],
-              [0.13, 1.0],
-              [0, 1.02],
+              [0, -0.98],
+              [0.26, -0.94],
+              [0.36, -0.82],
+              [0.38, 0.32, P.goldDark],
+              [0.32, 0.38, P.steel],
+              [0.26, 1.72, P.goldDark],
+              [0.34, 1.76, P.goldDark],
+              [0.34, 1.98, P.black],
+              [0, 1.7],
             ],
-            P.iron,
-            { sides: 6 },
-          ),
-        );
+            P.steelDark,
+            { sides: 10 },
+          );
+          m.pose({ z: -0.42 }, () =>
+            m.lathe(
+              0,
+              0,
+              0,
+              [
+                [0, -0.52],
+                [0.13, -0.5],
+                [0.13, 1.0],
+                [0, 1.02],
+              ],
+              P.iron,
+              { sides: 6 },
+            ),
+          );
+        });
       });
     },
     s,
@@ -365,17 +384,19 @@ function rocketLorry(m: Mesh): void {
         P.window,
       );
       m.cylinder(0, 0.34, -0.42, 0.24, 0.14, P.ironDark, { sides: 7 });
-      m.pose({ y: 0.62, z: -0.5, rx: -0.55, ry: 0.35 }, () => {
-        m.box(0, -0.16, 0.05, 0.62, 0.42, 1.14, P.owner, { bottom: true });
-        for (const a of [-0.2, 0, 0.2])
-          for (const b of [-0.06, 0.14])
-            m.quad(
-              [a - 0.08, b - 0.08, 0.63],
-              [a + 0.08, b - 0.08, 0.63],
-              [a + 0.08, b + 0.08, 0.63],
-              [a - 0.08, b + 0.08, 0.63],
-              P.black,
-            );
+      m.move(swing([0, 0, -0.5], [0, 1, 0], 0.6, 0.35, Beat.Rest), () => {
+        m.pose({ y: 0.62, z: -0.5, rx: -0.55, ry: 0.35 }, () => {
+          m.box(0, -0.16, 0.05, 0.62, 0.42, 1.14, P.owner, { bottom: true });
+          for (const a of [-0.2, 0, 0.2])
+            for (const b of [-0.06, 0.14])
+              m.quad(
+                [a - 0.08, b - 0.08, 0.63],
+                [a + 0.08, b - 0.08, 0.63],
+                [a + 0.08, b + 0.08, 0.63],
+                [a - 0.08, b + 0.08, 0.63],
+                P.black,
+              );
+        });
       });
     },
     1.05,

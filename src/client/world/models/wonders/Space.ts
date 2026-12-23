@@ -1,5 +1,17 @@
 import { CatmullRomCurve3, Vector3 } from "three";
+import { beacon, beside, flock, follow } from "../kit/Life";
 import type { Mesh, V2, V3 } from "../kit/Mesh";
+import {
+  Beat,
+  Run,
+  arc,
+  bob,
+  glow,
+  ride,
+  slide,
+  swell,
+  swing,
+} from "../kit/Motion";
 import { broadleaf, bush, crag, palm, rock } from "../kit/Nature";
 import {
   Grain,
@@ -321,10 +333,33 @@ export function sydneyOpera(m: Mesh): void {
     ];
     for (const [x, z, h] of trees)
       broadleaf(m, x, 0.05, z, h, m.pick([P.leaf, P.leafDark]), 2);
-    ferry(m, 0.7, 4.9, 1.75);
-    sailboat(m, -2.6, 0.08, 5, 1.2);
-    sailboat(m, 4.1, 0.08, 4.4, 2.2, 0.85);
-    sailboat(m, 4.5, 0.08, -3.8, 2.3, 0.7, P.white);
+    // Ferries cross before the point, and yachts race around it.
+    for (const phase of [0.55, 0.05])
+      follow(
+        m,
+        [
+          [-3.7, 0, 4.72],
+          [0.7, 0, 4.72],
+          [4.2, 0, 4.2],
+        ],
+        { speed: 0.42, phase },
+        () => ferry(m, 0, 0, 0),
+      );
+    const race = stops(-0.72, 3.2, 20).map((a): V3 => {
+      const [x, z] = polar(a, 6.08);
+      return [x, 0.08, z];
+    });
+    for (const [phase, s, p] of [
+      [0.08, 0.85, P.owner],
+      [0.16, 0.8, P.white],
+      [0.27, 0.85, P.owner],
+      [0.36, 0.75, P.ochre],
+      [0.8, 0.7, P.white],
+    ] as const)
+      follow(m, race, { speed: 0.34, phase }, () =>
+        m.move(bob([0, 0, 0], 0.02, 0.1), () => sailboat(m, 0, 0, 0, 0, s, p)),
+      );
+    flock(m, 0, 4.2, 0.6, 3.2, 8, { size: 0.19 });
     whitecaps(m, 0.09, [
       [-1.2, 5.4, 0.5],
       [2.4, 5.4, 0.5],
@@ -348,7 +383,11 @@ const GRAPHITE = paint("#3d4046");
 
 /** The sign of the atom, `r` wide each way: three golden paths around a glowing core. */
 function atom(m: Mesh, r: number): void {
-  m.blob(0, 0, 0, r * 0.21, P.radium, { detail: 1, rough: 0, facets: 0 });
+  m.move(swell([0, 0, 0], [0.16, 0.16, 0.16], 1.3), () =>
+    m.move(glow(1.3, 0.5), () =>
+      m.blob(0, 0, 0, r * 0.21, P.radium, { detail: 1, rough: 0, facets: 0 }),
+    ),
+  );
   for (let i = 0; i < 3; i++)
     m.pose({ rz: (i * Math.PI) / 3 + Math.PI / 2 }, () => {
       const at = (a: number): V3 => [
@@ -362,7 +401,17 @@ function atom(m: Mesh, r: number): void {
         P.gold,
         4,
       );
-      m.blob(...at(0.7 + i * 0.35), r * 0.11, P.owner, { rough: 0 });
+      const from = 0.7 + i * 0.35;
+      const ring = Array.from({ length: 25 }, (_, k) =>
+        at(from + (k / 24) * TAU),
+      );
+      for (const phase of [0, 0.5])
+        follow(
+          m,
+          ring,
+          { speed: r * (1.15 + i * 0.12), run: Run.Round, phase },
+          () => m.blob(0, 0, 0, r * 0.11, P.owner, { rough: 0 }),
+        );
     });
 }
 
@@ -390,13 +439,16 @@ function reactorHall(m: Mesh): void {
         : m.chance(0.15)
           ? P.lamp
           : P.steelDark;
-      m.quad(
-        [x - 0.055, y - 0.055, f + 0.02],
-        [x + 0.055, y - 0.055, f + 0.02],
-        [x + 0.055, y + 0.055, f + 0.02],
-        [x - 0.055, y + 0.055, f + 0.02],
-        p,
-      );
+      const tube = () =>
+        m.quad(
+          [x - 0.055, y - 0.055, f + 0.02],
+          [x + 0.055, y - 0.055, f + 0.02],
+          [x + 0.055, y + 0.055, f + 0.02],
+          [x - 0.055, y + 0.055, f + 0.02],
+          p,
+        );
+      if (p === P.steelDark) tube();
+      else m.move(glow(1.1, 0.8, i * 2.3 + j * 1.1), tube);
     }
   for (const s of [-1, 1])
     m.box(s * 1.14, 0, f + 0.02, 0.24, 2.42, 0.18, P.concrete);
@@ -416,6 +468,7 @@ function reactorHall(m: Mesh): void {
   m.box(0, 1.26, f + 0.46, 1.8, 0.05, 0.05, P.ochre);
   person(m, -0.35, 1.09, f + 0.24, P.white, 0.36);
   person(m, 0.4, 1.09, f + 0.26, P.white, 0.36);
+  m.source("steam", -1.55, 5.25, -1.75);
   // Pipes, fans and a stack on the roofs.
   m.lathe(
     -1.55,
@@ -938,8 +991,32 @@ export function manhattanProject(m: Mesh): void {
   hut(m, -4.6, 2, 0.5, 2, [P.olive, P.olive, P.oliveDark]);
   hut(m, -2.75, 2.45, 0.3, 1.7, [P.steel, P.steelDark, P.steel]);
   jeep(m, 0.9, 2, 0.95);
-  jeep(m, -1.5, 4.1, -1.35);
-  armyTruck(m, -0.6, 4.35, 0.12);
+  // In through the gate and up to the reactor, or off to the bunker.
+  const convoy = (path: readonly V2[]): V3[] =>
+    path.map(([x, z]): V3 => [x, 0.05, z]);
+  const inward = convoy(tracks[0].slice(0, 5));
+  for (const [line, phase, truck] of [
+    [inward, 0.34, true],
+    [inward, 0.84, false],
+    [[...inward].reverse(), 0.62, true],
+  ] as const)
+    follow(m, beside(line, 0.27), { speed: 0.4, phase }, () =>
+      m.at(
+        0,
+        -0.05,
+        0,
+        0,
+        () => (truck ? armyTruck(m, 0, 0, 0) : jeep(m, 0, 0, 0)),
+        0.85,
+      ),
+    );
+  follow(
+    m,
+    convoy([...tracks[2]].reverse()),
+    { speed: 0.36, run: Run.Shuttle, phase: 0.03 },
+    () => m.at(0, -0.05, 0, 0, () => jeep(m, 0, 0, 0)),
+  );
+  flock(m, 1.5, 5.6, -2.6, 3, 3, { size: 0.26, paint: P.black });
   // The gate and the fence along the front.
   const line = (from: number, to: number, n: number) =>
     stops(from, to, n).map((a) => polar(a, 6.1 + 0.12 * Math.sin(a * 9)));
@@ -953,16 +1030,18 @@ export function manhattanProject(m: Mesh): void {
       over: 0.12,
       lip: 0.05,
     });
-    for (let i = 0; i < 6; i++)
-      m.box(
-        -1.2 + i * 0.22,
-        0.42,
-        6,
-        0.22,
-        0.08,
-        0.06,
-        i % 2 ? P.white : P.red,
-      );
+    m.move(swing([-1.45, 0.46, 6], [0, 0, 1], 1.25, 0.42, Beat.Lift), () => {
+      for (let i = 0; i < 6; i++)
+        m.box(
+          -1.2 + i * 0.22,
+          0.42,
+          6,
+          0.22,
+          0.08,
+          0.06,
+          i % 2 ? P.white : P.red,
+        );
+    });
     m.box(-1.45, 0, 6, 0.16, 0.56, 0.16, P.concrete);
     m.box(1.35, 0, 5.95, 0.08, 0.5, 0.08, P.timber);
     warning(m, 1.35, 0.78, 5.97, 0, 0.4);
@@ -1195,38 +1274,74 @@ function umbilicalTower(m: Mesh, h: number, out: number): void {
     [5.35, 0.2],
     [6.05, 0.2],
   ];
-  for (const [y, more] of arms) {
+  arms.forEach(([y, more], i) => {
     const l = out + more;
-    m.box(-w - l / 2, y, 0.12, l, 0.07, 0.24, P.white, { bottom: true });
-    m.box(-w - l / 2, y + 0.2, 0.22, l, 0.04, 0.04, P.white);
-    bar(
-      m,
-      [-w - l, y + 0.04, 0.25],
-      [-w - l / 2, y + 0.22, 0.25],
-      [0, 0, 1],
-      0.045,
-      P.white,
+    // One after the other they swing back from the rocket, then return.
+    m.move(
+      swing([-w, y, 0], [0, 1, 0], 1.35, 0.3, Beat.Lift, -i * 0.28),
+      () => {
+        m.box(-w - l / 2, y, 0.12, l, 0.07, 0.24, P.white, { bottom: true });
+        m.box(-w - l / 2, y + 0.2, 0.22, l, 0.04, 0.04, P.white);
+        bar(
+          m,
+          [-w - l, y + 0.04, 0.25],
+          [-w - l / 2, y + 0.22, 0.25],
+          [0, 0, 1],
+          0.045,
+          P.white,
+        );
+        bar(
+          m,
+          [-w - l / 2, y + 0.22, 0.25],
+          [-w, y + 0.04, 0.25],
+          [0, 0, 1],
+          0.045,
+          P.white,
+        );
+      },
     );
-    bar(
-      m,
-      [-w - l / 2, y + 0.22, 0.25],
-      [-w, y + 0.04, 0.25],
-      [0, 0, 1],
-      0.045,
-      P.white,
-    );
-  }
+  });
   const l = out + 0.34;
   m.box(-w - l / 2, 6.95, 0.1, l, 0.08, 0.28, GANTRY, { bottom: true });
   m.box(-w - l + 0.02, 6.84, 0.1, 0.32, 0.36, 0.42, P.white);
   // The hammerhead crane.
   m.box(0, h, 0, 0.36, 0.42, 0.36, GANTRY_DARK);
-  m.box(-0.1, h + 0.42, 0, 2.1, 0.13, 0.22, GANTRY, { bottom: true });
-  m.box(0.72, h + 0.34, 0, 0.36, 0.26, 0.32, P.white);
-  m.beam([-1, h + 0.55, 0], [0, h + 0.86, 0], 0.05, GANTRY);
-  m.beam([0, h + 0.86, 0], [0.8, h + 0.55, 0], 0.05, GANTRY);
-  m.box(0, h + 0.5, 0, 0.1, 0.4, 0.1, GANTRY);
-  m.beam([-0.95, h + 0.42, 0], [-0.95, h - 0.1, 0], 0.03, P.black);
+  beacon(m, 0, h + 0.94, 0, 0.12);
+  m.move(swing([0, h, 0], [0, 1, 0], 0.8, 0.23, Beat.Rest), () => {
+    m.box(-0.1, h + 0.42, 0, 2.1, 0.13, 0.22, GANTRY, { bottom: true });
+    m.box(0.72, h + 0.34, 0, 0.36, 0.26, 0.32, P.white);
+    m.beam([-1, h + 0.55, 0], [0, h + 0.86, 0], 0.05, GANTRY);
+    m.beam([0, h + 0.86, 0], [0.8, h + 0.55, 0], 0.05, GANTRY);
+    m.box(0, h + 0.5, 0, 0.1, 0.4, 0.1, GANTRY);
+    m.beam([-0.95, h + 0.42, 0], [-0.95, h - 0.1, 0], 0.03, P.black);
+  });
+}
+
+/** Cold vapor that rolls off the tanks and sinks along the rocket. */
+function vapor(m: Mesh, r: number): void {
+  m.aside(() => {
+    for (let i = 0; i < 30; i++) {
+      const y = [1.4, 3.1, 4.5][i % 3];
+      const a = m.range(-2.3, 1.1);
+      const at: V3 = [Math.sin(a) * r, y + m.range(-0.2, 0.2), Math.cos(a) * r];
+      const k = m.range(0.5, 1);
+      m.move(
+        arc(
+          at,
+          [Math.sin(a) * 0.7 * k - 0.3, -0.1, Math.cos(a) * 0.7 * k],
+          m.range(0.6, 1.3),
+          m.range(0.16, 0.26),
+          m.random(),
+        ),
+        () =>
+          m.blob(...at, m.range(0.07, 0.15), lit(P.white, 0.15), {
+            detail: 0,
+            rough: 0.1,
+          }),
+      );
+    }
+  });
+  m.source("steam", -0.5, 0.3, 0.5);
 }
 
 /** The launch pad: a mound split by the flame trench, a ramp from the west, and the crawler with platform, rocket and tower. */
@@ -1300,7 +1415,10 @@ function launchPad(m: Mesh): void {
   m.box(0, 1.38, 0, 3.1, 0.4, 2.5, windowed(P.steel, 0.3, 0.4), { top: false });
   m.box(0, 1.74, 0, 3.2, 0.07, 2.6, GANTRY, { top: P.concreteDark });
   m.box(-0.5, 1.81, 0, 1.45, 0.02, 1.45, P.black);
-  m.at(-0.5, 2.1, 0, 0, () => saturn(m, 0.56));
+  m.at(-0.5, 2.1, 0, 0, () => {
+    saturn(m, 0.56);
+    vapor(m, 0.56);
+  });
   m.at(0.98, 1.81, -0.12, 0, () => umbilicalTower(m, 7.5, 0.44));
 }
 
@@ -1591,7 +1709,10 @@ function countdown(m: Mesh, x: number, z: number, ry: number): void {
         P.lamp,
       ),
     );
-    for (const y of [0.33, 0.5]) m.box(0.08, y, 0.08, 0.05, 0.05, 0.02, P.lamp);
+    m.move(glow(3.14, 0.8), () => {
+      for (const y of [0.33, 0.5])
+        m.box(0.08, y, 0.08, 0.05, 0.05, 0.02, P.lamp);
+    });
   });
 }
 
@@ -1749,9 +1870,26 @@ export function apolloProgram(m: Mesh): void {
     [-1.9, -0.9, 0.22],
   ])
     bush(m, x, 0.05, z, r, m.pick([P.leafLight, P.sage, P.leaf]));
-  car(m, -2.9, 0.08, 0.72, 1.7, P.white, 0.75);
-  car(m, -4.1, 0.08, -0.27, 1.24, P.owner, 0.75);
-  sailboat(m, 6, 0.08, 0.9, 0.3, 0.8);
+  const gravel = lanes.map(([x, z]): V3 => [x, 0.08, z]);
+  for (const [s, phase, p] of [
+    [1, 0.78, P.white],
+    [1, 0.3, P.owner],
+    [-1, 0.5, P.white],
+  ] as const)
+    follow(
+      m,
+      beside(s > 0 ? gravel : [...gravel].reverse(), 0.42),
+      { speed: 0.5, phase },
+      () => car(m, 0, 0, 0, 0, p, 0.75),
+    );
+  const surf = stops(0.95, 1.9, 6).map((a): V3 => {
+    const [x, z] = polar(a, 6.12);
+    return [x, 0.08, z];
+  });
+  follow(m, surf, { speed: 0.2, phase: 0.45 }, () =>
+    m.move(bob([0, 0, 0], 0.02, 0.09), () => sailboat(m, 0, 0, 0, 0, 0.8)),
+  );
+  flock(m, 1, 5, 1.6, 3, 7, { size: 0.2 });
 }
 
 const HOTHOUSE: Paint = {
@@ -1882,8 +2020,13 @@ function ribbon(m: Mesh, from: number, to: number): void {
       [-1, -0.6, P.neon],
       [-0.6, 0.6, P.carbon],
       [0.6, 1, P.neon],
-    ] as const)
-      m.sheet(at(i, l), at(i, r), at(i + 1, r), at(i + 1, l), p);
+    ] as const) {
+      const strip = () =>
+        m.sheet(at(i, l), at(i, r), at(i + 1, r), at(i + 1, l), p);
+      // Light runs up the edges.
+      if (p === P.neon) m.move(glow(2.4, 0.9, 0, [0, 1, 0], 1.6), strip);
+      else strip();
+    }
 }
 
 /** A guide of the ribbon: a white ring with a line of light, held by three spokes where it is wide enough to show them. */
@@ -2006,9 +2149,24 @@ function elevator(m: Mesh): void {
     { sides: 18 },
   );
   ribbon(m, 5.5, 15.8);
-  climber(m, 8.1, 1);
-  climber(m, 11, 0.78);
-  climber(m, 13.6, 0.56);
+  // Cabins climb out of the hub, one after the other, up into the sky.
+  const [low, high] = [6.1, 15.4];
+  for (const [y, s] of [
+    [8.1, 0.86],
+    [11, 0.78],
+    [13.6, 0.7],
+  ])
+    m.move(
+      ride(
+        [0, y, 0],
+        [0, (low + high) / 2, 0],
+        [0, 1, 0],
+        (high - low) / 2,
+        0.62,
+        (y - low) / (high - low),
+      ),
+      () => climber(m, y, s),
+    );
   for (const [y, r] of [
     [6.8, 0.85],
     [9.6, 0.68],
@@ -2074,13 +2232,31 @@ function glideway(m: Mesh, path: readonly V3[]): void {
     [-0.15, 0.2],
     [-0.17, 0.12],
   ];
-  const cars = stops(0.22, 0.5, 8);
-  loft(
-    m,
-    cars.map((u, i) => section(u, shell, i % 8 === 0 ? 0.35 : 1)),
-    (_, j) =>
-      j === 2 || j === 6 ? P.glassDark : j === 1 || j === 7 ? P.owner : P.shell,
-  );
+  // Five cars close up, twice.
+  const rail = stops(0.02, 0.98, 30).map((u) => section(u, [[0, 0]])[0]);
+  const car = (nose: number, tail: number) => {
+    const ends: V2[] = [
+      ...(tail ? [[-0.3, 0.35] as V2, [-0.12, 1] as V2] : [[-0.27, 1] as V2]),
+      ...(nose ? [[0.12, 1] as V2, [0.3, 0.35] as V2] : [[0.27, 1] as V2]),
+    ];
+    loft(
+      m,
+      ends.map(([z, k]) =>
+        shell.map(([a, b]): V3 => [-a * k, 0.04 + (b - 0.04) * k, z]),
+      ),
+      (_, j) =>
+        j === 2 || j === 6
+          ? P.glassDark
+          : j === 1 || j === 7
+            ? P.owner
+            : P.shell,
+    );
+  };
+  for (const start of [0.36, 0.86])
+    for (let i = 0; i < 5; i++)
+      follow(m, rail, { speed: 1.05, phase: start - i * 0.055 }, () =>
+        car(i === 0 ? 1 : 0, i === 4 ? 1 : 0),
+      );
 }
 
 /** A round landing stage over the water, a shuttle at rest on it. */
@@ -2108,42 +2284,45 @@ function landingStage(
     P.shell,
     { sides: 16 },
   );
-  m.at(x, y + 0.03, z, 0.6, () => {
-    const half = (k: number, h: number, l: number): V3[] =>
-      Array.from({ length: 8 }, (_, i): V3 => [
-        Math.sin(((i + 0.5) / 8) * TAU) * k,
-        h,
-        Math.cos(((i + 0.5) / 8) * TAU) * l + 0.02,
-      ]);
-    for (const s of [-1, 1]) {
-      m.box(s * 0.17, 0, 0.3, 0.05, 0.14, 0.05, P.steelDark);
-      m.box(s * 0.3, 0, -0.3, 0.05, 0.14, 0.05, P.steelDark);
-      m.box(s * 0.38, 0.22, -0.46, 0.04, 0.34, 0.26, P.owner, {
-        taper: [1, 0.55],
-        lean: [s * 0.1, -0.1],
-      });
-    }
-    m.prism(
-      [
-        [0, 0.72],
-        [0.24, 0.1],
-        [0.62, -0.42],
-        [0.6, -0.56],
-        [-0.6, -0.56],
-        [-0.62, -0.42],
-        [-0.24, 0.1],
-      ],
-      0.13,
-      0.1,
-      P.shell,
-      { taper: 0.9 },
-    );
-    loft(
-      m,
-      [half(0.22, 0.2, 0.62), half(0.17, 0.33, 0.48), half(0.05, 0.38, 0.2)],
-      (i, j) => (i === 0 && (j === 0 || j === 7) ? P.glassDark : P.shell),
-    );
-  });
+  // The shuttle rises from its stage, hovers and comes down.
+  m.move(slide([0, 1.7, 0], 0.27, Beat.Lift), () =>
+    m.at(x, y + 0.03, z, 0.6, () => {
+      const half = (k: number, h: number, l: number): V3[] =>
+        Array.from({ length: 8 }, (_, i): V3 => [
+          Math.sin(((i + 0.5) / 8) * TAU) * k,
+          h,
+          Math.cos(((i + 0.5) / 8) * TAU) * l + 0.02,
+        ]);
+      for (const s of [-1, 1]) {
+        m.box(s * 0.17, 0, 0.3, 0.05, 0.14, 0.05, P.steelDark);
+        m.box(s * 0.3, 0, -0.3, 0.05, 0.14, 0.05, P.steelDark);
+        m.box(s * 0.38, 0.22, -0.46, 0.04, 0.34, 0.26, P.owner, {
+          taper: [1, 0.55],
+          lean: [s * 0.1, -0.1],
+        });
+      }
+      m.prism(
+        [
+          [0, 0.72],
+          [0.24, 0.1],
+          [0.62, -0.42],
+          [0.6, -0.56],
+          [-0.6, -0.56],
+          [-0.62, -0.42],
+          [-0.24, 0.1],
+        ],
+        0.13,
+        0.1,
+        P.shell,
+        { taper: 0.9 },
+      );
+      loft(
+        m,
+        [half(0.22, 0.2, 0.62), half(0.17, 0.33, 0.48), half(0.05, 0.38, 0.2)],
+        (i, j) => (i === 0 && (j === 0 || j === 7) ? P.glassDark : P.shell),
+      );
+    }),
+  );
 }
 
 /** A ship of the port under two stiff sails, its bow toward `ry`. */
@@ -2316,9 +2495,14 @@ export function spaceElevator(m: Mesh): void {
     [0.25, 1, 0.2],
   ]);
   landingStage(m, -4.75, 2.9, 1.05, 0.5);
-  clipper(m, 0.12, 5.4, 1.45);
-  clipper(m, -2.78, 4.88, 2, 0.75);
-  sailboat(m, 4.3, 0.08, 4.1, 2.1, 0.9);
+  m.move(bob([0.12, 0.08, 5.4], 0.03, 0.05), () => clipper(m, 0.12, 5.4, 1.45));
+  m.move(bob([-2.78, 0.08, 4.88], 0.03, 0.06, 1.2, 2), () =>
+    clipper(m, -2.78, 4.88, 2, 0.75),
+  );
+  m.move(bob([4.3, 0.08, 4.1], 0.03, 0.08, 1.4, 4), () =>
+    sailboat(m, 4.3, 0.08, 4.1, 2.1, 0.9),
+  );
+  flock(m, 0.2, 3.9, 0.6, 3.4, 7, { size: 0.19 });
   greenDome(m, -4.75, -2.9, 0.95);
   greenDome(m, -5.45, -1.2, 0.62);
   greenDome(m, 4.95, -3.1, 0.95);

@@ -1,4 +1,6 @@
+import { figure, flock, follow, petals, pony, ringPath } from "../kit/Life";
 import type { Mesh, V2, V3 } from "../kit/Mesh";
+import { Run } from "../kit/Motion";
 import { broadleaf, bush, pine } from "../kit/Nature";
 import {
   Grain,
@@ -461,7 +463,39 @@ export function himejiCastle(m: Mesh): void {
     });
     patch(m, spot, y + 0.014, PETALS);
     broadleaf(m, x, y, z, h, CHERRY[i % 3], i % 3 === 1 ? 2 : 3);
+    petals(m, x + h * 0.15, y + h * 0.85, z, 5, {
+      paint: CHERRY,
+      wide: h * 0.35,
+      down: h * 0.85 - (y > 0.5 ? 0 : 0.02),
+      size: 0.07,
+    });
   });
+  // The lord's men come in over the bridge and up the steps.
+  m.aside(() => {
+    const way: V3[] = [
+      [0, 0.06, 6.75],
+      [0, 0.2, 6.5],
+      [0, 0.2, 5.2],
+      [0, 0.06, 4.95],
+      [0, 0.12, 4.75],
+      [0, T, 3.9],
+      [0, T, 3.45],
+    ];
+    for (let i = 0; i < 6; i++)
+      for (const s of i ? [-1, 1] : [0])
+        follow(
+          m,
+          way.map(([, y, z]): V3 => [s * 0.13, y, z]),
+          { speed: 0.24, phase: (0.72 - i * 0.075 + 1) % 1, legs: 0.13 },
+          () => {
+            figure(m, 0.32, i === 0 ? P.gold : P.owner);
+            m.box(s * 0.08, 0.1, 0.03, 0.025, 0.62, 0.025, P.timberDark, {
+              top: P.steel,
+            });
+          },
+        );
+  });
+  flock(m, 0, 7.2, -1.4, 2.8, 5, { size: 0.19 });
   for (const [x, z, h] of [
     [-5.4, -2.6, 1.5],
     [-4.5, -4.1, 1.7],
@@ -489,8 +523,6 @@ export function himejiCastle(m: Mesh): void {
     });
   }
   for (const [x, z, y] of [
-    [0.1, 5.7, 0.2],
-    [-0.15, 6.1, 0.2],
     [0.35, 2.3, T],
     [1.9, 1.7, T],
     [-1.9, 1.85, T],
@@ -599,6 +631,33 @@ function kokoshniks(
       }
     });
   });
+}
+
+/** Three horses abreast before a carriage that looks toward +z. */
+function troika(m: Mesh): void {
+  for (const [x, z, p] of [
+    [0, 0.46, P.white],
+    [-0.17, 0.4, P.timber],
+    [0.17, 0.4, P.black],
+  ] as const) {
+    pony(m, x, z, p);
+  }
+  m.tube(
+    [
+      [-0.09, 0.3, 0.56],
+      [0, 0.5, 0.56],
+      [0.09, 0.3, 0.56],
+    ],
+    0.018,
+    P.gold,
+    3,
+  );
+  m.box(0, 0.07, -0.12, 0.3, 0.16, 0.42, P.owner, { taper: [1.12, 1.08] });
+  m.box(0, 0.23, -0.28, 0.32, 0.18, 0.08, P.gold);
+  for (const s of [-1, 1])
+    m.box(s * 0.18, 0, -0.12, 0.04, 0.17, 0.17, P.timberDark);
+  person(m, 0, 0.16, 0.02, P.red, 0.26);
+  person(m, 0, 0.2, -0.2, P.ochre, 0.28);
 }
 
 /** Arched windows in the sides of a tower that can be seen. */
@@ -915,6 +974,16 @@ export function saintBasils(m: Mesh): void {
   m.box(0, 0.17, 5.5, 0.6, 0.42, 0.42, paint("#a4574a", 0, 0, 0.2), {
     taper: 0.94,
   });
+  // A troika trots around them.
+  m.aside(() =>
+    follow(
+      m,
+      ringPath(0, 0.06, 5.47, 1.42, 22, 0.62),
+      { speed: 0.62, run: Run.Round, phase: 0.06 },
+      () => m.at(0, 0, 0, 0, () => troika(m), 0.92),
+    ),
+  );
+  flock(m, 0, 6.4, C, 2.9, 8, { size: 0.19, paint: P.black });
   statue(m, -0.13, 0.59, 5.5, 0.62, P.bronze, 0.3);
   statue(m, 0.16, 0.59, 5.5, 0.52, P.bronze, -0.3);
   stall(m, -4.1, 0.05, 4.35, 0.7, { w: 0.9, d: 0.62, h: 0.56 });
@@ -922,14 +991,14 @@ export function saintBasils(m: Mesh): void {
   stall(m, 4.05, 0.05, 4.4, -0.7, { w: 0.9, d: 0.62, h: 0.56 });
   cart(m, 3.05, 0.05, 5.25, 1.1, P.thatch, 0.8);
   for (const s of [-1, 1]) {
-    flag(m, s * 1.75, 0.05, 5.75, 1.7, {
+    flag(m, s * 1.95, 0.05, 5.85, 1.7, {
       w: 0.66,
       d: 0.44,
       t: 0.045,
       pole: P.ironDark,
       ry: s > 0 ? 0 : Math.PI,
     });
-    lampPost(m, s * 0.95, 0.05, 4.95, 0.62);
+    lampPost(m, s * 1.5, 0.05, 4.42, 0.62);
     lampPost(m, s * 4.75, 0.05, 2.9, 0.62);
     broadleaf(m, s * 5.55, 0.05, 0.7, 1.15, P.leaf, 2);
     broadleaf(m, s * 5.35, 0.05, -1.1, 1, shade(P.leafLight, 0.92), 2);
@@ -938,16 +1007,16 @@ export function saintBasils(m: Mesh): void {
     bush(m, s * 5.1, 0.05, 1.5, 0.26, P.leafDark);
   }
   for (const [x, z] of [
-    [-0.7, 4.75],
-    [0.5, 4.9],
-    [1.35, 5],
-    [-1.6, 5.05],
+    [-0.7, 4.35],
+    [0.5, 4.4],
+    [1.85, 5.1],
+    [-1.9, 5.15],
     [-2.6, 4.6],
     [-3.75, 5],
     [2.45, 4.75],
     [3.65, 4.95],
-    [0.85, 6.05],
-    [-0.9, 6.1],
+    [0.95, 6.6],
+    [-0.9, 6.6],
   ])
     person(m, x, 0.06, z);
 }

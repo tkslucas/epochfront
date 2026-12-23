@@ -1,5 +1,7 @@
+import { figure, flock, follow, rapids, spray } from "../kit/Life";
 import type { Mesh, ProfilePoint, V2, V3 } from "../kit/Mesh";
 import { SKIRT } from "../kit/Mesh";
+import { Beat, Run, bob, slide, swell, swing } from "../kit/Motion";
 import {
   broadleaf,
   bush,
@@ -22,7 +24,7 @@ import {
   windowed,
 } from "../kit/Paint";
 import { around, doorway, flag, house, patch, street } from "../kit/Parts";
-import { cart, person, tent } from "../kit/Props";
+import { cart, fire, person, tent, waterJet } from "../kit/Props";
 import { apron, hull, polar, terrain } from "./Ancient";
 import { curb } from "./Plaza";
 
@@ -444,7 +446,12 @@ function watchtower(
           P.ironDark,
           { sides: 6 },
         );
-        m.cone(0, 1.62, 0, 0.17, 0.6, P.fire, { sides: 5 });
+        // The signal is passed on from tower to tower.
+        m.move(
+          swell([0, 1.62, 0], [0.5, 0.9, 0.5], 0.42, Beat.Lift, m.phase()),
+          () => fire(m, 0, 1.62, 0, 0.17, 0.6),
+        );
+        m.source("fire", 0, 2.2, 0);
       }
     },
     s,
@@ -550,10 +557,34 @@ export function greatWall(m: Mesh): void {
         t: 0.045,
       });
   }
-  for (const i of [5, 11, 14, 22, 25, 31, 37, 45]) {
-    const [x, y, z] = path[i];
-    person(m, x, y + 0.42, z, P.owner, 0.34);
-  }
+  // Patrols go up and down the wall, one half of it each.
+  m.aside(() => {
+    for (const [from, to, start] of [
+      [0, 25, 0.1],
+      [24, path.length, 0.32],
+    ]) {
+      const walk = path
+        .slice(from, to)
+        .map(([x, y, z]): V3 => [x, y + 0.43, z]);
+      for (let i = 0; i < 5; i++)
+        follow(
+          m,
+          walk,
+          {
+            speed: 0.28,
+            run: Run.Shuttle,
+            phase: start + i * 0.022,
+            legs: 0.15,
+          },
+          () => {
+            figure(m, 0.34, P.owner);
+            m.box(0.1, 0.02, 0.05, 0.03, 0.56, 0.03, P.timberDark, {
+              top: P.steel,
+            });
+          },
+        );
+    }
+  });
 
   // Behind the wall the mountains go on.
   for (const [x, z, h, r] of [
@@ -632,7 +663,16 @@ export function greatWall(m: Mesh): void {
   cart(m, 4.35, 0.08, 2.55, 0.5, P.thatch);
   for (const a of [0, 1, 2])
     m.box(2.6, 0.08, 0.6, 0.34, 0.06, 0.07, P.timber, { ry: a });
-  m.cone(2.6, 0.12, 0.6, 0.12, 0.36, P.fire, { sides: 5 });
+  fire(m, 2.6, 0.12, 0.6, 0.12, 0.36);
+  m.source("fire", 2.6, 0.45, 0.6);
+  rapids(
+    m,
+    brook.map(([x, , z]): V3 => [x, 0.088, z]),
+    9,
+    0.36,
+    { speed: 0.45, size: 0.045 },
+  );
+  flock(m, 0.5, 5.2, -1.5, 3.4, 4, { paint: P.timberDark, size: 0.2 });
   for (const [x, z] of [
     [2.2, 0.7],
     [2.75, 0.95],
@@ -1068,23 +1108,31 @@ function elephant(
         rough: 0.04,
         facets: 0.03,
       });
-      m.tube(
-        [
-          [0, 0.46, 0.5],
-          [0, 0.26, 0.6],
-          [0, 0.08, 0.56],
-        ],
-        [0.07, 0.05, 0.03],
-        skinTone,
-        5,
+      m.move(
+        swing([0, 0.46, 0.5], [0.8, 0, 0.6], 0.35, 1.1, Beat.Even, m.phase()),
+        () =>
+          m.tube(
+            [
+              [0, 0.46, 0.5],
+              [0, 0.26, 0.6],
+              [0, 0.08, 0.56],
+            ],
+            [0.07, 0.05, 0.03],
+            skinTone,
+            5,
+          ),
       );
       for (const e of [-1, 1]) {
-        m.sheet(
-          [e * 0.12, 0.38, 0.38],
-          [e * 0.3, 0.34, 0.32],
-          [e * 0.31, 0.58, 0.32],
-          [e * 0.12, 0.6, 0.38],
-          skinTone,
+        m.move(
+          swing([e * 0.12, 0, 0.38], [0, 1, 0], e * 0.35, 1.9, Beat.Glide),
+          () =>
+            m.sheet(
+              [e * 0.12, 0.38, 0.38],
+              [e * 0.3, 0.34, 0.32],
+              [e * 0.31, 0.58, 0.32],
+              [e * 0.12, 0.6, 0.38],
+              skinTone,
+            ),
         );
         m.beam([e * 0.08, 0.38, 0.5], [e * 0.1, 0.32, 0.68], 0.05, P.white);
         m.box(e * 0.15, 0.6, 0, 0.05, 0.42, 0.05, P.gold, { top: false });
@@ -1289,23 +1337,58 @@ export function angkorWat(m: Mesh): void {
       pole: P.goldDark,
     });
   }
-  elephant(m, -1.35, 0.06, 5.35, 1.45, 1.2);
+  m.aside(() =>
+    follow(
+      m,
+      [
+        [-3.1, 0.06, 5.62],
+        [-1, 0.06, 5.5],
+        [1.2, 0.06, 5.55],
+        [2.9, 0.06, 5.45],
+      ],
+      { speed: 0.24, run: Run.Shuttle, phase: 0.18, legs: 0.3 },
+      () => elephant(m, 0, 0, 0, 0, 1.15),
+    ),
+  );
+  // Monks file along the causeway to the gate and back.
+  m.aside(() => {
+    for (let i = 0; i < 7; i++)
+      follow(
+        m,
+        [
+          [0, 0.3, 5.05],
+          [0, 0.3, 3.8],
+          [0, 0.3, 2.55],
+        ],
+        { speed: 0.2, run: Run.Shuttle, phase: 0.1 + i * 0.045, legs: 0.13 },
+        () => figure(m, 0.32, SAFFRON),
+      );
+  });
   for (const [x, z] of [
-    [-0.18, 4.75],
-    [0.15, 4.4],
-    [-0.05, 3.7],
-    [0.2, 3.1],
-    [-0.2, 2.75],
-  ])
-    person(m, x, 0.3, z, SAFFRON, 0.32);
-  for (const [x, z] of [
-    [-0.7, 5.75],
-    [1.2, 5.35],
-    [0.15, 5.9],
-    [2.3, 5.3],
+    [-0.7, 6.05],
+    [1.2, 6.05],
+    [0.15, 6.2],
+    [2.3, 5.05],
   ])
     person(m, x, 0.06, z, undefined, 0.32);
-  barge(m, -2.75, 0.07, 3.88, 1.75);
+  // State barges go around the moat, from one side of the causeway to the other.
+  const moat: V3[] = [
+    [0.75, 0.07, 3.85],
+    [3.7, 0.07, 3.85],
+    [4.2, 0.07, 3.3],
+    [4.2, 0.07, -3.5],
+    [3.8, 0.07, -3.92],
+    [-3.8, 0.07, -3.92],
+    [-4.2, 0.07, -3.5],
+    [-4.2, 0.07, 3.3],
+    [-3.7, 0.07, 3.85],
+    [-0.75, 0.07, 3.85],
+  ];
+  for (const phase of [0.04, 0.34, 0.88])
+    follow(m, moat, { speed: 0.36, phase }, () =>
+      m.move(bob([0, 0, 0], 0.012, 0.03), () => barge(m, 0, 0, 0, 0)),
+    );
+  flock(m, 0, 5.6, -0.8, 2.8, 6, { size: 0.19 });
   lilies(m, [
     [1.3, 4.1, 5],
     [2.9, 3.75, 5],
@@ -1458,11 +1541,17 @@ function llama(
     m.box(0, 0.14, 0, 0.16, 0.16, 0.32, coat, { taper: [0.8, 0.95] });
     if (blanket)
       m.box(0, 0.2, -0.01, 0.18, 0.12, 0.16, blanket, { taper: [0.75, 1] });
-    m.box(0, 0.22, 0.15, 0.08, 0.24, 0.09, coat, {
-      lean: [0, 0.05],
-      top: false,
-    });
-    m.box(0, 0.44, 0.23, 0.08, 0.08, 0.15, coat);
+    // The neck goes down to the grass and up again.
+    m.move(
+      swing([0, 0.24, 0.13], [1, 0, 0], 1.25, 0.33, Beat.Lift, m.phase()),
+      () => {
+        m.box(0, 0.22, 0.15, 0.08, 0.24, 0.09, coat, {
+          lean: [0, 0.05],
+          top: false,
+        });
+        m.box(0, 0.44, 0.23, 0.08, 0.08, 0.15, coat);
+      },
+    );
   });
 }
 
@@ -1623,6 +1712,20 @@ export function machuPicchu(m: Mesh): void {
   };
   descent(-0.2, 0.4, 0.03, STAIRS);
   descent(-0.86, 0.34, 0.12, P.water);
+  // The springs of the town run down the ravine from terrace to terrace.
+  const spring = Array.from({ length: count + 1 }, (_, i): V3 => {
+    const k = count - i;
+    return k === 0
+      ? polar(-0.86, edge(-0.86, 0) + 0.32, 0.09)
+      : polar(-0.86, edge(-0.86, k - 1), Y + rise * k + 0.13);
+  });
+  rapids(m, spring, 14, 0.3, { speed: 1 });
+  spray(m, spring[count][0], 0.1, spring[count][2], {
+    count: 7,
+    up: 0.22,
+    out: 0.3,
+  });
+  m.source("mist", spring[count][0], 0.2, spring[count][2]);
   const [px, pz] = [
     Math.sin(-0.86) * (foot(-0.86) + 0.5),
     Math.cos(-0.86) * (foot(-0.86) + 0.5),
@@ -1959,19 +2062,25 @@ export function machuPicchu(m: Mesh): void {
     [-1, 3.5, -3.1, 0.5],
     [2.75, 4.5, -3.5, 0.58],
   ])
-    for (const [q, up, k] of [
-      [-0.95, -0.05, 0.62],
-      [0, 0.1, 1],
-      [0.9, -0.02, 0.72],
-    ])
-      m.blob(
-        x + q * r,
-        y + up * r,
-        z,
-        [r * k, r * k * 0.62, r * k * 0.7],
-        P.white,
-        { detail: 1, rough: 0.03, facets: 0.005, shade: [0.96, 1.03] },
-      );
+    m.move(slide([x < 0 ? 1.5 : -1.7, 0.12, 0.25], 0.13, Beat.Even, x), () => {
+      for (const [q, up, k] of [
+        [-0.95, -0.05, 0.62],
+        [0, 0.1, 1],
+        [0.9, -0.02, 0.72],
+      ])
+        m.move(swell([x + q * r, y, z], [0.14, 0.2, 0.14], 0.4, 0, q * 2), () =>
+          m.blob(
+            x + q * r,
+            y + up * r,
+            z,
+            [r * k, r * k * 0.62, r * k * 0.7],
+            P.white,
+            { detail: 1, rough: 0.03, facets: 0.005, shade: [0.96, 1.03] },
+          ),
+        );
+    });
+  // Condors ride the wind over it all.
+  flock(m, 0, 6.2, -1.6, 3.6, 3, { paint: P.black, size: 0.34, speed: 0.7 });
 }
 
 const IMPERIAL = {
@@ -2520,6 +2629,7 @@ export function forbiddenCity(m: Mesh): void {
         i % 2 ? P.windowBlue : P.owner,
         0.28,
       );
+    m.source("incense", s * 1.3, T + 0.32, Z + 1.32);
     for (const x of [1.3, 1.85])
       m.lathe(
         s * x,
@@ -2601,21 +2711,49 @@ export function forbiddenCity(m: Mesh): void {
     0.08,
     P.paving,
   );
-  // A palanquin arrives with its escort.
-  m.at(0.05, 0.08, 5.95, 0, () => {
-    m.box(0, 0.16, 0, 0.3, 0.32, 0.3, P.owner, { top: false });
-    swept(m, 0, 0.48, 0, 0.46, 0.2, 0.46, IMPERIAL, RIDGE, { simple: true });
-    for (const s of [-1, 1])
-      m.beam([s * 0.17, 0.2, -0.5], [s * 0.17, 0.2, 0.5], 0.05, P.timber);
-    for (const [x, z] of [
-      [-0.17, 0.4],
-      [0.17, 0.4],
-      [-0.17, -0.4],
-      [0.17, -0.4],
-    ])
-      person(m, x, 0, z, P.red, 0.28);
+  // The emperor is carried in through the gate and over the bridge to his hall.
+  m.aside(() => {
+    const [S, B] = [0.13, 0.27];
+    const axis: V3[] = [
+      [0, 0.09, 6.45],
+      [0, 0.09, 5.45],
+      [0, S + 0.01, 5.25],
+      [0, S, bow(0) + 0.5],
+      [0, B, bow(0) + 0.17],
+      [0, B, bow(0) - 0.17],
+      [0, S, bow(0) - 0.5],
+      [0, 0.12, 0.45],
+      [0, 0.12 + lift, 0.03],
+      [0, 0.12 + lift, -0.1],
+    ];
+    const far = 6.62;
+    const go = (behind: number, side: number, draw: () => void) => {
+      const way = axis.map(([, y, z]): V3 => [side, y, z]);
+      const phase = (0.3 - behind / far + 1) % 1;
+      follow(m, way, { speed: 0.2, phase, legs: 0.12 }, draw);
+    };
+    go(0, 0, () => {
+      m.box(0, 0.16, 0, 0.3, 0.32, 0.3, P.owner, { top: false });
+      swept(m, 0, 0.48, 0, 0.46, 0.2, 0.46, IMPERIAL, RIDGE, { simple: true });
+      for (const s of [-1, 1])
+        m.beam([s * 0.17, 0.2, -0.5], [s * 0.17, 0.2, 0.5], 0.05, P.timber);
+    });
+    for (const behind of [-0.4, 0.4])
+      for (const s of [-1, 1])
+        go(behind, s * 0.16, () => figure(m, 0.28, P.red));
+    for (const [behind, p] of [
+      [-0.78, P.gold],
+      [0.8, P.owner],
+      [1.05, P.windowBlue],
+      [1.3, P.owner],
+      [1.55, P.windowBlue],
+    ] as const)
+      for (const s of [-1, 1])
+        go(behind, s * 0.14, () => {
+          figure(m, 0.28, p);
+          if (behind < 0) parasol(m, s * 0.1, 0.13, 0, 0.5);
+        });
   });
-  for (const s of [-1, 1]) parasol(m, s * 0.42, 0.08, 5.75, 0.62);
   for (const [x, z] of [
     [-1.9, 5.7],
     [-2.7, 5.55],
@@ -2624,6 +2762,7 @@ export function forbiddenCity(m: Mesh): void {
     [0.75, 2.75],
   ])
     person(m, x, z < 3 ? 0.11 : 0.07, z, undefined, 0.28);
+  flock(m, 0, 4.3, -1.6, 3, 5, { size: 0.18, paint: P.timberDark });
   // Willows, blossom and pines outside the walls.
   const trees = [
     [-5.25, 2.3, 1, MEADOW[2]],
@@ -3170,7 +3309,21 @@ export function tajMahal(m: Mesh): void {
     m.box(s * 2.45, 0, zm, 3.3, 0.119, 0.36, P.marble, { top: P.water });
   m.box(0, 0, zm, 1.25, 0.22, 1.25, P.marble);
   m.box(0, 0.16, zm, 0.92, 0.075, 0.92, P.marble, { top: P.water });
-  m.cone(0, 0.2, zm, 0.06, 0.34, P.foam, { sides: 4 });
+  waterJet(m, 0, 0.2, zm, 0.06, 0.5);
+  // A row of fountains down the pool: they rise and sink one after the other.
+  m.aside(() => {
+    const jet = (x: number, z: number, i: number) =>
+      m.move(
+        swell([x, 0.12, z], [0.2, 1.5, 0.2], 0.55, Beat.Even, -i * 0.7),
+        () => waterJet(m, x, 0.12, z, 0.035, 0.24, 3),
+      );
+    for (let i = 0; i < 3; i++) {
+      jet(0, 1.05 + i * 0.42, 3 - i);
+      jet(0, 3.72 + i * 0.42, 1 + i);
+      for (const s of [-1, 1]) jet(s * (1.1 + i * 0.95), zm, 1 + i);
+    }
+  });
+  flock(m, 0, 4.9, C + 0.5, 2.6, 7, { size: 0.19 });
   for (const s of [-1, 1])
     for (let i = 0; i < 9; i++) {
       const z = 0.75 + i * 0.52;

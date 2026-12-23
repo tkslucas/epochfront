@@ -1,6 +1,18 @@
 import type { ResourceId } from "@openfront/engine-api/epoch/Resources";
+import { flock, worker } from "./kit/Life";
 import type { Mesh, V2, V3 } from "./kit/Mesh";
 import { SKIRT } from "./kit/Mesh";
+import {
+  Beat,
+  bob,
+  cloth,
+  glow,
+  slide,
+  spin,
+  sway,
+  swell,
+  swing,
+} from "./kit/Motion";
 import { broadleaf } from "./kit/Nature";
 import {
   Grain,
@@ -374,26 +386,40 @@ function cow(
     () => {
       const [ny, hy] = grazes ? [0.52, 0.2] : [0.74, 0.84];
       const patches = new Set([1, 6, 8, 9, 14, 19]);
-      hull(
-        m,
-        [
-          [-0.62, 0.62, 0.1, 0.1],
-          [-0.52, 0.56, 0.22, 0.21],
-          [-0.1, 0.53, 0.27, 0.25],
-          [0.32, 0.58, 0.23, 0.25],
-          [0.6, ny, 0.13, 0.16, grazes ? 0.6 : -0.6],
-          [0.78, hy, 0.13, 0.13],
-          [1.04, hy - 0.16, 0.08, 0.08],
-        ],
-        (i, j) =>
-          i > 4
-            ? j % 5
-              ? MUZZLE
-              : coat
-            : pied && patches.has(i * 6 + j - 2)
-              ? pied
-              : coat,
+      const hoops = [
+        [-0.62, 0.62, 0.1, 0.1],
+        [-0.52, 0.56, 0.22, 0.21],
+        [-0.1, 0.53, 0.27, 0.25],
+        [0.32, 0.58, 0.23, 0.25],
+        [0.6, ny, 0.13, 0.16, grazes ? 0.6 : -0.6],
+        [0.78, hy, 0.13, 0.13],
+        [1.04, hy - 0.16, 0.08, 0.08],
+      ] as const;
+      const skin = (i: number, j: number) =>
+        i > 4
+          ? j % 5
+            ? MUZZLE
+            : coat
+          : pied && patches.has(i * 6 + j - 2)
+            ? pied
+            : coat;
+      hull(m, hoops.slice(0, 4), skin);
+      // The head goes down to the grass and up again, or the other way around.
+      const nod = swing(
+        [0, 0.6, 0.34],
+        [1, 0, 0],
+        grazes ? -0.5 : 0.62,
+        0.37,
+        Beat.Lift,
+        m.phase(),
       );
+      m.move(nod, () => {
+        hull(m, hoops.slice(3), (i, j) => skin(i + 3, j));
+        for (const q of [-1, 1])
+          m.pose({ x: q * 0.09, y: hy + 0.06, z: 0.77, rz: -q * 0.95 }, () =>
+            m.cone(0, 0, 0, 0.055, 0.28, HORN, { sides: 3 }),
+          );
+      });
       for (const [lx, lz] of [
         [-0.15, -0.44],
         [0.15, -0.44],
@@ -404,12 +430,12 @@ function cow(
           top: false,
           taper: 1.25,
         });
-      for (const q of [-1, 1])
-        m.pose({ x: q * 0.09, y: hy + 0.06, z: 0.77, rz: -q * 0.95 }, () =>
-          m.cone(0, 0, 0, 0.055, 0.28, HORN, { sides: 3 }),
-        );
-      m.pose({ y: 0.68, z: -0.63, rx: Math.PI + 0.12 }, () =>
-        m.cone(0, 0, 0, 0.05, 0.5, shade(coat, 0.7), { sides: 3 }),
+      m.move(
+        swing([0, 0.68, -0.63], [0, 0, 1], 0.45, 2.6, Beat.Glide, m.phase()),
+        () =>
+          m.pose({ y: 0.68, z: -0.63, rx: Math.PI + 0.12 }, () =>
+            m.cone(0, 0, 0, 0.05, 0.5, shade(coat, 0.7), { sides: 3 }),
+          ),
       );
     },
     s,
@@ -427,14 +453,13 @@ export function horse(
   rears = false,
   s = 1,
 ): void {
-  m.pose({ x, y: 0.05, z, ry, s }, () =>
-    m.pose(
-      { y: rears ? 0.06 : 0, z: rears ? -0.5 : 0, rx: rears ? -0.72 : 0 },
-      () =>
-        m.pose({ z: rears ? 0.42 : 0 }, () => {
-          hull(
-            m,
-            [
+  m.pose({ x, y: 0.05, z, ry, s }, () => {
+    const body = () =>
+      m.pose(
+        { y: rears ? 0.06 : 0, z: rears ? -0.5 : 0, rx: rears ? -0.72 : 0 },
+        () =>
+          m.pose({ z: rears ? 0.42 : 0 }, () => {
+            const hoops = [
               [-0.58, 0.8, 0.07, 0.09],
               [-0.48, 0.77, 0.17, 0.19],
               [-0.08, 0.72, 0.17, 0.18],
@@ -443,47 +468,84 @@ export function horse(
               [0.6, 1.24, 0.07, 0.12, -0.7],
               [0.72, 1.35, 0.08, 0.09, 0.3],
               [1, 1.13, 0.05, 0.055, 0.5],
-            ],
-            () => coat,
-          );
-          for (const q of [-0.1, 0.1]) {
-            m.beam([q, 0.7, -0.42], [q, 0, -0.46 - q * 0.8], 0.17, coat, 0.08);
-            if (rears)
-              m.tube(
-                [
-                  [q, 0.7, 0.28],
-                  [q, 0.42, 0.62 + q],
-                  [q, 0.2, 0.42 + q],
-                ],
-                [0.09, 0.06, 0.05],
-                coat,
-                4,
+            ] as const;
+            hull(m, hoops.slice(0, 4), () => coat);
+            const nod = rears
+              ? swing([0, 0.8, 0.3], [1, 0, 0], 0.16, 2.1, Beat.Even, 1)
+              : swing(
+                  [0, 0.8, 0.3],
+                  [1, 0, 0],
+                  1.12,
+                  0.31,
+                  Beat.Lift,
+                  m.phase(),
+                );
+            m.move(nod, () => {
+              hull(m, hoops.slice(3), () => coat);
+              m.sheet(
+                [0, 0.98, 0.24],
+                [0, 1.2, 0.36],
+                [0, 1.52, 0.62],
+                [0, 1.1, 0.5],
+                mane,
               );
-            else
-              m.beam([q, 0.7, 0.28], [q, 0, 0.27 + q * 1.1], 0.16, coat, 0.08);
-          }
-          m.sheet(
-            [0, 0.98, 0.24],
-            [0, 1.2, 0.36],
-            [0, 1.52, 0.62],
-            [0, 1.1, 0.5],
-            mane,
-          );
-          m.tube(
-            [
-              [0, 0.86, -0.6],
-              [0, 0.7, -0.78],
-              [0, 0.32, -0.84],
-            ],
-            [0.05, 0.08, 0.02],
-            mane,
-            4,
-          );
-          for (const q of [-0.045, 0.045])
-            m.cone(q, 1.4, 0.68, 0.035, 0.12, coat, { sides: 3 });
-        }),
-    ),
-  );
+              for (const q of [-0.045, 0.045])
+                m.cone(q, 1.4, 0.68, 0.035, 0.12, coat, { sides: 3 });
+            });
+            for (const q of [-0.1, 0.1]) {
+              m.beam(
+                [q, 0.7, -0.42],
+                [q, 0, -0.46 - q * 0.8],
+                0.17,
+                coat,
+                0.08,
+              );
+              if (rears)
+                m.tube(
+                  [
+                    [q, 0.7, 0.28],
+                    [q, 0.42, 0.62 + q],
+                    [q, 0.2, 0.42 + q],
+                  ],
+                  [0.09, 0.06, 0.05],
+                  coat,
+                  4,
+                );
+              else
+                m.beam(
+                  [q, 0.7, 0.28],
+                  [q, 0, 0.27 + q * 1.1],
+                  0.16,
+                  coat,
+                  0.08,
+                );
+            }
+            m.move(
+              swing(
+                [0, 0.86, -0.6],
+                [0, 0, 1],
+                0.4,
+                2.4,
+                Beat.Glide,
+                m.phase(),
+              ),
+              () =>
+                m.tube(
+                  [
+                    [0, 0.86, -0.6],
+                    [0, 0.7, -0.78],
+                    [0, 0.32, -0.84],
+                  ],
+                  [0.05, 0.08, 0.02],
+                  mane,
+                  4,
+                ),
+            );
+          }),
+      );
+    if (rears) m.move(swing([0, 0.06, -0.5], [1, 0, 0], 0.17, 2.1), body);
+    else body();
+  });
 }
 
 const STRAW = grained(paint("#d39a34"), Grain.Thatch);
@@ -591,11 +653,13 @@ function wheat(m: Mesh): void {
     0.4,
   );
   for (let i = 0; i < 6; i++)
-    stand(
-      m,
-      -1.85 + i * 0.35,
-      -1.7 + Math.abs(i - 3) * 0.1 + m.range(-0.1, 0.1),
-      0.15 - i * 0.09 + m.range(-0.15, 0.15),
+    m.move(sway([0, 0.1, 0], 0.07, i * 0.5), () =>
+      stand(
+        m,
+        -1.85 + i * 0.35,
+        -1.7 + Math.abs(i - 3) * 0.1 + m.range(-0.1, 0.1),
+        0.15 - i * 0.09 + m.range(-0.15, 0.15),
+      ),
     );
   sheaf(m, 0.8, 0.05, -1.25, 0.95);
   sheaf(m, 1.5, 0.05, -0.8, 0.9, 0.1, 1);
@@ -611,7 +675,13 @@ function wheat(m: Mesh): void {
     [-0.1, 0.2, 1.43],
     P.steel,
   );
-  person(m, -0.35, 0.05, 0.55, P.cloth, 0.44);
+  worker(m, -0.45, 0.05, -0.35, -2, {
+    h: 0.44,
+    paint: P.cloth,
+    speed: 2.4,
+    tool: P.steel,
+  });
+  flock(m, 0, 2.1, 0, 1.7, 3, { paint: P.black, size: 0.17 });
 }
 
 function cattle(m: Mesh): void {
@@ -675,55 +745,70 @@ function leap(
   p: Paint,
 ): void {
   m.at(x, 0.1, z, dir, () => {
-    const at = (t: number): V3 => [
-      0,
-      high * Math.sin((0.12 + t * 0.78) * Math.PI),
-      l * (t - 0.5),
-    ];
-    const hoops = [
-      [0, 0.05, 0.06],
-      [0.16, 0.07, 0.11],
-      [0.4, 0.13, 0.22],
-      [0.64, 0.15, 0.24],
-      [0.86, 0.1, 0.15],
-      [1, 0.03, 0.05],
-    ].map(([t, w, h]) => {
-      const [[, y, q], [, y1, q1]] = [at(t), at(t + 0.05)];
-      return [
-        q,
-        y,
-        w * l * 0.75,
-        h * l * 0.75,
-        -Math.atan2(y1 - y, q1 - q),
-      ] as const;
-    });
-    const belly = mix(p, P.white, 0.75);
-    hull(m, hoops, (i, j) =>
-      j === 2 || j === 3 ? belly : i === 4 ? shade(p, 0.85) : p,
-    );
-    const [root, far] = [at(0.03), at(-0.16)];
-    const fin = shade(p, 0.78);
-    for (const q of [-1, 1])
+    const turn = m.phase(x, z);
+    // It goes round under the water, where nobody sees it.
+    m.move(spin([0, -0.1, 0], [1, 0, 0], 1.25, turn), () => {
+      const at = (t: number): V3 => [
+        0,
+        high * Math.sin((0.12 + t * 0.78) * Math.PI),
+        l * (t - 0.5),
+      ];
+      const hoops = [
+        [0, 0.05, 0.06],
+        [0.16, 0.07, 0.11],
+        [0.4, 0.13, 0.22],
+        [0.64, 0.15, 0.24],
+        [0.86, 0.1, 0.15],
+        [1, 0.03, 0.05],
+      ].map(([t, w, h]) => {
+        const [[, y, q], [, y1, q1]] = [at(t), at(t + 0.05)];
+        return [
+          q,
+          y,
+          w * l * 0.75,
+          h * l * 0.75,
+          -Math.atan2(y1 - y, q1 - q),
+        ] as const;
+      });
+      const belly = mix(p, P.white, 0.75);
+      hull(m, hoops, (i, j) =>
+        j === 2 || j === 3 ? belly : i === 4 ? shade(p, 0.85) : p,
+      );
+      const [root, far] = [at(0.03), at(-0.16)];
+      const fin = shade(p, 0.78);
+      for (const q of [-1, 1])
+        m.sheet(
+          root,
+          [q * l * 0.17, far[1] + 0.05, far[2] - 0.06],
+          [q * l * 0.05, far[1] + 0.06, far[2] + 0.05],
+          [0, root[1] + 0.02, root[2] + 0.04],
+          fin,
+        );
+      const [a, b] = [at(0.34), at(0.62)];
       m.sheet(
-        root,
-        [q * l * 0.17, far[1] + 0.05, far[2] - 0.06],
-        [q * l * 0.05, far[1] + 0.06, far[2] + 0.05],
-        [0, root[1] + 0.02, root[2] + 0.04],
+        [0, a[1] + l * 0.14, a[2]],
+        [0, a[1] + l * 0.31, a[2] - l * 0.05],
+        [0, b[1] + l * 0.24, b[2] - l * 0.06],
+        [0, b[1] + l * 0.16, b[2]],
         fin,
       );
-    const [a, b] = [at(0.34), at(0.62)];
-    m.sheet(
-      [0, a[1] + l * 0.14, a[2]],
-      [0, a[1] + l * 0.31, a[2] - l * 0.05],
-      [0, b[1] + l * 0.24, b[2] - l * 0.06],
-      [0, b[1] + l * 0.16, b[2]],
-      fin,
-    );
+    });
     // Water thrown up where it left the sea.
-    for (let i = 0; i < 5; i++)
-      m.pose({ z: -l * 0.6, ry: i * 1.26, rx: 0.55 }, () =>
-        m.cone(0, 0, 0.1, 0.11, m.range(0.3, 0.5), SPRAY, { sides: 3 }),
-      );
+    m.move(
+      swell(
+        [0, 0, -l * 0.6],
+        [-0.95, -0.95, -0.95],
+        1.25,
+        Beat.Lift,
+        turn + 0.4,
+      ),
+      () => {
+        for (let i = 0; i < 5; i++)
+          m.pose({ z: -l * 0.6, ry: i * 1.26, rx: 0.55 }, () =>
+            m.cone(0, 0, 0.1, 0.11, m.range(0.3, 0.5), SPRAY, { sides: 3 }),
+          );
+      },
+    );
   });
 }
 
@@ -849,7 +934,10 @@ function fishery(m: Mesh): void {
   );
   leap(m, -0.35, 0.55, 1.45, 1.75, 1.2, paint("#ee8f5e"));
   leap(m, 0.85, 1.05, 1.15, 1.15, 0.55, paint("#f2b84c"));
-  skiff(m, 0.75, 0.05, -0.75, 1.2, 0.95, paint("#c8553a"));
+  m.move(bob([0.75, 0.05, -0.75], 0.03, 0.09), () =>
+    skiff(m, 0.75, 0.05, -0.75, 1.2, 0.95, paint("#c8553a")),
+  );
+  flock(m, 0.2, 2.3, 0, 1.5, 3, { size: 0.19 });
   // Nets that dry on poles.
   const poles: V3[] = [
     [-1.9, 1.75, -0.55],
@@ -876,17 +964,19 @@ function fishery(m: Mesh): void {
     [-1, 1.25],
     [-0.5, 1.42],
   ])
-    m.lathe(
-      x,
-      0.03,
-      z,
-      [
-        [0.11, 0],
-        [0.09, 0.12],
-        [0, 0.17],
-      ],
-      P.red,
-      { sides: 6 },
+    m.move(bob([x, 0.03, z], 0.025, 0.2, 1.5, x * 3), () =>
+      m.lathe(
+        x,
+        0.03,
+        z,
+        [
+          [0.11, 0],
+          [0.09, 0.12],
+          [0, 0.17],
+        ],
+        P.red,
+        { sides: 6 },
+      ),
     );
   for (const [x, z, r] of [
     [1.85, 1.15, 0.46],
@@ -971,13 +1061,16 @@ function marble(m: Mesh): void {
   ] as V3[])
     m.beam(foot, top, 0.1, P.wood);
   m.beam([1.85, 1.3, -0.27], tip, 0.1, P.timber);
-  m.beam(tip, [0.72, 1.02, 0.62], 0.035, P.hide);
-  block(m, 0.72, 0.55, 0.62, 0.62, 0.46, 0.5, 0.25);
+  m.move(swing(tip, [0.8, 0, 0.6], 0.07, 1.1), () => {
+    m.beam(tip, [0.72, 1.02, 0.62], 0.035, P.hide);
+    block(m, 0.72, 0.55, 0.62, 0.62, 0.46, 0.5, 0.25);
+  });
   logs(m, 0.75, 0.05, 0.65, 0.25, 1.05, 0.08);
   m.pose({ x: 1.55, y: 0.27, z: 1.45, ry: 0.5, rz: Math.PI / 2 }, () =>
     m.cylinder(0, -0.42, 0, 0.23, 0.84, QUARRIED, { sides: 8, top: P.white }),
   );
-  person(m, 0.05, 0.05, 0.5, P.ochre, 0.4);
+  worker(m, 0.1, 0.05, 0.05, 2.75, { h: 0.42, paint: P.ochre, speed: 3 });
+  worker(m, -0.75, 0.05, 0.1, -2.7, { h: 0.42, paint: P.cloth, speed: 2.5 });
 }
 
 const PINK = paint("#ee56aa", 0, 0.2);
@@ -1076,16 +1169,19 @@ function gems(m: Mesh): void {
     [paint("#8b8078"), paint("#988d82"), paint("#7f746e"), paint("#a0947f")],
     4.1,
   );
-  geode(m, -0.35, 1.08, -0.6, 1.35, 0.1, 1, 10, 11);
-  geode(m, 1.4, 0.5, -0.1, 0.68, -0.5, 0.75, 3, 8);
-  jewel(m, 0.3, 0.02, 1.15, 0.48, PINK, 0.35, 0.4);
-  jewel(m, -0.7, 0.03, 1.3, 0.34, paint("#5b6df2", 0, 0.16), 0.4, -0.7);
-  jewel(m, 1.2, 0.03, 1.05, 0.3, paint("#1fbf8f", 0, 0.14), 0.4, 1.4);
-  for (const [x, z, h] of [
-    [-1.55, 0.6, 0.75],
-    [-1.3, 0.85, 0.48],
-  ])
-    crystal(m, x, 0.05, z, h, 0.15, 0.3, x * 2, PINK, 5);
+  // A glint runs over them.
+  m.move(glow(1.3, 0.9, 0, [1, 0.4, 0.3], 2.2), () => {
+    geode(m, -0.35, 1.08, -0.6, 1.35, 0.1, 1, 10, 11);
+    geode(m, 1.4, 0.5, -0.1, 0.68, -0.5, 0.75, 3, 8);
+    jewel(m, 0.3, 0.02, 1.15, 0.48, PINK, 0.35, 0.4);
+    jewel(m, -0.7, 0.03, 1.3, 0.34, paint("#5b6df2", 0, 0.16), 0.4, -0.7);
+    jewel(m, 1.2, 0.03, 1.05, 0.3, paint("#1fbf8f", 0, 0.14), 0.4, 1.4);
+    for (const [x, z, h] of [
+      [-1.55, 0.6, 0.75],
+      [-1.3, 0.85, 0.48],
+    ])
+      crystal(m, x, 0.05, z, h, 0.15, 0.3, x * 2, PINK, 5);
+  });
   for (const [x, z, r] of [
     [-1.7, -0.7, 0.55],
     [0.95, -1.25, 0.6],
@@ -1154,10 +1250,13 @@ function silk(m: Mesh): void {
     for (const x of [-1.45, 0, 1.45])
       m.beam([x, 0, -0.95], [x, y + 0.14, -0.95], 0.1, P.timber);
     m.beam([-1.62, y, -0.95], [1.62, y, -0.95], 0.08, P.timber);
-    trail(m, -1.02, y, -0.95, 0.68, SILKS[0], -1.2);
-    trail(m, -0.36, y, -0.95, 0.54, SILKS[1], -0.35);
-    trail(m, 0.38, y, -0.95, 0.62, SILKS[2], 0.45);
-    trail(m, 1.05, y, -0.95, 0.6, SILKS[3], 1.35);
+    // Hung up in the wind, which runs along them.
+    const wind = (x: number) =>
+      cloth([x, y, -0.8], [0, 0, 1], [0.45, 0.75, 0], 0.075, 2.6, 2.7, x * 1.3);
+    m.move(wind(-1.02), () => trail(m, -1.02, y, -0.95, 0.68, SILKS[0], -1.2));
+    m.move(wind(-0.36), () => trail(m, -0.36, y, -0.95, 0.54, SILKS[1], -0.35));
+    m.move(wind(0.38), () => trail(m, 0.38, y, -0.95, 0.62, SILKS[2], 0.45));
+    m.move(wind(1.05), () => trail(m, 1.05, y, -0.95, 0.6, SILKS[3], 1.35));
   });
   // Bolts on a low table.
   m.at(-1.4, 0.05, 1.05, 0.3, () => {
@@ -1503,7 +1602,10 @@ function incense(m: Mesh): void {
       P.goldDark,
       4,
     );
-  curl(m, 0, 1.75, -0.1, 1.85, 0.46, paint("#ece6f0", 0, 0.16));
+  m.move(cloth([0, 1.75, -0.1], [0, 1, 0], [0.9, 0, 0.4], 0.1, 3.4, 1.7), () =>
+    curl(m, 0, 1.75, -0.1, 1.85, 0.46, paint("#ece6f0", 0, 0.16)),
+  );
+  m.source("incense", 0, 1.9, -0.1);
   resinTree(m, -1.4, -0.95, 1.5, -0.42);
   resinTree(m, 1.45, -1, 1.35, 0.5);
   const amber = [
@@ -1751,6 +1853,8 @@ function iron(m: Mesh): void {
   ingots(m, 1.15, 0.05, 0.65, -0.35, INGOT);
   ingots(m, -0.35, 0.05, 1.15, 0.5, INGOT);
   pickaxe(m, -1.25, 0.05, 0.95, 0.4, 0.5, 1.1);
+  worker(m, 0.45, 0.05, 0.75, 2.9, { h: 0.42, paint: P.hide, speed: 3 });
+  worker(m, -1.15, 0.05, 0.5, 2.6, { h: 0.42, paint: P.ochre, speed: 2.6 });
 }
 
 const SALT = [
@@ -1860,25 +1964,28 @@ function coal(m: Mesh): void {
   m.box(-1.02, 1, -0.76, 1.2, 0.16, 0.2, P.woodLight);
   m.box(-0.62, 0.72, -0.62, 0.12, 0.17, 0.12, P.lamp, { top: P.ironDark });
   rails(m, [-1.02, -0.8], [-0.7, 1.75], 0.05);
-  m.at(-0.82, 0.1, 0.55, 0.124, () => {
-    m.box(0, 0.14, 0, 0.52, 0.42, 0.78, P.ironDark, {
-      taper: 1.25,
-      top: P.black,
-    });
-    for (const [x, y, z, r] of [
-      [-0.1, 0.6, -0.18, 0.25],
-      [0.12, 0.6, 0.12, 0.27],
-      [-0.12, 0.62, 0.3, 0.2],
-    ])
-      m.blob(x, y, z, r, m.pick(COAL), {
-        rough: 0.25,
-        facets: 0.2,
-        open: true,
+  // The cart comes out full and goes back in.
+  m.move(slide([0.092, 0, 0.74], 0.36, Beat.Rest, m.phase()), () =>
+    m.at(-0.82, 0.1, 0.55, 0.124, () => {
+      m.box(0, 0.14, 0, 0.52, 0.42, 0.78, P.ironDark, {
+        taper: 1.25,
+        top: P.black,
       });
-    for (const q of [-1, 1])
-      for (const z of [-0.24, 0.24])
-        wheel(m, q * 0.24, 0.1, z, 0.13, 0.06, P.rust, 6);
-  });
+      for (const [x, y, z, r] of [
+        [-0.1, 0.6, -0.18, 0.25],
+        [0.12, 0.6, 0.12, 0.27],
+        [-0.12, 0.62, 0.3, 0.2],
+      ])
+        m.blob(x, y, z, r, m.pick(COAL), {
+          rough: 0.25,
+          facets: 0.2,
+          open: true,
+        });
+      for (const q of [-1, 1])
+        for (const z of [-0.24, 0.24])
+          wheel(m, q * 0.24, 0.1, z, 0.13, 0.06, P.rust, 6);
+    }),
+  );
   // The heap.
   bands(
     m,
@@ -1913,6 +2020,7 @@ function coal(m: Mesh): void {
       open: true,
     });
   pickaxe(m, 0.35, 0.05, 1.2, 0.3, -0.5, 1);
+  worker(m, 0.05, 0.05, 0.35, 1.9, { h: 0.42, paint: P.hide, speed: 2.8 });
 }
 
 function oil(m: Mesh): void {
@@ -1942,32 +2050,42 @@ function oil(m: Mesh): void {
     ])
       m.beam([x, 0.1, z], pivot, 0.13, frame, 0.1);
     m.beam([-0.22, 0.75, 0.24], [0.25, 0.75, 0.24], 0.08, frame);
-    m.pose({ x: 0, y: 1.8, z: 0, rz: 0.2 }, () => {
-      m.box(0.02, -0.02, 0, 2.15, 0.2, 0.2, beam);
-      m.slab(
-        [
-          [1.02, -0.4],
-          [1.24, -0.32],
-          [1.36, -0.02],
-          [1.32, 0.3],
-          [1.14, 0.42],
-          [1.02, 0.4],
-        ],
-        0.24,
-        beam,
-      );
-    });
-    m.beam([1.32, 1.95, 0], [1.32, 0.1, 0], 0.045, P.steel);
+    // The beam nods with the crank, rod and pitman go with it.
+    const pump = 1.15;
+    m.move(swing([0, 1.8, 0], [0, 0, 1], 0.2, pump), () =>
+      m.pose({ x: 0, y: 1.8, z: 0 }, () => {
+        m.box(0.02, -0.02, 0, 2.15, 0.2, 0.2, beam);
+        m.slab(
+          [
+            [1.02, -0.4],
+            [1.24, -0.32],
+            [1.36, -0.02],
+            [1.32, 0.3],
+            [1.14, 0.42],
+            [1.02, 0.4],
+          ],
+          0.24,
+          beam,
+        );
+      }),
+    );
+    m.move(slide([0, 0.26, 0], pump), () =>
+      m.beam([1.32, 1.7, 0], [1.32, 0.32, 0], 0.045, P.steel),
+    );
     m.cylinder(1.32, 0.1, 0, 0.14, 0.34, P.steelDark, { sides: 7 });
     // The crank with its weight.
     m.box(-0.92, 0.1, 0, 0.55, 0.42, 0.42, P.steelDark);
-    m.pose({ x: -0.92, y: 0.62, z: 0.3, rz: 0.6 }, () =>
-      m.box(0, -0.42, 0, 0.36, 0.6, 0.14, P.ironDark, {
-        taper: 0.5,
-        bottom: true,
-      }),
+    m.move(spin([-0.92, 0.62, 0.3], [0, 0, 1], pump), () =>
+      m.pose({ x: -0.92, y: 0.62, z: 0.3, rz: 0.6 }, () =>
+        m.box(0, -0.42, 0, 0.36, 0.6, 0.14, P.ironDark, {
+          taper: 0.5,
+          bottom: true,
+        }),
+      ),
     );
-    m.beam([-0.92, 0.75, 0.24], [-0.94, 1.6, 0], 0.07, P.steel);
+    m.move(slide([0, -0.18, 0], pump), () =>
+      m.beam([-0.92, 0.75, 0.24], [-0.94, 1.8, 0], 0.07, P.steel),
+    );
   });
   const drum = (x: number, y: number, z: number, p: Paint) =>
     m.lathe(
@@ -2011,6 +2129,8 @@ function uranium(m: Mesh): void {
   boulder(m, 0.6, 0, -0.95, 1.05, shade(rock, 0.88), 0.95);
   boulder(m, 1.45, 0, -0.3, 0.55, rock, 0.9);
   boulder(m, -1.75, 0, 0.1, 0.45, shade(rock, 1.15), 0.9);
+  const light = (x: number, draw: () => void) =>
+    m.move(glow(1.2, 0.75, x * 2.6), draw);
   for (const [x, z, h, r, lean, dir] of [
     [-0.25, -0.75, 1.75, 0.27, 0.05, 0],
     [0.05, -0.35, 1.25, 0.22, 0.35, 0.5],
@@ -2020,9 +2140,11 @@ function uranium(m: Mesh): void {
     [0.95, 0.15, 0.6, 0.15, 0.5, 0.7],
     [-1.3, 0.2, 0.55, 0.14, 0.5, -0.4],
   ])
-    crystal(m, x, 0.1, z, h, r, lean, dir, GLOW, 5);
-  m.at(-0.1, 0, 0.3, 0, () =>
-    patch(m, blotch(m, 9, 0.62, 0.25, 0.6), 0.066, paint("#7fc93a", 0, 0.5)),
+    light(x, () => crystal(m, x, 0.1, z, h, r, lean, dir, GLOW, 5));
+  light(0, () =>
+    m.at(-0.1, 0, 0.3, 0, () =>
+      patch(m, blotch(m, 9, 0.62, 0.25, 0.6), 0.066, paint("#7fc93a", 0, 0.5)),
+    ),
   );
   const drum = (x: number, z: number) =>
     m.lathe(

@@ -1,5 +1,7 @@
+import { squad, stroller } from "../kit/Life";
 import type { Mesh, ProfilePoint, V2, V3 } from "../kit/Mesh";
 import { SKIRT } from "../kit/Mesh";
+import { Beat, cloth, glow, Run, slide, spin, swing } from "../kit/Motion";
 import { broadleaf, bush, crag, pine, rock } from "../kit/Nature";
 import {
   Grain,
@@ -14,8 +16,8 @@ import {
   archPoints,
   around,
   banner,
-  dormer,
   doorway,
+  dormer,
   flag,
   folds,
   lattice,
@@ -29,6 +31,7 @@ import {
   cart,
   crates,
   fence,
+  fire,
   gun,
   logs,
   person,
@@ -381,8 +384,9 @@ function campfire(m: Mesh, x: number, z: number): void {
       taper: 0.8,
     }),
   );
-  m.cone(x, 0.05, z, 0.17, 0.46, P.fire, { sides: 5 });
-  m.cone(x + 0.05, 0.05, z + 0.04, 0.09, 0.3, P.lamp, { sides: 4 });
+  fire(m, x, 0.05, z, 0.17, 0.46);
+  fire(m, x + 0.05, 0.05, z + 0.04, 0.09, 0.3, P.lamp, 4);
+  m.source("fire", x, 0.4, z);
 }
 
 /** A carved post: faces one on the other, wings in the owner's color. */
@@ -420,12 +424,16 @@ function hides(m: Mesh, x: number, z: number, ry: number): void {
       [-0.23, P.cloth],
       [0.33, P.hide],
     ] as const)
-      m.sheet(
-        [q - 0.2, 0.1, 0.12],
-        [q + 0.2, 0.14, 0.1],
-        [q + 0.17, 0.58, 0],
-        [q - 0.17, 0.58, 0],
-        p,
+      m.move(
+        cloth([q, 0.58, 0], [0, -1, 0], [0, 0, 1], 0.12, 4, 1.8, m.phase(q)),
+        () =>
+          m.sheet(
+            [q - 0.2, 0.1, 0.12],
+            [q + 0.2, 0.14, 0.1],
+            [q + 0.17, 0.58, 0],
+            [q - 0.17, 0.58, 0],
+            p,
+          ),
       );
   });
 }
@@ -455,12 +463,16 @@ export function awning(
       [-w / 2, 0.5, -d / 2],
       folds(P.owner),
     );
-    m.quad(
-      [-w / 2, 0.62, d / 2 + 0.01],
-      [w / 2, 0.62, d / 2 + 0.01],
-      [w / 2, 0.78, d / 2],
-      [-w / 2, 0.78, d / 2],
-      P.owner,
+    m.move(
+      cloth([0, 0.78, d / 2], [0, -1, 0], [0, 0, 1], 0.35, 5, 2.6, m.phase()),
+      () =>
+        m.quad(
+          [-w / 2, 0.62, d / 2 + 0.01],
+          [w / 2, 0.62, d / 2 + 0.01],
+          [w / 2, 0.78, d / 2],
+          [-w / 2, 0.78, d / 2],
+          P.owner,
+        ),
     );
   });
 }
@@ -468,7 +480,10 @@ export function awning(
 function goat(m: Mesh, x: number, z: number): void {
   m.at(x, 0.05, z, m.random() * 6, () => {
     m.box(0, 0.1, 0, 0.15, 0.16, 0.3, P.cloth);
-    m.box(0, 0.22, 0.17, 0.1, 0.13, 0.12, P.hide);
+    m.move(
+      swing([0, 0.24, 0.12], [1, 0, 0], 0.45, 0.7, Beat.Rest, m.phase()),
+      () => m.box(0, 0.22, 0.17, 0.1, 0.13, 0.12, P.hide),
+    );
     for (const q of [-0.09, 0.09])
       m.box(0, 0, q, 0.12, 0.1, 0.05, P.hide, { top: false });
   });
@@ -555,7 +570,7 @@ function hillFort(m: Mesh, tier: number): void {
     m.box(s * 1.02, -0.04, gate + 0.42, 0.09, 0.69, 0.09, P.timberDark, {
       top: false,
     });
-    m.cone(s * 1.02, 0.62, gate + 0.42, 0.12, 0.3, P.fire, { sides: 5 });
+    fire(m, s * 1.02, 0.62, gate + 0.42, 0.12, 0.3);
   }
   m.box(0, 1.28, gate, 1.96, 0.2, 0.26, P.timber, { bottom: true });
   for (const s of [-1, 1]) {
@@ -582,6 +597,16 @@ function hillFort(m: Mesh, tier: number): void {
     mix(P.dirt, P.sand, 0.5),
   );
 
+  squad(
+    m,
+    [
+      [0, 0.07, R + 0.2],
+      [0.02, 0.07, gate],
+      [0.08, 0.07, 1.6 * k],
+    ],
+    2 + tier,
+    { phase: 0.7, run: Run.Shuttle, wide: 0.15 },
+  );
   lookout(m, -0.25 * k, -1.45 * k, [0.84, 0.92, 1.0, 1.08][tier], 0.12);
   hut(m, tier ? 3.2 * k - 1 : 1.35, tier ? 0.72 * k : -0.27, 0.6, -0.8);
   campfire(m, 0.62 * k, 0.72 * k);
@@ -694,6 +719,14 @@ function roundTower(
       ],
       P.ownerTiles,
       { sides },
+    );
+    m.aside(() =>
+      flag(m, x, y + h + roof * 0.86, z, 0.5, {
+        w: 0.46,
+        d: 0.24,
+        t: 0.028,
+        pole: P.gold,
+      }),
     );
   } else
     around(sides, k * 0.86, (a, b, ry) =>
@@ -1030,6 +1063,18 @@ function castle(m: Mesh, tier: number): void {
             }),
         );
     }
+    // Sentries go up and down the walks between the towers.
+    m.aside(() => {
+      for (const i of [1, 2, circuit.length - 1].slice(0, 1 + tier)) {
+        const [a, b] = [circuit[i], circuit[(i + 1) % circuit.length]];
+        const on = (k: number): V3 => [
+          (a[0] + (b[0] - a[0]) * k) * 0.985,
+          h + 0.02,
+          (a[1] + (b[1] - a[1]) * k) * 0.985,
+        ];
+        stroller(m, [on(0.24), on(0.76)], { h: 0.32, paint: P.owner });
+      }
+    });
     wall(m, circuit[0], [-0.9 * gs, front], P.stone, opt);
     wall(m, [0.9 * gs, front], circuit[1], P.stone, opt);
   });
@@ -1046,6 +1091,18 @@ function castle(m: Mesh, tier: number): void {
     ),
   );
   castleGate(m, y, front, gs, R - 0.2);
+  // The watch marches out over the bridge.
+  squad(
+    m,
+    [
+      [0, y + 0.02, front - 0.35],
+      [0, y + 0.02, front + 0.3],
+      [0, 0.14, R - 0.2],
+      [0, 0.07, R + 0.35],
+    ],
+    2 + tier,
+    { phase: 0.7, wide: 0.12 },
+  );
 
   const [kx, kz] = [-0.3 * k, -1.2 * k];
   const top = y + [0.42, 0.52, 0.64, 0.76][tier];
@@ -1324,6 +1381,17 @@ function starFort(m: Mesh, tier: number): void {
     });
   });
   moatGate(m, 2.6 * k, 3.98 * k);
+  squad(
+    m,
+    [
+      [0, 0.23, 2.6 * k + 0.05],
+      [0, 0.23, 3.98 * k],
+      [0, 0.07, 4.12 * k],
+      [0.05, 0.07, R + 0.3],
+    ],
+    2 + tier,
+    { phase: 0.7 },
+  );
   const q = [0.78, 0.9, 1, 1][tier];
   const [tx, tz] = [0.66 * k, 2.6 * k - 0.59 - 0.43 * q];
   tent(m, tx, top + 0.014, tz, 0.7 * q, 0.5 * q, 0.86 * q, -0.1);
@@ -1431,11 +1499,13 @@ function casemate(m: Mesh, x: number, z: number, s: number): void {
         P.black,
       );
       m.pose({ y: 0.6, z: 0.05, ry: 0.36 }, () => {
-        m.box(0, -0.36, 0, 0.96, 0.66, 0.3, P.owner, {
-          taper: [0.86, 0.6],
-          lean: [0, -0.06],
+        m.move(swing([0, 0, 0], [0, 1, 0], 0.3, 0.3, Beat.Rest), () => {
+          m.box(0, -0.36, 0, 0.96, 0.66, 0.3, P.owner, {
+            taper: [0.86, 0.6],
+            lean: [0, -0.06],
+          });
+          gun(m, 0, 2.5, 0.2, 0.24, P.steelDark, { muzzle: 0.95, sides: 8 });
         });
-        gun(m, 0, 2.5, 0.2, 0.24, P.steelDark, { muzzle: 0.95, sides: 8 });
       });
     },
     s,
@@ -1481,9 +1551,11 @@ function command(m: Mesh, x: number, z: number, h: number, s: number): void {
         { sides: 8 },
       );
       m.pose({ y: h + 0.24, ry: 0.35 }, () => {
-        m.box(0, -0.08, 0, 1.6, 0.16, 0.16, P.steel);
-        for (const q of [-0.76, 0.76])
-          m.box(q, -0.12, 0.04, 0.18, 0.24, 0.24, P.steelDark);
+        m.move(swing([0, 0, 0], [0, 1, 0], 0.8, 0.35, Beat.Rest), () => {
+          m.box(0, -0.08, 0, 1.6, 0.16, 0.16, P.steel);
+          for (const q of [-0.76, 0.76])
+            m.box(q, -0.12, 0.04, 0.18, 0.24, 0.24, P.steelDark);
+        });
       });
       flag(m, -0.62, h, -0.45, 1.02, { w: 0.82, d: 0.5, pole: P.white });
     },
@@ -1499,7 +1571,7 @@ function mast(m: Mesh, x: number, z: number, h: number): void {
     [0.88, 0.6],
   ])
     m.beam([x - w / 2, h * y, z], [x + w / 2, h * y, z], 0.06, P.steel);
-  m.box(x, h + 0.05, z, 0.13, 0.13, 0.13, P.red);
+  m.move(glow(1.6, 0.8), () => m.box(x, h + 0.05, z, 0.13, 0.13, 0.13, P.red));
 }
 
 /** A tank: tracks, a sloped hull and a turret, painted by its owner. */
@@ -1536,11 +1608,15 @@ export function tank(
         { sides: 7 },
       );
       m.pose({ y: 0.45, z: -0.04, ry: aim }, () =>
-        gun(m, 0, 0.72, 0.055, 0.05, P.steelDark, {
-          z: 0.18,
-          muzzle: 1.2,
-          sides: 5,
-        }),
+        m.move(
+          swing([0, 0, 0], [0, 1, 0], 0.5, 0.3, Beat.Rest, m.phase()),
+          () =>
+            gun(m, 0, 0.72, 0.055, 0.05, P.steelDark, {
+              z: 0.18,
+              muzzle: 1.2,
+              sides: 5,
+            }),
+        ),
       );
     },
     s,
@@ -1917,16 +1993,20 @@ function radome(m: Mesh, x: number, z: number, s: number): void {
           taper: 0.8,
         });
         m.pose({ x: q * 1.1, y: 1.12, z: 0.92, ry: q * 0.7 }, () =>
-          gun(m, 0.08, 0.7, 0.07, 0.3, P.steelDark, { z: 0.05, sides: 5 }),
+          m.move(swing([0, 0, 0], [0, 1, 0], 0.6, 0.4, Beat.Rest, q * 2), () =>
+            gun(m, 0.08, 0.7, 0.07, 0.3, P.steelDark, { z: 0.05, sides: 5 }),
+          ),
         );
       }
       m.box(-1.15, 0.84, -0.9, 0.08, 1.9, 0.08, P.steel);
-      for (const [y, w] of [
-        [1.7, 0.7],
-        [2.05, 0.5],
-        [2.4, 0.34],
-      ])
-        m.box(-1.15, 0.84 + y - 0.6, -0.9, w, 0.06, 0.06, P.steel);
+      m.move(spin([-1.15, 0, -0.9], [0, 1, 0], 0.8), () => {
+        for (const [y, w] of [
+          [1.7, 0.7],
+          [2.05, 0.5],
+          [2.4, 0.34],
+        ])
+          m.box(-1.15, 0.84 + y - 0.6, -0.9, w, 0.06, 0.06, P.steel);
+      });
     },
     s,
   );
@@ -1961,31 +2041,38 @@ export function battery(
         P.concrete,
         { sides: 8 },
       );
-      for (const q of [-1, 1])
-        m.box(q * 0.33, 0.34, -0.1, 0.1, 0.42, 0.34, P.steelDark, {
-          taper: [1, 0.6],
-        });
-      m.pose({ y: 0.72, z: -0.1, rx: -up }, () => {
-        m.box(0, -0.3, 0.1, 0.62, 0.56, 1.24, P.owner, { bottom: true });
-        for (const [a, b] of [
-          [-0.15, -0.16],
-          [0.15, -0.16],
-          [-0.15, 0.1],
-          [0.15, 0.1],
-        ]) {
-          m.quad(
-            [a - 0.12, b - 0.1, 0.735],
-            [a + 0.12, b - 0.1, 0.735],
-            [a + 0.12, b + 0.13, 0.735],
-            [a - 0.12, b + 0.13, 0.735],
-            P.black,
+      m.move(
+        swing([0, 0, 0], [0, 1, 0], 0.7, 0.26, Beat.Rest, m.phase()),
+        () => {
+          for (const q of [-1, 1])
+            m.box(q * 0.33, 0.34, -0.1, 0.1, 0.42, 0.34, P.steelDark, {
+              taper: [1, 0.6],
+            });
+          m.move(swing([0, 0.72, -0.1], [1, 0, 0], 0.16, 0.4, Beat.Rest), () =>
+            m.pose({ y: 0.72, z: -0.1, rx: -up }, () => {
+              m.box(0, -0.3, 0.1, 0.62, 0.56, 1.24, P.owner, { bottom: true });
+              for (const [a, b] of [
+                [-0.15, -0.16],
+                [0.15, -0.16],
+                [-0.15, 0.1],
+                [0.15, 0.1],
+              ]) {
+                m.quad(
+                  [a - 0.12, b - 0.1, 0.735],
+                  [a + 0.12, b - 0.1, 0.735],
+                  [a + 0.12, b + 0.13, 0.735],
+                  [a - 0.12, b + 0.13, 0.735],
+                  P.black,
+                );
+                m.pose({ x: a, y: b + 0.015, z: 0.7, rx: Math.PI / 2 }, () =>
+                  m.cone(0, 0, 0, 0.09, 0.28, P.white, { sides: 5 }),
+                );
+              }
+              m.box(0, -0.02, 0.72, 0.66, 0.04, 0.06, P.steelDark);
+            }),
           );
-          m.pose({ x: a, y: b + 0.015, z: 0.7, rx: Math.PI / 2 }, () =>
-            m.cone(0, 0, 0, 0.09, 0.28, P.white, { sides: 5 }),
-          );
-        }
-        m.box(0, -0.02, 0.72, 0.66, 0.04, 0.06, P.steelDark);
-      });
+        },
+      );
     },
     s,
   );
@@ -2005,35 +2092,39 @@ export function helicopter(
     z,
     ry,
     () => {
-      m.pose({ y: 0.3, rx: Math.PI / 2 }, () =>
-        m.lathe(
-          0,
-          0,
-          0,
-          [
-            [0.05, -0.3],
-            [0.2, -0.22],
-            [0.24, 0.1, P.glassDark],
-            [0.16, 0.36, P.glassDark],
-            [0, 0.44],
-          ],
-          P.white,
-          { sides: 7, sz: 0.95 },
-        ),
-      );
-      m.beam([0, 0.38, -0.2], [0, 0.44, -0.98], 0.13, P.white, 0.07);
-      m.box(0, 0.42, -1.0, 0.05, 0.3, 0.2, P.white, {
-        taper: [1, 0.6],
-        lean: [0, -0.08],
-      });
-      m.box(0, 0.5, 0.02, 0.12, 0.12, 0.2, P.steelDark);
-      for (const a of [0.5, 0.5 + Math.PI / 2])
-        m.box(0, 0.63, 0.02, 1.7, 0.025, 0.09, P.ironDark, {
-          ry: a,
-          bottom: true,
+      m.move(slide([0, 1.15, 0], 0.3, Beat.Lift, m.phase()), () => {
+        m.pose({ y: 0.3, rx: Math.PI / 2 }, () =>
+          m.lathe(
+            0,
+            0,
+            0,
+            [
+              [0.05, -0.3],
+              [0.2, -0.22],
+              [0.24, 0.1, P.glassDark],
+              [0.16, 0.36, P.glassDark],
+              [0, 0.44],
+            ],
+            P.white,
+            { sides: 7, sz: 0.95 },
+          ),
+        );
+        m.beam([0, 0.38, -0.2], [0, 0.44, -0.98], 0.13, P.white, 0.07);
+        m.box(0, 0.42, -1.0, 0.05, 0.3, 0.2, P.white, {
+          taper: [1, 0.6],
+          lean: [0, -0.08],
         });
-      for (const q of [-1, 1])
-        m.box(q * 0.2, 0, 0.04, 0.06, 0.08, 0.66, P.ironDark);
+        m.box(0, 0.5, 0.02, 0.12, 0.12, 0.2, P.steelDark);
+        m.move(spin([0, 0, 0.02], [0, 1, 0], 11), () => {
+          for (const a of [0.5, 0.5 + Math.PI / 2])
+            m.box(0, 0.63, 0.02, 1.7, 0.025, 0.09, P.ironDark, {
+              ry: a,
+              bottom: true,
+            });
+        });
+        for (const q of [-1, 1])
+          m.box(q * 0.2, 0, 0.04, 0.06, 0.08, 0.66, P.ironDark);
+      });
     },
     0.9,
   );
@@ -2175,13 +2266,15 @@ function checkpoint(m: Mesh, z: number): void {
   m.box(-0.75, 0.29, z, 0.4, 0.2, 0.4, P.windowBlue, { top: false });
   m.box(-0.75, 0.49, z, 0.56, 0.08, 0.56, P.owner, { bottom: true });
   m.box(-0.42, 0.05, z + 0.05, 0.1, 0.34, 0.1, P.steelDark);
-  for (let i = 0; i < 4; i++)
-    m.beam(
-      [i * 0.24 - 0.42, 0.36, z + 0.05],
-      [i * 0.24 - 0.18, 0.36, z + 0.05],
-      0.07,
-      i % 2 ? P.white : P.red,
-    );
+  m.move(swing([-0.42, 0.36, z + 0.05], [0, 0, 1], 1.2, 0.5, Beat.Lift), () => {
+    for (let i = 0; i < 4; i++)
+      m.beam(
+        [i * 0.24 - 0.42, 0.36, z + 0.05],
+        [i * 0.24 - 0.18, 0.36, z + 0.05],
+        0.07,
+        i % 2 ? P.white : P.red,
+      );
+  });
 }
 
 /** A base behind blast walls: the radar in the middle, launchers, a landing pad. */

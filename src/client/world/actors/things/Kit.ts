@@ -1,4 +1,5 @@
 import type { BufferGeometry } from "three";
+import type { Source } from "../../models/kit/Mesh";
 import type { Env } from "../core/Env";
 import type { Models } from "../core/Models";
 import type { Fx } from "../fx/Fx";
@@ -25,6 +26,8 @@ export interface Shape3 {
   height: number;
   /** Tops of its chimneys, in its own frame. */
   smoke: readonly (readonly [number, number, number])[];
+  /** Hearths, fires and falling water that send something up. */
+  sources: readonly Source[];
 }
 
 const shapes = new WeakMap<BufferGeometry, Shape3>();
@@ -38,6 +41,7 @@ export function shapeOf(g: BufferGeometry): Shape3 {
       radius: Math.max(0.5, (b.max.x - b.min.x + b.max.z - b.min.z) / 4),
       height: Math.max(0.3, b.max.y),
       smoke: (g.userData.smoke as Shape3["smoke"] | undefined) ?? [],
+      sources: (g.userData.sources as Shape3["sources"] | undefined) ?? [],
     };
     shapes.set(g, s);
   }

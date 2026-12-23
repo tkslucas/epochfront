@@ -1,9 +1,10 @@
 import type { Mesh, ProfilePoint, V2, V3 } from "../kit/Mesh";
+import { glow, spin } from "../kit/Motion";
 import { broadleaf } from "../kit/Nature";
 import { Grain, P, type Paint, grained, windowed } from "../kit/Paint";
 import { Plots, band, flag, lampPost, panes } from "../kit/Parts";
-import { car } from "../kit/Props";
-import { crowd, frontStreet, ground, planter } from "./Market";
+import { car, fire } from "../kit/Props";
+import { crowd, drive, frontStreet, ground, planter } from "./Market";
 import { oilTank, truck } from "./Port";
 
 const TAU = Math.PI * 2;
@@ -49,10 +50,12 @@ function gear(
       outline.push([Math.sin(a) * r * q, Math.cos(a) * r * q]);
     }
   m.at(x, y, z, 0, () => {
-    m.slab(outline, 0.1, p, { back: false });
-    m.pose({ z: 0.04, rx: Math.PI / 2 }, () =>
-      m.cylinder(0, 0, 0, r * 0.34, 0.06, P.ironDark, { sides: 7 }),
-    );
+    m.move(spin([0, 0, 0], [0, 0, 1], 0.55), () => {
+      m.slab(outline, 0.1, p, { back: false });
+      m.pose({ z: 0.04, rx: Math.PI / 2 }, () =>
+        m.cylinder(0, 0, 0, r * 0.34, 0.06, P.ironDark, { sides: 7 }),
+      );
+    });
   });
 }
 
@@ -105,6 +108,7 @@ function monitor(
 
 /** The assembly hall: a long front of glass under a roof with rows of skylights. */
 function assemblyHall(m: Mesh, w: number, bays: number): void {
+  m.source("forge", w * 0.3, 0.4, 1.35);
   const [h, d] = [1.3, 2.2];
   m.box(0, 0, 0, w, h, d, P.deco, { top: false });
   for (const [k, l] of [
@@ -146,7 +150,9 @@ function portal(m: Mesh): void {
     m.box(q, 0.8, 0.41, 0.1, h - 0.66, 0.1, q * q > 0.1 ? P.gold : P.white);
   gear(m, 0, h - 0.5, 0.47, 0.42, P.gold);
   m.box(0, 0.72, 0.5, 1.24, 0.09, 0.3, P.white, { bottom: true });
-  m.box(0, 0.83, 0.62, 1.06, 0.05, 0.05, P.neon);
+  m.move(glow(1.1, 0.6, 0, [1, 0, 0], 3), () =>
+    m.box(0, 0.83, 0.62, 1.06, 0.05, 0.05, P.neon),
+  );
   panes(m, 0, 0, 0.41, 0, 0.86, 0.68, 3, 1, P.glassDark, {
     lit: 0.7,
     w: 0.86,
@@ -283,9 +289,10 @@ function assembly(m: Mesh, tier: number): void {
   plots.blockLine(-0.72 * S, 0.4 * S, -0.2 * S, 0.4 * S, 0.7);
   truck(m, 0.36 * S, 0.06, 0.4 * S, -0.5, P.owner, P.woodLight, 0.74);
   if (tier >= 1)
-    truck(m, 0.36 * S, 0.07, 0.85 * S, -Math.PI / 2, P.gold, P.sage, 0.74);
-  truck(m, -0.02 * S, 0.07, 0.69 * S, Math.PI / 2, P.white, P.owner, 0.74);
-  if (tier >= 2) car(m, -0.58 * S, 0.07, 0.7 * S, Math.PI / 2, P.steelDark);
+    drive(m, S, 0.36, false, () => truck(m, 0, 0, 0, 0, P.gold, P.sage, 0.74));
+  drive(m, S, -0.02, true, () => truck(m, 0, 0, 0, 0, P.white, P.owner, 0.74));
+  if (tier >= 2)
+    drive(m, S, -0.58, true, () => car(m, 0, 0, 0, 0, P.steelDark));
   plots.block(0.36 * S, 0.42 * S, 0.7);
   oilTank(m, 0.78 * S, 0.05, 0.44 * S, 0.4 * s, 0.62 * s);
   if (tier >= 3) waterTower(m, -0.62 * S, -0.86 * S, 2.1, 0.42);
@@ -397,6 +404,11 @@ function columns(m: Mesh, heights: readonly number[]): void {
         4,
       );
   }
+  // The last one burns off its gas.
+  const [x, h] = [l, heights[heights.length - 1]];
+  const z = ((heights.length - 1) % 2) * 0.34;
+  m.cylinder(x, h, z, 0.06, 0.5, P.steelDark, { sides: 5 });
+  fire(m, x, h + 0.48, z, 0.1, 0.42);
 }
 
 /** A pressure sphere on legs. */
@@ -516,10 +528,10 @@ function powerStation(m: Mesh, tier: number): void {
     .blockLine(-0.8 * S, 0.4 * S, 0.8 * S, 0.4 * S, 0.36);
   for (const u of [-0.66, 0.1, 0.36, -0.36].slice(0, 2 + tier))
     broadleaf(m, u * S, 0.05, 0.55 * S, m.range(0.6, 0.8));
-  truck(m, -0.4 * S, 0.07, 0.69 * S, Math.PI / 2, P.owner, P.white, 0.8);
-  car(m, 0.3 * S, 0.07, 0.7 * S, Math.PI / 2, P.white);
+  drive(m, S, -0.4, true, () => truck(m, 0, 0, 0, 0, P.owner, P.white, 0.8));
+  drive(m, S, 0.3, true, () => car(m, 0, 0, 0, 0, P.white));
   if (tier >= 1)
-    truck(m, 0.44 * S, 0.07, 0.85 * S, -Math.PI / 2, P.gold, P.owner, 0.8);
+    drive(m, S, 0.44, false, () => truck(m, 0, 0, 0, 0, P.gold, P.owner, 0.8));
   crowd(m, plots, S, 4 + tier, 0.6);
 }
 

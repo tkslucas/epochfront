@@ -1,8 +1,19 @@
 import type { LandmarkId } from "@openfront/engine-api/epoch/Landmarks";
+import { flock, follow, petals, rapids, rounds, spray } from "./kit/Life";
 import type { Mesh, V2, V3 } from "./kit/Mesh";
 import { SKIRT } from "./kit/Mesh";
+import {
+  arc,
+  Beat,
+  cloth,
+  glow,
+  slide,
+  spin,
+  swell,
+  swing,
+} from "./kit/Motion";
 import { broadleaf, bush, palm, pine } from "./kit/Nature";
-import { Grain, P, type Paint, mix, paint, shade } from "./kit/Paint";
+import { Grain, lit, mix, P, paint, type Paint, shade } from "./kit/Paint";
 import { patch } from "./kit/Parts";
 import {
   TURF,
@@ -34,6 +45,24 @@ function puff(
     facets: 0.03,
     shade: [0.66, 1.12],
   });
+}
+
+/** The same in a plume: it swells, sinks and drifts, each a little after the one before. */
+function billow(
+  m: Mesh,
+  i: number,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  p: Paint,
+): void {
+  m.move(slide([0.16, 0.2, -0.05], 0.55, Beat.Even, -i * 0.8), () =>
+    m.move(
+      swell([x, y, z], [0.1, 0.14, 0.1], 0.8, Beat.Even, 1.5 - i * 1.1),
+      () => puff(m, x, y, z, r, p),
+    ),
+  );
 }
 
 /** A ribbon that follows points on a surface, `lift` above them. */
@@ -217,17 +246,67 @@ function volcano(m: Mesh): void {
     paint("#6e2f1e", 0, 0.1),
     paint("#b8401e", 0, 0.5),
   ];
-  for (let i = 0; i + 1 < rings.length; i++)
-    weave(m, rings[i], rings[i + 1], (j, up) => {
-      // A stream ends in a point.
-      if (hot(i, j) || (up && hot(i + 1, j) && i > 0))
-        return i < 4 && m.chance(0.42 - i * 0.1)
-          ? CRUST
-          : MOLTEN[[0, 0, 1, 2, 3, 4, 4, 5, 6, 6][i]];
-      return i < 2 && m.chance(0.3)
-        ? TURF
-        : stone[m.chance(0.14) ? Math.max(1, i - 2) : i];
-    });
+  // Light runs down the streams; only what glows shows it.
+  m.move(glow(1.3, 0.6, 0, [0, -1, 0], 1.7), () => {
+    for (let i = 0; i + 1 < rings.length; i++)
+      weave(m, rings[i], rings[i + 1], (j, up) => {
+        // A stream ends in a point.
+        if (hot(i, j) || (up && hot(i + 1, j) && i > 0))
+          return i < 4 && m.chance(0.42 - i * 0.1)
+            ? CRUST
+            : MOLTEN[[0, 0, 1, 2, 3, 4, 4, 5, 6, 6][i]];
+        return i < 2 && m.chance(0.3)
+          ? TURF
+          : stone[m.chance(0.14) ? Math.max(1, i - 2) : i];
+      });
+  });
+  // Crust and embers ride down on them.
+  m.aside(() => {
+    for (const [column, from, to, count] of [
+      [12, 9, 2, 4],
+      [14, 9, 1, 6],
+      [8, 4, 1, 2],
+      [18, 5, 1, 3],
+    ]) {
+      const way = [];
+      for (let i = from; i >= to; i--) {
+        const [a, b] = [rings[i][column], rings[i][column + 1]];
+        way.push([
+          (a[0] + b[0]) / 2,
+          (a[1] + b[1]) / 2 + 0.05,
+          (a[2] + b[2]) / 2,
+        ] as V3);
+      }
+      for (let k = 0; k < count; k++)
+        follow(
+          m,
+          way,
+          { speed: 0.3, phase: (k + m.random() * 0.5) / count },
+          () =>
+            m.blob(0, 0, 0, [0.16, 0.08, 0.2], k % 3 ? CRUST : MOLTEN[6], {
+              rough: 0.25,
+              facets: 0.1,
+            }),
+        );
+    }
+    // The crater throws up embers.
+    for (let i = 0; i < 14; i++) {
+      const a = m.random() * TAU;
+      const at: V3 = [Math.sin(a) * 0.5, 5.6, Math.cos(a) * 0.5];
+      const s = m.range(0.09, 0.18);
+      m.move(
+        arc(
+          at,
+          [Math.sin(a) * m.range(0.6, 2), m.range(5, 7.5), Math.cos(a) * 1.3],
+          m.range(6.5, 8),
+          m.range(0.22, 0.34),
+          m.random(),
+        ),
+        () => m.blob(...at, s, MOLTEN[4 + (i % 3)], { rough: 0.2 }),
+      );
+    }
+  });
+  m.source("fire", 0, 6, 0);
   const lake = rings[rings.length - 1];
   const heart = lake.map(([x, , z]): V3 => [x * 0.5, 5.42, z * 0.5]);
   weave(m, lake, heart, () => MOLTEN[5]);
@@ -272,7 +351,7 @@ function volcano(m: Mesh): void {
     [3.35, 9.35, -1.1, 0.75, mix(SMOKE, STEAM, 0.3)],
     [3.7, 10.35, -1.6, 0.72, mix(SMOKE, STEAM, 0.55)],
   ];
-  for (const [x, y, z, r, p] of plume) puff(m, x, y, z, r, p);
+  plume.forEach(([x, y, z, r, p], i) => billow(m, i, x, y, z, r, p));
   const charred = paint("#352c2a");
   for (const [x, z, h] of [
     [0.35, 5.95, 1.1],
@@ -329,46 +408,55 @@ function bough(
   p: Paint,
   moss: number,
 ): void {
-  const look = {
-    rough: 0.2,
-    facets: 0.13,
-    open: true,
-    shade: [0.44, 1.18],
-  } as const;
-  m.blob(x, y, z, [r, r * 0.42, r * 0.92], p, { ...look, detail: 1 });
-  const from = m.random() * TAU;
-  for (let i = 0; i < 5; i++) {
-    const a = from + i * 1.26 + m.range(-0.3, 0.3);
-    const out = i === 2 ? 0.3 : 0.74;
-    const q = r * m.range(0.34, 0.5);
-    m.blob(
-      x + Math.sin(a) * r * out,
-      y + r * (i === 2 ? 0.26 : m.range(-0.04, 0.18)),
-      z + Math.cos(a) * r * out * 0.92,
-      [q, q * 0.66, q],
-      mix(p, P.leafLight, m.range(0, 0.55)),
-      { ...look, shade: [0.6, 1.2] },
-    );
-  }
-  for (let i = 0; i < moss; i++) {
-    const a = ((i + 0.5) / moss - 0.5) * 3.8 + m.range(-0.25, 0.25);
-    const [mx, my, mz] = [
-      x + Math.sin(a) * r * 0.84,
-      y - r * 0.02,
-      z + Math.cos(a) * r * 0.78,
-    ];
-    const w = m.range(0.1, 0.17);
-    const [left, right] = [m.range(0.7, 1.5), m.range(0.7, 1.5)];
-    m.quad(
-      [mx - w * 0.4, my - left, mz],
-      [mx + w * 0.4, my - right, mz],
-      [mx + w, my, mz],
-      [mx - w, my, mz],
-      MOSS,
-      1.1,
-      0.8,
-    );
-  }
+  m.move(
+    swing([0, 4.4, 0], [0.7, 0, 0.5], 0.022, 0.8, Beat.Even, m.phase(x, z)),
+    () => {
+      const look = {
+        rough: 0.2,
+        facets: 0.13,
+        open: true,
+        shade: [0.44, 1.18],
+      } as const;
+      m.blob(x, y, z, [r, r * 0.42, r * 0.92], p, { ...look, detail: 1 });
+      const from = m.random() * TAU;
+      for (let i = 0; i < 5; i++) {
+        const a = from + i * 1.26 + m.range(-0.3, 0.3);
+        const out = i === 2 ? 0.3 : 0.74;
+        const q = r * m.range(0.34, 0.5);
+        m.blob(
+          x + Math.sin(a) * r * out,
+          y + r * (i === 2 ? 0.26 : m.range(-0.04, 0.18)),
+          z + Math.cos(a) * r * out * 0.92,
+          [q, q * 0.66, q],
+          mix(p, P.leafLight, m.range(0, 0.55)),
+          { ...look, shade: [0.6, 1.2] },
+        );
+      }
+      for (let i = 0; i < moss; i++) {
+        const a = ((i + 0.5) / moss - 0.5) * 3.8 + m.range(-0.25, 0.25);
+        const [mx, my, mz] = [
+          x + Math.sin(a) * r * 0.84,
+          y - r * 0.02,
+          z + Math.cos(a) * r * 0.78,
+        ];
+        const w = m.range(0.1, 0.17);
+        const [left, right] = [m.range(0.7, 1.5), m.range(0.7, 1.5)];
+        m.move(
+          cloth([mx, my, mz], [0, -1, 0], [0.8, 0, 0.6], 0.11, 2.4, 1.6, i),
+          () =>
+            m.quad(
+              [mx - w * 0.4, my - left, mz],
+              [mx + w * 0.4, my - right, mz],
+              [mx + w, my, mz],
+              [mx - w, my, mz],
+              MOSS,
+              1.1,
+              0.8,
+            ),
+        );
+      }
+    },
+  );
 }
 
 /** A stone lantern with a light in it. */
@@ -377,7 +465,9 @@ function lantern(m: Mesh, x: number, y: number, z: number, s: number): void {
   m.box(x, y + 0.12 * s, z, 0.13 * s, 0.4 * s, 0.13 * s, P.stoneLight, {
     top: false,
   });
-  m.box(x, y + 0.52 * s, z, 0.26 * s, 0.24 * s, 0.26 * s, P.lamp);
+  m.move(glow(1.1, 0.6, m.phase(x, z)), () =>
+    m.box(x, y + 0.52 * s, z, 0.26 * s, 0.24 * s, 0.26 * s, P.lamp),
+  );
   m.roof(x, y + 0.76 * s, z, 0.26 * s, 0.18 * s, 0.26 * s, P.stoneDark, {
     hip: 1,
     over: 0.1 * s,
@@ -662,6 +752,32 @@ function elderTree(m: Mesh): void {
     [-4.5, 4.9],
   ])
     tuft(m, x, 0.02, z, 0.27);
+  petals(m, 0, 5.2, 1.2, 14, {
+    paint: [P.leafLight, MOSS, P.leaf],
+    wide: 2.6,
+    down: 4.6,
+    way: [1.6, 0.6],
+    size: 0.13,
+  });
+  // Fireflies under the crown.
+  const spark = paint("#f4ffb0", 0, 1);
+  m.aside(() => {
+    for (let i = 0; i < 12; i++)
+      rounds(
+        m,
+        [m.range(-3, 3), m.range(1.2, 3), m.range(1.6, 4)],
+        m.range(0.3, 0.7),
+        m.range(0.2, 0.35) * (i % 2 ? 1 : -1),
+        [m.random()],
+        () =>
+          m.move(slide([0, 0.25, 0], m.range(0.8, 1.4), Beat.Even, i), () =>
+            m.move(glow(m.range(1.4, 2.2), 1, i * 1.7), () =>
+              m.box(0, 0, 0, 0.07, 0.07, 0.07, spark, { bottom: true }),
+            ),
+          ),
+      );
+  });
+  flock(m, 0, 7.6, 0.4, 3.2, 5, { size: 0.24 });
 }
 
 const TRAVERTINE = paint("#f1e8d6");
@@ -860,22 +976,38 @@ function geysers(m: Mesh): void {
       MINERAL,
       { sides: 8 },
     );
-    jet(m, x, y + 0.6 * s, z, h, s);
+    // It gathers, bursts up and sinks back, each in its own time.
+    const foot: V3 = [x, y + 0.6 * s, z];
+    m.move(
+      swell(foot, [-0.7, -0.9, -0.7], 0.42 + 0.05 * (5 - h), Beat.Lift, x),
+      () =>
+        m.move(swell(foot, [0.07, 0.05, 0.07], 5.3, Beat.Even, x), () =>
+          jet(m, x, y + 0.6 * s, z, h, s),
+        ),
+    );
+    spray(m, x, y + 0.6 * s, z, {
+      count: Math.round(5 + h * 2),
+      up: 1 + h * 0.6,
+      out: 0.5 + h * 0.18,
+      size: 0.09 * s + 0.03,
+    });
+    m.source("steam", x, y + h * 0.6, z);
     m.smokeAt(x, y + h * 0.6, z);
   };
   vent(-1.9, 1.5, -3, 4.9, 1.05);
   vent(3.6, 0.2, -3.6, 2.4, 0.7);
   vent(-5.1, 0.2, -2.7, 1.3, 0.5);
   // Steam drifts off to the east.
-  for (const [x, y, z, r] of [
+  const steam = [
     [-1.55, 6.05, -3.2, 0.72],
     [-0.75, 6.4, -3.4, 0.88],
     [0.3, 6.65, -3.6, 0.7],
     [1.15, 6.5, -3.5, 0.42],
     [3.95, 3.05, -3.7, 0.46],
     [4.5, 3.3, -3.9, 0.34],
-  ])
-    puff(m, x, y, z, r, STEAM);
+  ];
+  steam.forEach(([x, y, z, r], i) => billow(m, i, x, y, z, r, STEAM));
+  rapids(m, run(0.6, 5, 0.33), 8, 0.3, { speed: 0.6, size: 0.06 });
   const bleached = paint("#d9cbb4");
   for (const [x, z, h] of [
     [-5.35, 1.35, 1.3],
@@ -1057,18 +1189,49 @@ function crater(m: Mesh): void {
     }),
   );
   const dust = paint("#b9a27e");
-  for (let i = 0; i + 1 < rings.length; i++)
-    weave(m, rings[i], rings[i + 1], (j) =>
-      i < 4 && j % 5 === 2
-        ? dust
-        : i < 2 && m.chance(0.3)
-          ? TURF
-          : levels[i][2],
+  // The light in the ground breathes.
+  m.move(glow(0.9, 0.55), () => {
+    for (let i = 0; i + 1 < rings.length; i++)
+      weave(m, rings[i], rings[i + 1], (j) =>
+        i < 4 && j % 5 === 2
+          ? dust
+          : i < 2 && m.chance(0.3)
+            ? TURF
+            : levels[i][2],
+      );
+    rings[rings.length - 1].forEach((q, j, last) =>
+      m.tri([0, 0.12, 0], q, last[(j + 1) % n], STAR),
     );
-  rings[rings.length - 1].forEach((q, j, last) =>
-    m.tri([0, 0.12, 0], q, last[(j + 1) % n], STAR),
-  );
-  meteor(m, 0.1, 1.45, -0.35, 1.85);
+  });
+  m.move(glow(0.9, 0.5, 1), () => meteor(m, 0.1, 1.45, -0.35, 1.85));
+  // Bits of it float around the stone, and sparks rise.
+  m.aside(() => {
+    for (let i = 0; i < 7; i++)
+      rounds(
+        m,
+        [0.1, m.range(1.5, 3.1), -0.35],
+        m.range(2.3, 2.9),
+        0.32,
+        [i / 7],
+        () =>
+          m.move(slide([0, 0.2, 0], 0.7, Beat.Even, i * 2), () =>
+            m.move(spin([0, 0, 0], [0.6, 0.8, 0], 0.7, i), () =>
+              m.blob(0, 0, 0, m.range(0.12, 0.26), i % 3 ? METEOR : STAR, {
+                rough: 0.3,
+                facets: 0.2,
+              }),
+            ),
+          ),
+      );
+    for (let i = 0; i < 14; i++) {
+      const a = m.random() * TAU;
+      const r = m.range(1.9, 2.8);
+      const at: V3 = [Math.sin(a) * r, 0.2, Math.cos(a) * r];
+      m.move(arc(at, [0, 1, 0], -1.6, m.range(0.12, 0.2), m.random()), () =>
+        m.box(...at, 0.07, 0.07, 0.07, STARLIGHT, { bottom: true }),
+      );
+    }
+  });
   // The light has begun to grow.
   for (const [x, z, h, lean, dir] of [
     [-1.95, 1.5, 1.5, 0.25, -0.8],
@@ -1079,7 +1242,9 @@ function crater(m: Mesh): void {
     [2, 1.85, 0.9, 0.35, 0.8],
     [-2.8, -0.9, 1.3, 0.35, -1.9],
   ])
-    crystal(m, x, 0.15, z, h, 0.24, lean, dir, paint("#c6a2ff", 0, 0.4), 5);
+    m.move(glow(0.9, 0.8, x * 1.4), () =>
+      crystal(m, x, 0.15, z, h, 0.24, lean, dir, paint("#c6a2ff", 0, 0.4), 5),
+    );
   for (let i = 0; i < 9; i++) {
     const a = 0.75 + i * 0.62 + m.range(-0.12, 0.12);
     felled(
@@ -1225,7 +1390,21 @@ function crystals(m: Mesh): void {
     [2.45, 0.6, 1.9, 0.36, 0.95, 1.2],
     [-2.5, 0, 2, 0.38, 0.95, -1.4],
   ])
-    crystal(m, x, y, z, h, r, lean, dir, hue(x + Math.sin(dir) * lean * 3), 6);
+    // Light wanders up through them.
+    m.move(glow(0.9, 2.4, x * 0.9, [0, 1, 0], 1.1), () =>
+      crystal(
+        m,
+        x,
+        y,
+        z,
+        h,
+        r,
+        lean,
+        dir,
+        hue(x + Math.sin(dir) * lean * 3),
+        6,
+      ),
+    );
   for (const [x, z, h, count] of [
     [-4.5, 1.9, 2.3, 6],
     [4.4, 2.2, 2, 6],
@@ -1237,7 +1416,9 @@ function crystals(m: Mesh): void {
     [-5.9, 0.7, 0.95, 4],
     [6, 0.6, 1, 4],
   ]) {
-    cluster(m, x, at(x, z), z, h, count);
+    m.move(glow(0.9, 2.4, x * 0.9 + z, [0, 1, 0], 1.6), () =>
+      cluster(m, x, at(x, z), z, h, count),
+    );
     boulder(m, x + 0.4, at(x, z), z + 0.35, h * 0.3, shell);
     boulder(m, x - 0.45, at(x, z), z + 0.1, h * 0.24, P.rockDark);
   }
@@ -1268,6 +1449,19 @@ function crystals(m: Mesh): void {
     [6.7, 1.6],
   ])
     tuft(m, x, 0, z, 0.27);
+  // Motes that hang in the light.
+  m.aside(() => {
+    for (let i = 0; i < 16; i++) {
+      const a = m.random() * TAU;
+      const r = m.range(1.8, 4.6);
+      const at: V3 = [Math.sin(a) * r, m.range(0.6, 2.4), Math.cos(a) * r];
+      m.move(arc(at, [0, 0.7, 0], -0.9, m.range(0.08, 0.15), m.random()), () =>
+        m.box(...at, 0.065, 0.065, 0.065, lit(hue(at[0]), 0.9), {
+          bottom: true,
+        }),
+      );
+    }
+  });
 }
 
 /** The layers of the painted rock, each with the height where it begins; they run through every butte alike. */
@@ -1472,6 +1666,31 @@ function paintedCanyon(m: Mesh): void {
       SPRING_DEEP,
     ),
   );
+  rapids(m, course(0.235), 14, 0.55, { speed: 0.9, size: 0.08 });
+  // Eagles over the tables, and weeds that tumble by.
+  flock(m, 0, 6.6, -1.6, 3.6, 3, {
+    paint: P.timberDark,
+    size: 0.42,
+    speed: 0.8,
+  });
+  for (const phase of [0.2, 0.7])
+    follow(
+      m,
+      [
+        [-6, 0.34, 5],
+        [-3.2, 0.34, 5.2],
+        [-1, 0.34, 6.1],
+        [1.6, 0.34, 6.2],
+        [4.4, 0.34, 5.3],
+      ],
+      { speed: 0.8, phase },
+      () =>
+        m.move(slide([0, 0.09, 0], 5), () =>
+          m.move(spin([0, 0, 0], [1, 0, 0], 4.2), () =>
+            m.blob(0, 0, 0, 0.19, paint("#b08c52"), { rough: 0.35 }),
+          ),
+        ),
+    );
   butte(m, -3.2, -2.9, 2.15, 4.38, 1.1, 15);
   butte(m, -3.5, -3.4, 0.98, 5.08, 1.1, 10, 4.38);
   butte(m, 3.6, -3.3, 1.75, 3.8, 0.95, 13);
@@ -1712,7 +1931,10 @@ function turtle(m: Mesh, x: number, y: number, z: number, ry: number): void {
       [0.3, -0.38, 0.2, 0.2],
       [-0.3, -0.38, 0.2, 0.2],
     ])
-      m.box(fx, 0.01, fz, w, 0.05, d, skin, { ry: fx * 0.7 });
+      m.move(
+        swing([fx * 0.4, 0.03, fz], [0, 0, 1], 0.35, 1.8, Beat.Even, fz * 3),
+        () => m.box(fx, 0.01, fz, w, 0.05, d, skin, { ry: fx * 0.7 }),
+      );
   });
 }
 
@@ -1852,19 +2074,38 @@ function greatReef(m: Mesh): void {
   const gold = paint("#ff9d2e");
   const blue = paint("#2f7fd6");
   // Two leap, the others swim just under the surface.
-  fish(m, -0.75, 1.2, 1.05, 1.35, -0.75, 1.15, gold);
-  fish(m, 0.35, 0.95, 0.35, 1.15, 0.55, 0.95, gold);
-  for (const [x, z, ry, p] of [
-    [-1.5, 2.6, 1.2, blue],
-    [-1.95, 3.05, 1.35, blue],
-    [-1.1, 3, 1.05, blue],
-    [2.9, -0.2, -0.8, gold],
-    [3.35, 0.2, -0.9, gold],
-    [2.4, 3.9, 1.9, blue],
-    [2, 3.6, 1.7, blue],
+  for (const [x, z, ry, r, s, turn] of [
+    [-0.75, 1.05, 1.35, 1.25, 1.15, 0.4],
+    [0.35, 0.35, 1.15, 0.95, 0.95, 5.6],
+    [-1.35, 0.6, 1.25, 1.05, 1, 3],
+  ])
+    m.at(x, LAGOON - 0.2, z, ry, () =>
+      m.move(spin([0, 0, 0], [1, 0, 0], 1.2, turn), () =>
+        fish(m, 0, r, 0, 0, 0, s, gold),
+      ),
+    );
+  // Shoals that go round together.
+  for (const [x, z, r, p, speed, phases] of [
+    [-1.5, 2.9, 0.62, blue, 0.55, [0, 0.13, 0.24, 0.5]],
+    [3.1, 0.55, 0.55, gold, -0.5, [0.1, 0.28, 0.6]],
+    [2.1, 3.7, 0.55, blue, 0.5, [0.3, 0.5]],
+    [0.2, -2.6, 0.7, gold, -0.6, [0, 0.16, 0.36, 0.7]],
   ] as const)
-    fish(m, x, LAGOON + 0.03, z, ry, 0, 0.8, p);
-  turtle(m, 0.1, LAGOON, -1.3, 0.9);
+    rounds(m, [x, LAGOON + 0.03, z], r, speed, phases, () =>
+      m.move(swing([0, 0, 0.1], [0, 1, 0], 0.22, 6), () =>
+        fish(m, 0, 0, 0, 0, 0, 0.72, p),
+      ),
+    );
+  rounds(
+    m,
+    [0.35, LAGOON, -1],
+    0.85,
+    0.2,
+    [0.35],
+    () => turtle(m, 0, 0, 0, 0),
+    0.7,
+  );
+  flock(m, 0, 4, 0, 3.4, 5, { size: 0.24 });
   for (const [i, t, r] of [
     [6, 0.1, 0.5],
     [7, 0.5, 0.34],
@@ -1985,6 +2226,7 @@ function thunderFalls(m: Mesh): void {
     paint("#f2fbfb", 0, 0.2),
     paint("#c4e9ee", 0, 0.12),
   ];
+  const white = paint("#ffffff", 0, 0.32);
   const fall: readonly (readonly [number, number])[] = [
     [1.7, 0.99],
     [0.42, 0.985],
@@ -2012,15 +2254,46 @@ function thunderFalls(m: Mesh): void {
   for (let i = 0; i + 1 < edges.length; i++) {
     if (!wet[i >> 1] || !wet[(i >> 1) + 1]) continue;
     const [right, left] = [edges[i], edges[i + 1]];
-    for (let k = 0; k + 1 < fall.length; k++)
-      m.quad(
-        right[k],
-        left[k],
-        left[k + 1],
-        right[k + 1],
-        k ? threads[i % 5] : lake,
-      );
+    // Bright water runs down through each thread.
+    m.move(glow(4.2, 1.3, i * 1.3, [0, -1, 0], 2.1), () => {
+      for (let k = 0; k + 1 < fall.length; k++)
+        m.quad(
+          right[k],
+          left[k],
+          left[k + 1],
+          right[k + 1],
+          k ? threads[i % 5] : lake,
+        );
+    });
   }
+  // White water that drops with it.
+  m.aside(() => {
+    const drop = edges.filter((_, i) => wet[i >> 1] && wet[(i >> 1) + 1]);
+    drop.forEach((line, i) => {
+      if (i % 2) return;
+      const way = line.map(([x, y, z]): V3 => [x, y + 0.03, z + 0.07]);
+      for (const k of [0, 0.5])
+        follow(
+          m,
+          way.slice(1),
+          { speed: m.range(2, 2.7), phase: k + m.random() * 0.4 },
+          () =>
+            m.box(
+              0,
+              -0.2,
+              0,
+              m.range(0.06, 0.13),
+              m.range(0.35, 0.6),
+              0.05,
+              white,
+              {
+                taper: 0.5,
+                bottom: true,
+              },
+            ),
+        );
+    });
+  });
   // Where it all comes down.
   const foam = paint("#f4fbfb", 0, 0.16);
   bands(m, 0, 0.15, 0.95, blotch(m, 18, 2.85, 0.07, 0.92), [
@@ -2033,27 +2306,41 @@ function thunderFalls(m: Mesh): void {
     if (!wet[j]) continue;
     const r = m.range(0.3, 0.52);
     const [x, , z] = place(j, -0.72 + loose(), 0);
-    m.blob(x, 0.2, z, [r, r * m.range(0.7, 1), r], foam, {
-      rough: 0.16,
-      facets: 0.03,
-      open: true,
-      shade: [0.85, 1.05],
-    });
+    m.move(
+      swell([x, 0.1, z], [0.12, 0.34, 0.12], 2.3, Beat.Even, j * 2.1),
+      () =>
+        m.blob(x, 0.2, z, [r, r * m.range(0.7, 1), r], foam, {
+          rough: 0.16,
+          facets: 0.03,
+          open: true,
+          shade: [0.85, 1.05],
+        }),
+    );
+    if (j % 3 === 0) spray(m, x, 0.3, z, { count: 3, up: 0.9, out: 0.5 });
   }
-  for (const [x, y, z, r] of [
+  m.source("mist", 0, 0.8, -0.8);
+  const clouds = [
     [-0.55, 0.95, -1, 0.42],
     [0.5, 1.15, -1.15, 0.5],
     [0.05, 0.6, -0.75, 0.4],
     [1.15, 0.75, -0.75, 0.36],
     [-1.75, 0.7, -0.3, 0.32],
-  ])
-    puff(m, x, y, z, r, foam);
+  ];
+  clouds.forEach(([x, y, z, r], i) => billow(m, i * 2, x, y, z, r, foam));
   const course = Array.from({ length: 9 }, (_, i): V3 => {
     const z = 3.2 + i * 0.46;
     return [river(z), Math.max(0.18, at(river(z), z) + 0.03), z];
   });
   stream(m, course, 1.15, 0.12, paint("#a3977b"), 0);
   stream(m, course, 0.85, 0.03, SPRING, 0.014);
+  rapids(
+    m,
+    course.map(([x, y, z]): V3 => [x, y + 0.03, z]),
+    10,
+    0.7,
+    { speed: 1, size: 0.07 },
+  );
+  flock(m, 0, 5.4, 1.2, 3, 6, { size: 0.24 });
   for (const [x, z, r] of [
     [-1.15, 2.45, 0.5],
     [1.35, 2.65, 0.42],

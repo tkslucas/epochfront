@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry } from "three";
 import { type Baking, bake, baking, finish } from "../../models/kit/Bake";
+import type { Joint } from "../../models/kit/Joints";
 import { footprintOf } from "../../models/kit/Footprint";
 
 /** Below this many pixels a unit, each coarser version stands in. */
@@ -137,8 +138,12 @@ function simplify(g: BufferGeometry, cell: number): BufferGeometry {
     if (i === undefined) numbers.set(key, (i = numbers.size));
     return i;
   };
+  // Far ones stand still, without people and birds.
+  const hangs = g.userData.joints as readonly Joint[] | undefined;
+  const hung = g.attributes.joint?.array;
   let count = 0;
   for (let i = 0; i < p.length; i += 9) {
+    if (hangs?.[hung[i / 3] - 1]?.small === true) continue;
     for (let k = 0; k < 9; k++) q[k] = Math.round(p[i + k] / cell);
     const ux = q[3] - q[0];
     const uy = q[4] - q[1];

@@ -76,14 +76,16 @@ Everything is drawn straight to the screen, without passes over the finished pic
 | `terrain/Trees.ts`, `Forest.ts` | Tree shapes, and where they stand |
 | `models/kit` | What models are built from: `Mesh`, `Parts`, `Props`, `Nature`, and `Paint` for color, grain, gloss and glow |
 | `models/kit/Bake.ts` | Packs a model for the GPU and bakes in the shade its parts throw on each other |
+| `models/kit/Motion.ts`, `Life.ts` | What moves by itself: sails, flags and cranes, and the people, carts, boats and birds about. `m.move(motion, draw)` hangs what `draw` adds on a joint; draw additions in `m.aside` so that the rest keeps its dice |
 | `models/index.ts` | Every model by name, and `padOf`: the ground each building covers, kept level and free of trees |
 | `models/structures` | Buildings, one drawing for each of the five ages, `Siege.ts` for forts that have turned |
 | `actors/core/Models.ts` | Draws all models of one shape at once |
+| `actors/core/Stir.ts` | Moves the parts that hang on joints, in the vertex shader. Only near models draw them with it, as it costs a lot; from below 9 pixels a unit all is still and people are gone |
 | `actors/core/Lod.ts` | Simpler versions of models for afar. What buildings may turn into next is made ahead, a little a frame |
 | `actors/core/Sunlight.ts` | The shadow map, drawn for every other frame |
 | `actors/things/Helm.ts` | Turns the engine's tile paths into the smooth courses boats are seen on |
 
-See the models side by side with `npx vite -c src/client/world/models/preview/vite.config.ts`. `models.test.ts` has the limits on their size and triangles.
+See the models side by side with `npx vite -c src/client/world/models/preview/vite.config.ts`. `models.test.ts` has the limits on their size and triangles. To see one move: `node src/client/world/actors/harness/shoot.mjs alive:City-1-12:60`, or `turns:City-1:36` for how it is built, taken and lost.
 
 Soldiers are drawn by one shader that knows what each does (`MARCH` in `Models.ts`): march in, fight, turn and run, or fall. Those who lose a tile run for their own land, in their own color and age (`rout` in `Fronts.ts`).
 

@@ -1,4 +1,5 @@
 import type { BufferGeometry } from "three";
+import type { Joint } from "./Joints";
 import { Grain } from "./Paint";
 
 /** Whatever of a model lies lower than this is ground, not a thing that stands on it. */
@@ -60,16 +61,19 @@ export function printAt(
 
 function trace(g: BufferGeometry): Footprint {
   const p = g.attributes.position.array;
+  const hangs = g.userData.joints as readonly Joint[] | undefined;
+  const about = (corner: number): boolean =>
+    hangs?.[g.attributes.joint.array[corner] - 1]?.loose === true;
   let far = 0.5;
   for (let i = 0; i < p.length; i += 3)
-    far = Math.max(far, Math.abs(p[i]), Math.abs(p[i + 2]));
+    if (!about(i / 3)) far = Math.max(far, Math.abs(p[i]), Math.abs(p[i + 2]));
   const side = 2 * (Math.ceil(far / CELL) + MARGIN);
   const kind = new Uint8Array(side * side);
   const top = new Float32Array(side * side).fill(-1);
   const floor = new Float32Array(side * side);
   const { color, tint, grain, normal } = g.attributes;
   for (let i = 0; i < p.length; i += 9) {
-    if (normal.array[i + 1] < 0.2) continue;
+    if (normal.array[i + 1] < 0.2 || about(i / 3)) continue;
     const high = Math.max(p[i + 1], p[i + 4], p[i + 7]);
     const what =
       high > TALL

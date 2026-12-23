@@ -1,4 +1,6 @@
+import { beacon, follow, traffic } from "../../kit/Life";
 import { type Mesh, SKIRT, type V2, type V3 } from "../../kit/Mesh";
+import { Beat, cheer, cloth, glow, spin, swing } from "../../kit/Motion";
 import { broadleaf, bush } from "../../kit/Nature";
 import { Grain, P, type Paint, grained, lit, windowed } from "../../kit/Paint";
 import {
@@ -10,7 +12,8 @@ import {
   steps,
   street,
 } from "../../kit/Parts";
-import { person, statue, vault } from "../../kit/Props";
+import { person, statue, vault, waterJet } from "../../kit/Props";
+import { helicopter } from "../Fortification";
 
 const TAU = Math.PI * 2;
 const RADIUS = [2.9, 3.6, 4.3, 4.9];
@@ -33,19 +36,23 @@ function clock(m: Mesh, x: number, y: number, z: number, r: number): void {
         lit(P.white, 0.2),
       );
     }
-    m.quad(
-      [-0.02, 0, 0.06],
-      [0.02, 0, 0.06],
-      [0.02, r * 0.68, 0.06],
-      [-0.02, r * 0.68, 0.06],
-      P.black,
+    m.move(spin([0, 0, 0], [0, 0, -1], 0.3), () =>
+      m.quad(
+        [-0.02, 0, 0.06],
+        [0.02, 0, 0.06],
+        [0.02, r * 0.68, 0.06],
+        [-0.02, r * 0.68, 0.06],
+        P.black,
+      ),
     );
-    m.quad(
-      [0, -0.02, 0.06],
-      [r * 0.48, -0.02, 0.06],
-      [r * 0.48, 0.02, 0.06],
-      [0, 0.02, 0.06],
-      P.black,
+    m.move(spin([0, 0, 0], [0, 0, -1], 0.025), () =>
+      m.quad(
+        [0, -0.02, 0.06],
+        [r * 0.48, -0.02, 0.06],
+        [r * 0.48, 0.02, 0.06],
+        [0, 0.02, 0.06],
+        P.black,
+      ),
     );
   });
 }
@@ -223,6 +230,7 @@ function empire(m: Mesh, w: number, d: number, h: number): void {
     frame: P.gold,
     door: P.window,
   });
+  beacon(m, 0, h * 0.99, 0, 0.08);
 }
 
 /** A tower under a steep copper pyramid. */
@@ -356,12 +364,14 @@ function sign(
   for (const q of [-0.4, 0.4])
     m.box(x + q * w, y, z - 0.05, 0.04, h, 0.04, P.ironDark, { top: false });
   m.box(x, y + 0.08, z, w, h, 0.05, p);
-  m.quad(
-    [x - w * 0.38, y + 0.08 + h * 0.3, z + 0.042],
-    [x + w * 0.38, y + 0.08 + h * 0.3, z + 0.042],
-    [x + w * 0.38, y + 0.08 + h * 0.7, z + 0.042],
-    [x - w * 0.38, y + 0.08 + h * 0.7, z + 0.042],
-    P.lamp,
+  m.move(glow(1.2, 0.55, m.phase(x, z), [1, 0, 0], 2.5 / w), () =>
+    m.quad(
+      [x - w * 0.38, y + 0.08 + h * 0.3, z + 0.042],
+      [x + w * 0.38, y + 0.08 + h * 0.3, z + 0.042],
+      [x + w * 0.38, y + 0.08 + h * 0.7, z + 0.042],
+      [x - w * 0.38, y + 0.08 + h * 0.7, z + 0.042],
+      P.lamp,
+    ),
   );
 }
 
@@ -398,6 +408,7 @@ const copper: Roof = (m, w, d, y) => {
     P.ownerSeams,
     { hip: 0.8, over: 0, lip: 0.03, ry: d > w ? Math.PI / 2 : 0 },
   );
+  m.source("hearth", w * 0.2, y + 0.42, -d * 0.1);
   m.box(w * 0.2, y + 0.1, -d * 0.1, 0.14, 0.32, 0.14, P.brickDark, {
     top: P.black,
   });
@@ -453,12 +464,24 @@ function sunblind(m: Mesh, x: number, y: number, z: number, w: number): void {
     0.95,
     1.05,
   );
-  m.quad(
-    [x - w / 2, y - 0.15, z + 0.15],
-    [x + w / 2, y - 0.15, z + 0.15],
-    [x + w / 2, y - 0.1, z + 0.15],
-    [x - w / 2, y - 0.1, z + 0.15],
-    P.cloth,
+  m.move(
+    cloth(
+      [x, y - 0.1, z + 0.15],
+      [0, -1, 0],
+      [0, 0, 1],
+      0.5,
+      6,
+      2.4,
+      m.phase(x, z),
+    ),
+    () =>
+      m.quad(
+        [x - w / 2, y - 0.15, z + 0.15],
+        [x + w / 2, y - 0.15, z + 0.15],
+        [x + w / 2, y - 0.1, z + 0.15],
+        [x - w / 2, y - 0.1, z + 0.15],
+        P.cloth,
+      ),
   );
 }
 
@@ -595,22 +618,26 @@ function cinema(m: Mesh, w: number, d: number, h: number): void {
       top: P.goldDark,
     });
   m.box(0, 0.24, d / 2 + 0.1, w * 0.72, 0.1, 0.3, P.owner, { bottom: true });
-  m.quad(
-    [-w * 0.34, 0.255, d / 2 + 0.265],
-    [w * 0.34, 0.255, d / 2 + 0.265],
-    [w * 0.34, 0.325, d / 2 + 0.265],
-    [-w * 0.34, 0.325, d / 2 + 0.265],
-    P.lamp,
+  m.move(glow(3, 0.7, 0, [1, 0, 0], 9), () =>
+    m.quad(
+      [-w * 0.34, 0.255, d / 2 + 0.265],
+      [w * 0.34, 0.255, d / 2 + 0.265],
+      [w * 0.34, 0.325, d / 2 + 0.265],
+      [-w * 0.34, 0.325, d / 2 + 0.265],
+      P.lamp,
+    ),
   );
   m.box(0, h * 0.45, d / 2 + 0.06, 0.14, h * 1.25, 0.14, P.owner, {
     top: P.gold,
   });
-  m.quad(
-    [-0.035, h * 0.55, d / 2 + 0.145],
-    [0.035, h * 0.55, d / 2 + 0.145],
-    [0.035, h * 1.6, d / 2 + 0.145],
-    [-0.035, h * 1.6, d / 2 + 0.145],
-    P.neon,
+  m.move(glow(1.8, 0.8), () =>
+    m.quad(
+      [-0.035, h * 0.55, d / 2 + 0.145],
+      [0.035, h * 0.55, d / 2 + 0.145],
+      [0.035, h * 1.6, d / 2 + 0.145],
+      [-0.035, h * 1.6, d / 2 + 0.145],
+      P.neon,
+    ),
   );
 }
 
@@ -711,7 +738,7 @@ function bus(m: Mesh, x: number, z: number, ry: number): void {
   });
 }
 
-/** A street that runs along z between its corners: a line down the middle and cars that keep to the right. */
+/** A street that runs along z between its corners: a line down the middle, cars that keep to the right and on a `tour` a bus. */
 function lane(
   m: Mesh,
   from: number,
@@ -719,14 +746,35 @@ function lane(
   corners: readonly number[],
   busy: number,
   cars: readonly Paint[],
+  tour = false,
 ): void {
+  const going: { up: Paint[]; down: Paint[] } = { up: [], down: [] };
   for (let z = from + 0.24; z < to - 0.2; z += 0.46) {
     if (corners.some((q) => Math.abs(q - z) < 0.36)) continue;
     flat(m, 0, 0.064, z, 0.018, 0.09, P.white);
     if (!m.chance(busy)) continue;
     const side = m.chance(0.5) ? 1 : -1;
-    car(m, side * 0.1, z, side > 0 ? Math.PI : 0, m.pick(cars));
+    going[side > 0 ? "up" : "down"].push(m.pick(cars));
   }
+  // Every street has some traffic each way, spread along it.
+  m.aside(() => {
+    for (const [list, x, a, b, first] of [
+      [going.up, 0.1, to, from, tour],
+      [going.down, -0.1, from, to, false],
+    ] as const) {
+      while (list.length < (to - from > 4 ? 2 : 1)) list.push(m.pick(cars));
+      const n = list.length + (first ? 1 : 0);
+      const start = m.random();
+      traffic(
+        m,
+        [x, 0, a],
+        [x, 0, b],
+        0.42,
+        Array.from({ length: n }, (_, i) => ((i + start) / n) % 1),
+        (i) => (i < list.length ? car(m, 0, 0, 0, list[i]) : bus(m, 0, 0, 0)),
+      );
+    }
+  });
   const last = Math.max(...corners);
   for (const x of [-0.12, 0, 0.12])
     flat(m, x, 0.064, last - 0.26, 0.03, 0.08, P.white);
@@ -879,6 +927,7 @@ function metropolis(m: Mesh, tier: number): void {
         streets.map((q) => q[0]),
         [0.4, 0.36, 0.3, 0.2][tier],
         CABS,
+        x === avenues[avenues.length - 1][0],
       ),
     );
   for (const [z, from, to] of streets)
@@ -892,13 +941,12 @@ function metropolis(m: Mesh, tier: number): void {
         CABS,
       ),
     );
-  bus(
-    m,
-    avenues[avenues.length - 1][0] + 0.1,
-    streets[streets.length - 1][0] - 0.75,
-    Math.PI,
-  );
-  if (tier === 3) m.at(0.4, 8.3, -1.46, 0.35, () => airship(m, 2.1));
+  if (tier === 3)
+    m.at(0.4, 8.3, -1.46, 0.35, () =>
+      m.move(swing([0, 0, 0], [0, 1, 0], 0.35, 0.24), () =>
+        m.move(swing([0, 0, 0], [0, 0, 1], 0.06, 0.4), () => airship(m, 2.1)),
+      ),
+    );
 }
 
 /** Glass with panes of another size. */
@@ -1035,6 +1083,7 @@ function helix(m: Mesh, w: number, d: number, h: number): void {
     P.white,
     { sides: 4 },
   );
+  beacon(m, 0, h * 0.99, 0, 0.08);
 }
 
 /** Two slim towers that step back toward their spires, a bridge between them. */
@@ -1123,6 +1172,10 @@ function drum(m: Mesh, w: number, _d: number, h: number): void {
     [0, 0.2, 0.07],
   ])
     flat(m, x * r, h + 0.014, 0, u * r, v * r, P.white);
+  if (h > 2.1)
+    m.aside(() =>
+      m.at(0, h + 0.02, 0, 0.7, () => helicopter(m, 0, 0, 0, 0), 0.5),
+    );
 }
 
 /** Square tubes bound together that stop at different heights. */
@@ -1153,6 +1206,7 @@ function bundle(m: Mesh, w: number, d: number, h: number): void {
       P.white,
       { sides: 4 },
     );
+  beacon(m, -0.36 * w, h * 0.99, -d * 0.25, 0.07);
 }
 
 /** A broadcast tower: a lean shaft, a round deck above the city and a striped mast. */
@@ -1200,6 +1254,7 @@ function needle(m: Mesh, w: number, _d: number, h: number): void {
     P.white,
     { sides: 4 },
   );
+  beacon(m, 0, h * 0.99, 0, 0.09);
 }
 
 /** A slab of flats, its ends in the owner's color. */
@@ -1235,18 +1290,20 @@ function mall(m: Mesh, w: number, d: number, h: number): void {
   );
   m.at(-w * 0.37, h + 0.06, 0, 0.3, () => {
     m.box(0, 0, 0, 0.07, 0.18, 0.07, P.steelDark, { top: false });
-    m.pose({ y: 0.16, rx: 0.8 }, () =>
-      m.lathe(
-        0,
-        0,
-        0,
-        [
-          [0.05, 0],
-          [0.24, 0.09, P.white],
-          [0, 0.03],
-        ],
-        P.owner,
-        { sides: 9 },
+    m.move(swing([0, 0, 0], [0, 1, 0], 1.1, 0.3, Beat.Rest), () =>
+      m.pose({ y: 0.16, rx: 0.8 }, () =>
+        m.lathe(
+          0,
+          0,
+          0,
+          [
+            [0.05, 0],
+            [0.24, 0.09, P.white],
+            [0, 0.03],
+          ],
+          P.owner,
+          { sides: 9 },
+        ),
       ),
     );
   });
@@ -1276,6 +1333,25 @@ function stadium(m: Mesh, w: number, d: number, h: number): void {
     [0, -0.32, 0.37, 0.018],
   ])
     flat(m, (x * w) / 2, 0.064, (z * d) / 2, (a * w) / 2, (b * d) / 2, P.white);
+  // A crowd in the owner's colors, on its feet in a wave.
+  m.aside(() =>
+    m.move(cheer([0, 0, 0], 0.1, 1.1), () => {
+      for (let i = 0; i < 44; i++) {
+        const a = (i / 44) * TAU;
+        const k = i % 2 ? 0.63 : 0.7;
+        const up = ((k - 0.56) / 0.18) * (h * 0.9 - 0.05) + 0.05;
+        m.cone(
+          (Math.sin(a) * k * w) / 2,
+          up,
+          (Math.cos(a) * k * d) / 2,
+          0.045,
+          0.13,
+          m.pick([P.white, P.gold, P.white, P.black]),
+          { sides: 3 },
+        );
+      }
+    }),
+  );
 }
 
 /** A lawn around a pond with a jet of water, trees and a path. */
@@ -1296,7 +1372,7 @@ function commons(m: Mesh, w: number, d: number): void {
     P.sand,
   );
   patch(m, shore, 0.045, P.water);
-  m.cone(cx, 0.045, cz, 0.05, 0.3, P.foam, { sides: 5 });
+  waterJet(m, cx, 0.045, cz, 0.05, 0.34, 5);
   street(
     m,
     [
@@ -1401,6 +1477,8 @@ function flyover(m: Mesh, reach: number, z: number, bend: number): void {
     ];
   };
   const road = m.vary(P.asphalt);
+  const there = [P.white];
+  const back = [P.owner];
   for (let i = 0; i < n; i++) {
     m.quad(
       side(i, 0.24, 0),
@@ -1443,11 +1521,26 @@ function flyover(m: Mesh, reach: number, z: number, bend: number): void {
       },
       () => {
         flat(m, 0, 0.075, 0, 0.015, 0.12, P.white);
-        if (m.chance(0.45)) car(m, -0.12, 0.05, 0, m.pick(CARS));
-        if (m.chance(0.3)) car(m, 0.12, -0.05, Math.PI, m.pick(CARS));
+        if (m.chance(0.45)) there.push(m.pick(CARS));
+        if (m.chance(0.3)) back.push(m.pick(CARS));
       },
     );
   }
+  const ways = Array.from({ length: n + 1 }, (_, i) => i);
+  m.aside(() => {
+    for (const [list, path] of [
+      [there, ways.map((i) => side(i, 0.12, -0.05))],
+      [back, ways.map((i) => side(n - i, -0.12, -0.05))],
+    ] as const)
+      list.forEach((p, i) =>
+        follow(
+          m,
+          path,
+          { speed: 0.85, phase: (i + m.random() * 0.5) / list.length },
+          () => car(m, 0, 0, 0, p),
+        ),
+      );
+  });
 }
 
 /** [what, x, z, width, depth, height, turn]. */

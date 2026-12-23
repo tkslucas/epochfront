@@ -1,4 +1,6 @@
+import { traffic, worker } from "../kit/Life";
 import type { Mesh, V2, V3 } from "../kit/Mesh";
+import { Beat, bob, cloth, slide, spin, swell, swing } from "../kit/Motion";
 import { broadleaf, cypress } from "../kit/Nature";
 import { Grain, P, type Paint, grained, windowed } from "../kit/Paint";
 import {
@@ -163,21 +165,23 @@ function boat(
     z,
     ry,
     () => {
-      hull(
-        m,
-        [
-          [-0.62, 0.17, 0.17],
-          [-0.3, 0.26, 0.13],
-          [0.24, 0.24, 0.14],
-          [0.72, 0, 0.26],
-        ],
-        p,
-        m.chance(0.65) ? P.owner : P.cloth,
-        P.timberDark,
-        { rail: 0.07 },
-      );
-      for (const k of [-0.32, 0.08])
-        m.box(0, 0.09, k, 0.4, 0.05, 0.1, P.woodLight);
+      m.move(bob([0, 0, 0], 0.03, 0.06), () => {
+        hull(
+          m,
+          [
+            [-0.62, 0.17, 0.17],
+            [-0.3, 0.26, 0.13],
+            [0.24, 0.24, 0.14],
+            [0.72, 0, 0.26],
+          ],
+          p,
+          m.chance(0.65) ? P.owner : P.cloth,
+          P.timberDark,
+          { rail: 0.07 },
+        );
+        for (const k of [-0.32, 0.08])
+          m.box(0, 0.09, k, 0.4, 0.05, 0.1, P.woodLight);
+      });
     },
     s,
   );
@@ -192,20 +196,25 @@ function sail(m: Mesh, y: number, z: number, w: number, h: number): void {
     y - h * k,
     z + 0.06 + Math.sin(k * 2.4) * 0.18,
   ];
-  for (let i = 0; i < n; i++)
-    for (const [k, l] of [
-      [0, 0.5],
-      [0.5, 1],
-    ])
-      m.sheet(
-        at(i, l),
-        at(i + 1, l),
-        at(i + 1, k),
-        at(i, k),
-        i % 2 ? P.cloth : P.owner,
-        0.94,
-        1.02,
-      );
+  m.move(
+    cloth([0, y, z], [0, -1, 0], [0, 0, 1], 0.07, 2.4, 1.6, m.phase()),
+    () => {
+      for (let i = 0; i < n; i++)
+        for (const [k, l] of [
+          [0, 0.5],
+          [0.5, 1],
+        ])
+          m.sheet(
+            at(i, l),
+            at(i + 1, l),
+            at(i + 1, k),
+            at(i, k),
+            i % 2 ? P.cloth : P.owner,
+            0.94,
+            1.02,
+          );
+    },
+  );
 }
 
 /** Striped cloth on two posts over a table of goods. */
@@ -365,6 +374,21 @@ function treadwheel(m: Mesh, r: number): void {
   m.box(0, -0.08, 0.08, 0.16, 0.16, 0.14, P.iron);
 }
 
+/** What hangs `long` below `top` goes up by `by`, rests, and comes down again. */
+function hoisted(
+  m: Mesh,
+  top: V3,
+  long: number,
+  by: number,
+  speed: number,
+  rope: () => void,
+  load: () => void,
+): void {
+  const phase = m.phase(top[0], top[2]);
+  m.move(swell(top, [0, -by / long, 0], speed, Beat.Lift, phase), rope);
+  m.move(slide([0, by, 0], speed, Beat.Lift, phase), load);
+}
+
 /** The great crane: a planked house on a stone foot, treadwheels at its sides, a long jib toward `ry`. */
 function treadCrane(
   m: Mesh,
@@ -391,31 +415,50 @@ function treadCrane(
         P.stone,
         { sides: 8 },
       );
-      m.box(0, 0.24, 0, 0.94, 1.32, 1.3, grained(P.wood, Grain.Planks), {
-        top: false,
-      });
-      for (const [a, b] of CORNERS)
-        m.box(a * 0.46, 0.24, b * 0.64, 0.12, 1.34, 0.12, P.timberDark, {
-          top: false,
-        });
-      m.roof(0, 1.56, 0, 1.4, 0.74, 1.06, P.ownerTiles, {
-        ry: Math.PI / 2,
-        over: 0.2,
-        gable: P.woodLight,
-        edge: P.timber,
-      });
-      for (const q of [-1, 1])
-        m.pose({ x: q * 0.64, y: 0.98, ry: (q * Math.PI) / 2 }, () =>
-          treadwheel(m, 0.7),
-        );
-      const tip: V3 = [0, 2.9, 2.1];
-      m.beam([0, 1.1, 0.5], tip, 0.19, P.timber);
-      m.beam([0, 1.98, 0.62], [0, 2.02, 1.32], 0.08, P.timber);
-      m.beam([0, 2.3, 0.5], tip, 0.07, P.timber);
-      m.beam([0, 2.86, 2.06], [0, 0.98, 2.06], 0.05, P.cloth);
-      m.box(0, 0.58, 2.06, 0.44, 0.4, 0.44, P.woodLight, { bottom: true });
-      m.box(0, 2.76, 2.12, 0.12, 0.24, 0.24, P.ironDark, { bottom: true });
-      flag(m, 0, 2.2, -0.62, 0.62, { w: 0.46, d: 0.24, t: 0.04 });
+      m.move(
+        swing([0, 0, 0], [0, 1, 0], 0.32, 0.24, Beat.Rest, m.phase()),
+        () => {
+          m.box(0, 0.24, 0, 0.94, 1.32, 1.3, grained(P.wood, Grain.Planks), {
+            top: false,
+          });
+          for (const [a, b] of CORNERS)
+            m.box(a * 0.46, 0.24, b * 0.64, 0.12, 1.34, 0.12, P.timberDark, {
+              top: false,
+            });
+          m.roof(0, 1.56, 0, 1.4, 0.74, 1.06, P.ownerTiles, {
+            ry: Math.PI / 2,
+            over: 0.2,
+            gable: P.woodLight,
+            edge: P.timber,
+          });
+          for (const q of [-1, 1])
+            m.pose({ x: q * 0.64, y: 0.98, ry: (q * Math.PI) / 2 }, () =>
+              m.move(spin([0, 0, 0], [0, 0, 1], q * 0.7), () =>
+                treadwheel(m, 0.7),
+              ),
+            );
+          const tip: V3 = [0, 2.9, 2.1];
+          m.beam([0, 1.1, 0.5], tip, 0.19, P.timber);
+          m.beam([0, 1.98, 0.62], [0, 2.02, 1.32], 0.08, P.timber);
+          m.beam([0, 2.3, 0.5], tip, 0.07, P.timber);
+          hoisted(
+            m,
+            [0, 2.86, 2.06],
+            1.88,
+            1.1,
+            0.24,
+            () => {
+              m.beam([0, 2.86, 2.06], [0, 0.98, 2.06], 0.05, P.cloth);
+            },
+            () =>
+              m.box(0, 0.58, 2.06, 0.44, 0.4, 0.44, P.woodLight, {
+                bottom: true,
+              }),
+          );
+          m.box(0, 2.76, 2.12, 0.12, 0.24, 0.24, P.ironDark, { bottom: true });
+          flag(m, 0, 2.2, -0.62, 0.62, { w: 0.46, d: 0.24, t: 0.04 });
+        },
+      );
     },
     s,
   );
@@ -499,7 +542,10 @@ function cogHaven(m: Mesh, tier: number): void {
     gabledStore(m, x, z, w, h * [0.8, 0.88, 0.95, 1][tier], d, wall, roof);
   treadCrane(m, 2.2, -0.28, 0.95, [0.93, 0.97, 1.02, 1.06][tier]);
   jetty(m, -2.6, 0.9, 3.2);
-  if (tier >= 1) m.at(-1.3, 0, 2.3, 0.05, () => cog(m));
+  if (tier >= 1)
+    m.at(-1.3, 0, 2.3, 0.05, () =>
+      m.move(bob([0, 0, 0], 0.035, 0.035, 0.9), () => cog(m)),
+    );
   else boat(m, -1.6, 2.1, 0.12, P.wood, 1.2);
   boat(m, -3.55, 2.2, -0.08);
   if (tier >= 2) boat(m, 3.45, 1.75, 0.5, P.woodLight, 1.1);
@@ -628,10 +674,25 @@ function stocks(m: Mesh, tier: number): void {
     if (tier >= 1)
       m.beam([q * 1.05, 0.1, -0.25], [0, 3.1, 0.35], 0.16, P.timber);
   }
+  m.aside(() => {
+    for (const [x, z, ry] of [
+      [1.2, 1.15, -1.57],
+      [-1.2, 1.7, 1.57],
+      [1.2, 2.3, -1.57],
+    ].slice(0, 2 + Math.min(1, tier)))
+      worker(m, x, 0.68, z, ry, { h: 0.32 });
+  });
   if (tier < 1) return;
   m.beam([-0.62, 1.35, 0], [0.62, 1.35, 0], 0.1, P.timber);
-  m.beam([0, 3.05, 0.35], [0, 2.3, 0.35], 0.05, P.cloth);
-  m.beam([-0.5, 2.26, 0.35], [0.5, 2.26, 0.35], 0.13, P.woodLight);
+  hoisted(
+    m,
+    [0, 3.05, 0.35],
+    0.75,
+    -0.7,
+    0.4,
+    () => m.beam([0, 3.05, 0.35], [0, 2.3, 0.35], 0.05, P.cloth),
+    () => m.beam([-0.5, 2.26, 0.35], [0.5, 2.26, 0.35], 0.13, P.woodLight),
+  );
 }
 
 /** Halls of the arsenal, each with a high gate, and the tower beside them. */
@@ -845,6 +906,7 @@ function steamer(m: Mesh, cargo: boolean): void {
     { sides: 8 },
   );
   if (!cargo) {
+    m.source("hearth", 0, 1.26, z - 0.2);
     m.box(0, 0.34, 0.56, 0.06, 0.6, 0.06, P.timber);
     return;
   }
@@ -880,31 +942,46 @@ function portalCrane(
         m.box(a * 0.52, 0, 0, 0.18, 0.14, 1.1, P.ironDark);
       m.box(0, 1.14, 0, 0.84, 0.13, 0.76, P.ownerDark, { bottom: true });
       m.at(0, 1.27, 0, ry, () => {
-        m.box(0, 0.06, -0.2, 0.6, 0.42, 0.86, P.white, { top: false });
-        m.box(0, 0.48, -0.2, 0.68, 0.1, 0.94, P.owner, { top: P.ownerSeams });
-        m.box(0.12, 0.06, 0.34, 0.32, 0.36, 0.26, P.windowBlue, {
-          top: P.white,
-        });
-        m.box(0, 0.12, -0.7, 0.52, 0.3, 0.2, P.concreteDark);
-        const tip: V3 = [0, 1.72, 1.85];
-        const chord = (q: number, k: number): V3 => [
-          q * (0.22 - 0.18 * k),
-          0.34 + (tip[1] - 0.34) * k,
-          0.2 + (tip[2] - 0.2) * k,
-        ];
-        for (const q of [-1, 1])
-          m.beam(chord(q, 0), chord(q, 1), 0.09, P.owner);
-        for (let i = 0; i < 4; i++)
-          m.beam(
-            chord(i % 2 ? 1 : -1, i / 4),
-            chord(i % 2 ? -1 : 1, (i + 1) / 4),
-            0.06,
-            P.owner,
-          );
-        m.beam([0, 0.5, -0.34], [0, 1.44, 0.02], 0.11, P.owner);
-        m.beam([0, 1.42, 0.02], tip, 0.05, P.steelDark);
-        m.beam(tip, [0, 0.12, 1.85], 0.05, P.steelDark);
-        m.box(0, -0.22, 1.85, 0.42, 0.36, 0.42, load, { bottom: true });
+        m.move(
+          swing([0, 0, 0], [0, 1, 0], 0.6, 0.28, Beat.Rest, m.phase()),
+          () => {
+            m.box(0, 0.06, -0.2, 0.6, 0.42, 0.86, P.white, { top: false });
+            m.box(0, 0.48, -0.2, 0.68, 0.1, 0.94, P.owner, {
+              top: P.ownerSeams,
+            });
+            m.box(0.12, 0.06, 0.34, 0.32, 0.36, 0.26, P.windowBlue, {
+              top: P.white,
+            });
+            m.box(0, 0.12, -0.7, 0.52, 0.3, 0.2, P.concreteDark);
+            const tip: V3 = [0, 1.72, 1.85];
+            const chord = (q: number, k: number): V3 => [
+              q * (0.22 - 0.18 * k),
+              0.34 + (tip[1] - 0.34) * k,
+              0.2 + (tip[2] - 0.2) * k,
+            ];
+            for (const q of [-1, 1])
+              m.beam(chord(q, 0), chord(q, 1), 0.09, P.owner);
+            for (let i = 0; i < 4; i++)
+              m.beam(
+                chord(i % 2 ? 1 : -1, i / 4),
+                chord(i % 2 ? -1 : 1, (i + 1) / 4),
+                0.06,
+                P.owner,
+              );
+            m.beam([0, 0.5, -0.34], [0, 1.44, 0.02], 0.11, P.owner);
+            m.beam([0, 1.42, 0.02], tip, 0.05, P.steelDark);
+            hoisted(
+              m,
+              tip,
+              1.6,
+              0.8,
+              0.28,
+              () => m.beam(tip, [0, 0.12, 1.85], 0.05, P.steelDark),
+              () =>
+                m.box(0, -0.22, 1.85, 0.42, 0.36, 0.42, load, { bottom: true }),
+            );
+          },
+        );
       });
     },
     s,
@@ -1089,11 +1166,28 @@ function seaport(m: Mesh, tier: number): void {
   );
   if (tier >= 1)
     portalCrane(m, -1.5, 2.45, -1, [1, 1, 1.05, 1.1][tier], P.woodLight);
-  m.at(0.75, 0, 2.6, 0.03, () => steamer(m, true));
-  if (tier >= 2) m.at(-3.3, 0, 2.2, -0.1, () => steamer(m, false), 0.95);
+  m.at(0.75, 0, 2.6, 0.03, () =>
+    m.move(bob([0, 0, 0], 0.025, 0.02, 0.8), () => steamer(m, true)),
+  );
+  if (tier >= 2)
+    m.at(
+      -3.3,
+      0,
+      2.2,
+      -0.1,
+      () => m.move(bob([0, 0, 0], 0.03, 0.035), () => steamer(m, false)),
+      0.95,
+    );
   else boat(m, -3.2, 1.9, -0.1, P.white, 1.1);
   if (tier >= 3) boat(m, 3.3, 1.8, 0.1, P.white, 1.1);
-  truck(m, -3.1, YARD, 0.06, Math.PI / 2, P.owner, P.woodLight);
+  traffic(
+    m,
+    [-3.9, YARD, 0.12],
+    [2, YARD, 0.12],
+    0.7,
+    tier >= 2 ? [0.14, 0.62] : [0.14],
+    (i) => truck(m, 0, 0, 0, 0, i ? P.white : P.owner, P.woodLight),
+  );
   truck(m, 0.6, YARD, -0.2, -Math.PI / 2 + 0.1, P.gold, P.sage);
   if (tier < 2) crates(m, 1.66, YARD, -0.95, 0.8, 0.3);
   crates(m, -2.3, DECK, 0.52, 0.7, 0.2);
@@ -1110,9 +1204,9 @@ function seaport(m: Mesh, tier: number): void {
     m,
     [
       [1.5, -0.3],
-      [-2.1, -0.2],
-      [0.5, 0.45],
-      [-0.6, 0.1],
+      [-2.1, -0.32],
+      [0.5, 0.52],
+      [-0.6, 0.46],
       [-1, 1.8],
     ].slice(0, 2 + tier),
   );
@@ -1197,19 +1291,32 @@ function boomCrane(m: Mesh, x: number, s: number, reach: number): void {
         { sides: 5 },
       );
       const trolley = reach * 0.62;
-      m.box(0.36, top - 0.3, trolley - 0.36, 0.26, 0.32, 0.3, P.windowBlue, {
-        bottom: true,
-        top: P.white,
-      });
-      for (const q of [-1, 1])
-        m.beam(
-          [q * 0.2, top + 0.06, trolley],
-          [q * 0.3, 1.6, trolley],
-          0.04,
-          P.black,
+      const phase = m.phase();
+      m.move(slide([0, 0, 0.8], 0.36, Beat.Rest, phase), () => {
+        m.box(0.36, top - 0.3, trolley - 0.36, 0.26, 0.32, 0.3, P.windowBlue, {
+          bottom: true,
+          top: P.white,
+        });
+        hoisted(
+          m,
+          [0, top + 0.06, trolley],
+          top - 1.54,
+          0.45,
+          0.72,
+          () => {
+            for (const q of [-1, 1])
+              m.beam(
+                [q * 0.2, top + 0.06, trolley],
+                [q * 0.3, 1.6, trolley],
+                0.04,
+                P.black,
+              );
+          },
+          () =>
+            m.box(0, 1.24, trolley, 0.88, 0.36, 0.38, m.pick(BOXES), {
+              bottom: true,
+            }),
         );
-      m.box(0, 1.24, trolley, 0.88, 0.36, 0.38, m.pick(BOXES), {
-        bottom: true,
       });
     },
     s,
@@ -1218,29 +1325,31 @@ function boomCrane(m: Mesh, x: number, s: number, reach: number): void {
 
 /** A container ship, moored along the quay with its bow toward +x. */
 function containerShip(m: Mesh, x: number, z: number, half: number): void {
-  m.at(x, 0, z, Math.PI / 2, () => {
-    hull(
-      m,
-      [
-        [-half, 0.4, 0.54],
-        [-half * 0.84, 0.58, 0.46],
-        [half * 0.62, 0.58, 0.46],
-        [half * 0.88, 0.3, 0.56],
-        [half * 1.04, 0.02, 0.68],
-      ],
-      P.ownerDark,
-      P.owner,
-      P.steelDark,
-      { rail: 0.08 },
-    );
-    m.box(0, 0.4, -half * 0.8, 0.86, 0.82, 0.34, P.white, { top: P.owner });
-    m.box(0, 1.22, -half * 0.8 + 0.02, 1, 0.2, 0.36, P.windowBlue, {
-      top: P.white,
+  m.move(bob([x, 0, z], 0.018, 0.008, 0.7), () => {
+    m.at(x, 0, z, Math.PI / 2, () => {
+      hull(
+        m,
+        [
+          [-half, 0.4, 0.54],
+          [-half * 0.84, 0.58, 0.46],
+          [half * 0.62, 0.58, 0.46],
+          [half * 0.88, 0.3, 0.56],
+          [half * 1.04, 0.02, 0.68],
+        ],
+        P.ownerDark,
+        P.owner,
+        P.steelDark,
+        { rail: 0.08 },
+      );
+      m.box(0, 0.4, -half * 0.8, 0.86, 0.82, 0.34, P.white, { top: P.owner });
+      m.box(0, 1.22, -half * 0.8 + 0.02, 1, 0.2, 0.36, P.windowBlue, {
+        top: P.white,
+      });
+      m.box(0, 0.4, -half * 0.94, 0.3, 0.8, 0.22, P.owner, { top: P.black });
     });
-    m.box(0, 0.4, -half * 0.94, 0.3, 0.8, 0.22, P.owner, { top: P.black });
+    const cols = Math.floor((half * 1.36) / 0.82);
+    stacks(m, x + half * 0.03, 0.42, z, cols, 2, 3, 0.68);
   });
-  const cols = Math.floor((half * 1.36) / 0.82);
-  stacks(m, x + half * 0.03, 0.42, z, cols, 2, 3, 0.68);
 }
 
 /** The harbor control tower with its radar. */
@@ -1266,24 +1375,30 @@ function controlTower(m: Mesh, x: number, z: number, h: number): void {
       { sides: 8 },
     );
     m.box(0, h - 0.04, 0, 0.08, 0.2, 0.08, P.steel);
-    m.box(0, h + 0.14, 0, 0.72, 0.14, 0.09, P.red, { ry: 0.5, bottom: true });
+    m.move(spin([0, 0, 0], [0, 1, 0], 1.3), () =>
+      m.box(0, h + 0.14, 0, 0.72, 0.14, 0.09, P.red, { ry: 0.5, bottom: true }),
+    );
   });
 }
 
 /** A gantry on rubber tires that straddles the stacks. */
 function yardGantry(m: Mesh, x: number, z: number, d: number): void {
-  for (const [a, b] of CORNERS)
-    m.box(x + a * 0.4, YARD, z + (b * d) / 2, 0.12, 1.5, 0.12, P.white, {
-      top: false,
-    });
-  for (const a of [-1, 1])
-    m.box(x + a * 0.4, YARD + 1.45, z, 0.15, 0.15, d + 0.16, P.owner, {
-      bottom: true,
-    });
-  for (const b of [-1, 1])
-    m.box(x, YARD, z + (b * d) / 2, 1.05, 0.16, 0.16, P.black);
-  m.box(x, YARD + 1.34, z + d * 0.12, 0.7, 0.2, 0.3, P.steelDark, {
-    bottom: true,
+  m.move(slide([0.85, 0, 0], 0.2, Beat.Rest, m.phase(x, z)), () => {
+    for (const [a, b] of CORNERS)
+      m.box(x + a * 0.4, YARD, z + (b * d) / 2, 0.12, 1.5, 0.12, P.white, {
+        top: false,
+      });
+    for (const a of [-1, 1])
+      m.box(x + a * 0.4, YARD + 1.45, z, 0.15, 0.15, d + 0.16, P.owner, {
+        bottom: true,
+      });
+    for (const b of [-1, 1])
+      m.box(x, YARD, z + (b * d) / 2, 1.05, 0.16, 0.16, P.black);
+    m.move(slide([0, 0, d * 0.28], 0.5, Beat.Rest, m.phase(x, z) + 1), () =>
+      m.box(x, YARD + 1.34, z, 0.7, 0.2, 0.3, P.steelDark, {
+        bottom: true,
+      }),
+    );
   });
 }
 
@@ -1320,9 +1435,22 @@ function containerPort(m: Mesh, tier: number): void {
       YARD + 0.014,
       P.white,
     );
-  truck(m, -3.2, YARD, -0.75, Math.PI / 2, P.white, BOXES[0], 0.8);
-  truck(m, 2.7, YARD, -0.42, -Math.PI / 2, P.owner, BOXES[4], 0.8);
-  if (tier >= 1) truck(m, 0.4, YARD, -0.75, Math.PI / 2, P.gold, BOXES[6], 0.8);
+  traffic(
+    m,
+    [-3.9, YARD, -0.78],
+    [2.9, YARD, -0.78],
+    0.8,
+    tier >= 1 ? [0.1, 0.6] : [0.1],
+    (i) => truck(m, 0, 0, 0, 0, i ? P.gold : P.white, BOXES[i * 6], 0.8),
+  );
+  traffic(
+    m,
+    [3.9, YARD, -0.4],
+    [-3.9, YARD, -0.4],
+    0.8,
+    [0.15, 0.7].slice(0, tier >= 2 ? 2 : 1),
+    (i) => truck(m, 0, 0, 0, 0, i ? P.steelDark : P.owner, BOXES[4 + i], 0.8),
+  );
   for (const [x, z] of [
     [3.8, -0.75],
     [2.45, -2.25],
@@ -1333,9 +1461,9 @@ function containerPort(m: Mesh, tier: number): void {
   hands(
     m,
     [
-      [2.2, 0],
+      [2.2, 0.02],
       [-3.6, 0.1],
-      [-0.4, -0.3],
+      [-0.4, 0.02],
       [3.4, 0.2],
     ].slice(0, 2 + tier),
   );

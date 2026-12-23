@@ -1,9 +1,14 @@
 import { LAST_AGE } from "@openfront/engine-api/epoch/Ages";
 import type { LandmarkId } from "@openfront/engine-api/epoch/Landmarks";
 import type { ResourceId } from "@openfront/engine-api/epoch/Resources";
-import { WONDERS, type WonderId } from "@openfront/engine-api/epoch/Wonders";
+import {
+  WONDERS,
+  wonderDef,
+  type WonderId,
+} from "@openfront/engine-api/epoch/Wonders";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import type { BufferGeometry } from "three";
+import { flock, folk } from "./kit/Life";
 import { Mesh } from "./kit/Mesh";
 import { P } from "./kit/Paint";
 import { landmark } from "./Landmarks";
@@ -138,6 +143,29 @@ export function padOf(type: string, level: number): number {
   return pads[tierOf(level)];
 }
 
+/** People and birds around a finished building; more of them the larger it is. */
+function peopled(m: Mesh, type: StructureType, a: number, t: number): void {
+  const city = type === UnitType.City;
+  const h = city && a > 2 ? 0.24 : 0.28;
+  // Castles and star forts have their yards higher up.
+  const high =
+    type === UnitType.DefensePost && a < 3
+      ? 0.9
+      : type === UnitType.MissileSilo
+        ? 0.12 // Not on the runway.
+        : 0.34;
+  const quiet = type === UnitType.MissileSilo || type === UnitType.SAMLauncher;
+  folk(m, a, quiet ? 1 + t : city ? 4 + t * 2 : 2 + t, { h, high, low: 0 });
+  const size = 0.15;
+  if (type === UnitType.Port)
+    flock(m, 0, 2.7, 1.8, 2.6, 3 + Math.min(1, t), { size });
+  else if (city && t > 0)
+    flock(m, 0.4, a < 3 ? 3.4 : 4.2, 0.6, 2 + t * 0.4, 2 + t, {
+      size,
+      paint: a < 3 ? P.timberDark : P.white,
+    });
+}
+
 export function structureModel(
   type: UnitType,
   age: number,
@@ -149,13 +177,21 @@ export function structureModel(
   const [from, draw] = STRUCTURES[type];
   const a = clamp(age, from, LAST_AGE);
   const t = clamp(tier, 0, 3);
-  return cached(`${type}/${a}/${t}/${turned}`, DICE[a] * 31 + t * 7 + 1, (m) =>
-    draw(m, a, t, turned),
+  return cached(
+    `${type}/${a}/${t}/${turned}`,
+    DICE[a] * 31 + t * 7 + 1,
+    (m) => {
+      draw(m, a, t, turned);
+      peopled(m, type, a, t);
+    },
   );
 }
 
 export function wonderModel(id: WonderId): BufferGeometry {
-  return cached(`wonder/${id}`, 5, (m) => wonder(m, id));
+  return cached(`wonder/${id}`, 5, (m) => {
+    wonder(m, id);
+    folk(m, wonderDef(id).age, 10, { h: 0.3, high: 0.56, low: 0 });
+  });
 }
 
 const GROUNDED: ReadonlySet<UnitModelKind> = new Set([

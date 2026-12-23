@@ -1,5 +1,7 @@
+import { beacon, follow } from "../kit/Life";
 import type { Mesh, V2, V3 } from "../kit/Mesh";
 import { SKIRT } from "../kit/Mesh";
+import { Beat, bob, cloth, glow, slide, spin, swing } from "../kit/Motion";
 import { broadleaf, palm, pine } from "../kit/Nature";
 import { Grain, P, type Paint, grained, shade, windowed } from "../kit/Paint";
 import { doorway, lampPost, lattice, pad, patch, street } from "../kit/Parts";
@@ -131,21 +133,25 @@ function runway(
 /** A striped sock on a pole tells the wind. */
 function windsock(m: Mesh, x: number, z: number, h: number): void {
   m.beam([x, 0.05, z], [x, h + 0.05, z], 0.06, P.white);
-  m.pose({ x, y: h - 0.07, z, ry: 1.25, rx: Math.PI / 2 + 0.16 }, () =>
-    m.lathe(
-      0,
-      0,
-      0,
-      [
-        [0.17, 0],
-        [0.145, 0.26, P.white],
-        [0.12, 0.5, P.red],
-        [0.095, 0.74, P.white],
-        [0.06, 0.94],
-      ],
-      P.red,
-      { sides: 6 },
-    ),
+  m.move(swing([x, h, z], [0, 1, 0], 0.35, 0.8, 0, 1), () =>
+    m.move(cloth([x, h, z], [0.95, 0, 0.32], [0, 1, 0], 0.1, 5, 4), () => {
+      m.pose({ x, y: h - 0.07, z, ry: 1.25, rx: Math.PI / 2 + 0.16 }, () =>
+        m.lathe(
+          0,
+          0,
+          0,
+          [
+            [0.17, 0],
+            [0.145, 0.26, P.white],
+            [0.12, 0.5, P.red],
+            [0.095, 0.74, P.white],
+            [0.06, 0.94],
+          ],
+          P.red,
+          { sides: 6 },
+        ),
+      );
+    }),
   );
 }
 
@@ -367,10 +373,12 @@ export function rocket(
   m.at(x, y, z, 0, () => (r > 0.65 ? ship : stages)(m, h, r, body));
 }
 
-/** Two blades at rest, aslant. */
+/** Two blades that turn. */
 function propeller(m: Mesh, x: number, y: number, z: number, r: number): void {
-  m.pose({ x, y, z, rz: 0.95 }, () =>
-    m.box(0, -r, 0, 0.07, r * 2, 0.03, P.ironDark, { bottom: true }),
+  m.move(spin([x, y, z], [0, 0, 1], 13), () =>
+    m.pose({ x, y, z, rz: 0.95 }, () =>
+      m.box(0, -r, 0, 0.07, r * 2, 0.03, P.ironDark, { bottom: true }),
+    ),
   );
 }
 
@@ -666,13 +674,40 @@ function controlTower(
       { sides: 8 },
     );
     m.beam([0, top + 0.6 * s + 0.2, 0], [0, h - 0.05, 0], 0.07, P.steel);
-    m.box(0, h - 0.05, 0, 0.13, 0.13, 0.13, P.red);
+    beacon(m, 0, h - 0.05, 0, 0.13);
     doorway(m, 0, 0, 0.49 * s, 0, 0.42, 0.42, {
       door: P.ironDark,
       frame: P.goldDark,
     });
     m.box(0, 0.45, 0.6 * s, 0.7, 0.07, 0.3, P.owner, { bottom: true });
   });
+}
+
+/** Planes that roll out by the points of `taxi`, turn onto the runway and take off, one after the other. */
+function departures(
+  m: Mesh,
+  k: number,
+  taxi: readonly V2[],
+  z: number,
+  planes: readonly (() => void)[],
+): void {
+  const path = [
+    ...taxi.map(([x, t]): V3 => [x * k, 0.08, t * k]),
+    [-1.9 * k, RUNWAY, z * k] as V3,
+    [0.5 * k, RUNWAY, z * k] as V3,
+    [1.6 * k, RUNWAY + 0.3, z * k] as V3,
+    [3 * k, RUNWAY + 1, z * k] as V3,
+    [5.4 * k, RUNWAY + 2.6, z * k] as V3,
+  ];
+  planes.forEach((draw, i) =>
+    follow(
+      m,
+      path,
+      // The first starts out halfway down the runway.
+      { speed: 0.95, phase: (0.55 + i / planes.length) % 1 },
+      draw,
+    ),
+  );
 }
 
 /** Grass, a strip of asphalt, halls and the tower. */
@@ -714,7 +749,21 @@ function propField(m: Mesh, tier: number): void {
   const s = [0.82, 0.88, 0.94, 1][tier];
   hangar(m, -1.95 * k, -1.65 * k, 0.05, 3.0 * k, 2.2 * k);
   controlTower(m, 1.2 * k, -2.15 * k, [2.85, 3.35, 3.9, 4.45][tier], s);
-  airliner(m, -1.5 * k, RUNWAY, 2.25 * k, Math.PI / 2 - 0.04, 0.86 * s);
+  departures(
+    m,
+    k,
+    [
+      [-1.95, -1.1],
+      [-1.95, 0],
+      [-2.75, 0.85],
+      [-2.65, 1.75],
+    ],
+    2.28,
+    [
+      () => airliner(m, 0, 0, 0, 0, 0.76 * s),
+      () => fighter(m, 0, 0, 0, 0, s * 0.95, P.olive),
+    ].slice(0, tier >= 2 ? 2 : 1),
+  );
   fighter(m, (tier > 0 ? 1.0 : 1.5) * k, 0.062, -0.05 * k, 0.35, s * 0.92);
   windsock(m, 4.05 * k, 1.15 * k, 1.15);
   tanker(m, -0.25 * k, 0.062, 0.88 * k, 1.75, P.red);
@@ -729,8 +778,7 @@ function propField(m: Mesh, tier: number): void {
     fighter(m, 2.5 * k, 0.062, 0.3 * k, 0.5, s * 0.92);
     hangar(m, 3.5 * k, -1.45 * k, -0.14, 1.75 * k, 1.5 * k);
   }
-  if (tier >= 2) fighter(m, 1.9 * k, PAINT, 2.42 * k, 1.45, s * 0.95, P.olive);
-  if (tier >= 3) fighter(m, -3.55 * k, 0.05, 1.0 * k, 2.2, s * 0.9);
+  if (tier >= 3) fighter(m, -4 * k, 0.05, 0.85 * k, 2.2, s * 0.8);
   // The circle by which pilots knew a field from above.
   m.lathe(
     0.5 * k,
@@ -973,12 +1021,14 @@ function stemTower(m: Mesh, x: number, z: number, h: number, s: number): void {
     });
     m.at(0, cab + 0.62 * s, 0, 0.5, () => {
       m.box(0, 0, 0, 0.12, 0.24, 0.12, P.steelDark);
-      m.box(0, 0.22, 0, 0.92 * s, 0.34, 0.1, P.white, {
-        taper: [0.86, 1],
-        lean: [0, -0.06],
-        bottom: true,
+      m.move(spin([0, 0, 0], [0, 1, 0], 1.1), () => {
+        m.box(0, 0.22, 0, 0.92 * s, 0.34, 0.1, P.white, {
+          taper: [0.86, 1],
+          lean: [0, -0.06],
+          bottom: true,
+        });
+        m.box(0, 0.32, 0.055, 0.94 * s, 0.1, 0.03, P.red);
       });
-      m.box(0, 0.32, 0.055, 0.94 * s, 0.1, 0.03, P.red);
     });
     m.beam(
       [0.3 * s, cab + 0.5 * s, -0.3 * s],
@@ -1134,18 +1184,32 @@ function jetBase(m: Mesh, tier: number): void {
   const s = [0.82, 0.88, 0.94, 1][tier];
   jetHall(m, 1.55 * k, -1.75 * k, -0.05, 3.4 * k, 2.0 * k);
   stemTower(m, -1.15 * k, -2.1 * k, [2.85, 3.35, 3.9, 4.45][tier], s);
-  stratojet(m, -0.75 * k, RUNWAY, 2.38 * k, Math.PI / 2 + 0.04, 0.84 * s);
+  departures(
+    m,
+    k,
+    [
+      [1.1, -1.4],
+      [1, -0.2],
+      [0.2, 0.3],
+      [-1.5, 0.35],
+      [-2.7, 0.75],
+      [-2.85, 1.6],
+    ],
+    2.34,
+    [
+      () => stratojet(m, 0, 0, 0, 0, 0.74 * s),
+      () => dart(m, 0, 0, 0, 0, 0.8 * s, P.white),
+    ].slice(0, tier >= 2 ? 2 : 1),
+  );
   shelter(m, -3.4 * k, -0.7 * k, 0.55, 0.92 * s);
-  dart(m, 0.1 - 2.5 * k, 0.062, 0.6 * k + 0.17, 0.75, 0.8 * s);
-  dart(m, 1.5 * k, 0.062, 0.52, 0.25, 0.8 * s);
+  dart(m, -4 * k, 0.062, 0.55 * k, 0.75, 0.7 * s);
+  dart(m, 1.95 * k, 0.062, 0.52, 0.25, 0.8 * s);
   tanker(m, -0.02 * k, 0.062, 0.87 * k, -1.5, P.white);
   if (tier >= 1) {
     dart(m, 2.95 * k, 0.062, 0.58, 0.45, 0.8 * s, P.olive);
     fuelTanks(m, 3.87 * k, -1.2 * k, -0.05, 1);
   }
-  if (tier >= 2)
-    dart(m, 2.6 * k, PAINT, 2.24 * k, Math.PI / 2 + 0.04, 0.8 * s, P.white);
-  if (tier >= 3) helicopter(m, -1.12, 0.062, -0.25, -0.9);
+  if (tier >= 3) helicopter(m, -1.25, 0.062, -0.5, -0.9);
   windsock(m, 3.85 * k, 1.3 * k, 1.0);
   for (const [x, z, h] of [
     [-4.24, -1.94, 1.3],
@@ -1191,65 +1255,69 @@ function flakGun(
         P.steelDark,
         { sides: 10 },
       );
-      m.box(0, 0.46, -0.12, 0.86, 0.12, 1.1, P.owner, { bottom: true });
-      for (const q of [-1, 1]) {
-        m.at(q * 0.34, 0.56, 0, -Math.PI / 2, () =>
-          m.slab(
-            [
-              [-0.56, 0],
-              [0.34, 0],
-              [0.3, 0.5],
-              [0.08, 0.78],
-              [-0.22, 0.78],
-            ],
-            0.14,
-            P.owner,
-          ),
-        );
-        // The shield bends back at both sides and leaves the barrel free.
-        m.box(q * 0.5, 0.36, 0.52, 0.68, 1.14, 0.08, P.owner, {
-          ry: q * 0.5,
-          taper: [0.74, 1],
-          lean: [q * -0.05, -0.34],
-          bottom: true,
-        });
-      }
-      m.pose({ y: 1.16, rx: -up }, () => {
-        m.box(0, -0.26, -0.5, 0.42, 0.5, 0.9, P.steelDark, {
-          bottom: true,
-          taper: [0.9, 0.9],
-        });
-        m.pose({ rx: Math.PI / 2 }, () =>
-          m.lathe(
-            0,
-            0,
-            0,
-            [
-              [0.24, -0.1],
-              [0.21, 0.62, P.goldDark],
-              [0.17, 0.68, P.steel],
-              [0.15, 1.5, P.owner],
-              [0.14, 1.8, P.steel],
-              [0.12, 2.5, P.steel],
-              [0.17, 2.52, P.ironDark],
-              [0.17, 2.86, P.black],
-              [0, 2.8],
-            ],
-            P.steel,
-            { sides: 8 },
-          ),
-        );
-        for (const t of [0.24, -0.24])
-          m.beam(
-            [0, t, -0.2],
-            [0, t * 0.92, 1.0],
-            0.13,
-            P.steelDark,
-            0.13,
-            true,
+      m.move(swing([0, 0, 0], [0, 1, 0], 0.55, 0.3, Beat.Rest), () => {
+        m.box(0, 0.46, -0.12, 0.86, 0.12, 1.1, P.owner, { bottom: true });
+        for (const q of [-1, 1]) {
+          m.at(q * 0.34, 0.56, 0, -Math.PI / 2, () =>
+            m.slab(
+              [
+                [-0.56, 0],
+                [0.34, 0],
+                [0.3, 0.5],
+                [0.08, 0.78],
+                [-0.22, 0.78],
+              ],
+              0.14,
+              P.owner,
+            ),
           );
+          // The shield bends back at both sides and leaves the barrel free.
+          m.box(q * 0.5, 0.36, 0.52, 0.68, 1.14, 0.08, P.owner, {
+            ry: q * 0.5,
+            taper: [0.74, 1],
+            lean: [q * -0.05, -0.34],
+            bottom: true,
+          });
+        }
+        m.move(swing([0, 1.16, 0], [1, 0, 0], 0.14, 0.45, Beat.Rest, 1), () => {
+          m.pose({ y: 1.16, rx: -up }, () => {
+            m.box(0, -0.26, -0.5, 0.42, 0.5, 0.9, P.steelDark, {
+              bottom: true,
+              taper: [0.9, 0.9],
+            });
+            m.pose({ rx: Math.PI / 2 }, () =>
+              m.lathe(
+                0,
+                0,
+                0,
+                [
+                  [0.24, -0.1],
+                  [0.21, 0.62, P.goldDark],
+                  [0.17, 0.68, P.steel],
+                  [0.15, 1.5, P.owner],
+                  [0.14, 1.8, P.steel],
+                  [0.12, 2.5, P.steel],
+                  [0.17, 2.52, P.ironDark],
+                  [0.17, 2.86, P.black],
+                  [0, 2.8],
+                ],
+                P.steel,
+                { sides: 8 },
+              ),
+            );
+            for (const t of [0.24, -0.24])
+              m.beam(
+                [0, t, -0.2],
+                [0, t * 0.92, 1.0],
+                0.13,
+                P.steelDark,
+                0.13,
+                true,
+              );
+          });
+        });
+        m.box(-0.62, 0.46, -0.45, 0.26, 0.24, 0.3, P.ironDark);
       });
-      m.box(-0.62, 0.46, -0.45, 0.26, 0.24, 0.3, P.ironDark);
     },
     s,
   );
@@ -1306,17 +1374,19 @@ function quadFlak(
 ): void {
   m.at(x, y, z, ry, () => {
     m.cylinder(0, 0, 0, 0.36, 0.22, P.steelDark, { sides: 7 });
-    m.box(0, 0.22, -0.06, 0.6, 0.34, 0.5, P.owner, { taper: [0.9, 0.8] });
-    for (const q of [-1, 1])
-      m.box(q * 0.29, 0.26, 0.26, 0.34, 0.5, 0.05, P.owner, {
-        ry: q * 0.3,
-        lean: [0, -0.1],
-        bottom: true,
+    m.move(swing([0, 0, 0], [0, 1, 0], 0.9, 0.42, Beat.Rest, m.phase()), () => {
+      m.box(0, 0.22, -0.06, 0.6, 0.34, 0.5, P.owner, { taper: [0.9, 0.8] });
+      for (const q of [-1, 1])
+        m.box(q * 0.29, 0.26, 0.26, 0.34, 0.5, 0.05, P.owner, {
+          ry: q * 0.3,
+          lean: [0, -0.1],
+          bottom: true,
+        });
+      m.pose({ y: 0.56, rx: -up }, () => {
+        for (const q of [-0.19, 0.19])
+          for (const t of [-0.08, 0.1])
+            m.beam([q, t, -0.2], [q, t, 1.12], 0.075, P.steelDark, 0.05, true);
       });
-    m.pose({ y: 0.56, rx: -up }, () => {
-      for (const q of [-0.19, 0.19])
-        for (const t of [-0.08, 0.1])
-          m.beam([q, t, -0.2], [q, t, 1.12], 0.075, P.steelDark, 0.05, true);
     });
   });
 }
@@ -1331,28 +1401,32 @@ function searchlight(
 ): void {
   m.at(x, y, z, ry, () => {
     m.cylinder(0, 0, 0, 0.42, 0.16, P.steel, { sides: 8, top: P.steelDark });
-    for (const q of [-1, 1])
-      m.box(q * 0.42, 0.12, 0, 0.08, 0.6, 0.2, P.steelDark, {
-        taper: [1, 0.6],
+    m.move(swing([0, 0, 0], [0, 1, 0], 1, 0.4, 0, m.phase()), () => {
+      for (const q of [-1, 1])
+        m.box(q * 0.42, 0.12, 0, 0.08, 0.6, 0.2, P.steelDark, {
+          taper: [1, 0.6],
+        });
+      m.move(swing([0, 0.66, 0], [1, 0, 0], 0.4, 0.53, 0, m.phase()), () => {
+        m.pose({ y: 0.66, rx: 0.77 }, () =>
+          m.lathe(
+            0,
+            0,
+            0,
+            [
+              [0.16, -0.36],
+              [0.34, -0.2],
+              [0.38, 0.22, P.steel],
+              [0.41, 0.22, P.steel],
+              [0.41, 0.3, P.steel],
+              [0.34, 0.3, P.lamp],
+              [0, 0.24],
+            ],
+            P.owner,
+            { sides: 9 },
+          ),
+        );
       });
-    m.pose({ y: 0.66, rx: 0.77 }, () =>
-      m.lathe(
-        0,
-        0,
-        0,
-        [
-          [0.16, -0.36],
-          [0.34, -0.2],
-          [0.38, 0.22, P.steel],
-          [0.41, 0.22, P.steel],
-          [0.41, 0.3, P.steel],
-          [0.34, 0.3, P.lamp],
-          [0, 0.24],
-        ],
-        P.owner,
-        { sides: 9 },
-      ),
-    );
+    });
   });
 }
 
@@ -1360,30 +1434,32 @@ function searchlight(
 function listener(m: Mesh, x: number, y: number, z: number, ry: number): void {
   m.at(x, y, z, ry, () => {
     m.cylinder(0, 0, 0, 0.4, 0.12, P.timberDark, { sides: 7, top: P.wood });
-    m.box(0, 0.1, 0, 0.14, 0.72, 0.14, P.steelDark);
-    m.pose({ y: 0.82, rx: -0.55 }, () => {
-      m.box(0, -0.05, -0.05, 1.0, 0.1, 0.1, P.steelDark, { bottom: true });
-      for (const [a, b] of [
-        [-0.42, 0.0],
-        [0.42, 0.0],
-        [0, 0.42],
-      ])
-        m.pose({ x: a, y: b, z: -0.25, rx: Math.PI / 2 }, () =>
-          m.lathe(
-            0,
-            0,
-            0,
-            [
-              [0.06, 0],
-              [0.13, 0.34],
-              [0.38, 0.84, P.goldDark],
-              [0.32, 0.8, P.black],
-              [0, 0.42],
-            ],
-            P.bronze,
-            { sides: 8 },
-          ),
-        );
+    m.move(swing([0, 0, 0], [0, 1, 0], 0.8, 0.28, Beat.Rest), () => {
+      m.box(0, 0.1, 0, 0.14, 0.72, 0.14, P.steelDark);
+      m.pose({ y: 0.82, rx: -0.55 }, () => {
+        m.box(0, -0.05, -0.05, 1.0, 0.1, 0.1, P.steelDark, { bottom: true });
+        for (const [a, b] of [
+          [-0.42, 0.0],
+          [0.42, 0.0],
+          [0, 0.42],
+        ])
+          m.pose({ x: a, y: b, z: -0.25, rx: Math.PI / 2 }, () =>
+            m.lathe(
+              0,
+              0,
+              0,
+              [
+                [0.06, 0],
+                [0.13, 0.34],
+                [0.38, 0.84, P.goldDark],
+                [0.32, 0.8, P.black],
+                [0, 0.42],
+              ],
+              P.bronze,
+              { sides: 8 },
+            ),
+          );
+      });
     });
   });
 }
@@ -1395,34 +1471,38 @@ function balloon(m: Mesh, x: number, z: number, h: number, ry: number): void {
     m.pose({ x: 0, y: 0.26, rz: Math.PI / 2 }, () =>
       m.cylinder(0, -0.16, 0, 0.12, 0.32, P.ironDark, { sides: 6 }),
     );
-    for (const t of [-0.45, 0.5])
-      m.beam([0, 0.3, 0], [0, h - 0.36, t], 0.045, P.cloth);
-    m.pose({ y: h, rx: Math.PI / 2 - 0.1 }, () =>
-      m.lathe(
-        0,
-        0,
-        0,
-        [
-          [0, -1.0],
-          [0.24, -0.78],
-          [0.42, -0.25],
-          [0.44, 0.2],
-          [0.34, 0.62],
-          [0.16, 0.86],
-          [0, 0.94],
-        ],
-        P.owner,
-        { sides: 9 },
-      ),
+    m.move(swing([0, 0.3, 0], [0.5, 0, 0.87], 0.07, 0.5), () =>
+      m.move(swing([0, 0, 0], [0, 1, 0], 0.4, 0.21), () => {
+        for (const t of [-0.45, 0.5])
+          m.beam([0, 0.3, 0], [0, h - 0.36, t], 0.045, P.cloth);
+        m.pose({ y: h, rx: Math.PI / 2 - 0.1 }, () =>
+          m.lathe(
+            0,
+            0,
+            0,
+            [
+              [0, -1.0],
+              [0.24, -0.78],
+              [0.42, -0.25],
+              [0.44, 0.2],
+              [0.34, 0.62],
+              [0.16, 0.86],
+              [0, 0.94],
+            ],
+            P.owner,
+            { sides: 9 },
+          ),
+        );
+        for (const a of [Math.PI, 0.9, -0.9])
+          m.pose({ y: h - 0.02, z: -0.72, rz: a }, () =>
+            m.box(0, 0.12, -0.05, 0.1, 0.5, 0.6, P.white, {
+              taper: [0.6, 0.6],
+              lean: [0, -0.14],
+              bottom: true,
+            }),
+          );
+      }),
     );
-    for (const a of [Math.PI, 0.9, -0.9])
-      m.pose({ y: h - 0.02, z: -0.72, rz: a }, () =>
-        m.box(0, 0.12, -0.05, 0.1, 0.5, 0.6, P.white, {
-          taper: [0.6, 0.6],
-          lean: [0, -0.14],
-          bottom: true,
-        }),
-      );
   });
 }
 
@@ -1565,39 +1645,48 @@ function railLauncher(
         P.concreteDark,
         { sides: 10 },
       );
-      for (const q of [-1, 1])
-        m.at(q * (w / 2 + 0.1), 0.36, 0, -Math.PI / 2, () =>
-          m.slab(
-            [
-              [-0.62, 0],
-              [0.42, 0],
-              [0.3, 0.42],
-              [0.08, 0.84],
-              [-0.24, 0.84],
-              [-0.5, 0.42],
-            ],
-            0.16,
-            P.owner,
-            { side: P.ownerDark },
-          ),
-        );
-      m.pose({ y: 1.0, z: -0.08, rx: -up }, () => {
-        m.box(0, -0.26, 0.42, w + 0.02, 0.2, 1.9, P.owner, { bottom: true });
-        for (let i = 0; i < count; i++) {
-          const a = (i - (count - 1) / 2) * 0.52;
-          m.box(a, -0.08, 0.4, 0.1, 0.12, 2.1, P.steelDark, { bottom: true });
-          m.pose({ x: a, y: 0.18, z: -0.78, rx: Math.PI / 2 }, () =>
-            interceptor(m, 2.75, 0.155),
-          );
-        }
-      });
-      for (const q of [-0.3, 0.3])
-        m.beam(
-          [q, 0.4, 0.5],
-          [q, 0.78 + Math.sin(up) * 0.9, -0.05 + Math.cos(up) * 0.9],
-          0.12,
-          P.steel,
-        );
+      m.move(
+        swing([0, 0, 0], [0, 1, 0], 0.5, 0.26, Beat.Rest, m.phase()),
+        () => {
+          for (const q of [-1, 1])
+            m.at(q * (w / 2 + 0.1), 0.36, 0, -Math.PI / 2, () =>
+              m.slab(
+                [
+                  [-0.62, 0],
+                  [0.42, 0],
+                  [0.3, 0.42],
+                  [0.08, 0.84],
+                  [-0.24, 0.84],
+                  [-0.5, 0.42],
+                ],
+                0.16,
+                P.owner,
+                { side: P.ownerDark },
+              ),
+            );
+          m.pose({ y: 1.0, z: -0.08, rx: -up }, () => {
+            m.box(0, -0.26, 0.42, w + 0.02, 0.2, 1.9, P.owner, {
+              bottom: true,
+            });
+            for (let i = 0; i < count; i++) {
+              const a = (i - (count - 1) / 2) * 0.52;
+              m.box(a, -0.08, 0.4, 0.1, 0.12, 2.1, P.steelDark, {
+                bottom: true,
+              });
+              m.pose({ x: a, y: 0.18, z: -0.78, rx: Math.PI / 2 }, () =>
+                interceptor(m, 2.75, 0.155),
+              );
+            }
+          });
+          for (const q of [-0.3, 0.3])
+            m.beam(
+              [q, 0.4, 0.5],
+              [q, 0.78 + Math.sin(up) * 0.9, -0.05 + Math.cos(up) * 0.9],
+              0.12,
+              P.steel,
+            );
+        },
+      );
     },
     s,
   );
@@ -1644,45 +1733,47 @@ function screenRadar(
       P.owner,
       { sides: 7 },
     );
-    m.at(0, 0, 0, ry, () => {
-      const [w, tall, foot] = [1.25 * s, 1.0 * s, h - 1.05 * s];
-      const at = (i: number, j: number, out = 0): V3 => {
-        const [a, b] = [(i / 6) * 2 - 1, (j / 2) * 2 - 1];
-        return [
-          a * w,
-          foot + ((b + 1) / 2) * tall,
-          -0.32 * s + (a * a * 0.5 + b * b * 0.12) * s + out,
-        ];
-      };
-      const mesh = (i: number) =>
-        grained(i % 5 === 0 ? P.white : P.owner, Grain.Boards);
-      for (let i = 0; i < 6; i++)
-        for (let j = 0; j < 2; j++) {
-          m.quad(
-            at(i, j, 0.03),
-            at(i + 1, j, 0.03),
-            at(i + 1, j + 1, 0.03),
-            at(i, j + 1, 0.03),
-            mesh(i),
-          );
-          m.quad(
-            at(i + 1, j, -0.03),
-            at(i, j, -0.03),
-            at(i, j + 1, -0.03),
-            at(i + 1, j + 1, -0.03),
-            P.owner,
-          );
-        }
-      m.beam(
-        [0, foot + tall * 0.1, 0],
-        [0, foot + tall * 0.34, 0.86 * s],
-        0.09,
-        P.steelDark,
-      );
-      m.box(0, foot + tall * 0.24, 0.86 * s, 0.34 * s, 0.2 * s, 0.14, P.red, {
-        bottom: true,
-      });
-    });
+    m.move(spin([0, 0, 0], [0, 1, 0], 0.75), () =>
+      m.at(0, 0, 0, ry, () => {
+        const [w, tall, foot] = [1.25 * s, 1.0 * s, h - 1.05 * s];
+        const at = (i: number, j: number, out = 0): V3 => {
+          const [a, b] = [(i / 6) * 2 - 1, (j / 2) * 2 - 1];
+          return [
+            a * w,
+            foot + ((b + 1) / 2) * tall,
+            -0.32 * s + (a * a * 0.5 + b * b * 0.12) * s + out,
+          ];
+        };
+        const mesh = (i: number) =>
+          grained(i % 5 === 0 ? P.white : P.owner, Grain.Boards);
+        for (let i = 0; i < 6; i++)
+          for (let j = 0; j < 2; j++) {
+            m.quad(
+              at(i, j, 0.03),
+              at(i + 1, j, 0.03),
+              at(i + 1, j + 1, 0.03),
+              at(i, j + 1, 0.03),
+              mesh(i),
+            );
+            m.quad(
+              at(i + 1, j, -0.03),
+              at(i, j, -0.03),
+              at(i, j + 1, -0.03),
+              at(i + 1, j + 1, -0.03),
+              P.owner,
+            );
+          }
+        m.beam(
+          [0, foot + tall * 0.1, 0],
+          [0, foot + tall * 0.34, 0.86 * s],
+          0.09,
+          P.steelDark,
+        );
+        m.box(0, foot + tall * 0.24, 0.86 * s, 0.34 * s, 0.2 * s, 0.14, P.red, {
+          bottom: true,
+        });
+      }),
+    );
   });
 }
 
@@ -1893,24 +1984,27 @@ function openShaft(m: Mesh, x: number, z: number, s: number): void {
         P.concrete,
         { sides: n, rot: Math.PI / n },
       );
+      m.source("steam", 0.7, 0.4, 0.7);
       hazard(m, 0.435, 1.4, 1.14, 16);
-      m.lathe(
-        0,
-        0,
-        0,
-        [
-          [0.57, 0.04],
-          [0.57, 0.9, P.black],
-          [0.57, 0.96, P.owner],
-          [0.57, 1.2, P.white],
-          [0.42, 1.48],
-          [0.42, 1.68, P.red],
-          [0.33, 2.0, P.red],
-          [0, 2.42],
-        ],
-        P.white,
-        { sides: 10 },
-      );
+      m.move(slide([0, 0.3, 0], 0.32, Beat.Rest), () => {
+        m.lathe(
+          0,
+          0,
+          0,
+          [
+            [0.57, 0.04],
+            [0.57, 0.9, P.black],
+            [0.57, 0.96, P.owner],
+            [0.57, 1.2, P.white],
+            [0.42, 1.48],
+            [0.42, 1.68, P.red],
+            [0.33, 2.0, P.red],
+            [0, 2.42],
+          ],
+          P.white,
+          { sides: 10 },
+        );
+      });
       // The door: a disc of armor on two arms, its inside painted.
       m.pose({ y: 0.38, z: -1.46, rx: -0.54 }, () => {
         const disc = (r: number, count = 12): V2[] =>
@@ -1979,7 +2073,10 @@ function serviceTower(
       bottom: true,
     });
   m.box(x, h - 0.13, z, w * 0.5, 0.13, w * 0.5, P.white);
-  m.beam([x, h * 0.72, z], reach, 0.16, P.red, 0.12, true);
+  m.move(swing([x, h * 0.72, z], [0, 1, 0], -0.55, 0.32, Beat.Lift), () =>
+    m.beam([x, h * 0.72, z], reach, 0.16, P.red, 0.12, true),
+  );
+  beacon(m, x, h, z, 0.1);
 }
 
 /** Half a dome of concrete with slits, from where the button is pressed. */
@@ -2047,8 +2144,10 @@ function floodlight(
   m.at(x, 0.05, z, ry, () => {
     m.box(0, 0, 0, 0.08, h, 0.08, P.steel, { top: false });
     m.box(0, h, 0, 0.5, 0.05, 0.08, P.steelDark);
-    for (const q of [-0.15, 0.15])
-      m.box(q, h + 0.03, 0.05, 0.2, 0.15, 0.1, P.lamp);
+    m.move(glow(0.6, 0.25, m.phase()), () => {
+      for (const q of [-0.15, 0.15])
+        m.box(q, h + 0.03, 0.05, 0.2, 0.15, 0.1, P.lamp);
+    });
   });
 }
 
@@ -2178,24 +2277,29 @@ function launchTower(
     [0.8, 0.14],
   ]) {
     const [a, b] = [near(0.8), near((r * 0.95) / far)];
-    m.beam(
-      [a[0], y + h * q, a[2]],
-      [b[0], y + h * q, b[2]],
-      t,
-      P.owner,
-      t,
-      true,
+    // The arms let go of the hull from the lowest up, and close again.
+    m.move(swing([x, 0, z], [0, 1, 0], 0.95, 0.3, Beat.Lift, 0.5 - q), () =>
+      m.beam(
+        [a[0], y + h * q, a[2]],
+        [b[0], y + h * q, b[2]],
+        t,
+        P.owner,
+        t,
+        true,
+      ),
     );
   }
   m.box(x, y + h, z, 0.3, 0.34, 0.3, P.white);
-  m.beam(
-    [x - 0.5, y + h + 0.4, z - 0.2],
-    [x + 1.0, y + h + 0.4, z + 0.36],
-    0.13,
-    P.red,
-    0.13,
-    true,
-  );
+  m.move(swing([x, 0, z], [0, 1, 0], 0.9, 0.24, Beat.Rest), () => {
+    m.beam(
+      [x - 0.5, y + h + 0.4, z - 0.2],
+      [x + 1.0, y + h + 0.4, z + 0.36],
+      0.13,
+      P.red,
+      0.13,
+      true,
+    );
+  });
 }
 
 /** The mound of concrete with the trench for the flames, the table on it. */
@@ -2388,8 +2492,14 @@ function company(m: Mesh, tier: number): void {
   );
   blockhouse(m, 3.35, 2.35, -0.35, 0.9);
   if (tier >= 1) ballTank(m, 4.05, -0.55, 0.48);
-  if (tier >= 2) crawler(m, -2.25, 0.075, 0.2, 0.05, 0.95);
-  if (tier >= 3) barge(m, -2.35, 0.06, 2.55, 0.95);
+  if (tier >= 2)
+    m.move(slide([0.1, 0, 0.5], 0.16, Beat.Rest), () =>
+      crawler(m, -2.25, 0.075, 0.1, 0.05, 0.95),
+    );
+  if (tier >= 3)
+    m.at(-2.35, 0.06, 2.55, 0.95, () =>
+      m.move(bob([0, 0, 0], 0.025, 0.03), () => barge(m, 0, 0, 0, 0)),
+    );
   if (tier >= 1)
     dish(m, 0.35, 0.05, -3.55, 0.72, { ry: 0.35, up: 0.75, mast: 0.6 });
   tanker(m, 2.05, 0, 3.52, 1.2, P.white);
@@ -2472,6 +2582,9 @@ function cape(m: Mesh, tier: number): void {
     () => {
       launchPad(m, 1.1, 0.7);
       rocket(m, 1.1, 0.45, 0.7, h, 0.55, P.white);
+      m.source("steam", 1.5, 0.45 + h * 0.42, 1);
+      m.source("steam", 1.4, 0.4, 1.1);
+      beacon(m, -0.12, 0.27 + h * 0.9 + 0.34, -0.1, 0.12);
       launchTower(m, -0.12, 0.27, -0.1, h * 0.9, [1.1, 0.7], 0.55);
       m.at(
         -2.3,

@@ -1,5 +1,17 @@
+import { figure, flock, follow, ringPath, worker } from "../kit/Life";
 import type { Mesh, V2, V3 } from "../kit/Mesh";
 import { SKIRT } from "../kit/Mesh";
+import {
+  Beat,
+  bob,
+  cheer,
+  cloth,
+  flame,
+  loose,
+  Run,
+  spin,
+  swing,
+} from "../kit/Motion";
 import { broadleaf, bush, cypress, hedge, palm, rock } from "../kit/Nature";
 import {
   Grain,
@@ -33,10 +45,12 @@ import {
   armillary,
   cart,
   crates,
+  fire,
   garden,
   person,
   statue,
   tent,
+  waterJet,
 } from "../kit/Props";
 import { plaza } from "./Plaza";
 
@@ -286,13 +300,16 @@ function sheep(m: Mesh, x: number, y: number, z: number, ry: number): void {
       ry: 0,
       rough: 0.08,
     });
-    m.box(0, 0.22, 0.24, 0.11, 0.14, 0.15, P.timberDark);
+    m.move(
+      swing([0, 0.3, 0.2], [1, 0, 0], 0.4, 0.5, Beat.Rest, m.phase()),
+      () => m.box(0, 0.22, 0.24, 0.11, 0.14, 0.15, P.timberDark),
+    );
   });
 }
 
 function torch(m: Mesh, x: number, y: number, z: number, h: number): void {
   m.box(x, y, z, 0.05, h, 0.05, P.timber, { top: false });
-  m.cone(x, y + h - 0.02, z, 0.08, 0.24, P.fire, { sides: 5 });
+  fire(m, x, y + h - 0.02, z, 0.08, 0.24);
 }
 
 export function stonehenge(m: Mesh): void {
@@ -435,7 +452,22 @@ export function stonehenge(m: Mesh): void {
     P.bronze,
     { sides: 7 },
   );
-  m.cone(0, Y + 0.38, 0.35, 0.15, 0.5, P.fire, { sides: 5 });
+  fire(m, 0, Y + 0.38, 0.35, 0.15, 0.5);
+  m.source("fire", 0, Y + 0.85, 0.35);
+  // Those who greet the sun walk around the stones with their torches.
+  m.aside(() => {
+    const way = ringPath(0, Y + 0.02, 0, 4.36, 20);
+    for (let i = 0; i < 11; i++)
+      follow(
+        m,
+        way,
+        { speed: 0.3, run: Run.Round, phase: i / 17, legs: 0.18 },
+        () => {
+          figure(m, 0.42, i % 3 ? P.white : P.owner);
+          torch(m, 0.13, 0.12, 0.12, 0.42);
+        },
+      );
+  });
   const priests: [number, number, Paint][] = [
     [-0.75, 0.95, P.white],
     [0.7, 1, P.white],
@@ -1055,9 +1087,39 @@ export function greatPyramid(m: Mesh): void {
   m.box(-3.25, low, 0.98, 0.95, high - low, 0.7, P.limestoneDark, {
     top: P.dirt,
   });
-  m.box(-4.05, Y + 0.45, -0.35, 0.3, 0.07, 0.62, P.timber);
+  // One block after the other goes up on a sledge, men on the ropes before it.
+  m.aside(() => {
+    const way: V3[] = [
+      [-4.05, low + 0.02, -2.75],
+      [-4.05, low + 0.02, -2.3],
+      [-4.05, high + 0.02, 1.35],
+      [-3.4, high + 0.02, 1.15],
+    ];
+    const far = 4.8;
+    for (const phase of [0.2, 0.7]) {
+      follow(m, way, { speed: 0.2, phase }, () => {
+        m.box(0, 0, 0, 0.32, 0.07, 0.62, P.timber);
+        m.box(0, 0.07, 0, 0.38, 0.28, 0.46, CASING);
+        for (const q of [-0.1, 0.1])
+          m.beam([q, 0.12, 0.3], [q, 0.2, 1], 0.025, P.cloth);
+      });
+      for (const [q, ahead] of [
+        [-0.12, 0.62],
+        [0.12, 0.72],
+        [-0.12, 0.92],
+        [0.12, 1.02],
+      ])
+        follow(
+          m,
+          way.map(([a, b, c]): V3 => [a + q, b, c]),
+          { speed: 0.2, phase: (phase + ahead / far) % 1, legs: 0.13 },
+          () => figure(m, 0.3, q > 0 ? P.white : P.owner),
+        );
+    }
+    worker(m, -2.45, Y, 2.35, 0.7, { h: 0.3, paint: P.white });
+    worker(m, -3.6, Y, 2.55, 0.1, { h: 0.3, paint: P.cloth });
+  });
   for (const [bx, by, bz, w, ry] of [
-    [-4.05, 0.52, -0.35, 0.4, 0.04],
     [-3.15, 0.82, 1.05, 0.36, 0.3],
     [-4.05, 0, 2.55, 0.4, 0.3],
     [-3.6, 0, 2.95, 0.34, 0.9],
@@ -1067,10 +1129,6 @@ export function greatPyramid(m: Mesh): void {
     m.box(bx, Y + by, bz, w, w * 0.72, w * 1.2, CASING, { ry });
   stall(m, -2.85, Y, 3.4, -0.3, { w: 0.85, d: 0.62, h: 0.6 });
   for (const [px, py, pz] of [
-    [-4.2, 0.6, 0.25],
-    [-3.9, 0.6, 0.3],
-    [-4.05, 0.7, 0.75],
-    [-4.05, 0.32, -0.95],
     [-3.4, 0.82, 0.85],
     [-2.2, 1.23, 1.4],
     [-2.6, 0.82, 1.85],
@@ -1132,8 +1190,19 @@ export function greatPyramid(m: Mesh): void {
         { sides: 3 },
       );
   }
-  felucca(m, -4.7, 0.05, 3.75, 0.75, 0.92);
-  felucca(m, -1.5, 0.05, 5.95, 1.3, 0.66, P.cloth);
+  // Boats sail down the river, one behind the other.
+  const river = Array.from({ length: 14 }, (_, i): V3 => {
+    const a = -2.12 + i * 0.205;
+    return polar(a, Math.min(rim(a) - 0.3, bank(a) + 0.5), 0.05);
+  });
+  [P.owner, P.cloth, P.owner].forEach((sail, i) =>
+    follow(m, river, { speed: 0.26, phase: 0.2 + i * 0.31 }, () =>
+      m.move(bob([0, 0, 0], 0.02, 0.05), () =>
+        felucca(m, 0, 0, 0, 0, i === 1 ? 0.62 : 0.8, sail),
+      ),
+    ),
+  );
+  flock(m, 0.6, 4.4, 1.5, 3.6, 5, { paint: P.timberDark, size: 0.19 });
   for (const [cx, cz, ry] of [
     [2.6, 3.35, 1.4],
     [5.45, 2.35, -2.8],
@@ -1414,6 +1483,25 @@ function reader(m: Mesh, x: number, y: number, z: number, ry: number): void {
   });
 }
 
+/** The heavens in brass: planets on their arms go around a turning globe, each at its own pace. */
+function orrery(m: Mesh, x: number, y: number, z: number, r: number): void {
+  armillary(m, x, y, z, r);
+  m.at(x, y + r * 1.5, z, 0, () => {
+    for (const [far, size, speed, up, p] of [
+      [1.35, 0.075, 0.9, -0.1, P.white],
+      [1.7, 0.11, 0.55, 0.12, P.owner],
+      [2.1, 0.09, 0.36, -0.2, P.red],
+      [2.5, 0.14, 0.22, 0.3, P.gold],
+    ] as const)
+      m.move(spin([0, 0, 0], [0, 1, 0], speed, far * 2), () => {
+        const out = far * r;
+        m.beam([0, up * r, 0], [0, up * r, out], 0.028, P.goldDark);
+        m.beam([0, up * r, out], [0, up * r + 0.13, out], 0.025, P.goldDark);
+        m.blob(0, up * r + 0.13 + size, out, size, p, { rough: 0 });
+      });
+  });
+}
+
 export function greatLibrary(m: Mesh): void {
   const rim = (a: number) =>
     6.9 - 0.14 * (1 + Math.sin(3 * a + 2)) - 0.07 * (1 + Math.sin(8 * a));
@@ -1554,7 +1642,7 @@ export function greatLibrary(m: Mesh): void {
       P.bronze,
       { sides: 6 },
     );
-    m.cone(s * 1.05, Y + 0.42, 3.62, 0.1, 0.28, P.fire, { sides: 4 });
+    fire(m, s * 1.05, Y + 0.42, 3.62, 0.1, 0.28, P.fire, 4);
   }
 
   // The founder in his pool; readers in the shade; a globe of the heavens.
@@ -1576,6 +1664,14 @@ export function greatLibrary(m: Mesh): void {
     { sides: 12 },
   );
   statue(m, 0, Y + 0.46, 2.2, 1.05, P.bronze);
+  for (const [a, b] of [
+    [-0.36, 0.36],
+    [0.36, 0.36],
+    [-0.36, -0.36],
+    [0.36, -0.36],
+  ])
+    waterJet(m, a, Y + 0.1, 2.2 + b, 0.035, 0.3, 3);
+  flock(m, 0, 5.4, -1.6, 2.9, 7, { size: 0.2 });
   reader(m, -2.1, Y + 0.05, 2.75, 0.1);
   reader(m, -3.05, Y + 0.05, 2.6, -0.2);
   m.roof(-2.55, Y + 0.95, 2.45, 2.1, 0.22, 1.25, P.owner, {
@@ -1587,11 +1683,11 @@ export function greatLibrary(m: Mesh): void {
     for (const z of [1.95, 2.95])
       m.box(q, Y + 0.05, z, 0.06, 0.92, 0.06, P.timber, { top: false });
   broadleaf(m, -2.6, Y + 0.05, 1.45, 1, P.leaf);
-  armillary(m, 2.45, Y + 0.05, 2.2, 0.42);
+  orrery(m, 2.45, Y + 0.05, 2.2, 0.5);
   for (const [x, z] of [
-    [3.35, 1.6],
-    [3.4, 2.85],
-    [1.6, 1.55],
+    [3.62, 1.35],
+    [3.62, 3.05],
+    [1.42, 1.2],
   ])
     broadleaf(m, x, Y + 0.05, z, m.range(0.85, 1.05), P.leaf);
   reader(m, 1.65, Y + 0.05, 2.75, 0.25);
@@ -1797,19 +1893,22 @@ function helios(m: Mesh): void {
     P.gold,
     { sides: 8 },
   );
-  m.lathe(
-    -1.5,
-    7.56,
-    0.29,
-    [
-      [0.3, 0],
-      [0.34, 0.2],
-      [0.16, 0.6],
-      [0, 1.05],
-    ],
-    P.fire,
-    { sides: 6, twist: 0.5 },
-  );
+  m.move(flame([-1.5, 7.56, 0.29]), () => {
+    m.lathe(
+      -1.5,
+      7.56,
+      0.29,
+      [
+        [0.3, 0],
+        [0.34, 0.2],
+        [0.16, 0.6],
+        [0, 1.05],
+      ],
+      P.fire,
+      { sides: 6, twist: 0.5 },
+    );
+  });
+  m.source("fire", -1.5, 8.5, 0.29);
   // The face looks out to sea under curls and a crown of rays.
   m.pose({ y: 5.5, rx: -0.24 }, () => {
     m.blob(0, 0.36, 0.07, [0.32, 0.43, 0.36], BRONZE, {
@@ -1930,34 +2029,45 @@ function galley(
           [q * 0.35, 0.31, q * 0.45],
           oars > 0 ? P.owner : P.white,
         );
-        for (let i = 0; i < oars; i++) {
-          const o = -0.72 + (1.2 * i) / (oars - 1);
-          m.sheet(
-            [q * 0.72, 0.03, o - 0.16],
-            [q * 0.72, 0.03, o - 0.1],
-            [q * 0.3, 0.3, o + 0.03],
-            [q * 0.3, 0.3, o - 0.03],
-            P.woodLight,
+        if (oars > 0)
+          m.move(
+            swing([q * 0.3, 0.3, 0], [0.3, q * 0.8, q * 0.5], 0.2, 2.2),
+            () => {
+              for (let i = 0; i < oars; i++) {
+                const o = -0.72 + (1.2 * i) / (oars - 1);
+                m.sheet(
+                  [q * 0.72, 0.03, o - 0.16],
+                  [q * 0.72, 0.03, o - 0.1],
+                  [q * 0.3, 0.3, o + 0.03],
+                  [q * 0.3, 0.3, o - 0.03],
+                  P.woodLight,
+                );
+              }
+            },
           );
-        }
       }
       m.box(0, 0.25, 0.1, 0.07, 1.75, 0.07, P.wood, { taper: 0.7 });
       m.beam([-0.78, 1.82, 0.14], [0.78, 1.82, 0.14], 0.06, P.wood);
-      const cloth = (u: number, v: number): V3 => [
+      const canvas = (u: number, v: number): V3 => [
         (u - 0.5) * (1.42 + 0.1 * Math.sin(v * Math.PI)),
         1.8 - v * 1.12,
         0.17 +
           Math.sin(v * Math.PI * 0.85) * 0.26 * (1 - (u * 2 - 1) ** 2 * 0.4),
       ];
-      for (let i = 0; i < 5; i++)
-        for (let j = 0; j < 2; j++)
-          m.sheet(
-            cloth(i / 5, (j + 1) / 2),
-            cloth((i + 1) / 5, (j + 1) / 2),
-            cloth((i + 1) / 5, j / 2),
-            cloth(i / 5, j / 2),
-            i % 2 ? P.cloth : sail,
-          );
+      m.move(
+        cloth([0, 1.8, 0.17], [0, -1, 0], [0, 0, 1], 0.08, 3, 1.7, m.phase()),
+        () => {
+          for (let i = 0; i < 5; i++)
+            for (let j = 0; j < 2; j++)
+              m.sheet(
+                canvas(i / 5, (j + 1) / 2),
+                canvas((i + 1) / 5, (j + 1) / 2),
+                canvas((i + 1) / 5, j / 2),
+                canvas(i / 5, j / 2),
+                i % 2 ? P.cloth : sail,
+              );
+        },
+      );
     },
     s,
   );
@@ -2283,14 +2393,39 @@ export function colossus(m: Mesh): void {
       P.bronze,
       { sides: 6 },
     );
-    m.cone(x + s * 0.92, 0.84, 1.5, 0.1, 0.3, P.fire, { sides: 4 });
+    fire(m, x + s * 0.92, 0.84, 1.5, 0.1, 0.3, P.fire, 4);
   }
   m.at(0, 1.25, 0.9, 0, () => helios(m));
 
-  galley(m, 0.15, 0.06, 3.5, -0.32, 1, P.owner, 7);
-  galley(m, 3.3, 0.06, 3.1, 0.7, 0.55, P.cloth, 0);
-  galley(m, -0.45, 0.06, -1.35, 1.2, 0.55, P.owner, 0);
-  galley(m, 2.8, 0.06, -1.2, -0.5, 0.6, P.red, 0);
+  // Ships row in between his feet and tie up at the quay.
+  const passage: V3[] = [
+    [1.5, 0.06, 5.75],
+    [0.7, 0.06, 4.6],
+    [0.1, 0.06, 3.4],
+    [0, 0.06, 2.2],
+    [0, 0.06, 0.3],
+    [-0.4, 0.06, -0.7],
+    [-1.4, 0.06, -1.3],
+    [-2.6, 0.06, -1.35],
+  ];
+  follow(m, passage, { speed: 0.42, phase: 0.28 }, () =>
+    galley(m, 0, 0, 0, 0, 0.9, P.owner, 7),
+  );
+  follow(m, passage, { speed: 0.42, phase: 0.8 }, () =>
+    m.move(bob([0, 0, 0], 0.02, 0.05), () =>
+      galley(m, 0, 0, 0, 0, 0.55, P.cloth, 0),
+    ),
+  );
+  for (const [x, z, ry, s, sail] of [
+    [3.3, 3.1, 0.7, 0.55, P.cloth],
+    [2.8, -1.2, -0.5, 0.6, P.red],
+  ] as const)
+    m.at(x, 0.06, z, ry, () =>
+      m.move(bob([0, 0, 0], 0.03, 0.05), () =>
+        galley(m, 0, 0, 0, 0, s, sail, 0),
+      ),
+    );
+  flock(m, 0.6, 4.6, 2.2, 3.2, 6, { size: 0.2 });
   // A light on its own rock guides ships past the shallows.
   for (const [x, z, r] of [
     [-3.5, 3.95, 0.62],
@@ -2688,6 +2823,28 @@ function underground(m: Mesh): void {
   m.prism(floor, 0.52, 0.12, P.timber, { top: P.sand });
 }
 
+/** Someone with a sword and a shield who strikes toward `ry`. */
+function fighter(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  ry: number,
+  p: Paint,
+  phase: number,
+): void {
+  const h = 0.36;
+  m.at(x, y, z, ry, () => {
+    figure(m, h, p);
+    m.box(-0.1, h * 0.36, 0.08, 0.15, 0.19, 0.03, P.red, { bottom: true });
+    m.move(
+      swing([0.08, h * 0.66, 0], [1, 0, 0], -1.5, 3.1, Beat.Stroke, phase),
+      () =>
+        m.beam([0.08, h * 0.64, 0.02], [0.06, h * 0.55, 0.3], 0.04, P.steel),
+    );
+  });
+}
+
 export function colosseum(m: Mesh): void {
   const rim = (a: number) =>
     6.92 - 0.13 * (1 + Math.sin(3 * a + 1.4)) - 0.07 * (1 + Math.sin(7 * a));
@@ -2880,44 +3037,48 @@ export function colosseum(m: Mesh): void {
     P.windowBlue,
     P.terracottaDark,
   ].map(plain);
-  for (let i = 0; i < 125; i++) {
-    const [off0, y0, off1, y1] = m.pick([
-      [0.55, 3.3, 1.15, 2.77],
-      [1.5, 2.09, 2.1, 1.55],
-      [1.5, 2.09, 2.1, 1.55],
-      [2.45, 1.22, 2.9, 0.84],
-    ]);
-    const k = m.range(0, 1);
-    const [x, y, z] = oval(
-      m.range(13.5, 32),
-      off0 + (off1 - off0) * k,
-      y0 + (y1 - y0) * k,
-    );
-    m.quad(
-      [x - 0.05, y, z + 0.02],
-      [x + 0.05, y, z + 0.02],
-      [x + 0.04, y + 0.19, z],
-      [x - 0.04, y + 0.19, z],
-      m.pick(romans),
-    );
-  }
+  m.move(cheer([0, 0, 0], 0.13, 0.9), () => {
+    for (let i = 0; i < 125; i++) {
+      const [off0, y0, off1, y1] = m.pick([
+        [0.55, 3.3, 1.15, 2.77],
+        [1.5, 2.09, 2.1, 1.55],
+        [1.5, 2.09, 2.1, 1.55],
+        [2.45, 1.22, 2.9, 0.84],
+      ]);
+      const k = m.range(0, 1);
+      const [x, y, z] = oval(
+        m.range(13.5, 32),
+        off0 + (off1 - off0) * k,
+        y0 + (y1 - y0) * k,
+      );
+      m.quad(
+        [x - 0.05, y, z + 0.02],
+        [x + 0.05, y, z + 0.02],
+        [x + 0.04, y + 0.19, z],
+        [x - 0.04, y + 0.19, z],
+        m.pick(romans),
+      );
+    }
+  });
   // Sailcloth shades the upper seats; the emperor has a canopy of his own.
-  for (let i = 21; i < 33; i++) {
-    const cloth = i % 2 ? P.owner : P.cloth;
-    const line = (off: number, y: number): [V3, V3] => [
-      oval(i + 0.04, off, y),
-      oval(i + 0.96, off, y),
-    ];
-    const [[a, b], [c, d], [e, f]] = [
-      line(0.1, 4.62),
-      line(0.75, 4.12),
-      line(1.36, 3.86),
-    ];
-    m.sheet(d, c, a, b, cloth, 1, 1.05);
-    m.sheet(f, e, c, d, cloth, 0.96, 1);
-    const [x, , z] = oval(i, 1.36, 0);
-    m.box(x, V, z, 0.05, 1.72, 0.05, P.timber, { top: false });
-  }
+  m.move(cloth([0, 4.62, 0], [0, -1, 0], [0, 1, 0], 0.16, 4.5, 1.8), () => {
+    for (let i = 21; i < 33; i++) {
+      const strip = i % 2 ? P.owner : P.cloth;
+      const line = (off: number, y: number): [V3, V3] => [
+        oval(i + 0.04, off, y),
+        oval(i + 0.96, off, y),
+      ];
+      const [[a, b], [c, d], [e, f]] = [
+        line(0.1, 4.62),
+        line(0.75, 4.12),
+        line(1.36, 3.86),
+      ];
+      m.sheet(d, c, a, b, strip, 1, 1.05);
+      m.sheet(f, e, c, d, strip, 0.96, 1);
+      const [x, , z] = oval(i, 1.36, 0);
+      m.box(x, V, z, 0.05, 1.72, 0.05, P.timber, { top: false });
+    }
+  });
   m.box(0, 1.24, -2.12, 1.1, 0.2, 0.62, P.marble, { top: P.owner });
   for (const s of [-1, 1])
     for (const z of [-1.88, -2.36])
@@ -2931,13 +3092,17 @@ export function colosseum(m: Mesh): void {
   for (const x of [-0.22, 0, 0.22])
     person(m, x, 1.44, -2.1, x === 0 ? P.gold : P.white, 0.32);
   underground(m);
-  for (const [x, z] of [
-    [-1.35, -0.25],
-    [-1.05, -0.1],
-    [-0.55, 0.45],
-    [-1.6, 0.45],
-  ])
-    person(m, x, 0.64, z, m.pick([P.red, P.bronze, P.owner]), 0.32);
+  // Two pairs circle each other and trade blows.
+  m.aside(() => {
+    for (const [x, z, way] of [
+      [-0.75, -0.45, 1],
+      [-1.6, 0.3, -1],
+    ])
+      m.move(loose(spin([x, 0, z], [0, 1, 0], way * 0.45)), () => {
+        fighter(m, x, 0.64, z - 0.26, 0, P.owner, 0);
+        fighter(m, x, 0.64, z + 0.26, Math.PI, P.bronze, 2.2);
+      });
+  });
 
   // The square: a triumphal arch, the sweating cone, umbrella pines and fallen stones.
   triumphalArch(m, 4.05, 0.06, 4.55, 0.55, 0.95);
@@ -2958,6 +3123,7 @@ export function colosseum(m: Mesh): void {
     P.marble,
     { sides: 12 },
   );
+  waterJet(m, -3.75, 0.98, 4.75, 0.07, 0.35);
   for (const [x, z, h] of [
     [-6.1, 1.35, 1.8],
     [-5.75, 2.45, 1.45],

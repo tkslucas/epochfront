@@ -534,3 +534,42 @@ SCENES.parts = async ({ page, log }) => {
     }, TYPES),
   );
 };
+
+/** Something close up at four moments: `a` is a type-age-level, a wonder, resource, landmark or village by name; `b` pixels a tile. */
+SCENES.alive = async ({ page, sheet, a = "City-1-12", b = "60" }) => {
+  await page.evaluate(split);
+  await page.evaluate(([what, px]) => {
+    const { H } = window;
+    const [name, age, level = "1"] = what.split("-");
+    const wonder = H.WONDER_IDS.indexOf(name);
+    const [x, z] = name === "Port" ? [279, 165] : [176, 166];
+    H.ages.set(1, parseInt(age ?? "4"));
+    H.turned.on = age?.endsWith("t") ?? false;
+    if (wonder >= 0) H.add("Wonder", x, z, 1, 1, { variant: wonder });
+    else if (age !== undefined) H.add(name.replace("_", " "), x, z, 1, Number(level));
+    else H.features.set(1, { id: name.startsWith("village") ? Number(name.slice(7)) : 1, kind: name.startsWith("village") ? "village" : H.RESOURCE_IDS.includes(name) ? "resource" : "landmark", what: name, name: "", tile: H.ref(x, z), owner: 0, gone: false });
+    H.look(x, z - (wonder >= 0 ? 4 : name === "City" ? 2 : 0), px, 40);
+    H.run(5);
+  }, [a, Number(b)]);
+  await sheet(`alive-${a}-${b}`, [["", step, 0], ["+0.4 s", step, 0.4], ["+1 s", step, 0.6], ["+3 s", step, 2]], 2);
+};
+
+/** Going up, finished, a tier up, a new age, taken and brought down: `a` is a type-age, `b` pixels a tile. */
+SCENES.turns = async ({ page, sheet, a = "City-1", b = "36" }) => {
+  await page.evaluate(split);
+  await page.evaluate(([what, px]) => {
+    const { H } = window;
+    const [name, age] = what.split("-");
+    H.ages.set(1, Number(age)).set(2, Number(age));
+    window.site = H.add(name.replace("_", " "), 176, 166, 1, 1, { underConstruction: true, constructionStartTick: H.tick() + 1, buildTicks: 50 });
+    H.look(176, 165, px, 40);
+  }, [a, Number(b)]);
+  const change = (more, seconds) => [(o) => { Object.assign(window.site, o[0]); window.H.run(o[1]); }, [more, seconds]];
+  await sheet(`turns-${a}-${b}`, [
+    ["2 s", step, 2], ["4 s", step, 2],
+    ["finished", ...change({ underConstruction: false, constructionStartTick: null }, 0.35)], ["+0.5 s", step, 0.5], ["+2 s", step, 1.5],
+    ["a tier up", ...change({ level: 6 }, 0.45)], ["+0.4 s", step, 0.4], ["+3 s", step, 2.6],
+    ["taken", ...change({ ownerID: 2 }, 0.3)], ["+1.2 s", step, 1.2], ["+4 s", step, 2.8],
+    ["down", () => { window.H.kill(window.site); window.H.run(0.4); }], ["+0.4 s", step, 0.4], ["+0.9 s", step, 0.5], ["+2 s", step, 1.1],
+  ], 3);
+};

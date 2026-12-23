@@ -1,4 +1,6 @@
+import { spray } from "./Life";
 import type { Mesh, V2, V3 } from "./Mesh";
+import { Beat, flame, spin, swell, swing } from "./Motion";
 import { Grain, P, type Paint, grained, plain, shade } from "./Paint";
 
 const TAU = Math.PI * 2;
@@ -94,7 +96,8 @@ export function dish(
       P.steelDark,
       { sides: 6 },
     );
-    m.pose({ y: mast, rx: Math.PI / 2 - (o.up ?? 0.7) }, () => {
+    const search = swing([0, 0, 0], [0, 1, 0], 0.9, 0.32, Beat.Rest, m.phase());
+    const head = () => {
       m.lathe(
         0,
         0.02,
@@ -120,7 +123,10 @@ export function dish(
         );
       }
       m.cone(0, r * 0.62, 0, r * 0.12, r * 0.2, P.red, { sides: 5 });
-    });
+    };
+    m.move(search, () =>
+      m.pose({ y: mast, rx: Math.PI / 2 - (o.up ?? 0.7) }, head),
+    );
   });
 }
 
@@ -147,12 +153,14 @@ export function armillary(
   );
   m.at(x, y + r * 1.5, z, 0.4, () => {
     m.blob(0, 0, 0, r * 0.34, P.owner, { rough: 0 });
-    for (const [rx, rz] of [
-      [Math.PI / 2, 0],
-      [0.35, 0.3],
-      [Math.PI / 2, 1.2],
+    for (const [rx, rz, speed] of [
+      [Math.PI / 2, 0, 0.5],
+      [0.35, 0.3, -0.35],
+      [Math.PI / 2, 1.2, 0.27],
     ])
-      m.pose({ rx, rz }, () => ring(m, 0, r, r * 0.09, p, 10));
+      m.move(spin([0, 0, 0], [0, 1, 0], speed), () =>
+        m.pose({ rx, rz }, () => ring(m, 0, r, r * 0.09, p, 10)),
+      );
   });
 }
 
@@ -415,21 +423,66 @@ export function person(
   h = 0.3,
 ): void {
   const rot = m.random() * 6;
-  m.lathe(
-    x,
-    y,
-    z,
-    [
-      [h * 0.22, 0],
-      [h * 0.2, h * 0.62],
-      [h * 0.06, h * 0.74],
-    ],
-    plain(p),
-    { sides: 4, rot, sz: 0.8 },
+  const q = m.phase(x, z);
+  // Looks about, now one way and now the other, and nods while talking.
+  const look = swing([x, y, z], [0, 1, 0], 0.9, 0.55, Beat.Rest, q);
+  const nod = swing([x, y, z], [Math.cos(q), 0, Math.sin(q)], 0.09, 2.3, 3, q);
+  m.move(look, () =>
+    m.move(nod, () => {
+      m.lathe(
+        x,
+        y,
+        z,
+        [
+          [h * 0.22, 0],
+          [h * 0.2, h * 0.62],
+          [h * 0.06, h * 0.74],
+        ],
+        plain(p),
+        { sides: 4, rot, sz: 0.8 },
+      );
+      m.box(x, y + h * 0.72, z, h * 0.22, h * 0.24, h * 0.22, P.rose, {
+        ry: rot,
+        top: P.timberDark,
+      });
+    }),
   );
-  m.box(x, y + h * 0.72, z, h * 0.22, h * 0.24, h * 0.22, P.rose, {
-    ry: rot,
-    top: P.timberDark,
+}
+
+/** A tongue of fire on what burns at (x, y, z); sends up embers unless it is small. */
+export function fire(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  h: number,
+  p: Paint = P.fire,
+  sides = 5,
+): void {
+  m.move(flame([x, y, z]), () => m.cone(x, y, z, r, h, p, { sides }));
+  if (r > 0.12) m.source("fire", x, y + h * 0.7, z);
+}
+
+/** A jet of water that rises and falls, with drops around it. */
+export function waterJet(
+  m: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  h: number,
+  sides = 4,
+): void {
+  m.move(
+    swell([x, y, z], [0.1, 0.28, 0.1], 2.6, Beat.Even, m.phase(x, z)),
+    () => m.cone(x, y, z, r, h, P.foam, { sides }),
+  );
+  spray(m, x, y + h * 0.7, z, {
+    count: 7,
+    up: h * 0.35,
+    out: h * 0.75,
+    size: Math.max(0.035, r * 0.8),
   });
 }
 
@@ -492,7 +545,7 @@ export function fountain(
     p,
     { sides },
   );
-  m.cone(x, y + r, z, r * 0.1, r * 0.5, P.foam, { sides: 4 });
+  waterJet(m, x, y + r, z, r * 0.1, r * 0.55);
 }
 
 /** A two-wheeled cart, its shaft toward `ry`. */

@@ -32,6 +32,12 @@ export class Stream {
     this.mesh.visible = false;
   }
 
+  /** Draws just this stretch of the index. */
+  only(from: number, count: number): this {
+    this.geometry.setDrawRange(from, count);
+    return this;
+  }
+
   private bind(): void {
     // three remembers how many instances the first buffer had room for.
     delete (this.geometry as { _maxInstanceCount?: number })._maxInstanceCount;

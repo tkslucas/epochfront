@@ -11,19 +11,26 @@ import { GRAND, hasStructureModel, modelsOf, structureModel, tierOf, wonderModel
 import { clamp01, hash, lerp, rand, smooth } from "../core/Env";
 import { HASTE } from "../core/Lod";
 import { Bed } from "../core/Models";
-import { SMOKE, SOOT, STEAM } from "../fx/Puffs";
+import { DUST, SMOKE, SOOT, STEAM } from "../fx/Puffs";
 import { Spark } from "../fx/Sparks";
 import { iconCell } from "../overlay/Atlas";
 import { Progress, Shape } from "../overlay/Badges";
 import { RANK, buildingRank, symbolSize } from "../overlay/Sizes";
 import { Font } from "../overlay/Labels";
+import { breathe } from "./Breath";
 import { type Kit, shapeOf } from "./Kit";
 import { scaffold } from "./Scaffold";
+import { rubble, standard } from "./Standard";
 
 /** Badges take over below this many pixels a tile, and are gone above the second. */
 const FAR = 2.45;
 const NEAR = 2.85;
-const DYING = 1.7;
+const DYING = 2.1;
+/** Seconds in which one shape gives way to the next, a scaffold comes down, and a new flag flies. */
+const CHANGING = 0.9;
+const UNVEILING = 1.3;
+const FLYING = 3.4;
+const LUMPS = 9;
 
 export interface Site {
   id: number;
@@ -52,6 +59,9 @@ export interface Site {
   fell: number;
   leaving: boolean;
   building: boolean;
+  /** What stood here before it took this shape, and when it was finished. */
+  was: BufferGeometry | null;
+  built: number;
   /** When it changes to its owner's new age. */
   nextAge: number;
   nextAt: number;
@@ -154,6 +164,8 @@ export class Structures {
       fell: Infinity,
       leaving: false,
       building: u.underConstruction,
+      was: null,
+      built: -10,
       nextAge: age,
       nextAt: Infinity,
       nextSmoke: env.time + rand(0, 1),
@@ -233,12 +245,13 @@ export class Structures {
     let changed = false;
     if (site.building && !u.underConstruction) {
       site.building = false;
-      site.formed = env.time;
+      site.formed = site.built = env.time;
       changed = true;
       const near = fx.detail(site.x, site.z);
       if (near > 0) {
         fx.dust(site.x, site.z, site.radius * 0.8, 12);
         fx.glint(site.x, site.y + site.height * 0.5, site.z, 5, site.radius * 0.7);
+        this.cheer(site, 14);
       }
     } else site.building = u.underConstruction;
     if (u.level !== site.level) {
@@ -248,6 +261,7 @@ export class Structures {
       site.formed = env.time;
       if (tier !== site.tier) {
         site.tier = tier;
+        if (up) site.was = site.geometry;
         this.shape(site);
         this.embed(site);
       }
@@ -257,6 +271,7 @@ export class Structures {
         if (up) {
           fx.glint(site.x, site.y + site.height * 0.6, site.z, 6, site.radius * 0.7);
           fx.rings.wave(site.x, site.z, 1, site.radius * 1.7, 0.7, 0.7, 1, 0.78, 0.35, 0.8, 0.5);
+          this.cheer(site, 10);
         } else fx.blast(site.x, site.z, 2, 0.5);
       }
     }
@@ -274,9 +289,23 @@ export class Structures {
       if (fx.detail(site.x, site.z) > 0) {
         fx.dust(site.x, site.z, site.radius, 12);
         fx.sparks.burst(Spark.Streak, site.x, site.y + 1, site.z, 16, 7, 0.9, 0.12, c.r * 2, c.g * 2, c.b * 2, 7);
+        fx.embers(site.x, site.z, 8, site.radius);
+        fx.smokeColumn(site.x + site.radius * 0.4, site.z + site.radius * 0.2, site.radius * 0.1, 2.5, 0.2);
       }
     }
     return changed;
+  }
+
+  /** Bright scraps in the owner's color, thrown from the roofs. */
+  private cheer(s: Site, count: number): void {
+    const { fx } = this.kit;
+    const { r, g, b } = s.color;
+    for (let i = 0; i < count; i++) {
+      const a = rand(0, 6.28);
+      const v = s.radius * rand(0.5, 1.1);
+      const k = i % 3 === 0 ? 1.1 : 0;
+      fx.sparks.spark(Spark.Streak, s.x, s.y + s.height * 0.7, s.z, Math.cos(a) * v, rand(3.2, 5.5), Math.sin(a) * v, rand(1, 1.7), 0.075, r * 1.5 + k, g * 1.5 + k * 0.8, b * 1.5 + k * 0.4, 6, 0.9, 1.6, rand(0, 0.25));
+    }
   }
 
   private fall(site: Site): void {
@@ -285,7 +314,49 @@ export class Structures {
     site.fell = env.time;
     env.context.bed(site.id, null);
     if (site.leaving) fx.dust(site.x, site.z, site.radius * 0.8, 14);
-    else if (env.visible(site.x, site.y, site.z, 12)) fx.collapse(site.x, site.z, site.radius);
+    else if (env.visible(site.x, site.y, site.z, 12)) {
+      fx.collapse(site.x, site.z, site.radius);
+      // The dust of the fall rolls outward once it is down.
+      if (fx.detail(site.x, site.z) > 0) {
+        fx.dust(site.x, site.z, site.radius * 1.15, 18, site.radius * 0.26, 0.75);
+        fx.embers(site.x, site.z, 14, site.radius * 1.4, 0.5);
+      }
+    }
+  }
+
+  /** Lumps thrown out of what comes down; they bounce once and are gone with it. */
+  private lumps(s: Site, t: number, size: number): void {
+    const { env, models } = this.kit;
+    for (let i = 0; i < LUMPS; i++) {
+      const [a, b, c] = [hash(s.id * 7 + i), hash(s.id * 13 + i * 3), hash(s.id * 5 + i * 11)];
+      const age = t - 0.1 - b * 0.5;
+      if (age <= 0) continue;
+      const up = 3.5 + c * 4;
+      const air = up / 6.5;
+      const turn = a * 6.28;
+      const gone = Math.min(1, age / (air * 1.45));
+      const far = s.radius * size * (0.7 + b * 0.8) * gone;
+      const hop = age < air ? up * age - 6.5 * age * age : Math.max(0, up * 0.3 * (age - air) - 6.5 * (age - air) ** 2);
+      const [x, z] = [s.x + Math.cos(turn) * far, s.z + Math.sin(turn) * far];
+      const d = models.at(x, Math.max(0, env.heightAt(x, z)) + 0.1 + hop + s.height * 0.3 * Math.max(0, 1 - age / air), z, a * 9 + gone * 5, (0.3 + c * 0.45) * (1 - smooth(DYING - 0.4, DYING, t)), s.color);
+      d.pitch = 0.01 + gone * (4 + b * 5);
+      d.char = 0.3 + b * 0.4;
+      models.push(rubble());
+    }
+  }
+
+  /** The new owner's flag flies over it for a while. */
+  private fly(s: Site, px: number, size: number): void {
+    const { env, models } = this.kit;
+    const t = env.time - s.taken;
+    if (t > FLYING) return;
+    // Big enough to be read, small enough to belong to the building.
+    const tall = Math.min(s.radius * 1.5, Math.max(s.radius * 0.8, 42 / px)) * size;
+    const open = smooth(0, 0.35, t) * (1 - smooth(FLYING - 0.5, FLYING, t));
+    const d = models.at(s.x, s.y + s.height * size * 0.72 - tall * 0.25 * (1 - open), s.z, 0, tall * open, s.color);
+    d.squash = 1 + 0.14 * Math.sin(t * 9) * Math.exp(-t * 3);
+    d.glow = 1.2;
+    models.push(standard());
   }
 
   /** The heart of a civilization: its biggest, oldest city. */
@@ -327,6 +398,7 @@ export class Structures {
     if (site.wonder !== null) return;
     site.turned = env.context.turned(site.owner, site.type);
     site.icon = iconCell(buildingLook(site.type, site.age, site.turned).icon);
+    if (!quiet) site.was = site.geometry;
     this.shape(site);
     this.settle(site);
     this.embed(site);
@@ -436,20 +508,43 @@ export class Structures {
         d.bed = s.type === UnitType.Port ? Bed.None : Bed.Site;
         d.flash = flash + s.hover * 0.12 + (lit > 0 ? 0.22 + 0.12 * Math.sin(now * 5) : 0);
         d.glow = 0.75 + s.age * 0.16;
+        const changing = (now - s.formed) / CHANGING;
+        if (changing >= 1 || px < NEAR) s.was = null;
         if (falling >= 0) {
-          d.sink = smooth(0, DYING * 0.7, falling);
+          d.sink = smooth(0.1, DYING * 0.7, falling);
           d.char = s.leaving ? 0 : smooth(0, 0.4, falling);
           d.y -= smooth(DYING * 0.45, DYING, falling) * s.height * 0.3;
-        }
-        if (s.building) d.cut = 0.12 + Math.max(0, progress.value) * s.height * 1.02;
+          if (!s.leaving && env.lively) {
+            // It staggers, then leans over as it goes down.
+            const lean = smooth(0.05, DYING * 0.8, falling) * 0.32 + Math.sin(now * 46) * 0.018 * (1 - smooth(0.1, 0.7, falling));
+            d.roll = lean * (hash(s.id + 5) < 0.5 ? -1 : 1);
+            d.pitch = lean * 0.6 * (hash(s.id + 9) - 0.5);
+          }
+        } else if (s.was !== null && env.lively) d.cut = 0.12 + smooth(0.05, 1, changing) * s.height * 1.02;
+        const grown = 0.12 + Math.max(0, progress.value) * s.height * 1.02;
+        if (s.building) d.cut = grown;
         models.push(s.geometry, px);
+        if (s.was !== null && env.lively && falling < 0) {
+          // The old one goes down as the new one comes up through it.
+          const q = models.at(s.x, s.y, s.z, s.yaw, size, s.color);
+          q.sink = smooth(0, 0.75, changing);
+          q.y -= smooth(0.3, 0.9, changing) * s.height * 0.4;
+          models.push(s.was, px);
+        }
         const outline = Math.max(s.hover, lit > 0 ? 1 : 0);
         if (outline > 0.05 && falling < 0 && !s.building) models.outline(s.geometry, 1, 0.9, 0.62, outline * Math.max(0.09, 1.8 / px / size));
-        if (s.building) {
+        const down = (now - s.built) / UNVEILING;
+        if (s.building || (down < 1 && falling < 0 && px > NEAR)) {
           const q = models.at(s.x, s.y, s.z, s.yaw, size, s.color);
           q.squash = smooth(0, 0.5, now - s.born);
-          models.push(scaffold(s.radius, s.height), px);
+          // Taken down from the top when the work is done.
+          if (!s.building) q.cut = (1 - smooth(0, 1, down)) * (s.height + 3);
+          models.push(scaffold(s.radius, s.height, s.age), px);
+          if (s.building && px > 8) this.work(s, size, grown);
         }
+        if (px > NEAR && falling < 0) this.fly(s, px, size);
+        if (falling >= 0 && !s.leaving && px > 5 && env.lively) this.lumps(s, falling, size);
+        if (falling < 0 && !s.building) breathe(this.kit, s.geometry, s.x, s.y, s.z, s.yaw, size, px);
         if (px > 3) shadows.cast(s.x, s.z, s.radius * size * 0.92, (s.building ? s.height * Math.max(0.1, progress.value) : s.height) * size * 0.55 * (1 - d.sink), 0.42);
         if (px > 6 && now > s.nextSmoke && falling < 0 && !s.building) this.chimneys(s, size);
       }
@@ -473,6 +568,18 @@ export class Structures {
       }
     }
     if (gone) this.sort();
+  }
+
+  /** Dust and sparks where the walls are growing. */
+  private work(s: Site, size: number, cut: number): void {
+    const { env, fx } = this.kit;
+    if (!env.lively || Math.random() > env.dt * 2.2) return;
+    const a = rand(0, 6.28);
+    const r = s.radius * size * rand(0.3, 0.75);
+    const [x, y, z] = [s.x + Math.cos(a) * r, s.y + Math.min(cut, s.height) * size, s.z + Math.sin(a) * r];
+    if (s.age >= 2 && Math.random() < 0.45)
+      for (let i = 0; i < 5; i++) fx.sparks.spark(Spark.Streak, x, y, z, rand(-1.2, 1.2), rand(0.6, 2), rand(-1.2, 1.2), rand(0.3, 0.6), 0.035, 1.9, 1.3, 0.5, 6, 0.5, 1);
+    else fx.puffs.puff(x, y, z, rand(-0.3, 0.3), rand(0.1, 0.5), rand(-0.3, 0.3), rand(0.7, 1.2), 0.06, rand(0.18, 0.3), 0, DUST, 1.4);
   }
 
   private chimneys(s: Site, size: number): void {

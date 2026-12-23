@@ -10,6 +10,7 @@ import { SMOKE, STEAM } from "../fx/Puffs";
 import { iconCell } from "../overlay/Atlas";
 import { Progress, Shape } from "../overlay/Badges";
 import { RANK, symbolSize } from "../overlay/Sizes";
+import { breathe } from "./Breath";
 import { type Kit, shapeOf } from "./Kit";
 import type { Structures } from "./Structures";
 
@@ -128,7 +129,8 @@ export class Features {
         d.flash = (1 - arrive) * 0.8 + leaving;
         models.push(s.geometry, px);
         if (px > 3) shadows.cast(s.x, s.z, s.radius * size * 0.85, s.height * size * 0.5, 0.36);
-        this.breathe(s, size, px);
+        this.smoke(s, size, px);
+        breathe(this.kit, s.geometry, s.x, s.y, s.z, s.yaw, size, px);
       }
       // Up close the model speaks for itself.
       const badge = s.covered ? smooth(1.2, 1.8, px) * (1 - smooth(14, 20, px)) : show;
@@ -144,7 +146,7 @@ export class Features {
     }
   }
 
-  private breathe(s: Spot, size: number, px: number): void {
+  private smoke(s: Spot, size: number, px: number): void {
     const { env, fx } = this.kit;
     if (px < 5 || env.time < s.nextSmoke) return;
     const { smoke } = shapeOf(s.geometry);

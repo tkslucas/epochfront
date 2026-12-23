@@ -1,4 +1,6 @@
 import type { Feature, Moment } from "@openfront/engine-api/epoch/State";
+import { RESOURCE_IDS } from "@openfront/engine-api/epoch/Resources";
+import { WONDER_IDS } from "@openfront/engine-api/epoch/Wonders";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import "@fontsource/alegreya-sans/700.css";
 import "@fontsource/alegreya-sans/800.css";
@@ -53,6 +55,7 @@ const uniforms = {
 const owners = new Uint16Array(W * H);
 const palette = ["#888888", "#c8372d", "#2f6fc4", "#e0a21c", "#7b3fa8", "#1f9a72", "#f2efe6", "#30343c", "#e88fb0"].map((c) => new THREE.Color(c));
 const ages = new Map<number, number>();
+const turned = { on: false };
 const relations = new Uint8Array(16 * 16);
 const player = { isPlayer: () => true, mod: () => 0 };
 const config = {
@@ -73,7 +76,7 @@ const context = {
   seenAt: () => 1,
   colorOf: (id: number) => ({ fill: palette[id] ?? palette[0], border: palette[id] ?? palette[0] }),
   ageOf: (id: number) => ages.get(id) ?? 0,
-  turned: () => false,
+  turned: () => turned.on,
   localPlayer: () => 1,
   tilePixels: () => scale,
   tilt: () => 0.6,
@@ -224,7 +227,7 @@ function run(seconds: number): void {
   draw();
 }
 
-const api = { models, lodOf, actors, units, add, move, kill, claim, look, run, frame, draw, every, features, scouts, ages, owners, palette, paintGround, relations, height, ref, renderer, W, H, THREE, tell: (m: Moment) => moments.push({ ...m, tick }), tick: () => tick, doTick };
+const api = { models, lodOf, actors, units, add, move, kill, claim, look, run, frame, draw, every, features, scouts, ages, turned, WONDER_IDS, RESOURCE_IDS, owners, palette, paintGround, relations, height, ref, renderer, W, H, THREE, tell: (m: Moment) => moments.push({ ...m, tick }), tick: () => tick, doTick };
 declare global {
   interface Window {
     H: typeof api;

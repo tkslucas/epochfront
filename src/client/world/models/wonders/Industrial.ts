@@ -1,4 +1,6 @@
+import { beside, flock, follow, ringPath, traffic } from "../kit/Life";
 import type { Mesh, V2, V3 } from "../kit/Mesh";
+import { Beat, Run, bob, glow, slide, spin, swell } from "../kit/Motion";
 import { broadleaf, bush, crag, palm, rock } from "../kit/Nature";
 import {
   Grain,
@@ -189,16 +191,19 @@ function dial(m: Mesh, r: number): void {
   }
   for (let i = 0; i < 12; i++)
     mark((i / 12) * TAU, 0.66, 0.83, 0.055, 0.065, P.black);
-  for (const [a, l, q] of [
-    [0.02, 0.76, 0.07],
-    [-1.05, 0.5, 0.09],
+  // The long hand goes round in half a minute, the short one after it.
+  for (const [a, l, q, speed] of [
+    [0.02, 0.76, 0.07, -0.21],
+    [-1.05, 0.5, 0.09, -0.0175],
   ])
-    m.quad(
-      dot(a - Math.PI / 2, q, 0.08),
-      dot(a + Math.PI / 2, q, 0.08),
-      dot(a + 0.05, l, 0.08),
-      dot(a - 0.05, l, 0.08),
-      P.black,
+    m.move(spin([0, 0, 0.08], [0, 0, 1], speed), () =>
+      m.quad(
+        dot(a - Math.PI / 2, q, 0.08),
+        dot(a + Math.PI / 2, q, 0.08),
+        dot(a + 0.05, l, 0.08),
+        dot(a - 0.05, l, 0.08),
+        P.black,
+      ),
     );
 }
 
@@ -597,10 +602,48 @@ export function bigBen(m: Mesh): void {
         broadleaf(m, x, 0, z, h, P.leaf, 2);
     });
     stoneBridge(m, 3.38, 3.56, 2.6, 0.24);
-    bus(m, 3.55, 0.7, 3.35, 0.24);
-    car(m, 3.75, top + 0.03, 0.6, Math.PI + 0.1, P.black, 0.75);
-    car(m, 3.6, 0.09, -4.1, 0.4, P.black, 0.75);
-    barge(m, -0.5, 0.08, 3.6, Math.PI / 2 + 0.12);
+    // Buses and cabs cross the bridge and pass under the clock, on the left.
+    const drive: V3[] = [
+      [2.95, 0.1, -5.25],
+      [3.55, 0.1, -4.2],
+      [4, 0.1, -2.95],
+      [4.1, top + 0.036, -2],
+      [4.05, top + 0.036, 0],
+      [3.6, top + 0.036, 1.5],
+      [3.07, top + 0.036, 2.3],
+      [3.21, 0.65, 2.9],
+      [3.38, 0.725, 3.56],
+      [3.55, 0.65, 4.2],
+      [3.7, 0.45, 4.84],
+      [3.84, 0.1, 5.42],
+    ];
+    const back = [...drive].reverse();
+    for (const [line, phase, what] of [
+      [drive, 0.74, 0],
+      [drive, 0.42, 1],
+      [drive, 0.08, 1],
+      [back, 0.3, 0],
+      [back, 0.62, 1],
+      [back, 0.86, 0],
+    ] as const)
+      follow(m, beside(line, -0.19), { speed: 0.55, phase }, () =>
+        what
+          ? car(m, 0, 0, 0, 0, P.black, 0.75)
+          : m.at(0, 0, 0, 0, () => bus(m, 0, 0, 0, 0), 0.9),
+      );
+    // Barges come up the river.
+    for (const phase of [0.44, 0.94])
+      follow(
+        m,
+        [
+          [-5.4, 0.07, 3.75],
+          [-0.5, 0.07, 3.62],
+          [2.6, 0.07, 3.5],
+        ],
+        { speed: 0.22, phase },
+        () => m.move(bob([0, 0, 0], 0.012, 0.03), () => barge(m, 0, 0, 0, 0)),
+      );
+    flock(m, 0.4, 4.2, 1.4, 3, 6, { size: 0.19 });
     // Parliament Square, and the south bank.
     patch(
       m,
@@ -1047,37 +1090,41 @@ function parisHouse(
 function carousel(m: Mesh, x: number, y: number, z: number, r: number): void {
   const n = 12;
   m.at(x, y, z, 0, () => {
-    m.cylinder(0, 0, 0, r, 0.1, P.cloth, { sides: n, top: P.woodLight });
-    m.cylinder(0, 0.1, 0, r * 0.26, 0.55, P.gold, { sides: 8, top: false });
-    around(n, 1, (_x, _z, a, i) => {
-      const at = (k: number, q: number, h: number): V3 => [
-        Math.sin(a + k) * q,
-        h,
-        Math.cos(a + k) * q,
-      ];
-      const [w, p] = [Math.PI / n, i % 2 ? P.owner : P.cloth];
-      m.quad(
-        at(-w, r * 1.08, 0.5),
-        at(w, r * 1.08, 0.5),
-        at(w, r * 1.08, 0.62),
-        at(-w, r * 1.08, 0.62),
-        i % 2 ? P.gold : P.owner,
-      );
-      m.tri(at(-w, r * 1.08, 0.62), at(w, r * 1.08, 0.62), [0, 1.02, 0], p);
-      if (i % 2) return;
-      m.box(
-        Math.sin(a) * r * 0.78,
-        0.18,
-        Math.cos(a) * r * 0.78,
-        0.08,
-        0.14,
-        0.22,
-        m.pick([P.white, P.red, P.ochre]),
-        { ry: a + Math.PI / 2 },
-      );
-      m.beam(at(0, r * 0.78, 0.1), at(0, r * 0.78, 0.55), 0.03, P.gold);
+    m.move(spin([0, 0, 0], [0, 1, 0], 0.55), () => {
+      m.cylinder(0, 0, 0, r, 0.1, P.cloth, { sides: n, top: P.woodLight });
+      m.cylinder(0, 0.1, 0, r * 0.26, 0.55, P.gold, { sides: 8, top: false });
+      around(n, 1, (_x, _z, a, i) => {
+        const at = (k: number, q: number, h: number): V3 => [
+          Math.sin(a + k) * q,
+          h,
+          Math.cos(a + k) * q,
+        ];
+        const [w, p] = [Math.PI / n, i % 2 ? P.owner : P.cloth];
+        m.quad(
+          at(-w, r * 1.08, 0.5),
+          at(w, r * 1.08, 0.5),
+          at(w, r * 1.08, 0.62),
+          at(-w, r * 1.08, 0.62),
+          i % 2 ? P.gold : P.owner,
+        );
+        m.tri(at(-w, r * 1.08, 0.62), at(w, r * 1.08, 0.62), [0, 1.02, 0], p);
+        if (i % 2) return;
+        m.move(slide([0, 0.07, 0], 2.2, Beat.Even, i * 1.9), () =>
+          m.box(
+            Math.sin(a) * r * 0.78,
+            0.18,
+            Math.cos(a) * r * 0.78,
+            0.08,
+            0.14,
+            0.22,
+            m.pick([P.white, P.red, P.ochre]),
+            { ry: a + Math.PI / 2 },
+          ),
+        );
+        m.beam(at(0, r * 0.78, 0.1), at(0, r * 0.78, 0.55), 0.03, P.gold);
+      });
+      m.blob(0, 1.06, 0, 0.07, P.gold, { rough: 0 });
     });
-    m.blob(0, 1.06, 0, 0.07, P.gold, { rough: 0 });
   });
 }
 
@@ -1103,6 +1150,50 @@ function riverBoat(m: Mesh, x: number, y: number, z: number, ry: number): void {
       top: P.owner,
     });
     m.box(0, 0.17, 0.6, 0.24, 0.16, 0.18, P.white);
+  });
+}
+
+/** The lifts: up two of the legs along their curve, and straight up the spire; lamps that glint all over the iron. */
+function ironLifts(m: Mesh): void {
+  const cabin = (s: number) => {
+    m.box(0, 0, 0, 0.42 * s, 0.34 * s, 0.42 * s, P.gold, {
+      bottom: true,
+      top: P.owner,
+    });
+    m.box(0, 0.1 * s, 0, 0.44 * s, 0.14 * s, 0.44 * s, P.lamp, { top: false });
+  };
+  for (const [sx, sz, phase] of [
+    [-1, 1, 0.12],
+    [1, 1, 0.36],
+  ]) {
+    const line = stops(0.4, SECOND - 0.1, 10).map((y): V3 => {
+      const q = flare(y) - legWidth(y) * 0.5;
+      return [sx * q, y, sz * q];
+    });
+    follow(m, line, { speed: 0.42, run: Run.Shuttle, phase }, () => cabin(1));
+  }
+  const [low, high] = [SECOND + 0.5, TOP - 0.35];
+  m.move(slide([0, (high - low) / 2, 0], 0.22, Beat.Rest, m.phase()), () =>
+    m.at(0, (low + high) / 2, 0, 0, () => cabin(0.62)),
+  );
+  m.aside(() => {
+    for (let i = 0; i < 44; i++) {
+      const y = 0.6 + (i / 44) * (TOP - 1) + m.range(0, 0.2);
+      const q = flare(y) + 0.05;
+      const k = y > 7 ? 1 : 1 - m.random() * (legWidth(y) / flare(y)) * 0.9;
+      const t = i % 2 ? k : -k;
+      const at: V3 = i % 4 < 2 ? [q * t, y, q] : [-q, y, q * t];
+      m.move(
+        swell(
+          at,
+          [0.9, 0.9, 0.9],
+          m.range(1, 1.7),
+          Beat.Even,
+          m.random() * TAU,
+        ),
+        () => m.box(...at, 0.042, 0.042, 0.042, P.lamp, { bottom: true }),
+      );
+    }
   });
 }
 
@@ -1142,6 +1233,7 @@ export function eiffelTower(m: Mesh): void {
       pavilions(m, FIRST + 0.27);
       platform(m, SECOND, flare(SECOND) + 0.2, 0.22, 0.3);
       ironSpire(m);
+      ironLifts(m);
       flag(m, 0, TOP + 1.3, 0, 0.9, { w: 0.8, d: 0.5, t: 0.03, pole: P.gold });
       for (const [x, z] of [
         [-1.2, 2.6],
@@ -1210,7 +1302,21 @@ export function eiffelTower(m: Mesh): void {
       person(m, x, 0.06, z);
     carousel(m, 4.5, 0.06, 2.5, 0.72);
     lowBridge(m, -5.13, Z, 2.5, 0.8);
-    riverBoat(m, -5.12, 0.08, 1.9, 0.02);
+    for (const [s, phase] of [
+      [1, 0.77],
+      [1, 0.2],
+      [-1, 0.45],
+    ])
+      follow(
+        m,
+        [
+          [-5.12 - s * 0.36, 0.08, s * -3.6],
+          [-5.12 - s * 0.36, 0.08, s * 3.6],
+        ],
+        { speed: 0.36, phase },
+        () => m.at(0, 0, 0, 0, () => riverBoat(m, 0, 0, 0, 0), 0.92),
+      );
+    flock(m, X, 5.6, Z, 3, 6, { size: 0.19 });
     for (const [x, z, p] of [
       [-2.9, 4.1, P.owner],
       [-2.3, 4.6, P.cloth],
@@ -1602,14 +1708,28 @@ function corcovado(m: Mesh): void {
       k % 2 ? 1 : 2,
     );
   }
-  for (const [a, i, p] of [
-    [0.75, 0, P.owner],
-    [-0.1, 0, P.white],
-    [0.25, 1, P.ochre],
-  ] as const) {
-    const [out, , y] = benches(a)[i];
-    car(m, ...polar3(a, out - 0.24, y + 0.02), a + (i ? 1.45 : -1.45), p, 0.75);
-  }
+  // Cars wind up the mountain, bend after bend, and down again.
+  const climb = [
+    stops(1.95, -0.72, 11),
+    stops(-0.68, 1.12, 8),
+    stops(1.16, -0.05, 5),
+  ].flatMap((list, i) =>
+    list.map((a): V3 => {
+      const [out, , y] = benches(a)[i];
+      return polar3(a, out - 0.24, y + 0.03);
+    }),
+  );
+  for (const [phase, p] of [
+    [0.06, P.owner],
+    [0.2, P.white],
+    [0.31, P.ochre],
+    [0.55, P.owner],
+    [0.7, P.white],
+    [0.86, P.windowBlue],
+  ] as const)
+    follow(m, climb, { speed: 0.5, run: Run.Shuttle, phase }, () =>
+      car(m, 0, 0, 0, 0, p, 0.7),
+    );
 }
 
 /** A block of flats by the beach, seen from far away. */
@@ -1714,10 +1834,14 @@ function sugarloaf(m: Mesh, x: number, z: number): void {
     { sides: 8, rough: 0.1, skirt: false },
   );
   m.beam([hx, 1.05, hz], [x, 2.55, z], 0.03, P.ironDark);
-  m.box((hx + x) / 2, 1.56, (hz + z) / 2, 0.16, 0.18, 0.24, P.owner, {
-    top: P.white,
-    ry: -0.9,
-  });
+  m.move(
+    slide([(x - hx) * 0.4, 0.6, (z - hz) * 0.4], 0.24, Beat.Rest, m.phase()),
+    () =>
+      m.box((hx + x) / 2, 1.56, (hz + z) / 2, 0.16, 0.18, 0.24, P.owner, {
+        top: P.white,
+        ry: -0.9,
+      }),
+  );
   m.box(x, 2.38, z, 0.3, 0.2, 0.3, P.white, { top: P.red });
   m.box(hx, 0.88, hz, 0.24, 0.18, 0.24, P.white, { top: P.red });
 }
@@ -1902,8 +2026,31 @@ export function cristoRedentor(m: Mesh): void {
     [0.62, 4.85, P.owner],
   ] as const)
     parasol(m, ...polar3(a, r, 0.06), p, 0.32);
-  sailboat(m, 1.9, 0.1, 5.75, 1.9, 0.9);
-  sailboat(m, -0.6, 0.1, 5.85, 1.3, 0.75, P.white);
+  // A regatta off the beach.
+  const bay = stops(-0.3, 1.2, 9).map((a) => polar3(a, 6.02, 0.1));
+  for (const [phase, s, p] of [
+    [0.4, 0.9, P.owner],
+    [0.1, 0.75, P.white],
+    [0.78, 0.8, P.ochre],
+  ] as const)
+    follow(m, bay, { speed: 0.24, phase }, () =>
+      m.move(bob([0, 0, 0], 0.02, 0.09), () => sailboat(m, 0, 0, 0, 0, s, p)),
+    );
+  // Clouds drift around the mountain under his feet.
+  m.aside(() => {
+    for (const [a, r, y, k] of [
+      [-1.5, 3.7, 3.9, 0.62],
+      [0.75, 3.9, 3.35, 0.5],
+      [2.9, 3.6, 4.3, 0.7],
+    ])
+      follow(
+        m,
+        ringPath(-1.2, y, -1.1, r, 24),
+        { speed: 0.13, run: Run.Round, phase: a / TAU + 0.5 },
+        () => m.at(0, 0, 0, Math.PI / 2, () => fog(m, 0, 0, 0, k)),
+      );
+  });
+  flock(m, -1.2, 7.4, -1.1, 3, 5, { size: 0.22, paint: P.black });
 }
 
 const ORANGE = paint("#ea6238");
@@ -2004,7 +2151,9 @@ function gateTower(m: Mesh, x: number): void {
           ORANGE,
         );
     for (const s of [-1, 1])
-      m.box(0, 6.05, s * 0.62, 0.1, 0.16, 0.1, lit(P.red, 0.7));
+      m.move(glow(1.5, 0.9, s + x), () =>
+        m.box(0, 6.05, s * 0.62, 0.1, 0.16, 0.1, lit(P.red, 0.7)),
+      );
   });
 }
 
@@ -2069,7 +2218,7 @@ function gateSpan(m: Mesh): void {
   for (let i = 0; i < 15; i++)
     m.box(from + 0.35 + i * 0.7, DECK + 0.003, 0, 0.34, 0.012, 0.045, P.gold);
   for (const x of [-4.4, -2, -0.4, 1.2, 3.4]) lampPost(m, x, DECK, -0.5, 0.36);
-  const traffic: [number, number, Paint][] = [
+  const cars: [number, number, Paint][] = [
     [-4.7, -1, P.white],
     [-3.7, 1, P.owner],
     [-1.9, 1, P.gold],
@@ -2079,8 +2228,23 @@ function gateSpan(m: Mesh): void {
     [1.7, 1, P.slate],
     [3.3, -1, P.white],
   ];
-  for (const [x, s, p] of traffic)
-    car(m, x, DECK + 0.01, s * 0.24, (s * Math.PI) / 2, p, 0.75);
+  // Traffic keeps to the right, both ways, into the tunnel and out of it.
+  const [west, east] = [ENDS[0] + 0.1, 4.45];
+  for (const s of [-1, 1]) {
+    const lane = cars.filter((q) => q[1] === s);
+    const [a, b]: V3[] = [
+      [s > 0 ? west : east, DECK + 0.01, s * 0.24],
+      [s > 0 ? east : west, DECK + 0.01, s * 0.24],
+    ];
+    traffic(
+      m,
+      a,
+      b,
+      0.75,
+      lane.map(([x]) => (x - a[0]) / (b[0] - a[0])),
+      (i) => car(m, 0, 0, 0, 0, lane[i][2], 0.75),
+    );
+  }
 }
 
 /** Fort Point: arcades of brick around a court, a light on its corner. */
@@ -2381,15 +2545,52 @@ export function goldenGate(m: Mesh): void {
       [-2.9, 3.1, 0.22],
     ])
       rock(m, x, 0.05, z, r, P.rock, 0.8);
-    freighter(m, -0.55, 0.08, 1.35, 0.06);
-    sailboat(m, 1.1, 0.08, 2.85, 1.6);
-    sailboat(m, -1.9, 0.08, 3.5, 2, 0.8, P.white);
+    // Out of the bay, under the bridge and into the fog.
+    follow(
+      m,
+      [
+        [-0.35, 0.08, 3.3],
+        [-0.6, 0.08, 0],
+        [-0.5, 0.08, -3.2],
+      ],
+      { speed: 0.26, phase: 0.3 },
+      () => freighter(m, 0, 0, 0, 0),
+    );
+    follow(
+      m,
+      [
+        [1.35, 0.08, -3.3],
+        [1.2, 0.08, 0],
+        [1.5, 0.08, 3.4],
+      ],
+      { speed: 0.3, phase: 0.86 },
+      () => m.move(bob([0, 0, 0], 0.02, 0.08), () => sailboat(m, 0, 0, 0, 0)),
+    );
+    follow(
+      m,
+      [
+        [-2.6, 0.08, 2.7],
+        [-1.7, 0.08, 3.6],
+        [0.2, 0.08, 4.1],
+        [1.4, 0.08, 4.2],
+      ],
+      { speed: 0.22, phase: 0.3 },
+      () =>
+        m.move(bob([0, 0, 0], 0.02, 0.08), () =>
+          sailboat(m, 0, 0, 0, 0, 0.8, P.white),
+        ),
+    );
+    flock(m, 0, 4.4, 1.4, 2.8, 6, { size: 0.19 });
     for (const [x, y, z, r] of [
       [-1.7, 0.7, -2.7, 0.95],
       [0.6, 0.9, -2.2, 1.1],
       [2.6, 0.7, -2.9, 0.8],
     ])
-      fog(m, x, y, z, r);
+      m.move(slide([1.1, 0.1, 0.25], 0.17, Beat.Even, x * 0.6), () =>
+        m.move(swell([x, y, z], [0.1, 0.22, 0.14], 0.37, Beat.Even, x), () =>
+          fog(m, x, y, z, r),
+        ),
+      );
     alcatraz(m, 3.1, 3);
     whitecaps(m, 0.078, [
       [-2.2, 1.9, 0.5],

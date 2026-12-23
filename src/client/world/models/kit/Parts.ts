@@ -1,5 +1,6 @@
 import type { Mesh, ProfilePoint, V2, V3 } from "./Mesh";
 import { SKIRT } from "./Mesh";
+import { cloth as waving } from "./Motion";
 import {
   Grain,
   P,
@@ -463,6 +464,7 @@ export function house(
       m.box(cx, h + roofH + 0.24, cz, 0.24, 0.06, 0.24, shade(o.chimney, 0.8), {
         top: P.black,
       });
+      m.source("hearth", cx, h + roofH + 0.32, cz);
     }
   });
 }
@@ -537,7 +539,7 @@ export function flag(
       { sides: 4 },
     );
     const wave = [0, 0.13, -0.05, 0.1];
-    for (let i = 0; i < 3; i++) {
+    const stripe = (i: number) => {
       const a = (w * i) / 3;
       const b = (w * (i + 1)) / 3;
       const drop = (q: number) => q * 0.08;
@@ -550,7 +552,13 @@ export function flag(
         i % 2 ? 1 : 0.88,
         i % 2 ? 1 : 0.88,
       );
-    }
+    };
+    m.move(
+      waving([0, h - d / 2, 0], [1, 0, 0], [0, 0, 1], 0.24, 5.5 / w),
+      () => {
+        for (let i = 0; i < 3; i++) stripe(i);
+      },
+    );
   });
 }
 
@@ -568,14 +576,16 @@ export function banner(
 ): void {
   m.at(x, y, z, ry, () => {
     const a = w / 2;
-    m.quad(
-      [-a, -h * 0.8, off],
-      [a, -h * 0.8, off],
-      [a, 0, off],
-      [-a, 0, off],
-      p,
-    );
-    m.tri([-a, -h * 0.8, off], [0, -h, off], [a, -h * 0.8, off], p);
+    m.move(waving([0, 0, off], [0, -1, 0], [0, 0, 1], 0.07, 4 / h, 2.1), () => {
+      m.quad(
+        [-a, -h * 0.8, off],
+        [a, -h * 0.8, off],
+        [a, 0, off],
+        [-a, 0, off],
+        p,
+      );
+      m.tri([-a, -h * 0.8, off], [0, -h, off], [a, -h * 0.8, off], p);
+    });
   });
 }
 
@@ -598,15 +608,28 @@ export function awning(
       const l = -w / 2 + (w * i) / stripes;
       const r = l + w / stripes;
       const p = i % 2 === 0 ? a : b;
-      m.quad([l, -drop, d], [r, -drop, d], [r, 0, 0], [l, 0, 0], p, 0.95, 1.03);
-      m.quad(
-        [l, -drop - 0.1, d],
-        [r, -drop - 0.1, d],
-        [r, -drop, d],
-        [l, -drop, d],
-        p,
-        0.8,
-        0.85,
+      m.move(
+        waving([0, 0, 0], [0, 0, 1], [0, 1, 0], 0.06, 3 / w, 2.4, i * 0.9),
+        () => {
+          m.quad(
+            [l, -drop, d],
+            [r, -drop, d],
+            [r, 0, 0],
+            [l, 0, 0],
+            p,
+            0.95,
+            1.03,
+          );
+          m.quad(
+            [l, -drop - 0.1, d],
+            [r, -drop - 0.1, d],
+            [r, -drop, d],
+            [l, -drop, d],
+            p,
+            0.8,
+            0.85,
+          );
+        },
       );
     }
   });

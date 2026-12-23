@@ -1,5 +1,7 @@
+import { flock, follow, wagon } from "../../kit/Life";
 import type { Mesh, V2, V3 } from "../../kit/Mesh";
 import { SKIRT } from "../../kit/Mesh";
+import { Beat, cloth, Run, spin, swing } from "../../kit/Motion";
 import { broadleaf, bush, cypress } from "../../kit/Nature";
 import {
   Grain,
@@ -13,7 +15,6 @@ import {
   windowed,
 } from "../../kit/Paint";
 import {
-  Plots,
   around,
   awning,
   band,
@@ -24,12 +25,13 @@ import {
   pad,
   panes,
   patch,
+  Plots,
   roofPaint,
   stall,
   steps,
   street,
 } from "../../kit/Parts";
-import { cart, fountain, person } from "../../kit/Props";
+import { cart, fire, fountain, person } from "../../kit/Props";
 
 const TAU = Math.PI * 2;
 const HALF = Math.PI / 2;
@@ -311,6 +313,7 @@ function hall(m: Mesh, y: number, z: number, s: number, ry: number): void {
         over: 0.28,
         lip: 0.1,
       });
+      m.source("hearth", 0.4, 1.7, 0);
       saddle(
         m,
         0.74,
@@ -427,6 +430,7 @@ function lodge(m: Mesh, x: number, z: number, w: number, ry: number): void {
         0.08,
         P.timber,
       );
+    m.source("hearth", 0, h * 1.12, -d * 0.2);
     doorway(m, 0, 0.02, d / 2 + 0.01, 0, w * 0.34, h * 0.42, {
       door: P.timberDark,
     });
@@ -444,6 +448,7 @@ function longhouse(m: Mesh, x: number, z: number, w: number, ry: number): void {
       hip: 0.4,
       lip: 0.09,
     });
+    m.source("hearth", w * 0.2, 0.5 + d * 0.8, 0);
     doorway(m, 0, 0, d / 2, 0, 0.26, 0.42, { frame: P.timber });
   });
 }
@@ -479,14 +484,28 @@ function fireside(m: Mesh, x: number, y: number, z: number, r: number): void {
     P.rockLight,
     { sides: 7 },
   );
-  m.cone(x, y + r * 0.1, z, r * 0.42, r * 1.9, P.fire, { sides: 4 });
-  m.cone(x + r * 0.26, y + r * 0.1, z + r * 0.16, r * 0.28, r * 1.1, P.ember, {
-    sides: 3,
-  });
-  m.cone(x - r * 0.28, y + r * 0.1, z + r * 0.1, r * 0.26, r * 1.25, P.ember, {
-    sides: 3,
-    rot: 1,
-  });
+  fire(m, x, y + r * 0.1, z, r * 0.42, r * 1.9, P.fire, 4);
+  fire(
+    m,
+    x + r * 0.26,
+    y + r * 0.1,
+    z + r * 0.16,
+    r * 0.28,
+    r * 1.1,
+    P.ember,
+    3,
+  );
+  fire(
+    m,
+    x - r * 0.28,
+    y + r * 0.1,
+    z + r * 0.1,
+    r * 0.26,
+    r * 1.25,
+    P.ember,
+    3,
+  );
+  m.source("fire", x, y + r * 1.6, z);
   for (const a of [-1.1, 1.2])
     m.box(
       x + Math.sin(a) * r * 2.5,
@@ -513,12 +532,16 @@ function rack(m: Mesh, x: number, z: number, w: number, ry: number): void {
       const q = -w / 2 + (w * (i + 0.5)) / n;
       const drop = m.range(0.32, 0.44);
       const hide = m.pick([P.hide, P.cloth, P.owner, P.terracottaDark]);
-      m.sheet(
-        [q - 0.09, 0.56 - drop, 0.05],
-        [q + 0.1, 0.52 - drop, 0.05],
-        [q + 0.12, 0.56, 0],
-        [q - 0.12, 0.56, 0],
-        hide,
+      m.move(
+        cloth([q, 0.56, 0], [0, -1, 0], [0, 0, 1], 0.16, 4, 1.9, m.phase(q)),
+        () =>
+          m.sheet(
+            [q - 0.09, 0.56 - drop, 0.05],
+            [q + 0.1, 0.52 - drop, 0.05],
+            [q + 0.12, 0.56, 0],
+            [q - 0.12, 0.56, 0],
+            hide,
+          ),
       );
     }
   });
@@ -605,7 +628,13 @@ function beast(
       for (const q of [-1, 1])
         m.box(0, 0, q * 0.1, 0.14, 0.14, 0.06, shade(p, 0.6), { top: false });
       m.box(0, 0.12, 0, 0.19, 0.18, 0.36, p, { taper: [0.8, 0.94] });
-      m.box(0, 0.22, 0.23, 0.12, 0.14, 0.15, shade(p, 0.85), { taper: 0.8 });
+      m.move(
+        swing([0, 0.24, 0.17], [1, 0, 0], 0.4, 0.6, Beat.Rest, m.phase()),
+        () =>
+          m.box(0, 0.22, 0.23, 0.12, 0.14, 0.15, shade(p, 0.85), {
+            taper: 0.8,
+          }),
+      );
     },
     s,
   );
@@ -770,12 +799,14 @@ function gateway(m: Mesh, z: number, w: number): void {
       taper: 0.8,
     });
   m.box(0, 1.2, z, w + 0.6, 0.16, 0.18, P.timber);
-  m.sheet(
-    [-w * 0.3, 0.84, z + 0.1],
-    [w * 0.3, 0.84, z + 0.1],
-    [w * 0.36, 1.24, z + 0.1],
-    [-w * 0.36, 1.24, z + 0.1],
-    P.owner,
+  m.move(cloth([0, 1.24, z + 0.1], [0, -1, 0], [0, 0, 1], 0.3, 4, 2.2), () =>
+    m.sheet(
+      [-w * 0.3, 0.84, z + 0.1],
+      [w * 0.3, 0.84, z + 0.1],
+      [w * 0.36, 1.24, z + 0.1],
+      [-w * 0.36, 1.24, z + 0.1],
+      P.owner,
+    ),
   );
 }
 
@@ -1256,7 +1287,8 @@ function townhouse(
       panel(m, 0, h + 0.07, f, 0.07, up * 0.88 - 0.07, P.timberDark);
       doorway(m, m.range(-0.2, 0.2) * w, 0, f, 0, 0.17, low * 0.9);
     });
-    if (m.chance(0.35))
+    if (m.chance(0.35)) {
+      m.source("hearth", w * 0.24, h + up * 0.95, -d * 0.2);
       walls(
         m,
         w * 0.24,
@@ -1269,6 +1301,7 @@ function townhouse(
         see,
         P.black,
       );
+    }
   });
 }
 
@@ -1356,17 +1389,19 @@ function windmill(m: Mesh, x: number, z: number, s: number, ry: number): void {
       doorway(m, 0, 0.2, 0.42, 0, 0.22, 0.36, { frame: P.timber });
       m.pose({ y: 1.42, z: 0.42, rx: -0.12 }, () => {
         m.box(0, -0.05, -0.05, 0.1, 0.1, 0.2, P.timberDark);
-        for (let i = 0; i < 4; i++)
-          m.pose({ rz: 0.5 + i * HALF }, () => {
-            panel(m, 0, 0, 0.06, 0.07, 1, P.timberDark);
-            m.quad(
-              [0.035, 0.22, 0.05],
-              [0.27, 0.22, 0.02],
-              [0.27, 0.96, 0.02],
-              [0.035, 0.96, 0.05],
-              i % 2 ? P.cloth : P.owner,
-            );
-          });
+        m.move(spin([0, 0, 0], [0, 0, -1], 0.85), () => {
+          for (let i = 0; i < 4; i++)
+            m.pose({ rz: 0.5 + i * HALF }, () => {
+              panel(m, 0, 0, 0.06, 0.07, 1, P.timberDark);
+              m.quad(
+                [0.035, 0.22, 0.05],
+                [0.27, 0.22, 0.02],
+                [0.27, 0.96, 0.02],
+                [0.035, 0.96, 0.05],
+                i % 2 ? P.cloth : P.owner,
+              );
+            });
+        });
       });
     },
     s,
@@ -1546,6 +1581,20 @@ function walledTown(m: Mesh, tier: number): void {
     0.075,
     P.paving,
   );
+  // A wagon goes up and down between gate and market, where the street is long enough.
+  if (tier >= 2)
+    m.aside(() =>
+      follow(
+        m,
+        [
+          [0.05, 0.08, gz - 0.7],
+          [0.12, 0.08, (mz + gz) / 2],
+          [0.04, 0.08, mz + 0.8],
+        ],
+        { speed: 0.3, run: Run.Shuttle, phase: m.random() },
+        () => wagon(m, P.thatch),
+      ),
+    );
   plots
     .blockLine(0, mz, 0, gz, 0.3)
     .block(-0.6, gz - 0.5, 0.35)
@@ -1659,12 +1708,20 @@ function towerHouse(
       taper: 0.94,
     });
     band(m, 0, h, 0, 0.47, 0.12, 0.47, P.stoneLight, 0.06);
-    if (m.chance(0.6))
+    if (m.chance(0.6)) {
       m.roof(0, h + 0.12, 0, 0.5, 0.42, 0.5, P.ownerTiles, {
         hip: 1,
         over: 0.08,
       });
-    else
+      m.aside(() =>
+        flag(m, 0, h + 0.44, 0, 0.62, {
+          w: 0.5,
+          d: 0.26,
+          t: 0.03,
+          pole: P.gold,
+        }),
+      );
+    } else
       for (const sx of [-1, 1])
         for (const sz of [-1, 1])
           m.box(sx * 0.21, h + 0.12, sz * 0.21, 0.14, 0.14, 0.14, P.stoneLight);
@@ -1869,6 +1926,23 @@ function renaissance(m: Mesh, tier: number): void {
     P.pavingDark,
   );
   plots.blockLine(0, fz + 0.3, 0, R, 0.26);
+  m.aside(() => {
+    for (const [phase, load] of [
+      [0.12, P.terracotta],
+      [0.62, P.cloth],
+    ] as const)
+      follow(
+        m,
+        [
+          [phase < 0.5 ? 0.12 : -0.12, 0.07, R * 0.95],
+          [phase < 0.5 ? 0.12 : -0.12, 0.07, fz + 0.72],
+        ],
+        { speed: 0.28, run: Run.Shuttle, phase },
+        () => wagon(m, load, phase < 0.5 ? P.timber : P.white),
+      );
+    // Doves of the square wheel around the dome.
+    flock(m, 0, 2.6 * s + 1, dz, 1.7 * s, 4 + tier * 2, { size: 0.17 });
+  });
   if (tier >= 1) {
     fountain(m, 0, 0.05, fz, 0.32 + tier * 0.04);
     plots.block(0, fz, 0.62);

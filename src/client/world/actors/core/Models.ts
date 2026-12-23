@@ -13,13 +13,14 @@ import {
   ShaderMaterial,
 } from "three";
 import land from "../../land.glsl?raw";
-import { bake, REACH, SPAN } from "../../models/kit/Bake";
+import { bake, type Parts, REACH, SPAN } from "../../models/kit/Bake";
 import { BED } from "../../models/kit/Footprint";
 import { Grain } from "../../models/kit/Paint";
 import type { Env } from "./Env";
 import { FINISH, GROUND, LIGHT, NOISE } from "./Glsl";
 import { Versions } from "./Lod";
 import { Stream } from "./Stream";
+import { STIR } from "./Stir";
 import { shows, Sunlight } from "./Sunlight";
 
 /** Legs that step, a chest that turns against them, a cloak that streams. `mounted` leaves the chest be. */
@@ -132,6 +133,9 @@ const GRAINS = [
 const vec = (a: number[]): string => `vec${a.length}(${a.map((v) => v.toFixed(4)).join(", ")})`;
 const table = (name: string, type: string, rows: number[][]): string => `const ${type} ${name}[${rows.length}] = ${type}[${rows.length}](${rows.map(vec).join(", ")});`;
 
+/** Pixels a unit from which on parts move and people are about. */
+const NEAR = 9;
+
 const VERTEX = /* glsl */ `
 attribute vec4 aSpot; // place, grain and how open to the sky
 attribute vec4 aFace; // normal; glow above 0, gloss below: metal to -0.5, glass to -1
@@ -142,6 +146,9 @@ attribute vec4 iB;
 attribute vec4 iC;
 #ifndef MARCH
 attribute vec4 iD;
+#endif
+#ifdef STIR
+${STIR}
 #endif
 uniform float uClock;
 uniform float uPuff;
@@ -175,9 +182,24 @@ void main() {
   vec3 color = aHue.rgb * aHue.rgb;
   vec3 vTint3;
   float vGain, vFlash, vCut, vChar;
+  vec3 facing = aFace.xyz;
+  vec2 cell = aCell * ${REACH}.0;
+  float low = spot.y;
+#ifdef STIR
+  float gain = 1.0;
+  if (aJoint.x > 0.5) {
+    // Neighbors are out of step; what is being built or falls keeps still.
+    bool whole = iB.w > 900.0;
+    float near = smoothstep(${NEAR}.0, ${NEAR + 5}.0, uFocal * iB.x / max(1.0, distance(uEye, iA.xyz)));
+    stir(spot, facing, cell, gain, aJoint.x, whole ? uAlive + hash21(floor(iA.xz)) * 97.0 : 0.0, whole ? near * (1.0 - min(1.0, iD.y * 4.0)) : 0.0);
+  }
+#endif
 ${PLACE}
+#ifdef STIR
+  vGain *= gain;
+#endif
 #ifdef HULL
-  local += normalize(vec3(spot.x, spot.y * 0.7, spot.z) + aFace.xyz * 0.3) * uPuff;
+  local += normalize(vec3(spot.x, spot.y * 0.7, spot.z) + facing * 0.3) * uPuff;
 #endif
   vec3 world = origin + turned * local;
 #ifndef MARCH
@@ -185,11 +207,11 @@ ${PLACE}
   // Crops and flower beds are turf too.
   bool lawn = kind == ${Grain.Land} || (kind == ${Grain.Turf} && green && bed == 1.0);
   // Its floor goes under the ground, which lets through what it should; of what is wild only the land does.
-  if (spot.y < ${BED + 0.01} && (bed == 1.0 || (bed > 1.0 && lawn))) world.y -= ${BED + 0.01} * iB.x;
+  if (low < ${BED + 0.01} && (bed == 1.0 || (bed > 1.0 && lawn))) world.y -= ${BED + 0.01} * iB.x;
   // The owner's curb is for a model on a card: here not even its shadow may show.
   if (bed == 1.0 && kind == ${Grain.Land} && aHue.a > 0.5) world.y -= iB.x;
   // Foundations reach down to whatever slope they stand on.
-  if (spot.y < -0.15 && iD.w >= 0.0 && pitch == 0.0) world.y = min(world.y, groundAt(world.xz) - 0.15);
+  if (low < -0.15 && iD.w >= 0.0 && pitch == 0.0) world.y = min(world.y, groundAt(world.xz) - 0.15);
 #endif
   vec3 eye = normalize(cameraPosition - world);
 #ifdef MIRROR
@@ -210,7 +232,7 @@ ${PLACE}
   vCell = vec2(0.0);
   vLook = vec4(0.0);
 #elif !defined(DEPTH)
-  vec3 n = turned * aFace.xyz;
+  vec3 n = turned * facing;
   vec3 base = mix(color, vTint3 * (0.82 + 0.3 * dot(color, vec3(0.33))), aHue.a);
   if (vChar > 0.0) base = mix(base, vec3(0.05, 0.045, 0.04), vChar * (0.55 + 0.45 * hash21(floor(world.xz * 2.0))));
   float rim = 1.0 - abs(dot(n, eye));
@@ -232,7 +254,7 @@ ${PLACE}
   }
 #endif
   float open = floor(code - float(kind) * 128.0) / 127.0;
-  vCell = aCell * ${REACH}.0;
+  vCell = cell;
   vLook = LOOK[kind];
   vSun = base * uSunColor * sun * mix(0.62, 1.0, open);
   // Corners go warm as they darken: light in them has bounced around.
@@ -265,6 +287,7 @@ ${PLACE}
 
 const FRAGMENT = /* glsl */ `
 uniform float uClock;
+uniform float uAlive;
 uniform vec4 uGhost;
 ${LIGHT}
 #ifndef DEPTH
@@ -344,7 +367,9 @@ void main() {
     float pane = mix(clamp(0.5 - max(d.x / px.x, d.y / px.y), 0.0, 1.0), 4.0 * vLook.y * vLook.z, gone);
     // More people have a light on at night.
     float lamps = 0.13 + 0.42 * uNight;
-    float on = mix(step(1.0 - lamps, lot(at + 0.5)), lamps, gone);
+    // Each is lit for its share of two minutes or so, in its own time.
+    float turn = fract(lot(at + 0.5) + uAlive * 0.008);
+    float on = mix(smoothstep(0.0, 0.006, turn) * (1.0 - smoothstep(lamps, lamps + 0.006, turn)), lamps, gone);
     if (vLook.x < -3.5) {
       lit += vec3(0.75, 0.46, 0.16) * on * 0.7;
       lit = mix(bars * 1.15 + 0.06, lit, pane);
@@ -384,6 +409,8 @@ interface Look {
   open?: boolean;
   depth?: boolean;
   mirror?: boolean;
+  /** Only for the parts that move: this costs each corner a lot. */
+  stir?: boolean;
 }
 
 export function modelMaterial(env: Env, look: Look = {}): ShaderMaterial {
@@ -393,6 +420,7 @@ export function modelMaterial(env: Env, look: Look = {}): ShaderMaterial {
   if (look.hull) defines.HULL = "";
   if (look.depth) defines.DEPTH = "";
   if (look.mirror) defines.MIRROR = "";
+  if (look.stir || look.open || look.ghost || look.hull || look.mirror) defines.STIR = "";
   if (look.open || look.ghost || (look.depth && !look.march)) defines.CUT = "";
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
@@ -460,11 +488,16 @@ export class Models {
   drawn = 0;
   triangles = 0;
   private readonly solid: ShaderMaterial;
+  private readonly lively: ShaderMaterial;
   private readonly open: ShaderMaterial;
   private readonly hull: ShaderMaterial;
   private readonly depth: ShaderMaterial;
+  private readonly livelyDepth: ShaderMaterial;
   private readonly water: ShaderMaterial;
   private readonly batches = new Map<BufferGeometry, Stream>();
+  /** The parts of near models that move; the same models from further off, all still. */
+  private readonly movers = new Map<BufferGeometry, Stream>();
+  private readonly calm = new Map<BufferGeometry, Stream>();
   private readonly opened = new Map<BufferGeometry, Stream>();
   private readonly hulls = new Map<BufferGeometry, Stream>();
   private readonly mirrors = new Map<BufferGeometry, Stream>();
@@ -480,6 +513,9 @@ export class Models {
     group.add(this.casters, this.rims);
     this.depth = modelMaterial(env, { depth: true });
     this.casters.overrideMaterial = this.depth;
+    this.livelyDepth = modelMaterial(env, { depth: true, stir: true });
+    this.livelyDepth.allowOverride = false;
+    this.lively = modelMaterial(env, { stir: true });
     this.sunlight = new Sunlight(env, [this.casters]);
     if (env.context.shade) this.alsoCasts(env.context.shade);
     this.solid = modelMaterial(env);
@@ -497,7 +533,7 @@ export class Models {
   end(): void {
     for (const list of this.lists) for (const s of list.values()) s.end();
   }
-  private readonly lists = [this.batches, this.opened, this.hulls, this.mirrors];
+  private readonly lists = [this.batches, this.movers, this.calm, this.opened, this.hulls, this.mirrors];
 
   alsoCasts(scene: Scene): void {
     this.sunlight.casters.push(scene);
@@ -511,7 +547,11 @@ export class Models {
 
   /** `on` from 0 to 1, by how close the camera is. */
   cast(on: number): void {
+    // One pass for all, so what moves brings its own material for shadows.
+    for (const list of [this.movers, this.opened]) for (const s of list.values()) s.mesh.material = this.livelyDepth;
     this.sunlight.frame(this.env.context.quality.high && this.sunlight.casters.some(shows) ? on : 0, this.rushed);
+    for (const s of this.movers.values()) s.mesh.material = this.lively;
+    for (const s of this.opened.values()) s.mesh.material = this.open;
     this.rushed = false;
   }
 
@@ -538,9 +578,20 @@ export class Models {
     const open = this.draw.cut < FULL;
     const geometry = open ? bake(model) : this.versions.of(model, pixels * this.draw.scale);
     // Before trees and ground: what they hide is then never shaded.
-    this.write(open ? this.opened : this.batches, open ? this.open : this.solid, geometry, -2);
+    const parts = open ? undefined : (geometry.userData.parts as Parts | undefined);
+    const all = geometry.index!.count;
+    let shown = all;
+    if (open) this.write(this.opened, this.open, geometry, -2);
+    else if (parts === undefined) this.write(this.batches, this.solid, geometry, -2);
+    else if (pixels * this.draw.scale < NEAR) {
+      shown = parts.hung;
+      this.write(this.calm, this.solid, geometry, -2, 0, shown);
+    } else {
+      this.write(this.batches, this.solid, geometry, -2, 0, parts.still);
+      this.write(this.movers, this.lively, geometry, -2, parts.still, all - parts.still);
+    }
     this.drawn++;
-    this.triangles += geometry.index!.count / 3;
+    this.triangles += shown / 3;
   }
 
   /** Tells of a model that is out of view, so that it's ready when it comes. */
@@ -568,13 +619,13 @@ export class Models {
     this.write(this.hulls, this.hull, bake(geometry), 1);
   }
 
-  private write(into: Map<BufferGeometry, Stream>, material: ShaderMaterial, geometry: BufferGeometry, order: number): void {
+  private write(into: Map<BufferGeometry, Stream>, material: ShaderMaterial, geometry: BufferGeometry, order: number, from = 0, count = Infinity): void {
     let stream = into.get(geometry);
     if (stream === undefined) {
-      stream = new Stream(geometry, material, 4, 8);
+      stream = new Stream(geometry, material, 4, 8).only(from, count);
       stream.mesh.renderOrder = order;
       into.set(geometry, stream);
-      (into === this.batches || into === this.opened ? this.casters : this.rims).add(stream.mesh);
+      (into === this.hulls || into === this.mirrors ? this.rims : this.casters).add(stream.mesh);
     }
     const o = stream.push();
     if (o < 0) return;
@@ -603,6 +654,8 @@ export class Models {
     this.sunlight.dispose();
     this.depth.dispose();
     this.solid.dispose();
+    this.livelyDepth.dispose();
+    this.lively.dispose();
     this.open.dispose();
     this.hull.dispose();
     this.water.dispose();

@@ -1,5 +1,7 @@
+import { figure, flock, follow, traffic, wagon, worker } from "../kit/Life";
 import type { Mesh, V2, V3 } from "../kit/Mesh";
 import { SKIRT } from "../kit/Mesh";
+import { glow, Run, spin, swell, swing } from "../kit/Motion";
 import { broadleaf, bush, cypress, hedge } from "../kit/Nature";
 import { Grain, P, type Paint, grained, shade, windowed } from "../kit/Paint";
 import {
@@ -24,8 +26,10 @@ import {
   coin,
   crates,
   fence,
+  fire,
   garden,
   person,
+  waterJet,
   well,
 } from "../kit/Props";
 
@@ -124,7 +128,7 @@ function basin(m: Mesh, x: number, z: number, r: number): void {
     P.marble,
     { sides: 8 },
   );
-  m.cone(x, 0.1, z, 0.07, 0.4, P.foam, { sides: 4 });
+  waterJet(m, x, 0.1, z, 0.07, 0.4);
 }
 
 /** Timbers on a wall of width `w` from height `y`, before the plane z = `f`. */
@@ -337,23 +341,25 @@ function scales(m: Mesh, x: number, z: number, ry: number): void {
   m.at(x, 0.05, z, ry, () => {
     m.box(0, 0, 0, 0.42, 0.08, 0.3, P.stone);
     m.box(0, 0.08, 0, 0.07, 0.92, 0.07, P.timber);
-    m.beam([-0.44, 0.94, 0], [0.44, 0.84, 0], 0.05, P.goldDark);
-    for (const q of [-1, 1]) {
-      const y = 0.89 - q * 0.05;
-      m.beam([q * 0.42, y, 0], [q * 0.42, y - 0.4, 0], 0.025, P.goldDark);
-      m.lathe(
-        q * 0.42,
-        y - 0.5,
-        0,
-        [
-          [0.06, 0],
-          [0.17, 0.1],
-          [0, 0.07],
-        ],
-        P.gold,
-        { sides: 6 },
-      );
-    }
+    m.move(swing([0, 0.89, 0], [0, 0, 1], 0.13, 0.9, 0, m.phase()), () => {
+      m.beam([-0.44, 0.94, 0], [0.44, 0.84, 0], 0.05, P.goldDark);
+      for (const q of [-1, 1]) {
+        const y = 0.89 - q * 0.05;
+        m.beam([q * 0.42, y, 0], [q * 0.42, y - 0.4, 0], 0.025, P.goldDark);
+        m.lathe(
+          q * 0.42,
+          y - 0.5,
+          0,
+          [
+            [0.06, 0],
+            [0.17, 0.1],
+            [0, 0.07],
+          ],
+          P.gold,
+          { sides: 6 },
+        );
+      }
+    });
   });
 }
 
@@ -395,6 +401,49 @@ function stoa(m: Mesh, x: number, z: number, ry: number, len: number): void {
     m.box(0, 0.92, 0, len + 0.04, 0.1, 0.96, P.marble, { bottom: true });
     m.roof(0, 1.02, 0, len, 0.34, 0.92, P.owner, { gable: P.marble });
   });
+}
+
+/** Altar fires and flags before the great hall, thinkers who pace along it, a potter and doves. */
+function agoraLife(m: Mesh, S: number, tier: number): void {
+  const front = -0.62 * S + 0.66;
+  for (const q of [-1, 1]) {
+    const x = q * 0.56 * S;
+    m.lathe(
+      x,
+      0.05,
+      front + 0.08,
+      [
+        [0.07, 0],
+        [0.05, 0.26],
+        [0.15, 0.34],
+        [0, 0.33],
+      ],
+      P.bronze,
+      { sides: 6 },
+    );
+    fire(m, x, 0.37, front + 0.08, 0.125, 0.3);
+    flag(m, q * 0.8 * S, 0.05, -0.66 * S, 1.75, {
+      w: 0.58,
+      d: 0.34,
+      pole: P.goldDark,
+      t: 0.045,
+      ry: q > 0 ? 0 : Math.PI,
+    });
+  }
+  // In twos, deep in talk.
+  for (let i = 0; i < 1 + Math.min(1, tier); i++)
+    for (const q of [0, 0.17])
+      follow(
+        m,
+        [
+          [-0.46 * S, 0.06, front + 0.2 + q],
+          [0.46 * S, 0.06, front + 0.2 + q],
+        ],
+        { speed: 0.2, run: Run.Shuttle, phase: 0.2 + i * 0.5, legs: 0.13 },
+        () => figure(m, 0.29, q ? P.cloth : P.white),
+      );
+  worker(m, -0.62 * S, 0.05, 0.72 * S, 0.9, { paint: P.cloth, speed: 2.4 });
+  flock(m, 0, 1.9, -0.5 * S, 0.55 * S, 3 + tier);
 }
 
 /** Colonnades around an open square of awnings, oil and wine. */
@@ -442,7 +491,9 @@ function agora(m: Mesh, tier: number): void {
       sides: 6,
     },
   );
-  coin(m, 0, 1.2, 0.38 * S, 0.22);
+  m.move(spin([0, 0, 0.38 * S], [0, 1, 0], 0.7), () =>
+    coin(m, 0, 1.2, 0.38 * S, 0.22),
+  );
   plots.block(0, 0.38 * S, 0.34);
   for (const [x, z] of [
     [-0.5, 0.78],
@@ -455,6 +506,8 @@ function agora(m: Mesh, tier: number): void {
   plots.block(-0.5 * S, 0.83 * S, 0.35).block(0.5 * S, -0.28 * S, 0.3);
   if (tier >= 1) cart(m, 0.66 * S, 0.05, 0.84 * S, -0.5, P.thatch);
   plots.block(0.66 * S, 0.84 * S, 0.45);
+  m.aside(() => agoraLife(m, S, tier));
+  passing(m, S);
   crowd(m, plots, S, 5 + tier);
 }
 
@@ -503,6 +556,16 @@ function guildhall(m: Mesh, tier: number): void {
     plots.block(x * S, z * S, 0.52);
   }
   scales(m, 0, S * 0.36, -0.1);
+  m.aside(() => {
+    for (const q of [-1, 1])
+      flag(m, q * 0.36 * S, 0.05, 0.02 * S, 1.3 + tier * 0.1, {
+        w: 0.55,
+        d: 0.36,
+        pole: P.timber,
+        t: 0.045,
+        ry: q > 0 ? 0 : Math.PI,
+      });
+  });
   plots.block(0, S * 0.36, 0.5);
   for (const [x, z] of [
     [-0.7, 0.66],
@@ -525,7 +588,27 @@ function guildhall(m: Mesh, tier: number): void {
   broadleaf(m, -0.76 * S, 0.062, -0.7 * S, 1.2, P.leaf, tier >= 2 ? 3 : 1);
   broadleaf(m, 0.76 * S, 0.062, -0.74 * S, 1);
   bush(m, 0.5 * S, 0.062, -0.8 * S, 0.24);
+  passing(m, S);
   crowd(m, plots, S, 5 + tier);
+}
+
+/** Two wagons that come and go before the stalls, each on its own side, one at the middle while the other is far. */
+function passing(m: Mesh, S: number): void {
+  m.aside(() => {
+    for (const [side, phase, load, coat] of [
+      [-1, 0.16, P.thatch, P.timber],
+      [1, 0.66, P.owner, P.white],
+    ] as const)
+      follow(
+        m,
+        [
+          [side * 0.64 * S, 0.06, 0.98 * S],
+          [side * 0.12 * S, 0.06, 0.98 * S],
+        ],
+        { speed: 0.34, run: Run.Shuttle, phase },
+        () => m.at(0, 0, 0, 0, () => wagon(m, load, coat), 1.15),
+      );
+  });
 }
 
 /** Arches along x, open to the floor, on a wall `h` high; its back is never seen. */
@@ -585,19 +668,23 @@ export function clockFace(
 ): void {
   disc(m, x, y, z, r, P.gold);
   disc(m, x, y, z + 0.015, r * 0.82, P.white);
-  m.quad(
-    [x - 0.02, y, z + 0.03],
-    [x + 0.02, y, z + 0.03],
-    [x + 0.02, y + r * 0.66, z + 0.03],
-    [x - 0.02, y + r * 0.66, z + 0.03],
-    P.black,
+  m.move(spin([x, y, z], [0, 0, -1], 0.3), () =>
+    m.quad(
+      [x - 0.02, y, z + 0.03],
+      [x + 0.02, y, z + 0.03],
+      [x + 0.02, y + r * 0.66, z + 0.03],
+      [x - 0.02, y + r * 0.66, z + 0.03],
+      P.black,
+    ),
   );
-  m.quad(
-    [x, y - 0.02, z + 0.03],
-    [x + r * 0.5, y + 0.06, z + 0.03],
-    [x + r * 0.5, y + 0.1, z + 0.03],
-    [x, y + 0.02, z + 0.03],
-    P.black,
+  m.move(spin([x, y, z], [0, 0, -1], 0.025), () =>
+    m.quad(
+      [x, y - 0.02, z + 0.03],
+      [x + r * 0.5, y + 0.06, z + 0.03],
+      [x + r * 0.5, y + 0.1, z + 0.03],
+      [x, y + 0.02, z + 0.03],
+      P.black,
+    ),
   );
 }
 
@@ -756,7 +843,7 @@ function coinColumn(m: Mesh, x: number, z: number, h: number): void {
     P.marble,
     { sides: 6 },
   );
-  coin(m, x, h + 0.44, z, 0.32);
+  m.move(spin([x, 0, z], [0, 1, 0], 0.7), () => coin(m, x, h + 0.44, z, 0.32));
 }
 
 function exchange(m: Mesh, tier: number): void {
@@ -839,6 +926,7 @@ function exchange(m: Mesh, tier: number): void {
     [0.8, 0.74],
   ])
     cypress(m, u * S, 0.05, v * S, m.range(0.8, 1.1));
+  passing(m, S);
   crowd(m, plots, S, 6 + tier);
 }
 
@@ -946,6 +1034,25 @@ export function frontStreet(m: Mesh, S: number, p: Paint, lined = true): void {
       );
 }
 
+/** What `draw` makes drives along the front street, `u` of the way across at first; `near` ones keep to the lane before the houses. */
+export function drive(
+  m: Mesh,
+  S: number,
+  u: number,
+  near: boolean,
+  draw: () => void,
+): void {
+  const [z, w] = near ? [0.7 * S, 0.84 * S] : [0.85 * S, -0.72 * S];
+  traffic(
+    m,
+    [-w, 0.07, z],
+    [w, 0.07, z],
+    near ? 0.75 : 0.6,
+    [((u * S) / w + 1) / 2],
+    draw,
+  );
+}
+
 /** Stages of a tower, each [width, depth, height], stepping back toward the rear, with fins up the front. */
 function setbacks(
   m: Mesh,
@@ -1050,17 +1157,19 @@ function exchangeFront(m: Mesh, z: number): void {
 /** Running prices on a dark band that faces +z. */
 function ticker(m: Mesh, x: number, y: number, z: number, w: number): void {
   m.box(x, y, z, w, 0.26, 0.06, P.carbon);
-  for (let l = -w / 2 + 0.1, i = 0; l < w / 2 - 0.26; i++) {
-    const r = l + m.range(0.12, 0.26);
-    m.quad(
-      [x + l, y + 0.07, z + 0.04],
-      [x + r, y + 0.07, z + 0.04],
-      [x + r, y + 0.19, z + 0.04],
-      [x + l, y + 0.19, z + 0.04],
-      i % 3 === 1 ? P.radium : P.lamp,
-    );
-    l = r + 0.07;
-  }
+  m.move(glow(1.7, 0.75, m.phase(x, z), [1, 0, 0], 4), () => {
+    for (let l = -w / 2 + 0.1, i = 0; l < w / 2 - 0.26; i++) {
+      const r = l + m.range(0.12, 0.26);
+      m.quad(
+        [x + l, y + 0.07, z + 0.04],
+        [x + r, y + 0.07, z + 0.04],
+        [x + r, y + 0.19, z + 0.04],
+        [x + l, y + 0.19, z + 0.04],
+        i % 3 === 1 ? P.radium : P.lamp,
+      );
+      l = r + 0.07;
+    }
+  });
 }
 
 /** Clipped hedges around a tree or flowers. */
@@ -1108,7 +1217,9 @@ function office(
     if (!tank) {
       m.box(0, y, 0, 0.1, 0.66, 0.1, P.steelDark);
       m.box(0, y + 0.14, 0.06, w * 0.6, 0.38, 0.06, P.carbon);
-      m.box(0, y + 0.2, 0.1, w * 0.5, 0.26, 0.03, P.neon);
+      m.move(glow(0.9, 0.5, m.phase()), () =>
+        m.box(0, y + 0.2, 0.1, w * 0.5, 0.26, 0.03, P.neon),
+      );
       return;
     }
     for (const q of [-1, 1])
@@ -1216,10 +1327,11 @@ function stockExchange(m: Mesh, tier: number): void {
   plots
     .block(0.55 * S, 0.4 * S, 0.7)
     .blockLine(-0.8 * S, 0.38 * S, 0.1 * S, 0.42 * S, 0.34);
-  car(m, -0.5 * S, 0.07, 0.7 * S, Math.PI / 2, P.owner);
-  car(m, 0.14 * S, 0.07, 0.7 * S, Math.PI / 2, P.gold);
-  if (tier >= 1) car(m, 0.5 * S, 0.07, 0.85 * S, -Math.PI / 2, P.white);
-  if (tier >= 2) car(m, -0.2 * S, 0.07, 0.85 * S, -Math.PI / 2, P.ownerDark);
+  drive(m, S, -0.5, true, () => car(m, 0, 0, 0, 0, P.owner));
+  drive(m, S, 0.14, true, () => car(m, 0, 0, 0, 0, P.gold));
+  if (tier >= 1) drive(m, S, 0.5, false, () => car(m, 0, 0, 0, 0, P.white));
+  if (tier >= 2)
+    drive(m, S, -0.2, false, () => car(m, 0, 0, 0, 0, P.ownerDark));
   for (const u of [-0.32, 0.24]) lampPost(m, u * S, 0.05, 0.57 * S, 0.62);
   crowd(m, plots, S, 5 + tier, 0.56);
 }
@@ -1354,12 +1466,16 @@ function board(m: Mesh, x: number, y: number, z: number, w: number): void {
       x + (i / 5 - 0.44) * w,
       0.12 + [0.05, 0.14, 0.08, 0.24, 0.34][i],
     ];
-    m.quad(
-      [l, y + 0.26, z + 0.05],
-      [l + w * 0.12, y + 0.26, z + 0.05],
-      [l + w * 0.12, y + 0.26 + h, z + 0.05],
-      [l, y + 0.26 + h, z + 0.05],
-      i === 2 ? P.ember : P.radium,
+    m.move(
+      swell([l, y + 0.26, z], [0, 0.45, 0], 0.5 + i * 0.13, 0, i * 2.3),
+      () =>
+        m.quad(
+          [l, y + 0.26, z + 0.05],
+          [l + w * 0.12, y + 0.26, z + 0.05],
+          [l + w * 0.12, y + 0.26 + h, z + 0.05],
+          [l, y + 0.26 + h, z + 0.05],
+          i === 2 ? P.ember : P.radium,
+        ),
     );
   }
 }
@@ -1415,10 +1531,11 @@ function tradeTower(m: Mesh, tier: number): void {
     [0.82, 0.52],
   ].slice(0, 2 + tier))
     planter(m, u * S, v * S, 0.42, 0.42, m.range(0.75, 0.95));
-  car(m, -0.42 * S, 0.07, 0.7 * S, Math.PI / 2, P.gold);
-  car(m, 0.2 * S, 0.07, 0.85 * S, -Math.PI / 2, P.owner);
-  if (tier >= 1) car(m, 0.52 * S, 0.07, 0.7 * S, Math.PI / 2, P.white);
-  if (tier >= 2) car(m, -0.34 * S, 0.07, 0.85 * S, -Math.PI / 2, P.steelDark);
+  drive(m, S, -0.42, true, () => car(m, 0, 0, 0, 0, P.gold));
+  drive(m, S, 0.2, false, () => car(m, 0, 0, 0, 0, P.owner));
+  if (tier >= 1) drive(m, S, 0.52, true, () => car(m, 0, 0, 0, 0, P.white));
+  if (tier >= 2)
+    drive(m, S, -0.34, false, () => car(m, 0, 0, 0, 0, P.steelDark));
   crowd(m, plots, S, 5 + tier, 0.56);
 }
 

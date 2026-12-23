@@ -112,7 +112,7 @@ describe("models", () => {
             const g = structureModel(type, age, tier, turned);
             const name = `${type} ${age}.${tier}`;
             check(name, g, {
-              triangles: type === UnitType.City || armed ? 2800 : 2200,
+              triangles: type === UnitType.City || armed ? 3900 : 3000,
               radius: 5.25,
             });
             expect(ownerShare(g), `${name} owner color`).toBeGreaterThan(0.03);
@@ -130,17 +130,17 @@ describe("models", () => {
 
   it("wonders", () => {
     for (const id of WONDER_IDS)
-      check(id, wonderModel(id), { triangles: 6000, radius: 7.15 });
+      check(id, wonderModel(id), { triangles: 6800, radius: 7.15 });
   });
   it("landmarks", () => {
     for (const id of LANDMARK_IDS)
-      check(id, landmarkModel(id), { triangles: 4000, radius: 8 });
+      check(id, landmarkModel(id), { triangles: 4400, radius: 8 });
   });
   it("resources and villages", () => {
     for (const id of RESOURCE_IDS)
-      check(id, resourceModel(id), { triangles: 1000, radius: 3 });
+      check(id, resourceModel(id), { triangles: 1250, radius: 3 });
     for (const v of [0, 1, 2] as const)
-      check(`village ${v}`, villageModel(v), { triangles: 900, radius: 3 });
+      check(`village ${v}`, villageModel(v), { triangles: 1200, radius: 3 });
   });
   it("units", () => {
     for (const kind of UNIT_MODEL_KINDS)
