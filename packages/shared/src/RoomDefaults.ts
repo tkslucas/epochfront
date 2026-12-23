@@ -77,7 +77,7 @@ const WIDE: readonly RealMap[] = [
   GameMapType.NorthAmerica,
 ];
 const CLOSE: readonly RealMap[] = [
-  GameMapType.Pangaea,
+  GameMapType.Britannia,
   GameMapType.Japan,
   GameMapType.Australia,
   GameMapType.FourIslands,
