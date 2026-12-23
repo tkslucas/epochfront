@@ -38,6 +38,7 @@ import {
 } from "./InputHandler";
 import type { Cleanup } from "./Lifecycle";
 import { Painter } from "./Painter";
+import { wayTo } from "./reach";
 import { GLUnavailableError } from "./render/gl";
 import { audioMixer, initAudioMixer } from "./sound/AudioMixer";
 import { SoundManager } from "./sound/SoundManager";
@@ -363,30 +364,14 @@ export class Session {
       then(me, at).catch((e) => console.warn(e));
     };
     const ratio = () => this.uiState!.attackRatio;
-    const attack = async (me: PlayerView, tile: TileRef): Promise<boolean> => {
-      const actions = await me.actions(tile, [UnitType.TransportShip]);
-      if (actions.canAttack) {
-        bus.emit(
-          new SendAttackIntentEvent(
-            game.owner(tile).id(),
-            me.troops() * ratio(),
-          ),
-        );
-        return true;
+    const attack = async (me: PlayerView, tile: TileRef): Promise<void> => {
+      const way = await wayTo(game, me, tile);
+      const troops = me.troops() * ratio();
+      if (way === "land") {
+        bus.emit(new SendAttackIntentEvent(game.owner(tile).id(), troops));
+      } else if (way === "sea") {
+        bus.emit(new SendBoatAttackIntentEvent(tile, troops));
       }
-      const boat = actions.buildableUnits.find(
-        (u) => u.type === UnitType.TransportShip,
-      )?.canBuild;
-      if (
-        boat !== undefined &&
-        boat !== false &&
-        game.isLand(tile) &&
-        game.euclideanDistSquared(tile, boat) < 120 * 120
-      ) {
-        bus.emit(new SendBoatAttackIntentEvent(tile, me.troops() * ratio()));
-        return true;
-      }
-      return false;
     };
 
     bus.on(MouseMoveEvent, (e) => (this.mouse = { x: e.x, y: e.y }));
@@ -400,11 +385,9 @@ export class Session {
         }
         return;
       }
-      act(tile, async (me, at) => void (await attack(me, at)));
+      act(tile, attack);
     });
-    bus.on(DoGroundAttackEvent, () =>
-      act(null, async (me, at) => void (await attack(me, at))),
-    );
+    bus.on(DoGroundAttackEvent, () => act(null, attack));
     bus.on(DoBoatAttackEvent, (e) =>
       act(e.tile, async (me, at) => {
         const [boat] = await me.buildables(at, [UnitType.TransportShip]);

@@ -1,14 +1,11 @@
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
-import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import { MouseUpEvent } from "../InputHandler";
 import type { Cleanup } from "../Lifecycle";
+import { wayTo } from "../reach";
 import type { GameContext } from "../Session";
 import { PlayCueEvent } from "../sound/Sounds";
 import type { PlayerView } from "../view";
 import { placementProblem } from "./placement";
-
-/** How far from its landing a click still sends a boat; as in Session. */
-const BOAT_REACH = 120;
 
 /** Sounds the "deny" cue when a click on the map can't do what it asks. */
 export function denyClicks(context: GameContext): Cleanup {
@@ -28,16 +25,7 @@ export function denyClicks(context: GameContext): Cleanup {
   const canSend = async (me: PlayerView, tile: TileRef): Promise<boolean> => {
     // Water and one's own land are clicked for other reasons.
     if (!game.isLand(tile) || game.owner(tile) === me) return true;
-    const actions = await me.actions(tile, [UnitType.TransportShip]);
-    if (actions.canAttack) return true;
-    const boat = actions.buildableUnits.find(
-      (u) => u.type === UnitType.TransportShip,
-    )?.canBuild;
-    return (
-      boat !== undefined &&
-      boat !== false &&
-      game.euclideanDistSquared(tile, boat) < BOAT_REACH ** 2
-    );
+    return (await wayTo(game, me, tile)) !== null;
   };
 
   return bus.on(MouseUpEvent, (e) => {
