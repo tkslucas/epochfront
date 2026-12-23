@@ -35,6 +35,8 @@ export class Sunlight {
     let r = -Infinity;
     let b = Infinity;
     let t = -Infinity;
+    let low = Infinity;
+    let high = -Infinity;
     for (let i = 0; i < 8; i++) {
       const c = this.corner.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, 0.5).unproject(view).sub(view.position).normalize();
       const y = i & 4 ? 18 : 0;
@@ -46,6 +48,9 @@ export class Sunlight {
       r = Math.max(r, u);
       b = Math.min(b, v);
       t = Math.max(t, v);
+      const w = c.dot(sun);
+      low = Math.min(low, w);
+      high = Math.max(high, w);
     }
     // Whole texels in a stable size, or edges would crawl as the camera moves.
     const side = Math.max(r - l, t - b) + 8;
@@ -55,9 +60,11 @@ export class Sunlight {
     const v = Math.round((b + t) / 2 / texel) * texel;
     camera.left = camera.bottom = -step / 2;
     camera.right = camera.top = step / 2;
+    // Follows the view along the sun's way too, or far from the origin all would lie out of reach.
+    const w = Math.round((low + high) / 16) * 8;
     camera.near = 1;
     camera.far = 900;
-    camera.position.copy(this.right).multiplyScalar(u).addScaledVector(this.up, v).addScaledVector(sun, 450);
+    camera.position.copy(this.right).multiplyScalar(u).addScaledVector(this.up, v).addScaledVector(sun, w + 450);
     camera.up.copy(this.up);
     camera.lookAt(this.corner.copy(camera.position).sub(sun));
     camera.updateProjectionMatrix();

@@ -7,6 +7,7 @@ import {
   Color,
   DataTexture,
   LinearFilter,
+  Matrix4,
   RGFormat,
   type ShaderMaterial,
   Scene,
@@ -19,6 +20,7 @@ import {
   WebGLRenderer,
 } from "three";
 import type { MapView } from "../Painter";
+import { prefersReducedMotion } from "../utilities/ReducedMotion";
 import type { SpawnCenter } from "../render/gl";
 import type { AttackTroopLabel } from "../render/gl/passes/WorldTextPass";
 import type { RenderSettings } from "../render/gl";
@@ -314,6 +316,7 @@ export class WorldRenderer implements MapView, WorldContext {
 
   /** Shakes the view for something big at a place. */
   shake(strength: number, x: number, z: number): void {
+    if (prefersReducedMotion()) return;
     const away = Math.hypot(x - this.transform.x, z - this.transform.z) * this.transform.scale;
     this.shaking = Math.max(this.shaking, strength * Math.exp(-away / 900));
   }

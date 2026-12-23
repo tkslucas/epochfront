@@ -80,3 +80,11 @@ test("flat on its back it is the strategic view's camera", () => {
   expect(p.x).toBeCloseTo(720 + 50, 6);
   expect(p.y).toBeCloseTo(450 - 50, 6);
 });
+
+test("above the horizon there is no ground", () => {
+  const { transform: t } = setup();
+  t.lookAt(600, 400, 20);
+  const near = t.screenToWorldCoordinatesFloat(720, 900);
+  expect(Number.isFinite(near.x) && Number.isFinite(near.y)).toBe(true);
+  expect(t.screenToWorldCoordinatesFloat(720, -5000)).toEqual({ x: NaN, y: NaN });
+});

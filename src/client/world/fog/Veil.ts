@@ -57,10 +57,11 @@ export class Veil {
       0,
       this.width / FOG_CELL,
       this.height / FOG_CELL,
-      this.width / 2 - (this.width / 2 + offsetX) * scale,
-      this.height / 2 - (this.height / 2 + offsetY) * scale,
-      this.width * scale,
-      this.height * scale,
+      // A pixel over, or the map would peek out at its rim.
+      this.width / 2 - (this.width / 2 + offsetX) * scale - 1,
+      this.height / 2 - (this.height / 2 + offsetY) * scale - 1,
+      this.width * scale + 2,
+      this.height * scale + 2,
     );
   }
 

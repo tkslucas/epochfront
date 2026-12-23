@@ -11,11 +11,11 @@ const out = "/tmp/epoch-actors";
 fs.mkdirSync(out, { recursive: true });
 const server = await createServer({ configFile: path.join(here, "vite.config.ts"), logLevel: "error" });
 await server.listen();
-const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--mute-audio", "--use-angle=metal", "--enable-gpu"] });
+const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--mute-audio", "--disable-audio-output", "--use-angle=metal", "--enable-gpu"] });
 try {
   for (const arg of process.argv.slice(2)) {
     const [name, a, b] = arg.split(":");
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     page.on("pageerror", (e) => console.error("page:", e.message));
     page.on("console", (m) => (m.type() === "error" || m.type() === "warning") && console.error("console:", m.text().slice(0, 900)));
     await page.goto(`${server.resolvedUrls.local[0]}?dpr=${["stress", "gpu", "parts"].includes(name) ? 2 : 1}`, { timeout: 120000 });
@@ -34,7 +34,7 @@ try {
         const png = await page.screenshot({ clip, type: "jpeg", quality: 92 });
         shots.push(`<figure><img src="data:image/jpeg;base64,${png.toString("base64")}"><figcaption>${label}</figcaption></figure>`);
       }
-      const board = await browser.newPage({ viewport: { width: 1800, height: 1000 } });
+      const board = await browser.newPage({ viewport: { width: 1280, height: 800 } });
       await board.setContent(`<style>body{margin:0;background:#111;display:grid;grid-template-columns:repeat(${columns},1fr);gap:4px}figure{margin:0;position:relative}img{width:100%;display:block}figcaption{position:absolute;left:6px;top:4px;color:#fff;font:14px sans-serif;text-shadow:0 0 3px #000}</style>${shots.join("")}`);
       const file = path.join(out, `${tag}.png`);
       await board.screenshot({ path: file, fullPage: true });

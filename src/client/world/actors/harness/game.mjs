@@ -8,9 +8,9 @@ fs.mkdirSync(out, { recursive: true });
 const [stops = "2600,6500", only = "", seconds = "90", query = "solo&size=small&seed=7&speed=blitz&civ=brazil"] = process.argv.slice(2);
 // The dev server everyone shares: only one can use the project at a time.
 const server = process.env.SERVER ?? "http://localhost:5173/";
-const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--mute-audio", "--use-angle=metal", "--enable-gpu"] });
+const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--mute-audio", "--disable-audio-output", "--use-angle=metal", "--enable-gpu"] });
 try {
-  const page = await browser.newPage({ viewport: { width: Number(process.env.WIDTH ?? 1440), height: Math.round(Number(process.env.WIDTH ?? 1440) * 0.625) } });
+  const page = await browser.newPage({ viewport: { width: Number(process.env.WIDTH ?? 1280), height: Math.round(Number(process.env.WIDTH ?? 1280) * 0.625) } });
   const seen = new Set();
   page.on("pageerror", (e) => console.error("page:", e.message));
   page.on("console", (m) => {
