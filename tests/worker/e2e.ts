@@ -263,6 +263,9 @@ async function soon(
 const phases = async () =>
   (await get<RoomInfo[]>("/api/rooms")).map((room) => room.phase);
 
+/** One of each open game is always there to join. */
+const LOBBIES = ["lobby", "lobby", "lobby"];
+
 async function web(): Promise<void> {
   // A link preview, then a browser.
   for (const mode of ["", "navigate"]) {
@@ -275,7 +278,7 @@ async function web(): Promise<void> {
   const rooms = await get<RoomInfo[]>("/api/rooms");
   assert.deepEqual(
     rooms.map((r) => r.phase),
-    ["lobby"],
+    LOBBIES,
   );
   assert.equal((await fetch(`${SITE}/api/rooms/nosuchid`)).status, 404);
   const bad = await fetch(`${SITE}/api/rooms`, {
@@ -306,12 +309,12 @@ async function openRoom(): Promise<void> {
   const waited = Date.now() - at;
   assert.ok(waited > 19_000, `started after ${waited} ms`);
   await player.until(() => player.turns.length >= 10);
-  await soon(phases, ["lobby", "playing"]);
-  const [, game] = await get<RoomInfo[]>("/api/rooms");
+  await soon(phases, [...LOBBIES, "playing"]);
+  const game = (await get<RoomInfo[]>("/api/rooms")).at(-1)!;
   assert.equal(game.id, lobby.id);
   assert.equal(game.members.length, 1);
   await player.leave();
-  await soon(phases, ["lobby"]);
+  await soon(phases, LOBBIES);
   const nap = events("restored") > slept ? "asleep in between" : "awake";
   say(`open room started after ${(waited / 1000).toFixed(1)} s, ${nap}`);
 }
@@ -411,7 +414,7 @@ async function newBuild(id: string, players: Player[]): Promise<void> {
   }
   await same(players);
   assert.equal(JSON.stringify(players[0].turns.slice(0, held)), before);
-  await soon(phases, ["lobby"]);
+  await soon(phases, LOBBIES);
   say(`a new build: all ${players.length} reloaded into the same game`);
 
   for (const p of players.slice(0, 3)) {

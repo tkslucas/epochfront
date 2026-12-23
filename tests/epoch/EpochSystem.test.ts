@@ -171,7 +171,7 @@ describe("research", () => {
   });
 
   test("eurekas pay part of a tech", async () => {
-    const w = await world(["mali", "greece"]);
+    const w = await world(["britain", "greece"]);
     w.run(20);
     w.epoch.conquered(w.a, w.b);
     w.run(20);
@@ -208,7 +208,7 @@ describe("the map", () => {
   });
 
   test("strategic resources do nothing until their tech", async () => {
-    const w = await world(["mali", "greece"], near);
+    const w = await world(["britain", "greece"], near);
     grant(w.game, w.a, 50, 45, 20);
     w.run(20);
     // The volcano gives its own bonus from the start.

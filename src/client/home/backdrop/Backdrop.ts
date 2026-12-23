@@ -25,7 +25,6 @@ const MAX_PIXELS = 2.6e6;
 
 export interface BackdropOptions {
   civ: CivId | null;
-  onAge(age: number, civ: CivId): void;
   /** Up to three boxes of text on the map, where it should rest. */
   quiet(): DOMRect[];
 }
@@ -47,7 +46,6 @@ export class Backdrop {
   private placement: Placement;
   private scene: Scene | null = null;
   private civ: CivId | null;
-  private age = -1;
   private quiet: DOMRect[] = [];
   /** The longitude in view, on its way to the one wanted. */
   private focus: number | null = null;
@@ -153,7 +151,6 @@ export class Backdrop {
         when,
       );
     }
-    this.age = -1;
     if (this.focus === null || prefersReducedMotion()) this.resize();
     this.run();
   }
@@ -188,11 +185,6 @@ export class Backdrop {
     if (scene === null) return;
     scene.age = scene.time / AGE_SECONDS;
     scene.fade = Math.max(0, Math.min(1, (scene.time - STORY) / FADE_SECONDS));
-    const age = Math.min(AGES.length - 1, Math.floor(scene.age));
-    if (age !== this.age) {
-      this.age = age;
-      this.options.onAge(age, scene.civ.id as CivId);
-    }
     // The interface moves as rooms come and go; the engraving gives way.
     const quiet = this.options.quiet();
     if (

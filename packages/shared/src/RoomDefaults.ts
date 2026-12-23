@@ -1,4 +1,8 @@
-import type { WorldSize } from "@openfront/engine-api/epoch/Worlds";
+import {
+  WORLD_KINDS,
+  type WorldKind,
+  type WorldSize,
+} from "@openfront/engine-api/epoch/Worlds";
 import { Difficulty, GameMapType } from "@openfront/engine-api/game/GameTypes";
 import type { RoomSettings } from "./Protocol";
 
@@ -23,6 +27,7 @@ export const REAL_MAPS = [
   GameMapType.Aegean,
   GameMapType.RioDeJaneiro,
 ] as const;
+export type RealMap = (typeof REAL_MAPS)[number];
 
 /** Seats in a room; AI nations and tribes come on top. */
 export const MAX_HUMANS = 12;
@@ -47,6 +52,56 @@ export function defaultRoomSettings(seed: number): RoomSettings {
     speed: "standard",
     fog: true,
   };
+}
+
+export const KIND_NAMES: Record<WorldKind, string> = {
+  continents: "Continents",
+  pangaea: "Pangaea",
+  archipelago: "Archipelago",
+  inland_sea: "Inland sea",
+  highlands: "Highlands",
+};
+const MAP_NAMES: Partial<Record<RealMap, string>> = {
+  "Europe Classic": "Europe",
+  Mena: "Middle East",
+};
+export const mapName = (map: RealMap): string => MAP_NAMES[map] ?? map;
+export const worldName = (s: RoomSettings): string =>
+  s.map === "generated" ? KIND_NAMES[s.world.kind] : mapName(s.map);
+
+/** Wide places, for longer games. */
+const WIDE: readonly RealMap[] = [
+  GameMapType.World,
+  GameMapType.EuropeClassic,
+  GameMapType.Asia,
+  GameMapType.NorthAmerica,
+];
+const CLOSE: readonly RealMap[] = [
+  GameMapType.Pangaea,
+  GameMapType.Japan,
+  GameMapType.Australia,
+  GameMapType.FourIslands,
+];
+
+/** Games open to everyone at any time: a new world, a wide place, a close one. */
+export const OPEN_GAMES = [0, 1, 2] as const;
+export type OpenGame = (typeof OPEN_GAMES)[number];
+
+export function openSettings(game: OpenGame, seed: number): RoomSettings {
+  const base = defaultRoomSettings(seed);
+  const one = <T>(of: readonly T[]) => of[seed % of.length];
+  if (game === 0) {
+    return { ...base, world: { ...base.world, kind: one(WORLD_KINDS) } };
+  }
+  return game === 1
+    ? { ...base, ...WORLD_CROWD.standard, map: one(WIDE) }
+    : { ...base, map: one(CLOSE) };
+}
+
+/** Which of the open games a room is. */
+export function openGame({ map }: RoomSettings): OpenGame {
+  if (map === "generated") return 0;
+  return WIDE.includes(map) ? 1 : 2;
 }
 
 /** Close codes the client acts on; anything else is a dropped connection. */

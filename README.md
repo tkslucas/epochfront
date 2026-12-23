@@ -4,7 +4,7 @@ Take one people from the first fire to the stars. A real-time territory game in 
 
 ![Choosing where to settle on a parchment map of an unexplored world](docs/pictures/start.jpg)
 
-![Medieval cities on a coast in the 3D world](docs/pictures/land.jpg)
+![Cities on a coast in the 3D world](docs/pictures/land.jpg)
 
 Every game ends with its story: the map replayed from the first year to the last.
 

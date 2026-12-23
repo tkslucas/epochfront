@@ -3,12 +3,7 @@ import { LitElement } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { Backdrop } from "./backdrop/Backdrop";
 
-export interface AgeShown {
-  age: number;
-  civ: CivId;
-}
-
-/** The living map, while it is on the page. Fires `ef-age` as ages pass. */
+/** The living map, while it is on the page. */
 @customElement("ef-map")
 export class MapLayer extends LitElement {
   @property({ attribute: false }) civ: CivId | null = null;
@@ -25,13 +20,6 @@ export class MapLayer extends LitElement {
       if (!this.isConnected || this.backdrop !== null) return;
       this.backdrop = new Backdrop(this, {
         civ: this.civ,
-        onAge: (age, civ) =>
-          this.dispatchEvent(
-            new CustomEvent<AgeShown>("ef-age", {
-              detail: { age, civ },
-              bubbles: true,
-            }),
-          ),
         quiet: () =>
           [...document.querySelectorAll("[data-quiet]")].map((el) =>
             el.getBoundingClientRect(),

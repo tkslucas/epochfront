@@ -1,4 +1,10 @@
-import { MAX_HUMANS, type RoomInfo } from "@openfront/shared/Protocol";
+import {
+  MAX_HUMANS,
+  OPEN_GAMES,
+  type OpenGame,
+  openGame,
+  type RoomInfo,
+} from "@openfront/shared/Protocol";
 
 /** Rooms report at least every half hour, so one this quiet is gone. */
 export const STALE_MS = 65 * 60_000;
@@ -58,8 +64,11 @@ export class RoomList {
     );
   }
 
-  hasLobby(now: number): boolean {
-    return this.open(now).some(({ phase }) => phase === "lobby");
+  /** The open games nobody can join yet. */
+  missing(now: number): OpenGame[] {
+    const lobbies = this.open(now).filter(({ phase }) => phase === "lobby");
+    const there = new Set(lobbies.map(({ settings }) => openGame(settings)));
+    return OPEN_GAMES.filter((game) => !there.has(game));
   }
 }
 

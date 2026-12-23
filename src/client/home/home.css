@@ -40,37 +40,29 @@ ef-map[data-ready] {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: 1.75rem;
-  width: min(100%, 34rem);
-  min-height: 100%;
-  padding: 3.5rem 2rem 6.5rem clamp(2rem, 5vw, 5.5rem);
+  gap: clamp(0.9rem, 2.4vh, 1.6rem);
+  width: min(100%, 72rem);
+  min-height: calc(100% - 5rem);
+  margin-inline: auto;
+  padding: 2rem 2rem 0.5rem;
 }
 .hm-title {
-  width: max-content;
-  max-width: 100%;
   color: var(--hm-ink);
+  text-align: center;
   text-shadow: 0 1px 0 rgb(255 248 226 / 0.55);
 }
 .hm-title h1 {
-  margin-left: -0.045em;
   font-family: var(--font-title);
-  font-size: clamp(3.6rem, 8.2vw, 7.6rem);
+  font-size: clamp(3.4rem, min(8vw, 13vh), 6.8rem);
   line-height: 0.86;
   letter-spacing: -0.028em;
   font-feature-settings: "kern", "liga", "dlig";
 }
-.hm-title p {
-  margin-top: 1rem;
-  font-family: var(--font-title);
-  font-size: clamp(1.25rem, 1.75vw, 1.6rem);
-  line-height: 1.2;
-  font-style: italic;
-}
-.hm-card {
-  width: 25.5rem;
+.hm-card,
+.hm-who {
   max-width: 100%;
-  padding: 1.1rem;
   background:
     radial-gradient(
       120% 70% at 50% 0%,
@@ -83,12 +75,12 @@ ef-map[data-ready] {
     0 24px 50px -22px rgb(59 41 25 / 0.75);
 }
 .hm-card-lobby {
-  width: 29rem;
+  width: 31rem;
   padding: 1.25rem;
 }
 .hm-front-lobby {
-  width: min(100%, 38rem);
-  padding: 6rem 2rem 2.5rem clamp(2rem, 5vw, 5.5rem);
+  min-height: 100%;
+  padding: 6rem 2rem 2.5rem;
 }
 .hm-wordmark {
   position: absolute;
@@ -128,6 +120,14 @@ ef-map[data-ready] {
 .hm-seal .ef-icon {
   filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.25));
 }
+.hm-who {
+  display: grid;
+  width: 54rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.2rem 1.25rem;
+  padding: 0.8rem 0.9rem 0.8rem 1.25rem;
+}
 .hm-name {
   width: 100%;
   padding: 0 0 1px;
@@ -150,7 +150,7 @@ ef-map[data-ready] {
 }
 .hm-running {
   display: flex;
-  width: 100%;
+  width: min(100%, 40rem);
   align-items: baseline;
   justify-content: space-between;
   gap: 0.75rem;
@@ -167,65 +167,176 @@ button:hover > .hm-change {
   text-underline-offset: 3px;
 }
 .hm-effects {
-  margin-top: 0.6rem;
-  color: var(--color-paper);
-  font-size: 0.95rem;
-  line-height: 1.3;
-}
-
-/* ---- Ways in ---- */
-
-.hm-play {
-  width: 100%;
-  min-height: 3.6rem;
-  justify-content: space-between;
-  padding-inline: 1.15rem;
-  font-family: var(--font-title);
-  font-size: 1.75rem;
-  font-weight: 400;
-  box-shadow:
-    inset 0 1px 0 rgb(255 250 230 / 0.6),
-    0 8px 20px -10px rgb(220 192 138 / 0.8);
-}
-.hm-play small {
-  font-family: var(--font-sans);
-  font-size: 1rem;
-  font-weight: 500;
-}
-.hm-play > span:only-child {
-  margin-inline: auto;
-}
-.hm-present {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 1.5rem;
-  margin-top: 0.5rem;
+  align-self: start;
   color: var(--color-paper-dim);
   font-size: 0.95rem;
   line-height: 1.25;
 }
-.hm-running {
-  margin-top: 0.35rem;
-  min-height: 1.75rem;
+.hm-effects span {
+  display: block;
+}
+
+/* ---- Ways in ---- */
+
+.hm-games {
+  display: grid;
+  width: 100%;
+  height: clamp(20rem, 53vh, 30rem);
+  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.hm-game:first-child {
+  grid-row: span 2;
+}
+.hm-game {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid rgb(74 52 35 / 0.7);
+  background: rgb(17 23 27 / 0.55);
+  color: var(--color-paper);
+  text-align: left;
+  box-shadow: 0 18px 34px -18px rgb(59 41 25 / 0.8);
+  transition:
+    transform 0.16s ease-out,
+    box-shadow 0.16s ease-out;
+}
+button.hm-game:is(:hover, :focus-visible) {
+  transform: translateY(-3px);
+  box-shadow:
+    0 0 0 2px var(--color-brass-light),
+    0 26px 40px -18px rgb(59 41 25 / 0.9);
+}
+.hm-map {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: radial-gradient(90% 90% at 50% 40%, #4d93a6, #2a6078);
+}
+.hm-map > * {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: drop-shadow(0 0 2px rgb(196 235 226 / 0.7));
+}
+.hm-map > canvas {
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.hm-map[data-ready] > canvas {
+  opacity: 1;
+}
+.hm-game > .hm-map {
+  min-height: 0;
+  flex: 1;
+}
+.hm-game > .hm-map > * {
+  transition:
+    transform 0.5s ease-out,
+    opacity 0.5s;
+}
+.hm-game:hover > .hm-map > * {
+  transform: scale(1.04);
+}
+.hm-game-people {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  display: flex;
   align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.65rem 0.25rem 0.3rem;
+  border-radius: 999px;
+  background: rgb(17 23 27 / 0.85);
+  font-weight: 700;
+}
+.hm-game-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.6rem 0.55rem 0.9rem;
+  background: rgb(17 23 27 / 0.95);
+}
+.hm-game:first-child .hm-game-foot {
+  padding: 0.9rem 1rem 1rem 1.25rem;
+}
+.hm-game:first-child b {
+  font-size: 2.1rem;
+}
+.hm-game:first-child .hm-game-go {
+  min-width: 8rem;
+  padding-block: 0.75rem;
+  font-size: 1.3rem;
+}
+.hm-game-foot b {
+  display: block;
+  overflow: hidden;
+  font-family: var(--font-title);
+  font-size: 1.35rem;
+  font-weight: 400;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hm-game-foot small {
+  color: var(--color-paper-dim);
   font-size: 0.95rem;
 }
+.hm-game-go {
+  flex: none;
+  min-width: 4.4rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 7px;
+  border: 1px solid #e9d2a0;
+  background: linear-gradient(180deg, #d9b777, #b08d57);
+  color: #21180c;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.hm-note {
+  color: var(--hm-ink);
+  font-weight: 700;
+  text-align: center;
+}
+.hm-ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.hm-front > .btn,
+.hm-ways .btn {
+  min-height: 2.75rem;
+  background-color: rgb(17 23 27 / 0.93);
+}
+.hm-ways .btn:hover:not(:disabled) {
+  background-color: rgb(40 51 58 / 0.97);
+}
 .hm-solo {
-  flex: 1;
+  display: flex;
   min-width: 0;
-  min-height: 3.1rem;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.1rem;
-  padding-inline: 1.15rem;
-  font-size: 1.15rem;
+}
+.hm-solo .btn:first-child {
+  min-width: 0;
+  border-radius: 7px 0 0 7px;
+}
+.hm-solo .btn:last-child {
+  border-left: 0;
+  border-radius: 0 7px 7px 0;
+  color: var(--color-paper-dim);
 }
 .hm-solo small {
-  max-width: 100%;
   overflow: hidden;
   color: var(--color-paper-dim);
-  font-size: 0.875rem;
+  font-size: 0.95rem;
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -243,51 +354,21 @@ button:hover > .hm-change {
   text-decoration-color: currentColor;
 }
 .hm-foot {
-  position: absolute;
-  bottom: 1.75rem;
-  left: clamp(2rem, 5vw, 5.5rem);
+  position: relative;
+  padding: 0.5rem 1.5rem 1.4rem;
   color: var(--hm-ink);
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 500;
   line-height: 1.5;
+  text-align: center;
   text-shadow: 0 1px 0 rgb(255 248 226 / 0.5);
 }
 .hm-foot nav {
   display: flex;
+  justify-content: center;
   gap: 1.1rem;
   font-size: 1.05rem;
   font-weight: 700;
-}
-.hm-ages {
-  position: absolute;
-  right: 2.5rem;
-  bottom: 1.75rem;
-  color: var(--hm-ink);
-  text-align: right;
-  text-shadow: 0 1px 0 rgb(255 248 226 / 0.6);
-}
-.hm-age-name {
-  font-family: var(--font-title);
-  font-size: 1.7rem;
-  line-height: 1.1;
-}
-.hm-age-line {
-  font-family: var(--font-title);
-  font-size: 1.1rem;
-  font-style: italic;
-}
-.hm-ages ol {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.6rem;
-  margin-top: 0.4rem;
-}
-.hm-ages li {
-  opacity: 0.28;
-  transition: opacity 1.2s;
-}
-.hm-ages li.on {
-  opacity: 0.9;
 }
 
 /* ---- Sheets ---- */
@@ -334,9 +415,23 @@ button:hover > .hm-change {
 
 .hm-civs {
   display: grid;
+  grid-area: 1 / 2 / span 2;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.5rem;
-  margin-top: 0.9rem;
+}
+.hm-civs .hm-civ {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 0.15rem 0.6rem;
+  padding: 0.4rem 0.9rem 0.4rem 0.45rem;
+  text-align: left;
+}
+.hm-civs .hm-seal {
+  grid-row: span 2;
+}
+.hm-civs .hm-civ > :nth-child(2) {
+  align-self: end;
 }
 .hm-path {
   font-size: 0.95rem;
@@ -510,20 +605,11 @@ button:hover > .hm-change {
 .hm-member-me:hover {
   background: rgb(255 240 210 / 0.06);
 }
-.hm-world-mark {
-  display: inline-flex;
-  width: 3.5rem;
-  height: 2.6rem;
+.hm-card-lobby .hm-map {
+  width: 8.5rem;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  background: linear-gradient(#e6d5ae, #cdb688);
-  color: var(--hm-ink);
-}
-img.hm-world-mark {
-  background: linear-gradient(#b9c4ae, #a9b8a8);
-  object-fit: cover;
+  aspect-ratio: 8 / 5;
+  border-radius: 7px;
 }
 .hm-banner {
   margin-top: 0.75rem;
@@ -662,117 +748,100 @@ img.hm-world-mark {
 
 /* ---- Small screens ---- */
 
-@media (max-width: 1100px) {
-  .hm-ages {
-    display: none;
-  }
-}
-@media (max-width: 760px) and (orientation: portrait) {
+@media (max-width: 760px) {
   .hm-front {
-    width: 100%;
-    min-height: calc(100% - 6.25rem);
-    justify-content: space-between;
-    gap: 9rem;
-    padding: 2.5rem 1.5rem 0.75rem;
-  }
-  .hm-title {
-    margin-inline: auto;
-    text-align: center;
+    padding: 1.75rem 1rem 0.5rem;
   }
   .hm-title h1 {
-    font-size: clamp(3.4rem, 18.5vw, 6rem);
+    font-size: clamp(3.2rem, 17vw, 5.5rem);
   }
-  .hm-card {
+  .hm-who {
     width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.75rem 0.9rem;
+  }
+  .hm-civs {
+    grid-area: auto;
+    margin-block: 0.4rem 0.3rem;
+  }
+  .hm-civs .hm-civ {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding: 0.5rem 0.25rem 0.55rem;
+  }
+  .hm-civs .hm-seal {
+    grid-row: auto;
+  }
+  .hm-games {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 15rem 7.25rem 7.25rem;
+    gap: 0.75rem;
+  }
+  .hm-game:first-child {
+    grid-row: auto;
+  }
+  .hm-game:not(:first-child) {
+    flex-direction: row;
+  }
+  .hm-game:not(:first-child) > .hm-map {
+    flex: 0 0 47%;
+  }
+  .hm-game:not(:first-child) .hm-game-foot {
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.6rem 0.8rem 0.7rem;
+  }
+  .hm-game:first-child .hm-game-foot {
+    padding: 0.6rem 0.8rem 0.7rem 1rem;
+  }
+  .hm-game:first-child b {
+    font-size: 1.6rem;
+  }
+  .hm-ways {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 1fr 1fr;
+  }
+  .hm-solo {
+    grid-column: 1 / -1;
+  }
+  .hm-solo .btn:first-child {
+    flex: 1;
+  }
+  .hm-card-lobby .hm-map {
+    width: 6rem;
   }
   .hm-front-lobby {
-    min-height: 100%;
     justify-content: flex-end;
-    padding: 6rem 1.5rem 1.75rem;
-  }
-  .hm-wordmark {
-    left: 50%;
-    transform: translateX(-50%);
-  }
-  .hm-foot {
-    position: relative;
-    bottom: auto;
-    left: auto;
-    padding: 0 1.5rem 1.6rem;
-    font-size: 0.875rem;
-    text-align: center;
-  }
-  .hm-foot nav {
-    justify-content: center;
+    padding: 6rem 1rem 1.75rem;
   }
 }
 @media (max-height: 560px) and (orientation: landscape) {
   .hm-front {
-    display: grid;
-    width: 100%;
-    grid-template-columns: 1fr 24rem;
-    align-items: center;
-    gap: 1.5rem;
-    padding: 1.5rem 2rem;
+    gap: 0.7rem;
+    padding: 1rem 1.5rem 0.25rem;
   }
-  .hm-card {
-    padding: 0.85rem 1rem;
-  }
-  .hm-card .hairline {
-    margin-block: 0.65rem;
+  .hm-title h1 {
+    font-size: 3rem;
   }
   .hm-effects {
     display: none;
   }
-  .hm-play {
-    min-height: 3rem;
+  .hm-name {
+    grid-row: 1 / span 2;
   }
-  .hm-solo {
-    min-height: 2.75rem;
-  }
-  .hm-title {
-    align-self: start;
-    margin-top: 1.25rem;
-  }
-  .hm-title h1 {
-    font-size: clamp(3rem, 9.5vw, 5rem);
-  }
-  .hm-title p {
-    max-width: 16rem;
-    margin-top: 0.6rem;
-    text-wrap: balance;
-  }
-  .hm-foot {
-    position: fixed;
-    bottom: 1.5rem;
-    left: 2rem;
-    max-width: calc(100% - 29rem);
-    font-size: 0.85rem;
-    line-height: 1.35;
+  .hm-games {
+    height: 15rem;
   }
   .hm-front-lobby {
-    display: flex;
-    align-items: flex-end;
-    padding: 1.25rem 2rem;
+    padding: 4.5rem 2rem 1.25rem;
   }
   .hm-wordmark {
-    top: 1.9rem;
-    left: 2rem;
-  }
-  .hm-card-lobby {
-    font-size: 0.95rem;
-  }
-  .hm-card-lobby h1 {
-    font-size: 1.5rem;
-  }
-  .hm-card-lobby .hairline {
-    margin-block: 0.5rem;
+    top: 1.1rem;
   }
   .hm-members {
     max-height: 6.4rem;
-    margin-top: 0.4rem;
-  }
-  .hm-member {
-    padding-block: 0.2rem;
   }
 }

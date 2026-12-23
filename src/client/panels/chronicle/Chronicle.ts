@@ -12,7 +12,7 @@ import { CloseViewEvent } from "../../InputHandler";
 import { type Cleanup, on } from "../../Lifecycle";
 import { icon } from "../../ui/Icon";
 import { prefersReducedMotion } from "../../utilities/ReducedMotion";
-import { colorOf, emblem, fullName, landOf } from "../bits";
+import { colorOf, emblem, fullName } from "../bits";
 import { PanelElement } from "../PanelElement";
 import type { PanelHub } from "../PanelHub";
 import { ageAccent, ageIcon, ageName, clock } from "../research";
@@ -24,13 +24,12 @@ import {
   type Standing,
   standings,
 } from "./facts";
-import { canFilm, compose, Film, record } from "./Film";
+import { Film } from "./Film";
 import type { Recorder } from "./Recorder";
 
 /** Let the last moment breathe before telling the story. */
 const PAUSE_MS = 2200;
 const PLAY_SECONDS = 24;
-const VIDEO_SECONDS = 15;
 const CHART_W = 1000;
 const CHART_H = 74;
 
@@ -46,7 +45,6 @@ export class Chronicle extends PanelElement {
   recorder: Recorder | null = null;
   @state() private ending: Ending | null = null;
   @state() private playing = false;
-  @state() private saving: number | null = null;
   @state() private caption: Mark | null = null;
   private film: Film | null = null;
   private marks: Mark[] = [];
@@ -60,7 +58,6 @@ export class Chronicle extends PanelElement {
   private standings: readonly Standing[] = [];
   private raf = 0;
   private lastFrame = 0;
-  private saveJob: AbortController | null = null;
   private returnFocus: HTMLElement | null = null;
 
   protected attach(hub: PanelHub): Cleanup[] {
@@ -193,8 +190,6 @@ export class Chronicle extends PanelElement {
   private halt(): void {
     cancelAnimationFrame(this.raf);
     this.playing = false;
-    this.saveJob?.abort();
-    this.saveJob = null;
   }
 
   private toggle = (): void => {
@@ -268,58 +263,6 @@ export class Chronicle extends PanelElement {
     });
   };
 
-  // ---- Saving ----
-
-  private async save(): Promise<void> {
-    const { film, recorder, ending } = this;
-    if (film === null || recorder === null || ending === null) return;
-    this.seek(0);
-    const job = new AbortController();
-    this.saveJob = job;
-    this.saving = 0;
-    const width = Math.min(1280, film.width);
-    const mapHeight = Math.round((film.height * width) / film.width);
-    const color = ageAccent(ending.winner?.age() ?? this.hub!.age);
-    let shown = 0;
-    try {
-      const video = await record(
-        width,
-        mapHeight + 100,
-        VIDEO_SECONDS,
-        (ctx, at) => {
-          const frame = Math.round(at * this.last);
-          film.draw(frame);
-          const tick = recorder.tickAt(frame);
-          compose(
-            ctx,
-            film,
-            { title: ending.title, line: ending.line, color },
-            at >= 1 ? "" : (this.captionAt(tick)?.text ?? ""),
-            this.timeAt(tick),
-          );
-        },
-        (at) => {
-          if (at - shown < 0.02) return;
-          shown = at;
-          this.saving = Math.min(1, at);
-        },
-        job.signal,
-      );
-      if (video === null) return;
-      const name = `epochfront-${landOf(ending.winner ?? this.hub!.me!)
-        .toLowerCase()
-        .replaceAll(" ", "-")}.${video.extension}`;
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(video.blob);
-      link.download = name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-    } finally {
-      this.saving = null;
-      if (this.saveJob === job) this.saveJob = null;
-    }
-  }
-
   // ---- Leaving ----
 
   private again = (): void => {
@@ -344,7 +287,6 @@ export class Chronicle extends PanelElement {
         : nothing;
     }
     const who = ending.winner ?? hub.me;
-    const over = ending.winner !== null || ending.how !== null;
     return html`<section
       class="ef-chronicle"
       style="--c:${who === null ? "#b08d57" : colorOf(who)}"
@@ -353,58 +295,40 @@ export class Chronicle extends PanelElement {
       aria-label="Chronicle"
       tabindex="-1"
     >
-      <div class="ef-chronicle-page">
+      <div class="ef-chronicle-page panel">
         <header>
-          ${who === null ? nothing : emblem(who, 84)}
-          <div class="min-w-0 flex-1">
-            <h2>${ending.title}</h2>
-            <p>${ending.line}</p>
-          </div>
+          ${who === null ? nothing : emblem(who, 64)}
+          <h2>${ending.title}</h2>
+          <p>${ending.line}</p>
         </header>
-        <div class="ef-story">
-          <div class="ef-story-map">
-            ${this.film?.canvas}
-            <span class="ef-story-time"></span>
+        <div class="ef-chronicle-body scroll-thin">
+          <div class="ef-story">
+            <div class="ef-story-map">
+              ${this.film?.canvas}
+              <span class="ef-story-time"></span>
+            </div>
+            <p class="ef-story-caption">
+              ${
+                this.caption === null
+                  ? nothing
+                  : html`<span style="color:${this.caption.color}"
+                        >${icon(this.caption.icon, "size-5")}</span
+                      >${this.caption.text}`
+              }
+            </p>
+            ${this.timeline()}
           </div>
-          <p class="ef-story-caption">
-            ${
-              this.caption === null
-                ? nothing
-                : html`<span style="color:${this.caption.color}"
-                      >${icon(this.caption.icon, "size-5")}</span
-                    >${this.caption.text}`
-            }
-          </p>
-          ${this.timeline()}
+          ${this.table(hub)} ${this.totals(hub)}
         </div>
-        <aside>${this.table(hub)} ${this.totals(hub)}</aside>
         <footer>
           <button class="btn btn-main min-h-11 px-6" @click=${this.again}>
             Play again
           </button>
           <button class="btn min-h-11" @click=${() => this.close()}>
-            ${over ? "Look at the world" : "Keep watching"}
+            Spectate
           </button>
-          ${
-            canFilm()
-              ? html`<button
-                  class="btn min-h-11"
-                  ?disabled=${this.saving !== null}
-                  @click=${() => void this.save()}
-                >
-                  ${
-                    this.saving === null
-                      ? "Save as video"
-                      : `Recording ${Math.round(this.saving * 100)}%`
-                  }
-                </button>`
-              : nothing
-          }
-          <button
-            class="btn btn-quiet min-h-11"
-            @click=${() => this.context!.exit()}
-          >
-            ${icon("exit-door", "size-4")}Leave
+          <button class="btn min-h-11" @click=${() => this.context!.exit()}>
+            Leave
           </button>
         </footer>
       </div>

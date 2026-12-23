@@ -16,7 +16,7 @@ export const HOMES: Record<CivId, Point> = {
   korea: [858, 158],
   mongolia: [776, 124],
   vikings: [514, 86],
-  england: [479, 109],
+  britain: [479, 109],
   france: [491, 126],
   germany: [512, 113],
   spain: [471, 150],

@@ -2,26 +2,29 @@ import {
   type GameSpeed,
   WORLD_KINDS,
   WORLD_SIZES,
-  type WorldKind,
   type WorldSize,
 } from "@openfront/engine-api/epoch/Worlds";
 import type { RoomSettings } from "@openfront/shared/Protocol";
 import {
   defaultRoomSettings,
+  KIND_NAMES,
+  mapName,
   REAL_MAPS,
+  type RealMap,
   WORLD_CROWD,
+  worldName,
 } from "@openfront/shared/RoomDefaults";
 
-export { REAL_MAPS, WORLD_CROWD, WORLD_KINDS, WORLD_SIZES };
-export type RealMap = (typeof REAL_MAPS)[number];
-
-export const KIND_NAMES: Record<WorldKind, string> = {
-  continents: "Continents",
-  pangaea: "Pangaea",
-  archipelago: "Archipelago",
-  inland_sea: "Inland sea",
-  highlands: "Highlands",
+export {
+  KIND_NAMES,
+  mapName,
+  REAL_MAPS,
+  WORLD_CROWD,
+  WORLD_KINDS,
+  WORLD_SIZES,
+  worldName,
 };
+
 export const SIZE_NAMES: Record<WorldSize, string> = {
   duel: "Duel",
   small: "Small",
@@ -40,11 +43,6 @@ export const DIFFICULTY_NAMES: Record<RoomSettings["difficulty"], string> = {
   Impossible: "Impossible",
 };
 
-const MAP_NAMES: Partial<Record<RealMap, string>> = {
-  "Europe Classic": "Europe",
-  Mena: "Middle East",
-};
-export const mapName = (map: RealMap): string => MAP_NAMES[map] ?? map;
 export const mapThumbnail = (map: RealMap): string =>
   `/maps/${map.toLowerCase().replaceAll(" ", "")}/thumbnail.webp`;
 
@@ -54,8 +52,8 @@ export const newSeed = (): number => Math.floor(Math.random() * 2 ** 32);
 export function describeSettings(s: RoomSettings): string {
   const world =
     s.map === "generated"
-      ? `${KIND_NAMES[s.world.kind]}, ${SIZE_NAMES[s.world.size].toLowerCase()}`
-      : mapName(s.map);
+      ? `${worldName(s)}, ${SIZE_NAMES[s.world.size].toLowerCase()}`
+      : worldName(s);
   return [
     world,
     `${s.nations} ${s.nations === 1 ? "rival" : "rivals"}`,

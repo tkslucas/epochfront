@@ -12,14 +12,8 @@ import "./CopyLink";
 import "./Countdown";
 import { icon } from "./icon";
 import type { Play } from "./Play";
-import {
-  DIFFICULTY_NAMES,
-  KIND_NAMES,
-  mapName,
-  mapThumbnail,
-  SIZE_NAMES,
-  SPEED_NAMES,
-} from "./worlds";
+import { worldPicture } from "./WorldPicture";
+import { DIFFICULTY_NAMES, SIZE_NAMES, SPEED_NAMES, worldName } from "./worlds";
 
 export interface LobbyOptions {
   play: Play | null;
@@ -182,19 +176,9 @@ function world(s: RoomSettings, change: (() => void) | null): TemplateResult {
     s.fog ? "Unexplored" : "Revealed",
   ];
   return html`<div class="flex items-center gap-3">
-    ${
-      made
-        ? html`<span class="hm-world-mark">${icon("world", "size-6")}</span>`
-        : html`<img
-            class="hm-world-mark"
-            src=${mapThumbnail(s.map as never)}
-            alt=""
-          />`
-    }
+    ${worldPicture(s)}
     <div class="min-w-0 flex-1">
-      <p class="font-bold leading-tight">
-        ${made ? KIND_NAMES[s.world.kind] : mapName(s.map as never)}
-      </p>
+      <p class="font-bold leading-tight">${worldName(s)}</p>
       <p class="text-sm text-paper-dim">${facts.join(" · ")}</p>
     </div>
     ${

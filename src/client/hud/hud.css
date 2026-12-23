@@ -83,11 +83,15 @@ ef-game-controls {
   color: var(--color-warn);
 }
 .hud-yields {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-around;
-  gap: 1.5rem;
-  padding: 0 0.4rem 0.1rem;
+  gap: 1.75rem;
+  padding: 0 0.2rem 0.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.hud-yields .hud-figure:first-child .hud-rate {
+  margin-left: auto;
 }
 .hud-standing {
   display: flex;
@@ -854,7 +858,6 @@ ef-feed {
   }
   .hud-max,
   .hud-key,
-  .hud-quick,
   /* Wonders: the diplomacy panel has them. */
   .hud-board-wide :is(td, th):nth-child(4) {
     display: none;

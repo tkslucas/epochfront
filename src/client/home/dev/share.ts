@@ -18,7 +18,7 @@ const page = await browser.newPage({
 await page.addInitScript(() => localStorage.setItem("epochfront.civ", "rome"));
 await page.goto(process.argv[2] ?? "http://localhost:5173/");
 await page.addStyleTag({
-  content: `.hm-card, .hm-foot, .hm-ages { display: none !important }
+  content: `.hm-who, .hm-games, .hm-note, .hm-ways, .hm-foot { display: none !important }
     .hm-front { padding: 0 0 0 4rem !important; width: 100% !important }
     .hm-title h1 { font-size: 9rem !important }
     .hm-title p { font-size: 2.1rem !important }`,

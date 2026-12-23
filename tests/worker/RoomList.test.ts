@@ -1,4 +1,11 @@
-import { defaultRoomSettings, type RoomInfo } from "@openfront/shared/Protocol";
+import {
+  defaultRoomSettings,
+  OPEN_GAMES,
+  openGame,
+  openSettings,
+  type RoomInfo,
+  RoomSettingsSchema,
+} from "@openfront/shared/Protocol";
 import { RoomList, STALE_MS } from "src/worker/RoomList";
 import { describe, expect, it } from "vitest";
 
@@ -38,12 +45,25 @@ describe("RoomList", () => {
     deserted.members[0].connected = false;
     list.report(deserted, 0);
     list.report(room("won", 3, { phase: "over" }), 0);
-    expect(list.hasLobby(0)).toBe(false);
+    expect(list.missing(0)).toEqual([0, 1, 2]);
     list.report(room("lobby", 0, { phase: "lobby", elapsed: 0 }), 0);
     expect(ids(list)).toEqual(["lobby", "busy", "quiet"]);
-    expect(list.hasLobby(0)).toBe(true);
+    expect(list.missing(0)).toEqual([1, 2]);
     list.report(room("lobby", 12, { phase: "lobby" }), 0);
-    expect(list.hasLobby(0)).toBe(false);
+    expect(list.missing(0)).toEqual([0, 1, 2]);
+  });
+
+  it("always offers three kinds of game", () => {
+    const list = new RoomList();
+    for (const game of OPEN_GAMES) {
+      for (let seed = 0; seed < 40; seed++) {
+        const settings = RoomSettingsSchema.parse(openSettings(game, seed));
+        expect(openGame(settings)).toBe(game);
+      }
+      const settings = openSettings(game, 7);
+      list.report(room(`lobby${game}`, 0, { phase: "lobby", settings }), 0);
+      expect(list.missing(0)).toEqual(OPEN_GAMES.slice(game + 1));
+    }
   });
 
   it("keeps clocks running between reports", () => {

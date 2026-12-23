@@ -334,7 +334,6 @@ export class Moments extends PanelElement {
             : nothing
         }
         <h2>${age.name}</h2>
-        <p class="ef-ceremony-line">${age.line}</p>
         <ul>
           ${renamed.map(
             (b) =>
@@ -348,7 +347,7 @@ export class Moments extends PanelElement {
             ${percent(hub.reachShare(c.age - 1))})
           </li>
           <li class="text-gold">
-            ${icon("sun-radiations", "size-5")}A golden age to call
+            ${icon("sun-radiations", "size-5")}Golden age
           </li>
         </ul>
       </div>

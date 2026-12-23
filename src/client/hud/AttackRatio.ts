@@ -7,8 +7,6 @@ import { HudElement } from "./HudElement";
 import { keyFor } from "./keys";
 import { tip, tipCard } from "./Tooltip";
 
-const QUICK = [10, 25, 50, 100];
-
 /** How much of the army an attack sends. */
 @customElement("ef-attack-ratio")
 export class AttackRatio extends HudElement {
@@ -42,7 +40,7 @@ export class AttackRatio extends HudElement {
     const up = keyFor(settings, "attackRatioUp");
     return html`<div class="hud-ratio" @wheel=${this.onWheel}>
       <span
-        class="flex w-24 flex-none items-baseline gap-1.5"
+        class="flex w-20 flex-none items-baseline gap-1.5"
         ${tip(() =>
           tipCard(
             "Troops each attack sends",
@@ -73,19 +71,6 @@ export class AttackRatio extends HudElement {
         @change=${(e: Event) => (e.target as HTMLInputElement).blur()}
       />
       <span class="w-10 flex-none text-right font-bold">${this.percent}%</span>
-      <span class="hud-quick segmented flex-none">
-        ${QUICK.map(
-          (q) =>
-            html`<button
-              class=${q === this.percent ? "on" : ""}
-              aria-label="Send ${q}%"
-              aria-pressed=${q === this.percent}
-              @click=${() => this.set(q)}
-            >
-              ${q}
-            </button>`,
-        )}
-      </span>
     </div>`;
   }
 }

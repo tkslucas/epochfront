@@ -431,13 +431,16 @@ export class App extends LitElement {
               .covered=${this.sheet !== null}
               @hm-name=${(e: CustomEvent<string>) => this.setName(e.detail)}
               @hm-civ=${(e: CustomEvent<CivId>) => this.setCiv(e.detail)}
-              @hm-play=${() => {
-                this.moved = false;
-                void this.playOpen();
+              @hm-solo=${(e: CustomEvent<RoomSettings | undefined>) => {
+                this.solo = e.detail ?? this.solo;
+                this.startSolo();
               }}
-              @hm-solo=${() => this.startSolo()}
               @hm-private=${() => this.openPrivate()}
-              @hm-room=${(e: CustomEvent<string>) => this.go(`/r/${e.detail}`)}
+              @hm-room=${(e: CustomEvent<string>) => {
+                this.moved = false;
+                this.settleName();
+                this.go(`/r/${e.detail}`);
+              }}
               @hm-sheet=${(e: CustomEvent<Sheet>) => this.openSheet(e.detail)}
             ></hm-home>`
           : lobby({

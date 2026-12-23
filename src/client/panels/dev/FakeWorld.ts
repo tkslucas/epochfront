@@ -61,7 +61,7 @@ const NATIONS: [CivId, string][] = [
   ["egypt", "#d9b24a"],
   ["japan", "#d8d2c4"],
   ["mali", "#d0803a"],
-  ["england", "#5a78c4"],
+  ["britain", "#5a78c4"],
   ["persia", "#8b5cc0"],
   ["inca", "#4aa8a0"],
 ];

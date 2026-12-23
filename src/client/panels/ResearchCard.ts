@@ -97,9 +97,9 @@ export class ResearchCard extends PanelElement {
       )}
       <span class="min-w-0 flex-1 leading-tight">
         <span class="block truncate text-sm font-bold"
-          >${now?.def.name ?? "Choose research"}</span
+          >${now?.def.name ?? "Research"}</span
         >
-        <span class="block text-xs text-paper-dim"
+        <span class="block truncate text-xs text-paper-dim"
           >${
             now === undefined || hub === null
               ? `${perSecond(science)} science`

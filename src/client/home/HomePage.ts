@@ -1,6 +1,11 @@
-import { AGES } from "@openfront/engine-api/epoch/Ages";
 import type { CivId } from "@openfront/engine-api/epoch/Civs";
 import type { RoomInfo, RoomSettings } from "@openfront/shared/Protocol";
+import {
+  MAX_HUMANS,
+  OPEN_GAMES,
+  openGame,
+  openSettings,
+} from "@openfront/shared/RoomDefaults";
 import {
   html,
   LitElement,
@@ -15,12 +20,11 @@ import { civChoice } from "./CivPicker";
 import { civById, civEffects, civSeal } from "./civs";
 import "./Countdown";
 import { SOURCE } from "./Credits";
-import { icon } from "./icon";
-import type { AgeShown } from "./MapLayer";
 import { NAME_MAX } from "./names";
 import { loadGame } from "./Play";
 import { clock, openRooms } from "./rooms";
-import { describeSettings } from "./worlds";
+import { worldPicture } from "./WorldPicture";
+import { describeSettings, newSeed, worldName } from "./worlds";
 
 const LOOK_EVERY_MS = 10_000;
 
@@ -36,7 +40,8 @@ export class HomePage extends LitElement {
   @property({ attribute: false }) covered = false;
   /** Undefined until the first answer, null when there is none. */
   @state() private rooms: RoomInfo[] | null | undefined;
-  @state() private shown: AgeShown | null = null;
+  /** Played alone when the rooms can't be reached. */
+  private readonly alone = OPEN_GAMES.map((g) => openSettings(g, newSeed()));
   private seenAt = 0;
   private inView = false;
   private watching = false;
@@ -81,16 +86,13 @@ export class HomePage extends LitElement {
         watch();
       });
       void this.updateComplete.then(() => {
-        const list = this.querySelector(".hm-present");
+        const list = this.querySelector(".hm-games");
         if (this.isConnected && list !== null) view.observe(list);
       });
       return all(
         halt,
         () => view.disconnect(),
         on(document, "visibilitychange", watch),
-        on(document, "ef-age", (e: CustomEvent<AgeShown>) => {
-          this.shown = e.detail;
-        }),
       );
     });
   }
@@ -112,20 +114,16 @@ export class HomePage extends LitElement {
     return html`<main class="hm-front">
         <header class="hm-title" data-quiet>
           <h1>Epochfront</h1>
-          <p>Take one people from the first fire to the stars.</p>
         </header>
-        <div class="panel hm-card">
-          ${this.who()}
-          <div class="hairline my-4"></div>
-          ${this.ways()}
-        </div>
+        ${this.who()} ${this.games()} ${this.others()}
       </main>
-      ${this.ages()} ${this.foot()}`;
+      ${this.foot()}`;
   }
 
   private who() {
     const civ = civById(this.civ);
-    return html`<input
+    return html`<section class="panel hm-who" aria-label="You" data-quiet>
+      <input
         class="hm-name"
         aria-label="Your name"
         placeholder="Your name"
@@ -145,38 +143,87 @@ export class HomePage extends LitElement {
       ${
         civ === null
           ? nothing
-          : html`<p class="hm-effects">${civEffects(civ).join(" · ")}</p>`
+          : html`<p class="hm-effects">
+              <span>${civEffects(civ).slice(0, -1).join(", ")}</span>
+              <span>${civEffects(civ).at(-1)}</span>
+            </p>`
+      }
+    </section>`;
+  }
+
+  /** A large game and two smaller ones to walk into, each on its map. */
+  private games() {
+    const { rooms } = this;
+    return html`<section class="hm-games" aria-label="Open games">
+        ${OPEN_GAMES.map((game) => {
+          if (rooms === null) return this.card(this.alone[game], null);
+          const room = rooms?.find(
+            (r) => r.phase === "lobby" && openGame(r.settings) === game,
+          );
+          return room === undefined
+            ? html`<div class="hm-game" aria-hidden="true"></div>`
+            : this.card(room.settings, room);
+        })}
+      </section>
+      ${
+        rooms === null
+          ? html`<p class="hm-note" role="status">
+              Other players can't be reached right now, so these are solo games.
+            </p>`
+          : nothing
       }`;
   }
 
-  private ways() {
-    const lobby = this.rooms?.find((r) => r.phase === "lobby");
-    const running = this.rooms?.filter((r) => r.phase === "playing") ?? [];
+  /** Without a room it is played alone. */
+  private card(s: RoomSettings, room: RoomInfo | null): TemplateResult {
+    const people = room?.members.filter((m) => m.connected) ?? [];
+    const startsIn = room?.startsIn ?? null;
     return html`<button
-        class="btn btn-main hm-play"
-        ?disabled=${this.busy === "play"}
-        @pointerenter=${this.soon}
-        @focus=${this.soon}
-        @click=${() => this.tell("play")}
-      >
-        <span>${this.busy === "play" ? "Joining" : "Play"}</span>
-        ${
-          lobby === undefined || lobby.startsIn === null
-            ? nothing
-            : html`<small
-                >starts in
-                <hm-countdown
-                  .until=${this.seenAt + lobby.startsIn}
-                ></hm-countdown>
-                s</small
-              >`
-        }
-      </button>
-      <div class="hm-present">${this.present(lobby)}</div>
-      ${running.slice(0, 2).map(
+      class="hm-game"
+      @pointerenter=${this.soon}
+      @focus=${this.soon}
+      @click=${() =>
+        room === null ? this.tell("solo", s) : this.tell("room", room.id)}
+    >
+      ${worldPicture(s)}
+      ${
+        people.length === 0
+          ? nothing
+          : html`<span class="hm-game-people">
+              <span class="flex -space-x-2">
+                ${people
+                  .slice(0, 4)
+                  .map((m) => civSeal(civById(m.civ), "size-6"))}
+              </span>
+              ${people.length} of ${MAX_HUMANS}
+            </span>`
+      }
+      <span class="hm-game-foot">
+        <span class="min-w-0">
+          <b>${worldName(s)}</b>
+          <small>
+            ${
+              startsIn === null
+                ? `${s.map === "generated" ? "New world, " : ""}${s.nations} rivals`
+                : html`Starts in
+                    <hm-countdown
+                      .until=${this.seenAt + startsIn}
+                    ></hm-countdown>
+                    s`
+            }
+          </small>
+        </span>
+        <span class="hm-game-go">Play</span>
+      </span>
+    </button>`;
+  }
+
+  private others() {
+    const running = this.rooms?.filter((r) => r.phase === "playing") ?? [];
+    return html`${running.slice(0, 2).map(
         (room) =>
           html`<button
-            class="hm-running"
+            class="btn hm-running"
             @click=${() => this.tell("room", room.id)}
           >
             <span class="truncate"
@@ -186,89 +233,40 @@ export class HomePage extends LitElement {
             <span class="hm-change">Take command</span>
           </button>`,
       )}
-      <div class="mt-3 flex items-stretch gap-2">
-        <button
-          class="btn hm-solo"
-          @pointerenter=${this.soon}
-          @focus=${this.soon}
-          @click=${() => this.tell("solo")}
-        >
-          <span>Solo</span>
-          <small>${describeSettings(this.solo)}</small>
-        </button>
-        <button
-          class="btn px-3"
-          aria-label="Change the solo world"
-          @click=${() => this.tell("sheet", "solo")}
-        >
-          Change
-        </button>
-      </div>
       ${
         this.hint === ""
           ? nothing
-          : html`<p class="mt-3 text-sm text-warn" role="alert">
-              ${this.hint}
-            </p>`
+          : html`<p class="hm-note" role="alert">${this.hint}</p>`
       }
-      <div class="mt-3 -mb-1 grid grid-cols-2 gap-2">
+      <div class="hm-ways">
+        <span class="hm-solo">
+          <button
+            class="btn"
+            @pointerenter=${this.soon}
+            @focus=${this.soon}
+            @click=${() => this.tell("solo")}
+          >
+            <b>Solo</b> <small>${describeSettings(this.solo)}</small>
+          </button>
+          <button
+            class="btn"
+            aria-label="Change the solo world"
+            @click=${() => this.tell("sheet", "solo")}
+          >
+            Change
+          </button>
+        </span>
         <button
-          class="btn btn-quiet"
+          class="btn"
           ?disabled=${this.busy === "private"}
           @click=${() => this.tell("private")}
         >
           ${this.busy === "private" ? "Making a room" : "Private room"}
         </button>
-        <button
-          class="btn btn-quiet"
-          @click=${() => this.tell("sheet", "join")}
-        >
+        <button class="btn" @click=${() => this.tell("sheet", "join")}>
           Join with a code
         </button>
       </div>`;
-  }
-
-  /** Who is waiting in the open room. */
-  private present(lobby: RoomInfo | undefined): TemplateResult | string {
-    if (this.rooms === undefined) return "Looking for players";
-    if (lobby === undefined) {
-      return "The rooms can't be reached right now. Solo works without them.";
-    }
-    const people = lobby.members.filter((m) => m.connected);
-    if (people.length === 0) {
-      return "You'd be the first here. The AI leads the other nations.";
-    }
-    const names = people.slice(0, 2).map((m) => m.username);
-    const more = people.length - names.length;
-    if (more > 0) names.push(`${more} more`);
-    const list = new Intl.ListFormat("en", { type: "conjunction" }).format(
-      names,
-    );
-    return html`<span class="flex shrink-0 -space-x-2">
-        ${people.slice(0, 4).map((m) => civSeal(civById(m.civ), "size-6"))}
-      </span>
-      <span class="truncate"
-        >${list} ${people.length === 1 ? "is" : "are"} waiting</span
-      >`;
-  }
-
-  /** What is passing on the map behind. */
-  private ages() {
-    const { shown } = this;
-    if (shown === null) return nothing;
-    const age = AGES[shown.age];
-    return html`<aside class="hm-ages" aria-hidden="true" data-quiet>
-      <p class="hm-age-name">${age.name}</p>
-      <p class="hm-age-line">${age.line}</p>
-      <ol>
-        ${AGES.map(
-          (a, i) =>
-            html`<li class=${i <= shown.age ? "on" : ""}>
-              ${icon(a.icon, "size-[1.15rem]")}
-            </li>`,
-        )}
-      </ol>
-    </aside>`;
   }
 
   private foot() {

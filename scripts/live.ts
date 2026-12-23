@@ -186,12 +186,12 @@ async function privateRoom(): Promise<string> {
 }
 
 const checks: Record<string, () => Promise<void>> = {
-  /** Two strangers press Play and end up in the same world. */
+  /** Two strangers pick the same map and end up in the same world. */
   async meet() {
     const [a, b] = [await open("Ada"), await open("Boris")];
-    await press(a, "Play");
+    await a.page.locator("button.hm-game").first().click();
     await a.page.waitForURL(/\/r\//);
-    await press(b, "Play");
+    await b.page.locator("button.hm-game").first().click();
     await b.page.waitForURL(/\/r\//);
     if (a.page.url() !== b.page.url()) throw new Error("two rooms");
     await a.page.getByText("Boris", { exact: true }).waitFor();

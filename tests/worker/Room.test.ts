@@ -60,14 +60,14 @@ describe("lobby", () => {
 
   it("lets several people lead the same country", () => {
     const host = new Host(false);
-    const [rome, mali] = ["rome", "mali"] as const;
+    const [rome, britain] = ["rome", "britain"] as const;
     const ana = host.join(new FakeClient("Ana"), { civ: rome });
     const bo = host.join(new FakeClient("Bob"), { civ: rome });
     const civs = () => host.room.info().members.map((m) => m.civ);
     expect(civs()).toEqual([rome, rome]);
-    host.send(bo, { type: "civ", civ: mali });
+    host.send(bo, { type: "civ", civ: britain });
     host.send(ana, { type: "civ", civ: null });
-    expect(civs()).toEqual([null, mali]);
+    expect(civs()).toEqual([null, britain]);
   });
 
   it("lets only the host change settings and begin", () => {

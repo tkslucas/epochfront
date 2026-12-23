@@ -13,14 +13,14 @@ import { districtParts, resourcesFor } from "./yields";
 const list = (names: string): Said =>
   names === "" ? nothing : tipRow("Resources", names);
 
-/** Gold, troops and science, over the build bar. */
+/** Troops, gold and science, over the build bar. */
 @customElement("ef-yields")
 export class Yields extends HudElement {
   render() {
     const { me } = this;
     if (me === null) return nothing;
     return html`<div class="hud-yields">
-      ${this.gold(me)} ${this.troops(me)} ${this.science(me)}
+      ${this.troops(me)} ${this.gold(me)} ${this.science(me)}
     </div>`;
   }
 

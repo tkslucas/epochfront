@@ -1,4 +1,9 @@
-import { defaultRoomSettings, type RoomInfo } from "@openfront/shared/Protocol";
+import {
+  type OpenGame,
+  openSettings,
+  type RoomInfo,
+  worldName,
+} from "@openfront/shared/Protocol";
 import { DurableObject } from "cloudflare:workers";
 import { newID, newSeed } from "./Ids";
 import { type Listing, RoomList } from "./RoomList";
@@ -6,33 +11,13 @@ import { type Listing, RoomList } from "./RoomList";
 const LISTINGS = "rooms";
 const DAY_MS = 24 * 60 * 60_000;
 
-/** For open rooms; private ones are named by whoever makes them. */
-const NAMES = [
-  "The amber coast",
-  "Nine rivers",
-  "Salt and cedar",
-  "The long shore",
-  "Two crowns",
-  "The quiet sea",
-  "Red hills",
-  "The far meadow",
-  "Seven harbors",
-  "The old road",
-  "Winter wheat",
-  "The glass bay",
-  "Stone and tide",
-  "The high pass",
-  "Morning isles",
-  "The iron valley",
-];
-
 /**
- * The open rooms, with one always in its lobby. Each build has its own, since
+ * The open rooms, with one of each kind always in its lobby. Each build has its own, since
  * its clients can only join its rooms.
  */
 export class DirectoryObject extends DurableObject<Env> {
   private readonly list: RoomList;
-  private opening: Promise<void> | null = null;
+  private opening: Promise<unknown> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -40,7 +25,7 @@ export class DirectoryObject extends DurableObject<Env> {
   }
 
   async rooms(): Promise<RoomInfo[]> {
-    await this.keepLobby();
+    await this.keepLobbies();
     return this.list.open(Date.now());
   }
 
@@ -48,7 +33,7 @@ export class DirectoryObject extends DurableObject<Env> {
     this.list.report(room, Date.now());
     this.save();
     // So its successor is there before anyone asks.
-    if (room.phase !== "lobby") this.ctx.waitUntil(this.keepLobby());
+    if (room.phase !== "lobby") this.ctx.waitUntil(this.keepLobbies());
   }
 
   drop(id: string): void {
@@ -62,23 +47,24 @@ export class DirectoryObject extends DurableObject<Env> {
     else await storage.setAlarm(Date.now() + DAY_MS);
   }
 
-  private async keepLobby(): Promise<void> {
-    if (this.list.hasLobby(Date.now())) return;
-    this.opening ??= this.openRoom()
+  private async keepLobbies(): Promise<void> {
+    const missing = this.list.missing(Date.now());
+    if (missing.length === 0) return;
+    this.opening ??= Promise.all(missing.map((game) => this.openRoom(game)))
       // The rest of the list still stands.
       .catch((error) => log("no lobby", error))
-      .finally(() => (this.opening = null));
+      .then(() => (this.opening = null));
     await this.opening;
   }
 
-  private async openRoom(): Promise<void> {
+  private async openRoom(game: OpenGame): Promise<void> {
     const id = newID();
-    const seed = newSeed();
+    const settings = openSettings(game, newSeed());
     const room = await this.env.ROOMS.getByName(id).create({
       id,
       open: true,
-      name: NAMES[seed % NAMES.length],
-      settings: defaultRoomSettings(seed),
+      name: worldName(settings),
+      settings,
     });
     if (room !== null) this.list.report(room, Date.now());
     this.save();
