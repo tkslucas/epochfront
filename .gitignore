@@ -38,3 +38,5 @@ records/*
 
 # Built packages (npm run build:cosmetic-preview)
 dist/
+.wrangler/
+.dev.vars

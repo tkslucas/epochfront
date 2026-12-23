@@ -30,6 +30,9 @@ const { values: arg } = parseArgs({
     speed: { type: "string", default: "standard" },
     difficulty: { type: "string", default: "Hard" },
     every: { type: "string", default: "2" },
+    /** Seconds of real time after which it stops and reports. */
+    budget: { type: "string", default: "50" },
+    rows: { type: "string", default: "5" },
     moments: { type: "boolean", default: false },
     json: { type: "boolean", default: false },
   },
@@ -111,7 +114,11 @@ game.endSpawnPhase();
 const began = performance.now();
 let slowest = 0;
 const ticks = Number(arg.minutes) * 600;
+const deadline = began + Number(arg.budget) * 1000;
+let played = 0;
 for (let i = 1; i <= ticks && winner === ""; i++) {
+  if (performance.now() > deadline) break;
+  played = i;
   const a = performance.now();
   step();
   slowest = Math.max(slowest, performance.now() - a);
@@ -123,8 +130,13 @@ function report(i: number): void {
     .players()
     .filter((p) => p.type() !== PlayerType.Bot)
     .sort((a, b) => b.numTilesOwned() - a.numTilesOwned());
-  log(`\n== ${i / 600} min, ${rows.length} nations, ${game.players().length - rows.length} tribes`);
-  for (const p of rows.slice(0, 8)) {
+  const claimed = game.players().reduce((n, p) => n + p.numTilesOwned(), 0);
+  log(
+    `\n== ${(i / 600).toFixed(1)} min, ${rows.length} nations, ${game.players().length - rows.length} tribes, ${Math.round((100 * claimed) / land)}% claimed`,
+  );
+  const standing = rows.filter((p) => p.numTilesOwned() > land * 0.01).length;
+  log(`   ${standing} of them hold more than 1%`);
+  for (const p of rows.slice(0, Number(arg.rows))) {
     const e = game.epoch()!.of(p)!;
     const lv = (t: UnitType) => p.unitsOwned(t);
     log(
@@ -132,6 +144,7 @@ function report(i: number): void {
     );
   }
 }
+if (played % (Number(arg.every) * 600) !== 0) report(played);
 const ms = (performance.now() - began) / Math.max(1, turn - 60);
 log(`\nages reached (first / median):`);
 ageAt.forEach((list, age) => {

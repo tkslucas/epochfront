@@ -70,6 +70,7 @@ export class PlayerEpoch {
   goldFlat = 0;
   score = 0;
   voyage = 0;
+  reach = 0;
 
   /** Something others can see changed. */
   changed = true;
@@ -109,6 +110,7 @@ export class PlayerEpoch {
       goldFlat: this.goldFlat,
       score: this.score,
       voyage: this.voyage,
+      reach: this.reach,
       changed: this.changed,
     };
   }
@@ -139,6 +141,7 @@ export class PlayerEpoch {
     e.goldFlat = s.goldFlat;
     e.score = s.score;
     e.voyage = s.voyage;
+    e.reach = s.reach;
     e.changed = s.changed;
     return e;
   }

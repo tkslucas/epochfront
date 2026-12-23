@@ -50,6 +50,7 @@ export const PlayerEpochSchema = z.object({
   goldFlat: zFinite(),
   score: zInt(),
   voyage: zInt(),
+  reach: zInt(),
   changed: z.boolean(),
 });
 export type PlayerEpochState = z.infer<typeof PlayerEpochSchema>;

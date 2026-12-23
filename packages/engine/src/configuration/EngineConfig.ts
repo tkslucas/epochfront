@@ -19,9 +19,15 @@ import { exp, log, pow2 } from "@openfront/engine-lib/DetMath";
 import {
   ageEdge,
   basePrice,
+  cornered,
   discounted,
   discountOf,
+  HOME_GROUND,
+  SETTLING_PACE,
   siegeRange,
+  strain,
+  TRIBAL_PACE,
+  WAR_PACE,
 } from "@openfront/engine-lib/epoch/Rules";
 import {
   assertNever,
@@ -530,11 +536,20 @@ export class EngineConfig extends Config {
     const mine = epoch.of(attacker);
     const highlander =
       mine !== undefined && civDef(mine.civ).flag === "highlanders";
+    const held =
+      mine === undefined || mine.reach === 0
+        ? 1
+        : strain(attacker.numTilesOwned(), mine.reach);
     if (defender === null) {
-      const expand = 1 + attacker.mod("expand");
-      return { strength: expand, speed: expand, highlander };
+      const expand = (1 + attacker.mod("expand")) * held;
+      return {
+        strength: expand,
+        speed: expand * SETTLING_PACE,
+        highlander,
+      };
     }
     let guard = 1 + defender.mod("defense");
+    let pace = TRIBAL_PACE;
     const theirs = epoch.of(defender);
     if (theirs !== undefined) {
       if (
@@ -543,12 +558,16 @@ export class EngineConfig extends Config {
       ) {
         guard += 0.25;
       }
-      if (mine !== undefined) guard *= ageEdge(mine.age, theirs.age);
+      guard *= cornered(epoch.fairShares(defender));
+      if (mine !== undefined) {
+        guard *= ageEdge(mine.age, theirs.age) * HOME_GROUND[mine.age];
+        pace = WAR_PACE[mine.age];
+      }
     }
     if (this.siegeCovers(game, attacker, tile)) guard *= 0.85;
     return {
-      strength: (1 + attacker.mod("attack")) / guard,
-      speed: 1 + attacker.mod("attackSpeed"),
+      strength: ((1 + attacker.mod("attack")) * held) / guard,
+      speed: (1 + attacker.mod("attackSpeed")) * pace * held,
       highlander,
     };
   }

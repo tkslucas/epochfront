@@ -9,8 +9,8 @@
   "scripts": {
     "dev": "concurrently -k -n web,rooms \"vite\" \"wrangler dev --port 8787\"",
     "build": "vite build",
-    "deploy": "npm run build && wrangler deploy",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p packages/engine-api && tsc --noEmit -p packages/engine-lib && tsc --noEmit -p packages/engine && tsc --noEmit -p packages/engine/src/worker && tsc --noEmit -p packages/shared && tsc --noEmit -p packages/zbin",
+    "deploy": "export BUILD_ID=$(date +%Y%m%d%H%M%S) && vite build && wrangler deploy --var BUILD:$BUILD_ID",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p packages/engine-api && tsc --noEmit -p packages/engine-lib && tsc --noEmit -p packages/engine && tsc --noEmit -p packages/engine/src/worker && tsc --noEmit -p packages/shared && tsc --noEmit -p packages/zbin && tsc --noEmit -p src/worker",
     "test": "vitest run",
     "lint": "oxlint",
     "format": "oxfmt",

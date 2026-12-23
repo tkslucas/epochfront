@@ -21,21 +21,19 @@ import {
   PlayerUpdate,
 } from "@openfront/engine-api/game/GameUpdates";
 import { PlayerLike } from "@openfront/engine-api/game/ReadViews";
+import type { EpochPublic } from "@openfront/engine-api/epoch/State";
+import type { ModKey } from "@openfront/engine-api/epoch/Mods";
 import { ClientID } from "@openfront/engine-api/Schemas";
-import { PatternDecoder } from "@openfront/shared/PatternDecoder";
-import { createRandomName } from "@openfront/shared/SharedUtil";
-import type { StaffRole } from "@openfront/shared/StaffTag";
-import { PlayerCosmetics } from "@openfront/shared/WireSchemas";
 import { Colord, colord } from "colord";
-import { base64url } from "jose";
-import { staffTagText } from "../components/StaffTag";
 import { PlayerState, PlayerStatic, PlayerTypeEnum } from "../render/types";
 import { themeProvider } from "../theme/ThemeProvider";
 import { UserSettings } from "../UserSettings";
-import { type CosmeticOwner, visibleCosmetics } from "./CosmeticVisibility";
-import { playerStateFromUpdate, playerStaticFromUpdate } from "./EntityState";
+import {
+  gamePlayerTypeToEnum,
+  playerStateFromUpdate,
+  playerStaticFromUpdate,
+} from "./EntityState";
 import { GameView } from "./GameView";
-import { resolvePlayerColors } from "./PlayerColors";
 import { applyStateUpdate } from "./PlayerStateUpdate";
 import { UnitView } from "./UnitView";
 
@@ -46,17 +44,10 @@ const EMBARGO_TINT_TARGET = { r: 255, g: 0, b: 0, a: 1 };
 const BORDER_TINT_RATIO = 0.35;
 
 export class PlayerView implements PlayerLike {
-  public anonymousName: string | null = null;
-  private decoder?: PatternDecoder;
-
   /** Long-lived renderer state — mutated in place by applyUpdate(). */
   public state: PlayerState;
-  /** Static header data — set once at construction, never mutated. */
+  /** Who they are. Changes when a human takes a nation over, or leaves it. */
   public static: PlayerStatic;
-  /** The equipped cosmetics this client draws. */
-  public cosmetics!: PlayerCosmetics;
-  /** The equipped pattern as this player draws it (see teamPattern). */
-  public drawnPattern: PlayerCosmetics["pattern"];
 
   // Assigned via computeColors() in the constructor; re-assignable on theme change.
   private _territoryColor!: Colord;
@@ -78,8 +69,6 @@ export class PlayerView implements PlayerLike {
     data: PlayerUpdate,
     // Undefined until the worker's first name placement for this player.
     public nameData: NameViewData | undefined,
-    /** Everything the player has equipped, before visibility settings. */
-    public readonly equippedCosmetics: PlayerCosmetics,
   ) {
     this.state = playerStateFromUpdate(data);
     // Respect the client-side "Disable emojis" setting: when off, never surface
@@ -89,45 +78,7 @@ export class PlayerView implements PlayerLike {
     }
     this.static = playerStaticFromUpdate(data);
 
-    // First emission always carries name + playerType (see playerStaticFromUpdate).
-    if (data.clientID === game.myClientID()) {
-      this.anonymousName = data.name!;
-    } else {
-      this.anonymousName = createRandomName(data.name!, data.playerType!);
-    }
-
-    this.refreshCosmetics();
-  }
-
-  /**
-   * Re-resolve which equipped cosmetics are drawn (see visibleCosmetics) and
-   * everything derived from them. Call when the cosmetics visibility settings
-   * or the local player's team change; the renderer must be refreshed after.
-   */
-  refreshCosmetics(): void {
-    this.cosmetics = visibleCosmetics(
-      this.equippedCosmetics,
-      this.game.cosmeticVisibility(),
-      this.cosmeticOwner(),
-    );
     this.computeColors();
-
-    const pattern = this.drawnPattern;
-    this.decoder =
-      pattern === undefined
-        ? undefined
-        : new PatternDecoder(pattern, base64url.decode);
-  }
-
-  private cosmeticOwner(): CosmeticOwner {
-    if (
-      this.static.clientID !== null &&
-      this.static.clientID === this.game.myClientID()
-    ) {
-      return "self";
-    }
-    const myTeam = this.game.myPlayer()?.team() ?? null;
-    return myTeam !== null && this.team() === myTeam ? "teammate" : "other";
   }
 
   /**
@@ -138,24 +89,11 @@ export class PlayerView implements PlayerLike {
   private computeColors(): void {
     const theme = themeProvider.current();
 
-    const colors = resolvePlayerColors(
-      theme,
-      theme.territoryColor(this),
-      this.cosmetics,
-      this.team(),
-      this.game.myClientID() === this.static.clientID,
-    );
-    this.drawnPattern = colors.pattern;
-    this._territoryColor = colors.territory;
-    this._borderColor = colors.border;
+    this._territoryColor = theme.territoryColor(this);
+    this._borderColor = theme.borderColor(this._territoryColor);
     this._structureColors = theme.structureColors(this._territoryColor);
 
-    // Rail color (only used for the local player's rails): white for
-    // visibility, flipped to black when the territory is too light for white
-    // to read against it. Patterns paint both colors, so average them.
-    const railBackdropBrightness = this.drawnPattern
-      ? (this._territoryColor.brightness() + this._borderColor.brightness()) / 2
-      : this._territoryColor.brightness();
+    const railBackdropBrightness = this._territoryColor.brightness();
     this._railColor =
       railBackdropBrightness > 0.8
         ? colord("rgb(0,0,0)")
@@ -219,6 +157,18 @@ export class PlayerView implements PlayerLike {
    */
   applyUpdate(pu: PlayerUpdate): void {
     applyStateUpdate(this.state, pu);
+    if (pu.name !== undefined || pu.clientID !== undefined) {
+      this.static = {
+        ...this.static,
+        name: pu.name ?? this.static.name,
+        displayName: pu.displayName ?? this.static.displayName,
+        clientID: pu.clientID === undefined ? this.static.clientID : pu.clientID,
+        playerType:
+          pu.playerType === undefined
+            ? this.static.playerType
+            : gamePlayerTypeToEnum(pu.playerType),
+      };
+    }
     // applyStateUpdate refreshes outgoingEmojis every tick; re-apply the
     // "Disable emojis" setting so live emojis stay hidden when it's off (#4430).
     if (!userSettings.emojis()) {
@@ -231,15 +181,8 @@ export class PlayerView implements PlayerLike {
     this.state.embargoes = smallIDs;
   }
 
-  territoryColor(tile?: TileRef): Colord {
-    if (tile === undefined || this.decoder === undefined) {
-      return this._territoryColor;
-    }
-    const isPrimary = this.decoder.isPrimary(
-      this.game.x(tile),
-      this.game.y(tile),
-    );
-    return isPrimary ? this._territoryColor : this._borderColor;
+  territoryColor(): Colord {
+    return this._territoryColor;
   }
 
   structureColors(): { light: Colord; dark: Colord } {
@@ -388,44 +331,26 @@ export class PlayerView implements PlayerLike {
     return this.nameData;
   }
 
+  /** Civilization, age, score and bonuses; tribes have none. */
+  epoch(): EpochPublic | undefined {
+    return this.game.epoch.players.get(this.smallID());
+  }
+  mod(key: ModKey): number {
+    return this.epoch()?.mods[key] ?? 0;
+  }
+  age(): number {
+    return this.epoch()?.age ?? 0;
+  }
+
   smallID(): number {
     return this.state.smallID;
   }
 
   name(): string {
-    return this.anonymousName !== null && userSettings.anonymousNames()
-      ? this.anonymousName
-      : this.static.name;
+    return this.static.name;
   }
-  /**
-   * The name as shown: `[CLAN] name`, or `[STAFF TAG] name` for staff (the
-   * staff tag takes the clan tag's place on screen; clanTag() stays the real
-   * clan for grouping).
-   */
   displayName(): string {
-    if (this.anonymousName !== null && userSettings.anonymousNames()) {
-      return this.anonymousName;
-    }
-    const staff = this.staffRole();
-    return staff === null
-      ? this.static.displayName
-      : `${staffTagText(staff)} ${this.static.name}`;
-  }
-  /**
-   * The staff role shown as this player's staff tag, or null: not staff, the
-   * tag is hidden, or anonymous names hide this player (like clanTag()).
-   * Display only.
-   */
-  staffRole(): StaffRole | null {
-    if (this.anonymousName !== null && userSettings.anonymousNames()) {
-      return null;
-    }
-    return this.cosmetics.staff ?? null;
-  }
-  clanTag(): string | null {
-    return this.anonymousName !== null && userSettings.anonymousNames()
-      ? null
-      : this.static.clanTag;
+    return this.static.displayName;
   }
   clientID(): ClientID | null {
     return this.static.clientID;

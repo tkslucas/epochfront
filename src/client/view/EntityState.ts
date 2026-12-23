@@ -70,6 +70,8 @@ export function unitStateFromUpdate(u: UnitUpdate): UnitState {
     hasTrainStation: u.hasTrainStation,
     trainType: trainTypeToNum(u.trainType),
     loaded: u.loaded ?? null,
+    variant: u.variant ?? null,
+    buildTicks: u.buildTicks ?? null,
     constructionStartTick: null, // GameView fills in createdAt when underConstruction
     samUpgradeStartTick: u.samUpgrade?.upgradeStartTick ?? null,
     samUpgradeStartRange: u.samUpgrade?.startRange ?? null,
@@ -105,13 +107,15 @@ export function applyUnitUpdateInPlace(target: UnitState, u: UnitUpdate): void {
   target.hasTrainStation = u.hasTrainStation;
   target.trainType = trainTypeToNum(u.trainType);
   target.loaded = u.loaded ?? null;
+  target.variant = u.variant ?? null;
+  target.buildTicks = u.buildTicks ?? null;
   target.samUpgradeStartTick = u.samUpgrade?.upgradeStartTick ?? null;
   target.samUpgradeStartRange = u.samUpgrade?.startRange ?? null;
   target.samUpgradeTargetLevel = u.samUpgrade?.targetLevel ?? null;
   target.samUpgradeDuration = u.samUpgrade?.duration ?? null;
 }
 
-function gamePlayerTypeToEnum(t: PlayerType): PlayerTypeEnum {
+export function gamePlayerTypeToEnum(t: PlayerType): PlayerTypeEnum {
   switch (t) {
     case PlayerType.Human:
       return PlayerTypeEnum.Human;

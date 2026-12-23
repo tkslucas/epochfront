@@ -270,7 +270,11 @@ export class NationExecution implements Execution {
     if (!this.epochBehavior.think()) this.structureBehavior.handleStructures();
     this.warshipBehavior.maybeSpawnWarship();
     this.handleEmbargoesToHostileNations();
-    this.attackBehavior.maybeAttack();
+    // Past its reach a nation only loses troops by attacking: it builds.
+    const reach = this.mg.epoch()?.of(this.player)?.reach ?? 0;
+    if (reach === 0 || this.player.numTilesOwned() < reach * 1.05) {
+      this.attackBehavior.maybeAttack();
+    }
     this.warshipBehavior.counterWarshipInfestation();
     this.nukeBehavior.maybeSendNuke();
   }

@@ -1,7 +1,6 @@
 import { GameMap, TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   Cell,
-  formatPlayerDisplayName,
   GameUpdates,
   PlayerID,
   PlayerType,
@@ -23,7 +22,7 @@ import {
   ReadonlyTileSet,
   UnitPredicate,
 } from "@openfront/engine-api/game/ReadViews";
-import { ClientID, GameConfig, GameID } from "@openfront/engine-api/Schemas";
+import { ClientID, GameID } from "@openfront/engine-api/Schemas";
 import { Config } from "@openfront/engine-lib/configuration/Config";
 import { unpackMotionPlans } from "@openfront/engine-lib/game/MotionPlans";
 import {
@@ -34,8 +33,6 @@ import {
 import { TerrainMapData } from "@openfront/engine-lib/game/TerrainMapLoader";
 import { TerraNulliusImpl } from "@openfront/engine-lib/game/TerraNulliusImpl";
 import { UnitGrid } from "@openfront/engine-lib/game/UnitGrid";
-import type { PlayerCard } from "@openfront/shared/PlayerCardSchemas";
-import { PlayerCosmetics, WirePlayer } from "@openfront/shared/WireSchemas";
 import { computeAllianceClusters } from "../render/frame/derive/AllianceClusters";
 import { extractAttackRings } from "../render/frame/derive/AttackRings";
 import { extractNukeTelegraphs } from "../render/frame/derive/NukeTelegraphs";
@@ -47,15 +44,13 @@ import { SpiralTrails } from "../render/frame/SpiralTrails";
 import { TrailManager } from "../render/frame/TrailManager";
 import type { FrameData, NameEntry } from "../render/types";
 import { STRUCTURE_TYPES, TRAIL_TYPES } from "../render/types";
-import { UserSettings } from "../UserSettings";
-import { resolveTeamClanTag } from "../Utils";
 import { WorkerClient } from "../WorkerClient";
-import type { CosmeticVisibility } from "./CosmeticVisibility";
 import {
   applyPackedAttackTroops,
   applyPackedPlayerStats,
   embargoSmallIDs,
 } from "./EntityState";
+import { EpochView } from "./EpochView";
 import {
   MotionPlanResolver,
   type GridMotionPlan,
@@ -63,10 +58,6 @@ import {
 } from "./MotionPlanResolver";
 import { PlayerView } from "./PlayerView";
 import { UnitView } from "./UnitView";
-
-function readCosmeticVisibility(): CosmeticVisibility {
-  return new UserSettings().graphicsOverrides().cosmetics ?? {};
-}
 
 export class GameView implements GameLike {
   private lastUpdate: GameUpdateViewData | null;
@@ -86,7 +77,6 @@ export class GameView implements GameLike {
   private _unitStates = new Map<number, import("../render/types").UnitState>();
   /** smallID → team, for the renderer's relation matrix (team games). */
   private _teams = new Map<number, string>();
-  private _teamClanTags: Map<Team, string | null> | null = null;
   private updatedTiles: TileRef[] = [];
   private updatedTerrainTiles: TileRef[] = [];
   private nukeImpactTiles: TileRef[] = [];
@@ -148,10 +138,8 @@ export class GameView implements GameLike {
 
   private toDelete = new Set<number>();
 
-  private _cosmetics: Map<string, PlayerCosmetics> = new Map();
-  // Each human's player card as this viewer was sent it (card owners only).
-  private _cards: Map<ClientID, PlayerCard> = new Map();
-  private _cosmeticVisibility: CosmeticVisibility = readCosmeticVisibility();
+  /** Ages, research, features and moments. */
+  readonly epoch = new EpochView();
 
   private _map: GameMap;
 
@@ -160,29 +148,11 @@ export class GameView implements GameLike {
     private _config: Config,
     private _mapData: TerrainMapData,
     private _myClientID: ClientID | undefined,
-    private _myUsername: string,
-    private _myClanTag: string | null,
     private _gameID: GameID,
-    humans: WirePlayer[],
-    private _resumedFromSave = false,
-    private _startedFromScenario = false,
-    private _scenario: NonNullable<GameConfig["customMap"]> | null = null,
   ) {
     this._map = this._mapData.gameMap;
     this.lastUpdate = null;
     this.unitGrid = new UnitGrid<UnitView>(this._map);
-    this._cosmetics = new Map(
-      humans.map((h) => [h.clientID, h.cosmetics ?? {}]),
-    );
-    for (const h of humans) {
-      if (h.card !== undefined) this._cards.set(h.clientID, h.card);
-    }
-
-    // Nation-type players carry their own flag on the wire (PlayerUpdate.nationFlag,
-    // sourced from the manifest via PlayerInfo) rather than being looked up here by
-    // name — some maps define multiple nations with the same display name (e.g.
-    // India's and Pakistan's "Punjab", split by the 1947 partition), and a name-keyed
-    // lookup can't tell those apart. See the Nation-branch in update() below.
 
     const mapW = this._map.width();
     const mapH = this._map.height();
@@ -301,11 +271,6 @@ export class GameView implements GameLike {
       this._gameOver = true;
     }
 
-    const myDisplayName = formatPlayerDisplayName(
-      this._myUsername,
-      this._myClanTag,
-    );
-
     // Name placements arrive only on ticks where the worker recomputed them
     // (see GameUpdateViewData.playerNameViewData). Apply to existing alive
     // players here; dead players keep their last placement (names freeze at
@@ -330,15 +295,6 @@ export class GameView implements GameLike {
       // Subsequent emissions for an existing player carry only changed fields.
       const existing = this._players.get(pu.id);
 
-      // Replace the local player's name/displayName with their own stored values.
-      // This way the user does not know they are being censored. clientID is
-      // static — present only on first emission — so this branch only runs once.
-      if (pu.clientID !== undefined && pu.clientID === this._myClientID) {
-        pu.name = this._myUsername;
-        pu.displayName = myDisplayName;
-        pu.clanTag = this._myClanTag;
-      }
-
       if (pu.smallID !== undefined) {
         this.smallIDToID.set(pu.smallID, pu.id);
       }
@@ -355,6 +311,7 @@ export class GameView implements GameLike {
 
       if (existing !== undefined) {
         existing.applyUpdate(pu);
+        if (pu.clientID !== undefined) this._myPlayer = null;
         const nextNameData = gu.playerNameViewData?.[pu.id];
         if (nextNameData !== undefined) {
           existing.nameData = nextNameData;
@@ -364,17 +321,6 @@ export class GameView implements GameLike {
           this,
           pu,
           gu.playerNameViewData?.[pu.id],
-          // Humans get cosmetics by clientID. Nations carry their flag
-          // directly on the update (see PlayerUpdate.nationFlag) rather than
-          // being looked up by name — some maps define multiple nations with
-          // the same display name (e.g. India's and Pakistan's "Punjab").
-          this._cosmetics.get(pu.clientID ?? "") ??
-            (pu.playerType === PlayerType.Nation && pu.nationFlag
-              ? ({
-                  flag: `/flags/${pu.nationFlag}.svg`,
-                } satisfies PlayerCosmetics)
-              : undefined) ??
-            {},
         );
         this._players.set(pu.id, player);
         this._playerStates.set(pu.smallID!, player.state);
@@ -385,7 +331,6 @@ export class GameView implements GameLike {
         this._namesDirty = true;
         this._relationsDirty = true;
         this._clustersDirty = true;
-        this._teamClanTags = null;
       }
     });
 
@@ -476,6 +421,10 @@ export class GameView implements GameLike {
     });
 
     this.motion.advance(gu.tick, this.plannedUnits);
+    this.epoch.update(
+      gu.updates[GameUpdateType.Epoch],
+      this._myPlayer?.smallID() ?? null,
+    );
 
     this.populateFrame(gu);
   }
@@ -789,39 +738,6 @@ export class GameView implements GameLike {
     return Array.from(this._players.values());
   }
 
-  teamClanTag(team: Team | null): string | null {
-    if (!team) return null;
-    if (this._teamClanTags === null) {
-      if (this._players.size === 0) return null;
-      this._teamClanTags = this.initTeamClanTags();
-    }
-    return this._teamClanTags.get(team) ?? null;
-  }
-
-  invalidateTeamClanTags(): void {
-    this._teamClanTags = null;
-  }
-
-  private initTeamClanTags(): Map<Team, string | null> {
-    const teams = new Map<Team, PlayerView[]>();
-    for (const player of this._players.values()) {
-      const t = player.team();
-      if (t) {
-        let list = teams.get(t);
-        if (!list) {
-          list = [];
-          teams.set(t, list);
-        }
-        list.push(player);
-      }
-    }
-    const result = new Map<Team, string | null>();
-    for (const [t, players] of teams.entries()) {
-      result.set(t, resolveTeamClanTag(players));
-    }
-    return result;
-  }
-
   /**
    * Recompute every player's theme-derived colors. Call when the active theme
    * changes mid-game (e.g. toggling colorblind mode) so existing territories
@@ -830,21 +746,6 @@ export class GameView implements GameLike {
   refreshPlayerColors(): void {
     for (const p of this._players.values()) {
       p.refreshColors();
-    }
-  }
-
-  cosmeticVisibility(): CosmeticVisibility {
-    return this._cosmeticVisibility;
-  }
-
-  /**
-   * Re-read the cosmetics visibility settings and re-resolve every player's
-   * drawn cosmetics and colors; the renderer must be refreshed afterwards.
-   */
-  refreshPlayerCosmetics(): void {
-    this._cosmeticVisibility = readCosmeticVisibility();
-    for (const p of this._players.values()) {
-      p.refreshCosmetics();
     }
   }
 
@@ -1002,12 +903,6 @@ export class GameView implements GameLike {
   height(): number {
     return this._map.height();
   }
-  // A human's player card, undefined when they don't own one (or it was
-  // withheld from this viewer).
-  playerCardOf(clientID: ClientID): { card: PlayerCard | undefined } {
-    return { card: this._cards.get(clientID) };
-  }
-
   numLandTiles(): number {
     return this._map.numLandTiles();
   }
@@ -1165,22 +1060,6 @@ export class GameView implements GameLike {
   }
   gameID(): GameID {
     return this._gameID;
-  }
-
-  // Started from a saved game rather than from the beginning. Such a game is
-  // never archived, so it earns no XP or achievements.
-  resumedFromSave(): boolean {
-    return this._resumedFromSave;
-  }
-
-  // A scenario lobby's game, started from the scenario's snapshot.
-  startedFromScenario(): boolean {
-    return this._startedFromScenario;
-  }
-
-  // The published scenario version the game started from, if any.
-  scenario(): NonNullable<GameConfig["customMap"]> | null {
-    return this._scenario;
   }
 
   private _markedPlayers: ReadonlySet<number> | null = null;

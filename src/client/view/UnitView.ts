@@ -108,6 +108,11 @@ export class UnitView implements UnitLike {
     return this.state.id;
   }
 
+  /** Index into WONDERS, for a wonder. */
+  variant(): number | null {
+    return this.state.variant;
+  }
+
   targetable(): boolean {
     return this.state.targetable;
   }

@@ -136,6 +136,8 @@ export function highlightTypesForUnit(
   unitType: PlayerBuildableUnitType,
 ): PlayerBuildableUnitType[] {
   switch (unitType) {
+    case UnitType.Bomber:
+      return [UnitType.Airfield, UnitType.SAMLauncher];
     case UnitType.AtomBomb:
     case UnitType.HydrogenBomb:
       return [UnitType.MissileSilo, UnitType.SAMLauncher];
@@ -180,6 +182,31 @@ export class TouchGhostPlacementDragStartEvent implements GameEvent {
     public readonly y: number,
   ) {}
 }
+
+/** Opens a panel, or closes it when it is the one open. */
+export class TogglePanelEvent implements GameEvent {
+  constructor(public readonly panel: "research" | "doctrines" | "wonders") {}
+}
+
+const BUILD_KEYS: readonly { key: string; type: PlayerBuildableUnitType }[] = [
+  { key: "buildCity", type: UnitType.City },
+  { key: "buildCampus", type: UnitType.Campus },
+  { key: "buildMonument", type: UnitType.Monument },
+  { key: "buildMarket", type: UnitType.Market },
+  { key: "buildPort", type: UnitType.Port },
+  { key: "buildDefensePost", type: UnitType.DefensePost },
+  { key: "buildSiegeWorkshop", type: UnitType.SiegeWorkshop },
+  { key: "buildFactory", type: UnitType.Factory },
+  { key: "buildWarship", type: UnitType.Warship },
+  { key: "buildAirfield", type: UnitType.Airfield },
+  { key: "buildSamLauncher", type: UnitType.SAMLauncher },
+  { key: "buildMissileSilo", type: UnitType.MissileSilo },
+  { key: "buildSpaceport", type: UnitType.Spaceport },
+  { key: "buildBomber", type: UnitType.Bomber },
+  { key: "buildAtomBomb", type: UnitType.AtomBomb },
+  { key: "buildHydrogenBomb", type: UnitType.HydrogenBomb },
+  { key: "buildMIRV", type: UnitType.MIRV },
+];
 
 export class SwapRocketDirectionEvent implements GameEvent {
   constructor(public readonly rocketDirectionUp: boolean) {}
@@ -572,6 +599,15 @@ export class InputHandler {
     this.addKeybindAndEvent(this.keybinds.retaliateAttack, () => {
       this.eventBus.emit(new DoRetaliateAttackEvent());
     });
+    for (const [key, panel] of [
+      [this.keybinds.openResearch, "research"],
+      [this.keybinds.openDoctrines, "doctrines"],
+      [this.keybinds.openWonders, "wonders"],
+    ] as const) {
+      this.addKeybindAndEvent(key, () => {
+        this.eventBus.emit(new TogglePanelEvent(panel));
+      });
+    }
     this.addKeybindAndEvent(this.keybinds.centerCamera, () => {
       this.eventBus.emit(new CenterCameraEvent());
     });
@@ -673,18 +709,7 @@ export class InputHandler {
       { ignoreShift },
     );
 
-    let buildKeybinds: string[] = [
-      "buildCity",
-      "buildFactory",
-      "buildPort",
-      "buildDefensePost",
-      "buildMissileSilo",
-      "buildSamLauncher",
-      "buildAtomBomb",
-      "buildHydrogenBomb",
-      "buildWarship",
-      "buildMIRV",
-    ];
+    let buildKeybinds: string[] = BUILD_KEYS.map(({ key }) => key);
     buildKeybinds = buildKeybinds.map((i: string): string => {
       return this.keybinds[i];
     });
@@ -1904,26 +1929,11 @@ export class InputHandler {
     code: string,
     shiftKey: boolean,
   ): PlayerBuildableUnitType | null {
-    const buildKeybinds: ReadonlyArray<{
-      key: string;
-      type: PlayerBuildableUnitType;
-    }> = [
-      { key: "buildCity", type: UnitType.City },
-      { key: "buildFactory", type: UnitType.Factory },
-      { key: "buildPort", type: UnitType.Port },
-      { key: "buildDefensePost", type: UnitType.DefensePost },
-      { key: "buildMissileSilo", type: UnitType.MissileSilo },
-      { key: "buildSamLauncher", type: UnitType.SAMLauncher },
-      { key: "buildAtomBomb", type: UnitType.AtomBomb },
-      { key: "buildHydrogenBomb", type: UnitType.HydrogenBomb },
-      { key: "buildWarship", type: UnitType.Warship },
-      { key: "buildMIRV", type: UnitType.MIRV },
-    ];
-    for (const { key, type } of buildKeybinds) {
+    for (const { key, type } of BUILD_KEYS) {
       if (this.keybindMatchesEvent({ code, shiftKey }, this.keybinds[key]))
         return type;
     }
-    for (const { key, type } of buildKeybinds) {
+    for (const { key, type } of BUILD_KEYS) {
       if (this.buildKeybindMatchesDigit(code, shiftKey, this.keybinds[key]))
         return type;
     }

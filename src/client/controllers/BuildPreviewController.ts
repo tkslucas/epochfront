@@ -25,6 +25,13 @@ import {
   LaunchCandidate,
   pickLaunchSilo,
 } from "@openfront/engine-lib/game/SiloLaunch";
+import { wonderDef } from "@openfront/engine-api/epoch/Wonders";
+import {
+  fortRange,
+  siegeRange,
+  wonderGround,
+  wonderPrice,
+} from "@openfront/engine-lib/epoch/Rules";
 import { EventBus } from "@openfront/shared/EventBus";
 import { Controller } from "../Controller";
 import {
@@ -37,7 +44,7 @@ import {
   TouchGhostPlacementSelectEvent,
   ToggleStructureEvent,
 } from "../InputHandler";
-import type { MapRenderer } from "../render/gl";
+import type { MapView } from "../Painter";
 import {
   buildNukeTrajectory,
   type SAMInfo,
@@ -354,7 +361,7 @@ export class BuildPreviewController implements Controller {
     private eventBus: EventBus,
     public uiState: UIState,
     private transformHandler: TransformHandler,
-    private view: MapRenderer,
+    private view: MapView,
     private userSettings: UserSettings,
   ) {}
 
@@ -1120,13 +1127,22 @@ export class BuildPreviewController implements Controller {
         const level = this.resolveGhostRangeLevel(u) ?? 1;
         return this.game.config().samRange(level);
       }
+      case UnitType.Bomber:
       case UnitType.AtomBomb:
       case UnitType.HydrogenBomb:
         return this.game.config().nukeMagnitudes(u.type).outer;
       case UnitType.Factory:
         return this.game.config().trainStationMaxRange();
       case UnitType.DefensePost:
-        return this.game.config().defensePostRange();
+        return fortRange(
+          this.game.config().defensePostRange(),
+          this.game.myPlayer()!,
+        );
+      case UnitType.SiegeWorkshop:
+        return siegeRange(
+          this.game.myPlayer()!,
+          this.resolveGhostRangeLevel(u) ?? 1,
+        );
       default:
         return 0;
     }
@@ -1153,6 +1169,19 @@ export class BuildPreviewController implements Controller {
     myPlayer: ReturnType<GameView["myPlayer"]>,
     u: BuildableUnit,
   ): { cost: number; multiplier: number; canAfford: boolean } {
+    if (u.type === UnitType.Wonder) {
+      const wonder = this.uiState.ghostWonder;
+      const cost =
+        myPlayer === null || wonder === null ? 0 : wonderPrice(myPlayer, wonder);
+      return {
+        cost,
+        multiplier: 1,
+        canAfford:
+          myPlayer !== null &&
+          myPlayer.isAlive() &&
+          myPlayer.gold() >= BigInt(cost),
+      };
+    }
     const isNuke = u.type === UnitType.AtomBomb;
     const multiplier =
       u.canUpgrade !== false || isNuke
@@ -1168,6 +1197,15 @@ export class BuildPreviewController implements Controller {
       canAfford &&= myPlayer.readyMissileCount() >= multiplier;
     }
     return { cost: Number(cost), multiplier, canAfford };
+  }
+
+  /** Wonders ask for a kind of ground; everything else only for room. */
+  private groundSuits(u: BuildableUnit, tile: TileRef): boolean {
+    const wonder = this.uiState.ghostWonder;
+    if (u.type !== UnitType.Wonder) return true;
+    return (
+      wonder !== null && wonderGround(this.game, wonderDef(wonder), tile)
+    );
   }
 
   private resolveGhostRadiusCenter(
@@ -1224,7 +1262,7 @@ export class BuildPreviewController implements Controller {
       snapToPlacement,
       radiusTileX,
       radiusTileY,
-      canBuild: u.canBuild !== false,
+      canBuild: u.canBuild !== false && this.groundSuits(u, u.canBuild),
       canUpgrade: u.canUpgrade !== false,
       cost,
       multiplier,
@@ -1553,6 +1591,9 @@ export class BuildPreviewController implements Controller {
           rocketDirectionUp,
           isNuke ? this.uiState.upgradeMultiplier || 1 : undefined,
           resolvedAllowBetrayal,
+          unitType === UnitType.Wonder
+            ? (this.uiState.ghostWonder ?? undefined)
+            : undefined,
         ),
       );
       if (endsPlacement || !shouldPreserveGhostAfterBuild(unitType)) {

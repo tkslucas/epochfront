@@ -101,6 +101,7 @@ export function toGameConfig(s: RoomSettings, type: GameType): GameConfig {
     infiniteTroops: false,
     instantBuild: false,
     randomSpawn: false,
+    startingGold: 60_000,
     winThresholdTenths: CONQUEST_TENTHS,
     epoch: { speed: s.speed, fog: s.fog },
   };

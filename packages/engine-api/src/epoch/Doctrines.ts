@@ -283,7 +283,7 @@ export function canAdopt(
 /** Culture the nth doctrine costs (0-based). */
 export function doctrineCost(n: number): number {
   // 1.3^n by multiplication: exact on every client.
-  let cost = 40;
+  let cost = 90;
   for (let i = 0; i < n; i++) cost *= 1.3;
   return Math.round(cost);
 }

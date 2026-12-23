@@ -49,6 +49,7 @@ import {
 } from "@openfront/engine-api/epoch/Wonders";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
+  Difficulty,
   PlayerID,
   PlayerType,
   Tick,
@@ -61,6 +62,7 @@ import {
   adjacency,
   districtYield,
   eurekaShare,
+  reach,
   SPEED_COST,
   techCost,
   wonderPrice,
@@ -181,7 +183,18 @@ export class EpochSystem {
     const e = this.of(player);
     const id = tech.id as TechId;
     const others = (this.holders.get(id) ?? 0) - (e?.known.has(id) ? 1 : 0);
-    return techCost(tech, this.speed, Math.max(0, others));
+    return techCost(
+      tech,
+      this.speed,
+      Math.max(0, others),
+      this.fairShares(player),
+    );
+  }
+
+  /** Land held, in equal shares of the world among its civilizations. */
+  fairShares(player: Player): number {
+    const share = this.game.numLandTiles() / Math.max(2, this.byPlayer.size);
+    return player.numTilesOwned() / Math.max(1, share);
   }
 
   doctrinePrice(e: PlayerEpoch): number {
@@ -411,9 +424,25 @@ export class EpochSystem {
       e.deeds.attacked = true;
     }
     this.refresh(player, e);
-    this.addScience(player, e, e.science);
-    this.addCulture(e, e.culture);
+    const pace = this.paceOf(player);
+    this.addScience(player, e, e.science * pace);
+    this.addCulture(e, e.culture * pace);
     this.checkEurekas(player, e);
+  }
+
+  /** How well the AI turns science and culture to use, by difficulty. */
+  private paceOf(player: Player): number {
+    if (player.type() !== PlayerType.Nation) return 1;
+    switch (this.game.config().gameConfig().difficulty) {
+      case Difficulty.Easy:
+        return 0.65;
+      case Difficulty.Medium:
+        return 0.85;
+      case Difficulty.Hard:
+        return 1;
+      case Difficulty.Impossible:
+        return 1.2;
+    }
   }
 
   /** Works out bonuses and income from what the player holds now. */
@@ -493,6 +522,11 @@ export class EpochSystem {
     }
     e.voyage = voyage;
     e.score = score;
+    const limit = reach(this.game.numLandTiles(), this.byPlayer.size, e.age);
+    if (limit !== e.reach) {
+      e.reach = limit;
+      e.changed = true;
+    }
   }
 
   private adjacencyOf(player: Player, e: PlayerEpoch, unit: Unit): number {
@@ -666,14 +700,14 @@ export class EpochSystem {
       case "science": {
         const current = e.current((t) => this.costOf(player, t));
         amount = Math.round(
-          (current === null ? 20 : this.costOf(player, current) * 0.45) *
+          (current === null ? 20 : this.costOf(player, current) * 0.25) *
             (scale > 1.9 && e.age === 0 ? 2 : 1),
         );
         this.addScience(player, e, amount);
         break;
       }
       case "culture":
-        amount = Math.round(this.doctrinePrice(e) * 0.4);
+        amount = Math.round(this.doctrinePrice(e) * 0.22);
         this.addCulture(e, amount);
         break;
       case "eureka": {
@@ -739,7 +773,7 @@ export class EpochSystem {
         const first = found.size === 0;
         found.add(owner);
         e.deeds.landmarks++;
-        this.addCulture(e, this.doctrinePrice(e) * (first ? 0.6 : 0.3));
+        this.addCulture(e, this.doctrinePrice(e) * (first ? 0.4 : 0.2));
         this.tell({
           kind: "landmark",
           player: owner,
@@ -917,6 +951,7 @@ export class EpochSystem {
       mods: { ...e.mods },
       edict: e.edict === null ? null : { ...e.edict },
       voyage: e.voyage,
+      reach: e.reach,
     };
   }
 

@@ -65,6 +65,8 @@ function buildId(): string {
 export default defineConfig(({ mode, command }) => ({
   root,
   publicDir: command === "serve" ? "resources" : false,
+  // A second dev server needs a cache of its own.
+  cacheDir: process.env.VITE_CACHE_DIR ?? "node_modules/.vite",
   define: {
     __BUILD__: JSON.stringify(
       process.env.BUILD_ID ?? (command === "build" ? buildId() : "dev"),
@@ -85,6 +87,7 @@ export default defineConfig(({ mode, command }) => ({
   },
   server: {
     port: 5173,
+    hmr: process.env.NO_HMR === undefined ? undefined : false,
     proxy: {
       "/api": "http://127.0.0.1:8787",
       "/ws": { target: "ws://127.0.0.1:8787", ws: true },
@@ -96,6 +99,7 @@ export default defineConfig(({ mode, command }) => ({
     // Node's own Web Storage shadows jsdom's.
     execArgv: ["--no-experimental-webstorage"],
     environment: "node",
+    maxWorkers: 3,
     include: ["tests/**/*.test.ts", "src/**/*.test.ts"],
     exclude: [...configDefaults.exclude, "tests/perf/**"],
   },

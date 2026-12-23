@@ -1,3 +1,4 @@
+import { type CivId, civDef } from "@openfront/engine-api/epoch/Civs";
 import type { DoctrineDef } from "@openfront/engine-api/epoch/Doctrines";
 import {
   canAdopt,
@@ -39,16 +40,24 @@ export interface Temper {
   legacy: number;
 }
 
-export function temperOf(player: Player): Temper {
+export function temperOf(player: Player, civ?: CivId): Temper {
   const lean = (salt: string): number =>
     0.6 + ((simpleHash(player.id() + salt) % 1000) / 1000) * 0.8;
-  return {
+  const temper = {
     war: lean("war"),
     land: lean("land"),
     trade: lean("trade"),
     wisdom: lean("wisdom"),
     legacy: lean("legacy"),
   };
+  // A people plays to its strengths.
+  if (civ !== undefined) {
+    for (const key in civDef(civ).mods) {
+      const strength = LEANS[key as ModKey];
+      if (strength !== undefined) temper[strength] += 0.3;
+    }
+  }
+  return temper;
 }
 
 const LEANS: Partial<Record<ModKey, keyof Temper>> = {
@@ -129,7 +138,10 @@ export class NationEpoch {
 
   // Lazy: a restored player is still an empty shell when this is built.
   private get temper(): Temper {
-    return (this.known ??= temperOf(this.player));
+    return (this.known ??= temperOf(
+      this.player,
+      this.game.epoch()?.of(this.player)?.civ,
+    ));
   }
 
   /** True when its gold is spoken for, so nothing else should be bought. */
@@ -388,7 +400,7 @@ export function nextBuilding(
   coastal: boolean,
 ): UnitType {
   const epoch = game.epoch()!;
-  const temper = temperOf(player);
+  const temper = temperOf(player, epoch.of(player)?.civ);
   const cities = player.unitsOwned(UnitType.City);
   let best: UnitType = UnitType.City;
   // Under this, another city is the better buy.

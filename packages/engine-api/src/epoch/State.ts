@@ -21,6 +21,8 @@ export interface EpochPublic {
   edict: { id: EdictId; until: Tick } | null;
   /** Voyage stages finished. */
   voyage: number;
+  /** Tiles it can hold before its attacks weaken (engine-lib Rules reach). */
+  reach: number;
 }
 
 /** What only its owner needs. Sent for humans, twice a second. */

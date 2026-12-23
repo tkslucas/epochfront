@@ -16,7 +16,7 @@ export interface ResourceDef {
   mods: Mods;
 }
 
-const LUXURY: Mods = { goldFlat: 80, troopCap: 0.03, cultureFlat: 0.4 };
+const LUXURY: Mods = { goldFlat: 80, troopCap: 0.03, cultureFlat: 0.25 };
 
 /** Holding the tile is enough: no improvement to build. */
 export const RESOURCES = [

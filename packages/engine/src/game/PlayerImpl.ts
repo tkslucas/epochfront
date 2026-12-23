@@ -141,6 +141,16 @@ Object.freeze(EMPTY_ATTACK_UPDATES);
 Object.freeze(EMPTY_ALLIANCE_VIEWS);
 Object.freeze(EMPTY_EMOJIS);
 
+/** Districts that lose levels when captured. */
+const SACKED: ReadonlySet<UnitType> = new Set([
+  UnitType.City,
+  UnitType.Campus,
+  UnitType.Monument,
+  UnitType.Market,
+  UnitType.Port,
+  UnitType.Factory,
+]);
+
 export class PlayerImpl implements Player {
   public _lastTileChange: number = 0;
   // Bumped on every ownership change of one of this player's tiles (several
@@ -1441,6 +1451,11 @@ export class PlayerImpl implements Player {
       throw new Error(`Cannot capture unit, ${this} already owns ${unit}`);
     }
     unit.setOwner(this);
+    // Taken by force, a building keeps half of what was built up.
+    if (this.mg.epoch() !== null && SACKED.has(unit.type())) {
+      const lost = Math.floor(unit.level() / 2);
+      for (let i = 0; i < lost; i++) unit.decreaseLevel();
+    }
   }
 
   buildUnit<T extends UnitType>(

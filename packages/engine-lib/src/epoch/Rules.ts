@@ -104,18 +104,23 @@ export function wonderTicks(player: PlayerLike, id: WonderId): number {
   return Math.floor((seconds * 10) / (1 + player.mod("wonderSpeed")));
 }
 
-/** What a tech costs one player; others knowing it makes it cheaper. */
+/**
+ * What a tech costs one player. Others knowing it makes it cheaper; ruling
+ * more than a fair share of the world makes it dearer.
+ */
 export function techCost(
   tech: TechDef,
   speed: GameSpeed,
   knownBy: number,
+  fairShares: number,
 ): number {
   const diffusion = 1 - Math.min(0.3, knownBy * 0.05);
   return Math.round(
     TECH_BASE_COST[tech.age] *
       (tech.cost ?? 1) *
       SPEED_COST[speed] *
-      diffusion,
+      diffusion *
+      (1 + 0.3 * Math.max(0, fairShares - 1)),
   );
 }
 
@@ -295,6 +300,39 @@ export const siegeRange = (owner: PlayerLike, level: number): number =>
   Math.round(
     (42 + Math.min(4, level - 1) * 5) * (1 + 0.5 * owner.mod("siege")),
   );
+
+/**
+ * How fast land changes hands between civilizations, by the attacker's age:
+ * war gathers pace as the world does.
+ */
+export const WAR_PACE = [0.32, 0.37, 0.44, 0.53, 0.65, 0.8, 0.95, 1.05];
+/** The defender's natural edge, by the attacker's age. */
+export const HOME_GROUND = [3.4, 3, 2.6, 2.2, 1.8, 1.45, 1.15, 1];
+/** How many fair shares of the world an empire can hold, by age. */
+const REACH_SHARES = [1.5, 1.8, 2.2, 2.7, 3.4, 4.5, 6.5, 100];
+/** Floors that keep conquest possible with many rivals. */
+const REACH_FLOOR = [0, 0, 0.1, 0.15, 0.25, 0.38, 0.6, 1];
+
+/** Tiles a civilization can hold without strain. */
+export function reach(land: number, civs: number, age: number): number {
+  const share = Math.max(REACH_FLOOR[age], REACH_SHARES[age] / Math.max(2, civs));
+  return Math.round(land * Math.min(1, share));
+}
+
+/** What overreach leaves of an attack's strength and speed. */
+export function strain(tiles: number, limit: number): number {
+  if (tiles <= limit) return 1;
+  const over = limit / tiles;
+  return over * over * over;
+}
+
+/** Below a fair share of the world, people fight for what is left. */
+export const cornered = (fairShares: number): number =>
+  1 + 0.6 * Math.max(0, 1 - fairShares);
+
+/** Pace of settling wilderness and of taking tribal land. */
+export const SETTLING_PACE = 0.55;
+export const TRIBAL_PACE = 0.7;
 
 /** Attackers lose this much less, per age they are ahead, up to 3 ages. */
 export function ageEdge(attacker: number, defender: number): number {
