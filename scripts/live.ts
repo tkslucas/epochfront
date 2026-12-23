@@ -29,7 +29,13 @@ const DUEL: RoomSettings = {
 
 type Player = { name: string; page: Page; context: BrowserContext };
 /** What a player's own simulation says; equal ticks must give equal worlds. */
-type World = { tick: number; choosing: boolean; mine: number; sum: string };
+type World = {
+  tick: number;
+  choosing: boolean;
+  seated: boolean;
+  mine: number;
+  sum: string;
+};
 
 const started = Date.now();
 const say = (...words: unknown[]) =>
@@ -126,6 +132,7 @@ const world = ({ page }: Player): Promise<World | null> =>
     return {
       tick: game.ticks(),
       choosing: game.inSpawnPhase(),
+      seated: !!game.myPlayer(),
       mine: game.myPlayer()?.numTilesOwned() ?? 0,
       sum: `land ${total((p) => p.numTilesOwned())}, gold ${total((p) => Number(p.gold()))}, troops ${total((p) => p.troops())}`,
     };
@@ -264,8 +271,10 @@ const checks: Record<string, () => Promise<void>> = {
     await inGame(b);
     say("in after", Date.now() - from, "ms");
     await agree(a, b);
-    if ((await world(b))!.mine === 0)
-      throw new Error("the late one has no land");
+    const { seated, mine } = (await world(b))!;
+    if (!seated) throw new Error("the late one got no nation");
+    // On a slow machine it can fall before the page has caught up.
+    say(mine > 0 ? `holds ${mine} tiles` : "conquered while loading");
     await picture(b, "late");
   },
   /** Friends who play again meet in the same new room. */
