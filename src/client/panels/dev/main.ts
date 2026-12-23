@@ -32,7 +32,7 @@ const context = {
   exit: () => console.log("exit"),
 } as any;
 
-bus.on(ResearchEvent, (e) => world.research(e.tech, e.append));
+bus.on(ResearchEvent, (e) => world.research(e.tech, e.place));
 bus.on(AdoptDoctrineEvent, (e) => world.adopt(e.doctrine));
 bus.on(CallEdictEvent, (e) => world.callEdict(e.edict as "conquest"));
 bus.on(GoToPositionEvent, (e) => console.log("look", e.x, e.y));
@@ -100,7 +100,7 @@ if (at !== "start") {
   world.points = Number(query.get("points") ?? 0);
 }
 if (at !== "start" && at !== "early") {
-  world.research("mass_media", false);
+  world.research("mass_media", "first");
   world.begin(world.list[1], "eiffel_tower" as WonderId, 200);
 }
 Object.assign(window, { world, bus, context, mounted, tick });

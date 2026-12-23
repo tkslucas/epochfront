@@ -728,3 +728,22 @@ export function researchPath(
   visit(goal);
   return out.sort((a, b) => techDef(a).age - techDef(b).age);
 }
+
+/** Where an order puts a tech in the queue. */
+export const QUEUE_PLACES = ["first", "last", "out"] as const;
+export type QueuePlace = (typeof QUEUE_PLACES)[number];
+
+/** The queue after an order: a tech brings what it needs, and takes what needs it. */
+export function requeue(
+  queue: readonly TechId[],
+  known: ReadonlySet<TechId>,
+  tech: TechId,
+  place: QueuePlace,
+): TechId[] {
+  if (place === "out") {
+    return queue.filter((id) => !researchPath(id, known).includes(tech));
+  }
+  const path = researchPath(tech, known);
+  const rest = queue.filter((id) => !path.includes(id));
+  return place === "last" ? [...rest, ...path] : [...path, ...rest];
+}

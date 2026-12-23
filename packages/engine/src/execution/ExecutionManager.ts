@@ -129,7 +129,7 @@ export class Executor {
         return new EpochOrderExecution(player, {
           do: "research",
           tech: intent.tech,
-          append: intent.append ?? false,
+          place: intent.place,
         });
       case "adopt_doctrine":
         return new EpochOrderExecution(player, {

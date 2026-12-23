@@ -1,4 +1,8 @@
-import { AGES, LAST_AGE, TECHS_TO_ADVANCE } from "@openfront/engine-api/epoch/Ages";
+import {
+  AGES,
+  LAST_AGE,
+  TECHS_TO_ADVANCE,
+} from "@openfront/engine-api/epoch/Ages";
 import { type CivId, civDef } from "@openfront/engine-api/epoch/Civs";
 import {
   canAdopt,
@@ -11,7 +15,11 @@ import {
   landmarkDef,
   type LandmarkId,
 } from "@openfront/engine-api/epoch/Landmarks";
-import { addMods, type ModKey, type Mods } from "@openfront/engine-api/epoch/Mods";
+import {
+  addMods,
+  type ModKey,
+  type Mods,
+} from "@openfront/engine-api/epoch/Mods";
 import {
   resourceDef,
   type ResourceId,
@@ -35,7 +43,8 @@ import {
   VOYAGE_COUNTDOWN_SECONDS,
 } from "@openfront/engine-api/epoch/Structures";
 import {
-  researchPath,
+  type QueuePlace,
+  requeue,
   type TechDef,
   techDef,
   techFor,
@@ -69,7 +78,10 @@ import {
 } from "@openfront/engine-lib/epoch/Rules";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import type { Game, Player, Unit } from "../game/Game";
-import type { SnapshotReader, SnapshotWriter } from "../snapshot/SnapshotContext";
+import type {
+  SnapshotReader,
+  SnapshotWriter,
+} from "../snapshot/SnapshotContext";
 import type { EpochState, PlayerEpochState } from "./EpochState";
 import { eurekaProgress } from "./Eurekas";
 import { PlayerEpoch } from "./PlayerEpoch";
@@ -126,9 +138,7 @@ export class EpochSystem {
   ) {
     if (restored !== undefined) {
       // Restoring: the game's players may still be empty shells.
-      this.byPlayer = new Map(
-        restored.map((p) => [p.id, PlayerEpoch.load(p)]),
-      );
+      this.byPlayer = new Map(restored.map((p) => [p.id, PlayerEpoch.load(p)]));
       return;
     }
     this.features = placed.map((f, id) => ({
@@ -142,7 +152,8 @@ export class EpochSystem {
     }));
     for (const p of game.allPlayers()) {
       const civ = civs.get(p.id());
-      if (civ !== undefined) this.byPlayer.set(p.smallID(), new PlayerEpoch(civ));
+      if (civ !== undefined)
+        this.byPlayer.set(p.smallID(), new PlayerEpoch(civ));
     }
   }
 
@@ -228,12 +239,10 @@ export class EpochSystem {
 
   // ---- Orders ----
 
-  research(player: Player, goal: TechId, append: boolean): void {
+  research(player: Player, tech: TechId, place: QueuePlace): void {
     const e = this.of(player);
-    if (e === undefined || e.known.has(goal)) return;
-    const path = researchPath(goal, e.known);
-    const rest = e.queue.filter((id) => !path.includes(id));
-    e.queue = append ? [...rest, ...path] : [...path, ...rest];
+    if (e === undefined || e.known.has(tech)) return;
+    e.queue = requeue(e.queue, e.known, tech, place);
     if (e.banked > 0) {
       const banked = e.banked;
       e.banked = 0;
@@ -518,11 +527,7 @@ export class EpochSystem {
         ? 0
         : port.level();
     const score = this.scoreOf(player, e);
-    if (
-      voyage !== e.voyage ||
-      score !== e.score ||
-      !sameMods(previous, mods)
-    ) {
+    if (voyage !== e.voyage || score !== e.score || !sameMods(previous, mods)) {
       e.changed = true;
     }
     e.voyage = voyage;
@@ -975,10 +980,7 @@ export class EpochSystem {
     const queue =
       current === null || e.queue[0] === current.id
         ? [...e.queue]
-        : [
-            current.id as TechId,
-            ...e.queue.filter((id) => id !== current.id),
-          ];
+        : [current.id as TechId, ...e.queue.filter((id) => id !== current.id)];
     const perTick = Number(this.game.config().goldAdditionRate(player));
     return {
       player: player.smallID(),

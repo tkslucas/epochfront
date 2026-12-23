@@ -3,7 +3,7 @@ import quickChatData from "resources/QuickChat.json";
 import { z } from "zod";
 import { CIV_IDS } from "./epoch/Civs";
 import { DOCTRINE_IDS, EDICT_IDS } from "./epoch/Doctrines";
-import { TECH_IDS } from "./epoch/Techs";
+import { QUEUE_PLACES, TECH_IDS } from "./epoch/Techs";
 import { WONDER_IDS } from "./epoch/Wonders";
 import { GAME_SPEEDS, WORLD_KINDS, WORLD_SIZES } from "./epoch/Worlds";
 import { type Emoji, emojiTable, flattenedEmojiTable } from "./Emoji";
@@ -744,10 +744,8 @@ export const CrowdControlIntentSchema = z.object({
 
 export const ResearchIntentSchema = z.object({
   type: z.literal("research"),
-  /** Heads for this tech, taking what it needs on the way. */
   tech: z.enum(TECH_IDS),
-  /** After what is queued, instead of now. */
-  append: z.boolean().optional(),
+  place: z.enum(QUEUE_PLACES),
 });
 
 export const AdoptDoctrineIntentSchema = z.object({

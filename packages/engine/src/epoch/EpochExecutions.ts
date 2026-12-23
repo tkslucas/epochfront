@@ -1,6 +1,16 @@
-import { type DoctrineId, DOCTRINE_IDS, type EdictId, EDICT_IDS } from "@openfront/engine-api/epoch/Doctrines";
+import {
+  type DoctrineId,
+  DOCTRINE_IDS,
+  type EdictId,
+  EDICT_IDS,
+} from "@openfront/engine-api/epoch/Doctrines";
 import { VOYAGE } from "@openfront/engine-api/epoch/Structures";
-import { TECH_IDS, type TechId } from "@openfront/engine-api/epoch/Techs";
+import {
+  QUEUE_PLACES,
+  type QueuePlace,
+  TECH_IDS,
+  type TechId,
+} from "@openfront/engine-api/epoch/Techs";
 import {
   WONDER_IDS,
   wonderDef,
@@ -49,7 +59,10 @@ export class EpochExecution implements Execution {
   snapshot(w: SnapshotWriter): ExecRecord {
     return EpochExecutionSnapshot.write(this.system.save(w));
   }
-  restoreSnapshot(s: z.infer<typeof EpochStateSchema>, r: SnapshotReader): void {
+  restoreSnapshot(
+    s: z.infer<typeof EpochStateSchema>,
+    r: SnapshotReader,
+  ): void {
     this.system = EpochSystem.load(s, r);
     r.game.setEpoch(this.system);
   }
@@ -62,7 +75,7 @@ export const EpochExecutionSnapshot = execSnapshotType({
 });
 
 type Order =
-  | { do: "research"; tech: TechId; append: boolean }
+  | { do: "research"; tech: TechId; place: QueuePlace }
   | { do: "adopt"; doctrine: DoctrineId }
   | { do: "edict"; edict: EdictId };
 
@@ -77,7 +90,7 @@ export class EpochOrderExecution implements Execution {
     if (epoch === null || !this.player.isAlive()) return;
     switch (this.order.do) {
       case "research":
-        return epoch.research(this.player, this.order.tech, this.order.append);
+        return epoch.research(this.player, this.order.tech, this.order.place);
       case "adopt":
         return epoch.adopt(this.player, this.order.doctrine);
       case "edict":
@@ -108,7 +121,7 @@ const OrderSchema = z.object({
     z.object({
       do: z.literal("research"),
       tech: z.enum(TECH_IDS),
-      append: z.boolean(),
+      place: z.enum(QUEUE_PLACES),
     }),
     z.object({ do: z.literal("adopt"), doctrine: z.enum(DOCTRINE_IDS) }),
     z.object({ do: z.literal("edict"), edict: z.enum(EDICT_IDS) }),

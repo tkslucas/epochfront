@@ -21,7 +21,8 @@ import type {
 } from "@openfront/engine-api/epoch/State";
 import {
   EUREKA_SHARE,
-  researchPath,
+  type QueuePlace,
+  requeue,
   TECHS,
   techDef,
   type TechDef,
@@ -412,10 +413,8 @@ export class FakeWorld {
     }
   }
 
-  research(goal: TechId, append: boolean): void {
-    const path = researchPath(goal, this.list[0].known);
-    const rest = this.queue.filter((id) => !path.includes(id));
-    this.queue = append ? [...rest, ...path] : [...path, ...rest];
+  research(tech: TechId, place: QueuePlace): void {
+    this.queue = requeue(this.queue, this.list[0].known, tech, place);
   }
 
   adopt(id: DoctrineId): void {

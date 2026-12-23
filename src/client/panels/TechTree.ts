@@ -4,6 +4,7 @@ import {
   TECHS_TO_ADVANCE,
 } from "@openfront/engine-api/epoch/Ages";
 import {
+  type QueuePlace,
   researchPath,
   techDef,
   type TechId,
@@ -314,6 +315,7 @@ export class TechTree extends PanelElement {
       data-tech=${def.id}
       aria-label="${def.name}, ${status}"
       @click=${(e: MouseEvent) => this.onPick(e, def.id)}
+      @contextmenu=${(e: MouseEvent) => this.onDrop(e, def.id)}
       @pointerenter=${(e: PointerEvent) => {
         if (e.pointerType === "mouse") this.pointed = def.id;
       }}
@@ -506,7 +508,26 @@ export class TechTree extends PanelElement {
       role="tooltip"
     >
       ${this.details(states.get(this.pointed)!, states)}
+      ${this.ways(states.get(this.pointed)!)}
     </div>`;
+  }
+
+  /** What the mouse does to a tech. */
+  private ways(s: TechState): TemplateResult | typeof nothing {
+    if (s.status === "known") return nothing;
+    const ways = [
+      ...(s.status === "researching" ? [] : [["Click", "learn it next"]]),
+      ...(s.order > 0
+        ? [["Right-click", "take it out"]]
+        : [["Shift-click", "queue it last"]]),
+    ];
+    return html`<div class="hairline my-2"></div>
+      <p class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-paper-dim">
+        ${ways.map(
+          ([way, does]) =>
+            html`<span><b class="text-paper">${way}</b> ${does}</span>`,
+        )}
+      </p>`;
   }
 
   private sheet(
@@ -514,8 +535,8 @@ export class TechTree extends PanelElement {
     states: ReadonlyMap<TechId, TechState>,
   ): TemplateResult {
     const done = s.status === "known";
-    const go = (append: boolean) => {
-      this.hub?.research(s.def.id, append);
+    const go = (place: QueuePlace) => {
+      this.hub?.research(s.def.id, place);
       this.picked = null;
     };
     return html`<div class="ef-sheet panel">
@@ -527,16 +548,15 @@ export class TechTree extends PanelElement {
             : html`<button
                   class="btn btn-main min-h-11 flex-1"
                   ?disabled=${s.status === "researching"}
-                  @click=${() => go(false)}
+                  @click=${() => go("first")}
                 >
                   ${s.status === "researching" ? "Learning" : "Research"}
                 </button>
                 <button
                   class="btn min-h-11 flex-1"
-                  ?disabled=${s.order > 0}
-                  @click=${() => go(true)}
+                  @click=${() => go(s.order > 0 ? "out" : "last")}
                 >
-                  Queue
+                  ${s.order > 0 ? "Take out" : "Queue"}
                 </button>`
         }
         <button
@@ -597,7 +617,12 @@ export class TechTree extends PanelElement {
       this.picked = this.picked === id ? null : id;
       return;
     }
-    this.hub?.research(id, e.shiftKey);
+    this.hub?.research(id, e.shiftKey ? "last" : "first");
+  }
+
+  private onDrop(e: MouseEvent, id: TechId): void {
+    e.preventDefault();
+    if (this.hub?.own?.queue.includes(id)) this.hub.research(id, "out");
   }
 
   private onWheel = (e: WheelEvent): void => {

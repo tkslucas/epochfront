@@ -6,7 +6,11 @@ import {
   type EdictId,
   edictDef,
 } from "@openfront/engine-api/epoch/Doctrines";
-import { addMods, type ModKey, type Mods } from "@openfront/engine-api/epoch/Mods";
+import {
+  addMods,
+  type ModKey,
+  type Mods,
+} from "@openfront/engine-api/epoch/Mods";
 import type { ResourceId } from "@openfront/engine-api/epoch/Resources";
 import {
   TECHS,

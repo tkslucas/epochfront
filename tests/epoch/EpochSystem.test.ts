@@ -1,7 +1,7 @@
 import type { CivId } from "@openfront/engine-api/epoch/Civs";
+import { doctrineCost } from "@openfront/engine-api/epoch/Doctrines";
 import type { Moment } from "@openfront/engine-api/epoch/State";
 import { TECHS, type TechId } from "@openfront/engine-api/epoch/Techs";
-import { doctrineCost } from "@openfront/engine-api/epoch/Doctrines";
 import {
   Difficulty,
   type PlayerID,
@@ -16,6 +16,7 @@ import {
   techCost,
 } from "@openfront/engine-lib/epoch/Rules";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
+import { EngineConfig } from "@openfront/engine/configuration/EngineConfig";
 import {
   EpochExecution,
   WonderExecution,
@@ -24,7 +25,6 @@ import {
   EpochSystem,
   type PlacedFeature,
 } from "@openfront/engine/epoch/EpochSystem";
-import { EngineConfig } from "@openfront/engine/configuration/EngineConfig";
 import { AttackExecution } from "@openfront/engine/execution/AttackExecution";
 import { ConstructionExecution } from "@openfront/engine/execution/ConstructionExecution";
 import { SpawnExecution } from "@openfront/engine/execution/SpawnExecution";
@@ -78,7 +78,8 @@ async function world(
   const run = (ticks: number) => {
     for (let i = 0; i < ticks; i++) {
       const u = game.executeNextTick();
-      for (const e of u[GameUpdateType.Epoch]) moments.push(...(e.moments ?? []));
+      for (const e of u[GameUpdateType.Epoch])
+        moments.push(...(e.moments ?? []));
     }
   };
   run(3);
@@ -112,8 +113,20 @@ function nearly(w: World, p: Player, id: TechId) {
 describe("research", () => {
   test("a goal pulls in what it needs, in order", async () => {
     const w = await world();
-    w.epoch.research(w.a, "engineering", false);
+    w.epoch.research(w.a, "engineering", "first");
     expect(w.epoch.of(w.a)!.queue).toEqual(["masonry", "engineering"]);
+  });
+
+  test("a tech leaves the queue with what needs it", async () => {
+    const w = await world();
+    const e = w.epoch.of(w.a)!;
+    w.epoch.research(w.a, "engineering", "first");
+    w.epoch.research(w.a, "writing", "last");
+    w.epoch.research(w.a, "masonry", "out");
+    expect(e.queue).toEqual(["writing"]);
+    w.epoch.research(w.a, "engineering", "last");
+    w.epoch.research(w.a, "engineering", "out");
+    expect(e.queue).toEqual(["writing", "masonry"]);
   });
 
   test("science finishes techs, which unlock buildings", async () => {
@@ -122,7 +135,7 @@ describe("research", () => {
     grant(w.game, w.a, 40, 40, 30);
     const at = w.game.ref(55, 55);
     expect(w.a.canBuild(UnitType.Campus, at)).toBe(false);
-    w.epoch.research(w.a, "writing", false);
+    w.epoch.research(w.a, "writing", "first");
     nearly(w, w.a, "writing");
     w.run(30);
     expect(w.epoch.of(w.a)!.known.has("writing")).toBe(true);
@@ -135,13 +148,8 @@ describe("research", () => {
   test("four techs of an age lead to the next, with a golden age", async () => {
     const w = await world();
     const e = w.epoch.of(w.a)!;
-    for (const id of [
-      "writing",
-      "masonry",
-      "mysticism",
-      "sailing",
-    ] as const) {
-      w.epoch.research(w.a, id, true);
+    for (const id of ["writing", "masonry", "mysticism", "sailing"] as const) {
+      w.epoch.research(w.a, id, "last");
       nearly(w, w.a, id);
     }
     w.run(100);

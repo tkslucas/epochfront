@@ -185,7 +185,7 @@ export class NationEpoch {
       }
     }
     if (best !== null) {
-      epoch.research(this.player, best.id as TechId, false);
+      epoch.research(this.player, best.id as TechId, "first");
     }
   }
 

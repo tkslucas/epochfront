@@ -6,7 +6,11 @@ import type {
   EpochPrivate,
   EpochPublic,
 } from "@openfront/engine-api/epoch/State";
-import { researchPath, type TechId } from "@openfront/engine-api/epoch/Techs";
+import {
+  type QueuePlace,
+  requeue,
+  type TechId,
+} from "@openfront/engine-api/epoch/Techs";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import { reach } from "@openfront/engine-lib/epoch/Rules";
 import { CloseViewEvent, TogglePanelEvent } from "../InputHandler";
@@ -163,19 +167,17 @@ export class PanelHub {
 
   // ---- Orders ----
 
-  research(goal: TechId, append = false): void {
-    if (this.own === null || this.own.known.includes(goal)) return;
-    this.context.bus.emit(new ResearchEvent(goal, append));
+  research(tech: TechId, place: QueuePlace = "first"): void {
+    if (this.own === null || this.own.known.includes(tech)) return;
+    this.context.bus.emit(new ResearchEvent(tech, place));
     this.guess({
-      confirmed: (own) => own.queue.includes(goal) || own.known.includes(goal),
-      apply: (own) => {
-        const path = researchPath(goal, new Set(own.known));
-        const rest = own.queue.filter((id) => !path.includes(id));
-        return {
-          ...own,
-          queue: append ? [...rest, ...path] : [...path, ...rest],
-        };
-      },
+      confirmed: (own) =>
+        own.queue.includes(tech) === (place !== "out") ||
+        own.known.includes(tech),
+      apply: (own) => ({
+        ...own,
+        queue: requeue(own.queue, new Set(own.known), tech, place),
+      }),
     });
   }
 

@@ -1,6 +1,9 @@
 import type { CivId } from "@openfront/engine-api/epoch/Civs";
-import type { DoctrineId, EdictId } from "@openfront/engine-api/epoch/Doctrines";
-import type { TechId } from "@openfront/engine-api/epoch/Techs";
+import type {
+  DoctrineId,
+  EdictId,
+} from "@openfront/engine-api/epoch/Doctrines";
+import type { QueuePlace, TechId } from "@openfront/engine-api/epoch/Techs";
 import type { WonderId } from "@openfront/engine-api/epoch/Wonders";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
@@ -157,7 +160,7 @@ export class SendHashEvent implements GameEvent {
 export class ResearchEvent implements GameEvent {
   constructor(
     public readonly tech: TechId,
-    public readonly append: boolean = false,
+    public readonly place: QueuePlace = "first",
   ) {}
 }
 export class AdoptDoctrineEvent implements GameEvent {
@@ -454,7 +457,7 @@ export class Transport {
       this.intent({ type: "toggle_pause", paused: e.paused }),
     );
     this.on(ResearchEvent, (e) =>
-      this.intent({ type: "research", tech: e.tech, append: e.append }),
+      this.intent({ type: "research", tech: e.tech, place: e.place }),
     );
     this.on(AdoptDoctrineEvent, (e) =>
       this.intent({ type: "adopt_doctrine", doctrine: e.doctrine }),
