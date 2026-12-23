@@ -5,6 +5,8 @@ import { CIV_IDS } from "./epoch/Civs";
 import { DOCTRINE_IDS, EDICT_IDS } from "./epoch/Doctrines";
 import { TECH_IDS } from "./epoch/Techs";
 import { WONDER_IDS } from "./epoch/Wonders";
+import { GAME_SPEEDS, WORLD_KINDS, WORLD_SIZES } from "./epoch/Worlds";
+import { type Emoji, emojiTable, flattenedEmojiTable } from "./Emoji";
 import {
   AllPlayers,
   CustomGameMap,
@@ -22,6 +24,8 @@ import {
   UnitType,
 } from "./game/GameTypes";
 import { PlayerStatsSchema } from "./StatsSchemas";
+
+export * from "./epoch/Worlds";
 
 export type GameID = string;
 export type ClientID = string;
@@ -294,16 +298,6 @@ export const ScenarioVersionSchema = z.object({
 export const MAX_BOTS = 1000;
 
 /** A generated world. Every client builds the same one from this. */
-export const WORLD_KINDS = [
-  "continents",
-  "pangaea",
-  "archipelago",
-  "inland_sea",
-  "highlands",
-] as const;
-export const WORLD_SIZES = ["duel", "small", "standard", "large"] as const;
-export type WorldKind = (typeof WORLD_KINDS)[number];
-export type WorldSize = (typeof WORLD_SIZES)[number];
 export const WorldConfigSchema = z.object({
   seed: zb.uint({ max: 0xffff_ffff }),
   kind: z.enum(WORLD_KINDS),
@@ -311,8 +305,6 @@ export const WorldConfigSchema = z.object({
 });
 export type WorldConfig = z.infer<typeof WorldConfigSchema>;
 
-export const GAME_SPEEDS = ["blitz", "standard", "epic"] as const;
-export type GameSpeed = (typeof GAME_SPEEDS)[number];
 export const EpochConfigSchema = z.object({
   /** How fast ages pass. */
   speed: z.enum(GAME_SPEEDS).optional(),
@@ -446,25 +438,7 @@ export const SafeString = z
   )
   .max(1000);
 
-export const emojiTable = [
-  ["😀", "😊", "🥰", "😇", "😎"],
-  ["😞", "🥺", "😭", "😱", "😡"],
-  ["😈", "🤡", "🥱", "🫡", "🖕"],
-  ["👋", "👏", "✋", "🙏", "💪"],
-  ["👍", "👎", "🫴", "🤌", "🤦‍♂️"],
-  ["🤝", "🆘", "🕊️", "🏳️", "⏳"],
-  ["🔥", "💥", "💀", "☢️", "⚠️"],
-  ["↖️", "⬆️", "↗️", "👑", "🥇"],
-  ["⬅️", "🎯", "➡️", "🥈", "🥉"],
-  ["↙️", "⬇️", "↘️", "❤️", "💔"],
-  ["💰", "⚓", "⛵", "🏡", "🛡️"],
-  ["🏭", "🚂", "❓", "🐔", "🐀"],
-] as const;
-
-// 2d to 1d array
-export const flattenedEmojiTable = emojiTable.flat();
-
-export type Emoji = (typeof flattenedEmojiTable)[number];
+export { emojiTable, flattenedEmojiTable, type Emoji };
 
 const EmojiSchema = zb.uint({ max: flattenedEmojiTable.length - 1 });
 

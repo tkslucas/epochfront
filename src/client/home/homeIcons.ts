@@ -1,0 +1,20 @@
+/** Icons the home page uses besides civilizations and ages; see dev/icons.ts. */
+export const HOME_ICONS = [
+  "cancel",
+  "check-mark",
+  "cog",
+  "crossed-swords",
+  "crown",
+  "dice-six-faces-five",
+  "erlenmeyer",
+  "flying-flag",
+  "help",
+  "hourglass",
+  "person",
+  "perspective-dice-six-faces-random",
+  "shaking-hands",
+  "world",
+  "laurels",
+  "sparkles",
+  "broken-shield",
+] as const;

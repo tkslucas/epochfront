@@ -1,7 +1,4 @@
-import {
-  type Emoji,
-  flattenedEmojiTable,
-} from "@openfront/engine-api/Schemas";
+import { type Emoji, flattenedEmojiTable } from "@openfront/engine-api/Emoji";
 import type { GraphicsOverrides } from "./render/gl/GraphicsOverrides";
 
 export const USER_SETTINGS_CHANGED_EVENT = "event:user-settings-changed";
