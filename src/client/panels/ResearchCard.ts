@@ -108,7 +108,7 @@ export class ResearchCard extends PanelElement {
           >${now?.def.name ?? "Learn"}</span
         >
         <span class="block truncate text-xs text-paper-dim"
-          >${now === undefined ? "Pick one" : clock(now.seconds)}</span
+          >${now === undefined ? "Pick" : clock(now.seconds)}</span
         >
       </span>
     </button>`;

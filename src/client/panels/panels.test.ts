@@ -120,6 +120,9 @@ describe("story", () => {
       tell({ kind: "conquest", player, loser: 3 }, teller)!.kind;
     expect(beats(2)).toBe("aside");
     expect(beats(1)).toBe("banner");
+    const eureka = { kind: "eureka", tech: "writing" } as const;
+    expect(tell({ ...eureka, player: 1 }, teller)!.kind).toBe("aside");
+    expect(tell({ ...eureka, player: 2 }, teller)).toBeNull();
   });
 
   it("tells a burst as one toast", () => {

@@ -79,7 +79,13 @@ export class Moments extends PanelElement {
       });
       if (story?.kind === "aside") {
         const { icon, title, look } = story;
-        hub.context.bus.emit(new AsideEvent(icon, title, () => hub.look(look)));
+        hub.context.bus.emit(
+          new AsideEvent(
+            icon,
+            title,
+            look === undefined ? undefined : () => hub.look(look),
+          ),
+        );
       } else if (story !== null) this.enqueue(story, now);
     }
     this.pace();

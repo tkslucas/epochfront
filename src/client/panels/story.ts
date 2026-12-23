@@ -54,7 +54,7 @@ export interface Aside {
   kind: "aside";
   icon: string;
   title: string;
-  look: { tile?: TileRef; player?: number };
+  look?: { tile?: TileRef; player?: number };
 }
 
 export type Story = Banner | Toast | Ceremony | Aside;
@@ -112,7 +112,7 @@ export function tell(m: Moment, t: Teller): Story | null {
     const them = t.player(id);
     return them === null ? "a distant people" : landOf(them);
   };
-  const aside = (icon: string, title: string, look: Aside["look"]): Aside => ({
+  const aside = (icon: string, title: string, look?: Aside["look"]): Aside => ({
     kind: "aside",
     icon,
     title,
@@ -161,15 +161,7 @@ export function tell(m: Moment, t: Teller): Story | null {
     case "eureka": {
       if (!mine) return null;
       const def = techDef(m.tech);
-      return {
-        kind: "toast",
-        key: "eureka",
-        icon: "light-bulb",
-        color: GOLD,
-        title: `Eureka: ${def.name}`,
-        names: [def.name],
-        line: def.eureka.text,
-      };
+      return aside("light-bulb", `Eureka: ${def.name}`);
     }
     case "edict": {
       const def = edictDef(m.edict);
@@ -437,7 +429,5 @@ export function merge(a: Toast, b: Toast): Toast {
     names.length > 3
       ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`
       : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-  return b.key === "eureka"
-    ? { ...b, names, title: `Eurekas: ${shown}`, line: "" }
-    : { ...b, names, title: shown, line: "learned" };
+  return { ...b, names, title: shown, line: "learned" };
 }

@@ -27,6 +27,6 @@ export class AsideEvent implements GameEvent {
   constructor(
     public readonly icon: string,
     public readonly text: string,
-    public readonly look: () => void,
+    public readonly look?: () => void,
   ) {}
 }
