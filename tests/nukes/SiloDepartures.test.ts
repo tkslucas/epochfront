@@ -191,7 +191,7 @@ describe("Missile silo departures", () => {
       units: { v: number; d: Record<string, unknown> }[];
     };
     const record = root.units.find((u) => u.d.type === UnitType.MissileSilo)!;
-    expect(record.v).toBe(2);
+    expect(record.v).toBe(3);
     record.v = 1;
     delete record.d.lastDeparture;
 

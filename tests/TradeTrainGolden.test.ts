@@ -28,7 +28,10 @@ const config = makeConfig();
 const BIG_ECONOMY = 10;
 
 function player(isLobbyCreator = false): Player {
-  return { isLobbyCreator: () => isLobbyCreator } as unknown as Player;
+  return {
+    isLobbyCreator: () => isLobbyCreator,
+    mod: () => 0,
+  } as unknown as Player;
 }
 
 const DISTANCES = [

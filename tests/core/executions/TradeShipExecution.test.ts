@@ -45,6 +45,7 @@ describe("TradeShipExecution", () => {
       unitCount: vi.fn(() => 1),
       id: vi.fn(() => 1),
       clientID: vi.fn(() => 1),
+      mod: () => 0,
       canTrade: vi.fn(() => true),
     } as any;
 
@@ -57,12 +58,14 @@ describe("TradeShipExecution", () => {
       units: vi.fn(() => [dstPort]),
       unitCount: vi.fn(() => 1),
       clientID: vi.fn(() => 2),
+      mod: () => 0,
       canTrade: vi.fn(() => true),
     } as any;
 
     pirate = {
       id: vi.fn(() => 3),
       clientID: vi.fn(() => 3),
+      mod: () => 0,
       addGold: vi.fn(),
       addTradeGold: vi.fn(),
       addPiracyGold: vi.fn(),

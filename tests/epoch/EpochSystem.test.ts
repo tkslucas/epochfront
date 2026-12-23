@@ -1,6 +1,7 @@
 import type { CivId } from "@openfront/engine-api/epoch/Civs";
 import type { Moment } from "@openfront/engine-api/epoch/State";
 import { TECHS, type TechId } from "@openfront/engine-api/epoch/Techs";
+import { doctrineCost } from "@openfront/engine-api/epoch/Doctrines";
 import {
   Difficulty,
   type PlayerID,
@@ -9,6 +10,11 @@ import {
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
 import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
+import {
+  cornered,
+  HOME_GROUND,
+  techCost,
+} from "@openfront/engine-lib/epoch/Rules";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import {
   EpochExecution,
@@ -97,6 +103,12 @@ function teach(w: World, p: Player, ...techs: TechId[]) {
   e.forgetFixedMods();
 }
 
+/** Leaves only the last touch of a tech to do. */
+function nearly(w: World, p: Player, id: TechId) {
+  const tech = TECHS.find((t) => t.id === id)!;
+  w.epoch.of(p)!.progress.set(id, techCost(tech, "standard", 0, 0) - 0.1);
+}
+
 describe("research", () => {
   test("a goal pulls in what it needs, in order", async () => {
     const w = await world();
@@ -111,7 +123,8 @@ describe("research", () => {
     const at = w.game.ref(55, 55);
     expect(w.a.canBuild(UnitType.Campus, at)).toBe(false);
     w.epoch.research(w.a, "writing", false);
-    w.run(500);
+    nearly(w, w.a, "writing");
+    w.run(30);
     expect(w.epoch.of(w.a)!.known.has("writing")).toBe(true);
     expect(w.a.canBuild(UnitType.Campus, at)).not.toBe(false);
     expect(w.moments).toContainEqual(
@@ -129,8 +142,9 @@ describe("research", () => {
       "sailing",
     ] as const) {
       w.epoch.research(w.a, id, true);
+      nearly(w, w.a, id);
     }
-    w.run(2500);
+    w.run(100);
     expect(e.age).toBe(1);
     expect(e.goldenAges).toBe(1);
     w.epoch.callEdict(w.a, "invention");
@@ -165,7 +179,7 @@ describe("culture", () => {
   test("fills into points, spent on doctrines in branch order", async () => {
     const w = await world();
     const e = w.epoch.of(w.a)!;
-    e.cultureStored = 39.9;
+    e.cultureStored = doctrineCost(0) - 0.1;
     w.run(12);
     expect(e.doctrinePoints).toBe(1);
     w.epoch.adopt(w.a, "veterans");
@@ -306,7 +320,8 @@ describe("combat", () => {
     const combat = () =>
       w.game.config().epochCombat(w.game, w.a, w.b, w.game.ref(100, 100))!;
     const even = combat().strength;
-    expect(even).toBeCloseTo(1.07 / 1.14);
+    // Bravo is at home, and small enough to fight for what is left.
+    expect(even).toBeCloseTo(1.07 / 1.14 / HOME_GROUND[0] / cornered(0), 2);
     w.epoch.of(w.a)!.age = 2;
     expect(combat().strength).toBeGreaterThan(even * 1.15);
     w.epoch.of(w.a)!.age = 0;

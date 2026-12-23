@@ -1,4 +1,5 @@
 import { TerrainType } from "@openfront/engine-api/game/GameTypes";
+import type { MapFiles } from "@openfront/engine-api/game/MapFiles";
 import { WORLD_KINDS, WORLD_SIZES } from "@openfront/engine-api/Schemas";
 import { loadTerrainMap } from "@openfront/engine-lib/game/TerrainMapLoader";
 import { deriveTerrain } from "@openfront/engine-lib/mapgen/DeriveTerrain";
@@ -32,40 +33,30 @@ function landmasses(terrain: Uint8Array, w: number, h: number): number[] {
   return sizes.sort((a, b) => b - a).map((s) => s / land);
 }
 
+const filesPrint = (f: MapFiles): string =>
+  fingerprint(f.mapBin!, f.map4xBin!, f.map16xBin!, JSON.stringify(f.manifest));
+
 describe("generateWorld", () => {
-  // A change here changes every world players have shared a seed of, and has
-  // to reach all clients of a room at once.
+  // A change in the first gives another world to every seed players shared, and
+  // has to reach all clients of a room at once. The second is its features.
   test.each([
-    ["continents", "PIN"],
-    ["pangaea", "PIN"],
-    ["archipelago", "PIN"],
-    ["inland_sea", "PIN"],
-    ["highlands", "PIN"],
-  ] as const)("%s is the same world everywhere", (kind, pinned) => {
-    const { files, map, starts } = world(kind, 77);
-    const { mapBin, map4xBin, map16xBin, manifest } = files;
-    const features = placeFeatures(map, 77, starts);
-    expect(
-      fingerprint(
-        mapBin!,
-        map4xBin!,
-        map16xBin!,
-        JSON.stringify(manifest),
-        JSON.stringify(features),
-      ),
-    ).toBe(pinned);
+    ["continents", "PIN", "PIN"],
+    ["pangaea", "PIN", "PIN"],
+    ["archipelago", "PIN", "PIN"],
+    ["inland_sea", "PIN", "PIN"],
+    ["highlands", "PIN", "PIN"],
+  ] as const)("%s is the same everywhere", (kind, files, features) => {
+    const { map, starts, files: made } = world(kind, 77);
+    expect([
+      filesPrint(made),
+      fingerprint(JSON.stringify(placeFeatures(map, 77, starts))),
+    ]).toEqual([files, features]);
   });
 
   test("the same config gives the same files", () => {
-    const prints = [5, 5, 6].map((seed) => {
-      const files = generateWorld(
-        { kind: "continents", seed, size: "duel" },
-        6,
-      );
-      const { mapBin, map4xBin, map16xBin, manifest } = files;
-      const text = JSON.stringify(manifest);
-      return fingerprint(mapBin!, map4xBin!, map16xBin!, text);
-    });
+    const prints = [5, 5, 6].map((seed) =>
+      filesPrint(generateWorld({ kind: "continents", seed, size: "duel" }, 6)),
+    );
     expect(prints[1]).toBe(prints[0]);
     expect(prints[2]).not.toBe(prints[0]);
   });
