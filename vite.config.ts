@@ -2,7 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import { configDefaults } from "vitest/config";
 
 const root = import.meta.dirname;
@@ -50,6 +50,24 @@ function shipResources(): Plugin {
   };
 }
 
+/** Chats only show a link's picture when its address is a whole one. */
+function wholeShareLink(site: string | undefined): Plugin {
+  return {
+    name: "whole-share-link",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler: (html) =>
+        site === undefined
+          ? html
+          : html.replace(
+              'property="og:image" content="',
+              `$&${site.replace(/\/$/, "")}`,
+            ),
+    },
+  };
+}
+
 function buildId(): string {
   try {
     const git = (...args: string[]) =>
@@ -76,7 +94,11 @@ export default defineConfig(({ mode, command }) => ({
     tsconfigPaths: true,
     alias: { resources },
   },
-  plugins: [tailwindcss(), shipResources()],
+  plugins: [
+    tailwindcss(),
+    shipResources(),
+    wholeShareLink(loadEnv(mode, root, "SITE_").SITE_URL),
+  ],
   worker: { format: "es" as const },
   build: {
     outDir: "dist",

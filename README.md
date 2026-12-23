@@ -23,7 +23,10 @@ npm run dev        # http://localhost:5173, with the rooms server on 8787
 npm test                 # simulation, server and generator tests
 npm run play -- --seed 7 # an AI-only match, printed minute by minute
 npm run deploy           # build and deploy to Cloudflare
+npm run live -- meet https://… # real browsers against a deployed game
 ```
+
+Put `SITE_URL=https://…` in `.env.production.local` so that links to your game show its picture in chats.
 
 ## License
 
