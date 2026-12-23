@@ -186,8 +186,11 @@ function strategicDrawing(
   const map = terrain.gameMap;
   const width = map.width();
   const height = map.height();
+  const settings = createRenderSettings();
+  // The table the 3D world lies on.
+  settings.terrain.backgroundColor = "#15110e";
   const canvas = mapCanvas();
-  const veil = new Veil(mapCanvas(), exploration, width, height);
+  const veil = new Veil(mapCanvas(), exploration, width, height, (tile) => map.isLand(tile));
   canvas.after(veil.canvas);
 
   // The renderer asks for frames; the stage's loop grants them once the
@@ -209,7 +212,7 @@ function strategicDrawing(
     },
     new Float32Array(4096 * 2 * 4),
     config,
-    createRenderSettings(),
+    settings,
     (cb) => {
       frame = cb;
       return 0;
