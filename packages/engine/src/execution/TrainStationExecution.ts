@@ -14,7 +14,7 @@ import type {
   SnapshotReader,
   SnapshotWriter,
 } from "../snapshot/SnapshotContext";
-import { TRAIN_CARS, TrainExecution } from "./TrainExecution";
+import { CARAVAN_CARS, TRAIN_CARS, TrainExecution } from "./TrainExecution";
 
 export class TrainStationExecution implements Execution {
   private mg: Game;
@@ -101,13 +101,15 @@ export class TrainStationExecution implements Execution {
     if (destination === null) return;
     if (destination === station) return;
 
+    const rails = this.mg.epoch()?.railways(owner) ?? true;
     this.mg.addExecution(
       new TrainExecution(
         this.mg.railNetwork(),
         owner,
         station,
         destination,
-        this.numCars,
+        rails ? this.numCars : CARAVAN_CARS,
+        !rails,
       ),
     );
     this.lastSpawnTick = currentTick;

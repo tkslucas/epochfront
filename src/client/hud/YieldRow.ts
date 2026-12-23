@@ -42,7 +42,7 @@ export class Yields extends HudElement {
         return tipCard("Gold", [
           tipRow("Every second", `+${renderNumber(rate)}`),
           ...(trade > 0
-            ? [tipRow("Ships and trains", `+${renderNumber(trade)}`)]
+            ? [tipRow("Ships, caravans and trains", `+${renderNumber(trade)}`)]
             : []),
           ...districts.map((p) =>
             tipRow(p.label, `+${renderNumber(p.perSecond)}`),
@@ -52,7 +52,7 @@ export class Yields extends HudElement {
             : [list(resourcesFor(own, "goldFlat", "gold"))]),
           ...modsAbout(mods, "gold", "trade", "train"),
           earned > 0
-            ? tipRow("Earned by ships and trains", renderNumber(earned))
+            ? tipRow("Earned by trade", renderNumber(earned))
             : nothing,
           share < 0.9
             ? `The more trade brings in, the less each ship adds: now ${Math.round(share * 100)}%`

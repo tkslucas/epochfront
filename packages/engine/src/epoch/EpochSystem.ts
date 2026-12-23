@@ -204,7 +204,7 @@ export class EpochSystem {
     return tech === null || e.known.has(tech);
   }
 
-  /** Whether a factory of theirs lays rails: before that it only trades. */
+  /** Whether their commerce is industry: trains on rails, not caravans on roads. */
   railways(player: Player): boolean {
     return this.of(player)?.known.has("industrialization") ?? true;
   }

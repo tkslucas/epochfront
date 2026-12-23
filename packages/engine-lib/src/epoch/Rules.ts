@@ -38,6 +38,9 @@ export const TRADE_CEILING = [40_000, 60_000, 80_000, 120_000, 170_000];
 export const tradeShare = (rate: number, age: number): number =>
   Math.max(0.1, 1 - rate / TRADE_CEILING[age]);
 
+/** What a caravan earns at a stop where a train would earn `gold`. */
+export const caravanGold = (gold: bigint): bigint => (gold * 3n) / 10n;
+
 /** Each level costs more than the last, faster as they add up. */
 const grown = (base: number, n: number): number =>
   base * (1 + 0.65 * n + 0.11 * n * n);

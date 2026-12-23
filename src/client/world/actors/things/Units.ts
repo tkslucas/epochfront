@@ -354,6 +354,7 @@ export class Units {
       case UnitType.Warship:
         return "warship";
       case UnitType.Train:
+        if (!this.kit.env.context.turned(t.owner, UnitType.Factory)) return t.state.trainType === TrainType.Engine ? "caravan_lead" : "caravan_cart";
         return t.state.trainType !== TrainType.Carriage ? "train_engine" : t.state.loaded ? "train_car" : "train_car_empty";
       case UnitType.Shell:
         return "shell";
@@ -389,7 +390,8 @@ export class Units {
     const age = context.ageOf(t.owner);
     const color: Color = context.colorOf(t.owner).fill;
     const px = env.pixelsAt(t.x, t.y, t.z);
-    const geometry = unitModel(this.kindOf(t), Math.max(age, t.type === UnitType.Train ? 3 : 0));
+    const kind = this.kindOf(t);
+    const geometry = unitModel(kind, Math.max(age, t.type === UnitType.Train ? 3 : 0));
     const shape = shapeOf(geometry);
     const now = env.time;
     const seed = hash(t.id);
@@ -434,7 +436,7 @@ export class Units {
       d.flash = t.state.loaded === true ? 0.06 : 0;
       models.push(geometry, px);
       if (px > 4) shadows.cast(t.x, t.z, 0.75 * size, 0.6 * size, 0.32);
-      if (t.state.trainType === TrainType.Engine) this.stack(t, shape.smoke.length > 0 ? shape.smoke : STACK, size, px, age);
+      if (kind === "train_engine" && t.state.trainType === TrainType.Engine) this.stack(t, shape.smoke.length > 0 ? shape.smoke : STACK, size, px, age);
       return;
     }
     const least = t.type === UnitType.Shell ? 3.5 : t.type === UnitType.Bomber ? 26 : t.type === UnitType.SAMMissile ? 12 : t.type === UnitType.MIRVWarhead ? 9 : 22;

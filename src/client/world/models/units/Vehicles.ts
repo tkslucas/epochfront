@@ -1,7 +1,8 @@
 import type { Mesh } from "../kit/Mesh";
 import { P, type Paint } from "../kit/Paint";
 import { panes } from "../kit/Parts";
-import { ring, wheel } from "../kit/Props";
+import { crates, ring, wheel } from "../kit/Props";
+import { horse } from "./Figures";
 
 /** Lies along z with its profile running toward +z. */
 function along(m: Mesh, y: number, z: number, draw: () => void): void {
@@ -85,6 +86,49 @@ function electricEngine(m: Mesh): void {
   m.beam([0, 1.02, -0.15], [0.15, 0.82, 0.1], 0.04, P.steelDark);
   m.box(0, 1.01, -0.15, 0.5, 0.03, 0.08, P.steel);
   bogies(m, [-0.65, -0.35, 0.35, 0.65], 0.14);
+}
+
+/** A cart on two wheels behind its horse, nose toward +z. */
+function cart(m: Mesh, coat: Paint, load: () => void): void {
+  horse(m, 0, 0.62, coat, null);
+  m.box(0, 0.32, -0.58, 0.6, 0.1, 1, P.timber);
+  for (const s of [-1, 1]) {
+    m.box(s * 0.28, 0.42, -0.58, 0.05, 0.16, 1, P.wood);
+    m.beam([s * 0.24, 0.4, -0.1], [s * 0.2, 0.5, 0.75], 0.05, P.timber);
+    wheel(m, s * 0.36, 0.28, -0.62, 0.28, 0.08, P.timberDark, 9);
+  }
+  load();
+}
+
+/** The merchant's covered wagon, in their people's color. */
+export function caravanLead(m: Mesh): void {
+  cart(m, P.hide, () => {
+    m.pose({ y: 0.42, z: -1.06, rx: Math.PI / 2 }, () =>
+      m.lathe(
+        0,
+        0,
+        0,
+        [
+          [0, 0.02],
+          [0.34, 0],
+          [0.36, 0.45],
+          [0.34, 0.9],
+          [0, 0.88],
+        ],
+        P.owner,
+        { sides: 10 },
+      ),
+    );
+    m.box(0, 0.44, -0.02, 0.24, 0.42, 0.2, P.cloth, { taper: 0.8 });
+    m.box(0, 0.86, -0.02, 0.17, 0.18, 0.17, P.sand, { taper: 0.8 });
+  });
+}
+
+export function caravanCart(m: Mesh): void {
+  cart(m, P.wood, () => {
+    crates(m, 0, 0.42, -0.62, 0.5);
+    m.box(0, 0.42, -0.95, 0.5, 0.26, 0.24, P.owner, { taper: 0.85 });
+  });
 }
 
 export function trainEngine(m: Mesh, age: number): void {

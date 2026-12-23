@@ -686,7 +686,7 @@ describe("combat", () => {
 });
 
 describe("buildings that become something else", () => {
-  test("a factory lays rails once its owner knows industry", async () => {
+  test("commerce sends caravans, and trains once its owner knows industry", async () => {
     const w = await world();
     grant(w.game, w.a, 40, 40, 60);
     teach(w, w.a, "currency");
@@ -698,12 +698,26 @@ describe("buildings that become something else", () => {
     build(UnitType.Factory, 60);
     build(UnitType.City, 80);
     w.run(80);
-    const [factory] = w.a.units(UnitType.Factory);
-    expect(factory.hasTrainStation()).toBe(false);
-    teach(w, w.a, "industrialization");
-    w.run(20);
-    expect(factory.hasTrainStation()).toBe(true);
+    const [commerce] = w.a.units(UnitType.Factory);
+    expect(commerce.hasTrainStation()).toBe(true);
     expect(w.a.units(UnitType.City)[0].hasTrainStation()).toBe(true);
+    /** Runs until one arrives: its length and what it earned. */
+    const arrival = () => {
+      while (w.a.units(UnitType.Train).length > 0) w.run(1);
+      for (let i = 0; i < 3000 && !w.a.units(UnitType.Train).length; i++)
+        w.run(1);
+      const units = w.a.units(UnitType.Train).length;
+      const before = w.a.trainGold();
+      for (let i = 0; i < 300 && w.a.trainGold() === before; i++) w.run(1);
+      return { units, gold: Number(w.a.trainGold() - before) };
+    };
+    const caravan = arrival();
+    expect(caravan.units).toBe(3);
+    expect(caravan.gold).toBeGreaterThan(0);
+    teach(w, w.a, "industrialization");
+    const train = arrival();
+    expect(train.units).toBe(7);
+    expect(train.gold).toBeGreaterThan(caravan.gold * 3);
   });
 
   test("atom bombs take the place of air strikes", async () => {

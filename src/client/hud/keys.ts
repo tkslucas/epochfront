@@ -62,7 +62,7 @@ export const KEY_GROUPS: readonly {
       ["buildCity", "City"],
       ["buildCampus", "Campus"],
       ["buildPort", "Port"],
-      ["buildFactory", "Agora, later factory"],
+      ["buildFactory", "Commerce, later industry"],
       ["buildSpaceport", "Spaceport"],
       ["buildDefensePost", "Fortification"],
       ["buildWarship", "Warship"],

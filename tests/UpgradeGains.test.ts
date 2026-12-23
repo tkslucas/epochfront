@@ -43,12 +43,11 @@ describe("what an upgrade adds", () => {
     expect(
       gains(UnitType.Campus, 1, { adjacent: 1, mods: { science: 1 } }),
     ).toEqual(["+4.6 science per second"]);
-    expect(gains(UnitType.Factory, 2, {}, 5)).toEqual([
-      "+1.10K gold per second",
-    ]);
+    expect(gains(UnitType.Factory, 2, {}, 5)[0]).toBe("+1.10K gold per second");
   });
 
-  test("factories with railways send more trains", () => {
+  test("commerce sends more caravans, industry more trains", () => {
+    expect(gains(UnitType.Factory, 1)[1]).toMatch(/^\+\d+% caravans$/);
     const lines = gains(UnitType.Factory, 1, { turns: ["industrialization"] });
     expect(lines[1]).toMatch(/^\+\d+% trains$/);
   });

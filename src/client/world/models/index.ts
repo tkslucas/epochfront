@@ -28,6 +28,8 @@ import { jet, propBomber } from "./units/Aircraft";
 import { heavy, soldier, spy } from "./units/Figures";
 import { tradeShip, transport, warship } from "./units/Ships";
 import {
+  caravanCart,
+  caravanLead,
   hydrogen,
   interceptor,
   mirv,
@@ -78,6 +80,8 @@ const UNITS = {
   tradeship: tradeShip,
   warship,
   train_engine: trainEngine,
+  caravan_lead: caravanLead,
+  caravan_cart: caravanCart,
   train_car: (m: Mesh, age: number) => trainCar(m, age),
   train_car_empty: (m: Mesh, age: number) => trainCar(m, age, false),
   bomber: (m: Mesh, age: number) => (age >= LAST_AGE ? jet(m) : propBomber(m)),

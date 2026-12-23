@@ -177,7 +177,8 @@ export class SoundEffectController implements Controller {
         if (unit.owner() === myPlayer) this.emit("silo-built");
         break;
       case UnitType.Factory:
-        if (unit.owner() === myPlayer) this.emit("build-factory");
+        if (unit.owner() !== myPlayer) break;
+        this.emit(this.industrial() ? "build-factory" : "build-city");
         break;
       case UnitType.TransportShip:
         if (unit.owner() === myPlayer) this.emit("transport-ship");
@@ -223,6 +224,11 @@ export class SoundEffectController implements Controller {
     }
   }
 
+  /** Whether the player's commerce is industry, with its noise and its trains. */
+  private industrial(): boolean {
+    return this.game.epoch.knows("industrialization");
+  }
+
   private handleTrainStation(unit: UnitView): void {
     if (!unit.isActive()) {
       this.hadTrainStation.delete(unit.id());
@@ -230,7 +236,12 @@ export class SoundEffectController implements Controller {
     }
     const hasStation = unit.hasTrainStation();
     const prev = this.hadTrainStation.get(unit.id());
-    if (prev === false && hasStation && unit.owner() === this.game.myPlayer()) {
+    if (
+      prev === false &&
+      hasStation &&
+      unit.owner() === this.game.myPlayer() &&
+      this.industrial()
+    ) {
       const tick = this.game.ticks();
       if (
         tick - this.lastTrainStationSoundTick >=

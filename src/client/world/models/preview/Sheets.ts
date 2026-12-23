@@ -134,6 +134,8 @@ export const SHEETS: Record<string, () => Sheet> = {
   vehicles: () =>
     units(
       [
+        "caravan_lead",
+        "caravan_cart",
         "train_engine",
         "train_car",
         "bomber",

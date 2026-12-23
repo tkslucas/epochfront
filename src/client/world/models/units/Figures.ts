@@ -160,7 +160,7 @@ const SOLDIERS: ((m: Mesh) => void)[] = [
 ];
 
 /** 60 triangles, nose toward +z. */
-function horse(
+export function horse(
   m: Mesh,
   x: number,
   z: number,

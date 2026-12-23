@@ -11,7 +11,7 @@ import {
   panesAround,
   squarePad,
 } from "../kit/Parts";
-import { armillary, book, dish, observatory } from "../kit/Props";
+import { armillary, book, dish } from "../kit/Props";
 
 function eldersHall(m: Mesh, tier: number): void {
   pad(m, 4.1, P.dirt, { rough: 0.06, trim: true });
@@ -205,48 +205,6 @@ function university(m: Mesh, tier: number): void {
       for (const z of [0.9, 2.2]) cypress(m, s * 1.5, 0.14, z, 1.1);
 }
 
-function laboratory(m: Mesh, tier: number): void {
-  squarePad(m, 4.9, P.paving, 0.1);
-  m.box(-1.9, 0.1, 2.2, 2.6, 0.05, 1.8, P.grass);
-  m.box(-1, 0.1, -1.3, 4.6, 1.3, 1.9, P.deco, { top: P.owner });
-  band(m, -1, 0.55, -1.3, 4.6, 0.32, 1.9, P.windowBlue, 0.02);
-  band(m, -1, 1.02, -1.3, 4.6, 0.2, 1.9, P.windowBlue, 0.02);
-  m.cylinder(-1, 0.1, -0.35, 0.95, 2.1, P.limestone, {
-    sides: 10,
-    top: P.owner,
-  });
-  m.lathe(
-    -1,
-    0.4,
-    -0.35,
-    [
-      [0.98, 0],
-      [0.98, 1.4],
-    ],
-    P.windowBlue,
-    { sides: 10 },
-  );
-  for (let i = 0; i < 3; i++)
-    m.lathe(
-      -1,
-      0.62 + i * 0.45,
-      -0.35,
-      [
-        [1.02, 0],
-        [1.02, 0.12],
-      ],
-      P.limestone,
-      { sides: 10 },
-    );
-  observatory(m, 2.3, 0.1, -1.4, 1.25, 1.3, P.white, P.white, 0.3);
-  dish(m, 1.9, 0.1, 1.9, tier >= 2 ? 1.25 : 1, { ry: -0.35, up: 0.75 });
-  if (tier >= 1)
-    observatory(m, -2.9, 1.4, -1.6, 0.62, 0.3, P.white, P.owner, -0.4);
-  if (tier >= 2) dish(m, -0.2, 1.4, -1.7, 0.5, { ry: 0.6, up: 0.9 });
-  for (const x of [-2.7, -1.6, -1.1].slice(0, 1 + tier))
-    broadleaf(m, x, 0.12, 2.3, 1);
-}
-
 function researchCenter(m: Mesh, tier: number): void {
   squarePad(m, 4.9, P.concrete, 0.1, true);
   m.box(-2, 0.1, 2.3, 2.6, 0.05, 1.7, P.grass);
@@ -292,8 +250,15 @@ function researchCenter(m: Mesh, tier: number): void {
   for (const x of [-3, -2.3]) bush(m, x, 0.12, 2.6, 0.35);
 }
 
-const BUILD = [eldersHall, monastery, university, laboratory, researchCenter];
+const BUILD = [eldersHall, monastery, university, researchCenter];
 
 export function campus(m: Mesh, age: number, tier: number): void {
-  m.at(0, 0, 0, 0, () => BUILD[age](m, tier), [0.74, 0.83, 0.92, 1][tier]);
+  m.at(
+    0,
+    0,
+    0,
+    0,
+    () => BUILD[Math.min(age, BUILD.length - 1)](m, tier),
+    [0.74, 0.83, 0.92, 1][tier],
+  );
 }

@@ -41,10 +41,20 @@ export class TrainExecution implements Execution {
     private source: TrainStation,
     private destination: TrainStation,
     private numCars: number,
-  ) {}
+    caravan = false,
+  ) {
+    if (!caravan) return;
+    this.speed = CARAVAN_SPEED;
+    this.spacing = 3; // A horse and its cart are longer than a car.
+  }
 
   public owner(): Player {
     return this.player;
+  }
+
+  /** A walking caravan, from before its owner had rails. */
+  public isCaravan(): boolean {
+    return this.speed === CARAVAN_SPEED;
   }
 
   public tradeStopsVisited(): number {
@@ -466,6 +476,9 @@ export class TrainExecution implements Execution {
 
 /** Cars per train (TrainStationExecution's); bounds what a snapshot holds. */
 export const TRAIN_CARS = 5;
+/** Between the merchant in front and the last cart. */
+export const CARAVAN_CARS = 1;
+const CARAVAN_SPEED = 1;
 
 const TrainExecutionStateSchema = z.object({
   active: z.boolean(),

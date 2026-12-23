@@ -112,8 +112,15 @@ export class AmbienceController implements Controller {
       AMBIENT_STRUCTURE_TYPES,
     )) {
       if (closest === null || nearby.distSquared < closest.distSquared) {
+        const { unit } = nearby;
+        const industry =
+          unit.owner().epoch()?.turns.includes("industrialization") === true;
         closest = {
-          type: nearby.unit.type(),
+          // Commerce has no machines yet: it sounds like the town it is in.
+          type:
+            unit.type() === UnitType.Factory && !industry
+              ? UnitType.City
+              : unit.type(),
           distSquared: nearby.distSquared,
         };
       }

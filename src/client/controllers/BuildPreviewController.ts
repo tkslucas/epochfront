@@ -1129,10 +1129,7 @@ export class BuildPreviewController implements Controller {
       case UnitType.HydrogenBomb:
         return this.game.config().nukeMagnitudes(u.type).outer;
       case UnitType.Factory:
-        // Until it lays rails its place only matters for what is near.
-        return this.game.epoch.knows("industrialization")
-          ? this.game.config().trainStationMaxRange()
-          : 0;
+        return this.game.config().trainStationMaxRange();
       case UnitType.DefensePost:
         return fortRange(
           this.game.config().defensePostRange(),

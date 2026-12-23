@@ -216,7 +216,7 @@ export const TECHS = [
       buildSpeed: 0.25,
     },
     eureka: {
-      text: "Own 4 exchange levels",
+      text: "Own 4 commerce levels",
       rule: { kind: "levels", type: UnitType.Factory, n: 4 },
     },
     line: "The clock moved into the workshop, and never left.",
@@ -237,7 +237,7 @@ export const TECHS = [
     },
     unlocks: [UnitType.SAMLauncher],
     eureka: {
-      text: "Own 6 campus levels",
+      text: "Own 6 university levels",
       rule: { kind: "levels", type: UnitType.Campus, n: 6 },
     },
     line: "They taught the dark to answer when called.",

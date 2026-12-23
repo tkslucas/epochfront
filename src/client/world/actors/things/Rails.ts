@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, type Group, type ShaderMaterial, ShaderMaterial as Material } from "three";
+import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import type { GhostPreviewData } from "../../../render/types";
 import { glass } from "../core/Blend";
 import type { Env } from "../core/Env";
@@ -8,7 +9,7 @@ import { Stream } from "../core/Stream";
 const VERTEX = /* glsl */ `
 // position: across, up, along the tile 0-1; part: 0 bed, 1 sleeper, 2 rail, 3 pier
 attribute float part;
-attribute vec4 iA; // x, z, kind 1-6, over water
+attribute vec4 iA; // x, z, kind 1-6 (a road: 8 more), over water
 attribute vec4 iB; // rgb, blend
 uniform float uFocal;
 varying vec3 vN;
@@ -21,7 +22,8 @@ vec2 side(float k) {
   return k < 0.5 ? vec2(0.0, -0.5) : k < 1.5 ? vec2(0.0, 0.5) : k < 2.5 ? vec2(-0.5, 0.0) : vec2(0.5, 0.0);
 }
 void main() {
-  float kind = iA.z;
+  float road = step(8.0, iA.z);
+  float kind = iA.z - 8.0 * road;
   float a = 0.0, b = 1.0;
   if (kind < 1.5) { a = 0.0; b = 1.0; }
   else if (kind < 2.5) { a = 2.0; b = 3.0; }
@@ -40,13 +42,19 @@ void main() {
   float far = 1.0 - smoothstep(5.0, 9.0, px);
   float widen = part < 0.5 ? max(1.0, 0.9 / (0.36 * px)) : 1.0;
   float hide = part > 0.5 ? 1.0 - far : 1.0;
+  // A road has no sleepers, and ruts where the rails would be.
+  if (part > 0.5 && part < 1.5) hide *= 1.0 - road;
+  float high = part > 1.5 && part < 2.5 ? mix(1.0, 0.16, road) : 1.0;
   float ground = max(groundAt(at), iA.w * 0.42);
   vec3 p = vec3(at.x, ground, at.y) + vec3(across.x, 0.0, across.y) * position.x * widen;
-  p.y += part > 2.5 ? position.y * ground : position.y * hide + 0.05 + far * 0.45;
+  p.y += part > 2.5 ? position.y * ground : position.y * hide * high + 0.05 + far * 0.45;
   if (part > 2.5 && iA.w < 0.5) p = vec3(mid.x, -5.0, mid.y);
   vN = normalize(vec3(across.x, 0.0, across.y) * normal.x + vec3(0.0, normal.y, 0.0) + vec3(dir.x, 0.0, dir.y) * normal.z);
   vec3 bed = mix(vec3(0.33, 0.27, 0.20), vec3(0.10, 0.085, 0.075), far);
   vColor = part < 0.5 ? bed : part < 1.5 ? vec3(0.17, 0.095, 0.05) : part < 2.5 ? vec3(0.42, 0.43, 0.45) : vec3(0.36, 0.30, 0.24);
+  vec3 earth = mix(vec3(0.40, 0.25, 0.12), vec3(0.24, 0.14, 0.065), far);
+  vec3 plank = vec3(0.20, 0.115, 0.055);
+  if (road > 0.5) vColor = part < 0.5 ? mix(earth, plank * 1.5, iA.w) : part < 2.5 ? mix(vec3(0.27, 0.16, 0.075), plank, iA.w) : plank;
   vColor = mix(vColor, iB.rgb, iB.a);
   vAlpha = seenAt(mid);
   vWorld = p;
@@ -118,7 +126,9 @@ function kindOf(path: readonly number[], i: number, w: number): number {
   return has(2) ? 5 : 6;
 }
 
-/** Railways: track up close, a line from afar. */
+const REDRAW_S = 2;
+
+/** Railways, and roads where the land's owner has none: track up close, a line from afar. */
 export class Rails {
   private readonly stream: Stream;
   private readonly ghost: Stream;
@@ -126,6 +136,7 @@ export class Rails {
   private state: Uint8Array | null = null;
   private words: Uint32Array | null = null;
   private dirty = false;
+  private drawnAt = 0;
   private paths: GhostPreviewData["ghostRailPaths"] | null = null;
   private over: GhostPreviewData["overlappingRailroads"] | null = null;
 
@@ -162,6 +173,14 @@ export class Rails {
     this.ghost.end();
   }
 
+  /** Laid track, or a road on the land of someone without railways. */
+  private lay(tile: number, kind: number): void {
+    const { context } = this.env;
+    const owner = context.game.ownerID(tile);
+    const rails = context.turned(owner, UnitType.Factory);
+    this.put(this.stream, tile, rails ? kind : kind + 8, 0, 0, 0, 0);
+  }
+
   private put(s: Stream, tile: number, kind: number, r: number, g: number, b: number, blend: number): void {
     const o = s.push();
     if (o < 0) return;
@@ -178,16 +197,19 @@ export class Rails {
   }
 
   frame(): void {
-    if (!this.dirty || this.state === null) return;
+    // Roads turn into rails with their owner, which the state does not tell.
+    const due = this.stream.count > 0 && this.env.time > this.drawnAt + REDRAW_S;
+    if ((!this.dirty && !due) || this.state === null) return;
     this.dirty = false;
+    this.drawnAt = this.env.time;
     const { state, words, stream } = this;
     stream.begin();
     const n = words?.length ?? 0;
     for (let i = 0; i < n; i++) {
       if (words![i] === 0) continue;
-      for (let k = i * 4; k < i * 4 + 4; k++) if (state[k] !== 0) this.put(stream, k, state[k], 0, 0, 0, 0);
+      for (let k = i * 4; k < i * 4 + 4; k++) if (state[k] !== 0) this.lay(k, state[k]);
     }
-    for (let k = n * 4; k < state.length; k++) if (state[k] !== 0) this.put(stream, k, state[k], 0, 0, 0, 0);
+    for (let k = n * 4; k < state.length; k++) if (state[k] !== 0) this.lay(k, state[k]);
     stream.end();
   }
 

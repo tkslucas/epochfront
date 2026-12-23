@@ -76,8 +76,9 @@ export function upgradeGains(
     lines.push(`+${renderNumber(after.gold - before.gold)} gold per second`);
   }
   const turns = owner.epoch()?.turns ?? [];
-  if (type === UnitType.Factory && turns.includes("industrialization")) {
-    traffic("trains", (n) => 1 / (n + 20));
+  if (type === UnitType.Factory) {
+    const rails = turns.includes("industrialization");
+    traffic(rails ? "trains" : "caravans", (n) => 1 / (n + 20));
   }
   return lines;
 }
