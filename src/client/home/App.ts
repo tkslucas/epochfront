@@ -17,7 +17,7 @@ import { sheet } from "./modal";
 import { cleanName, isName, suggestName } from "./names";
 import { NO_ROOM, type Notice, noticeOf, type Way } from "./notices";
 import { loadGame, Play } from "./Play";
-import { createRoom, findRoom, openRooms, readCode } from "./rooms";
+import { createRoom, findRoom, nextRoom, openRooms, readCode } from "./rooms";
 import { newSeed, savedSolo, saveSolo } from "./worlds";
 import "./WorldForm";
 
@@ -205,15 +205,29 @@ export class App extends LitElement {
     this.solo = { ...settings, world: { ...settings.world, seed: newSeed() } };
   }
 
-  /** The same solo game in a new world. */
+  /** The same game in a new world, and with the same people. */
   private playAgain(e: Event): void {
     const request = this.play?.request;
-    if (request?.kind !== "solo") return;
+    if (request === undefined) return;
     e.preventDefault();
+    if (request.kind === "room") return void this.goOn(request.id);
     const { settings } = request;
     const world = { ...settings.world, seed: newSeed() };
     this.drop();
     this.launch({ ...request, settings: { ...settings, world } });
+  }
+
+  private async goOn(id: string): Promise<void> {
+    const { play } = this;
+    const open = this.found?.open === true;
+    const next = open ? null : await nextRoom(id);
+    if (this.play !== play) return;
+    this.drop();
+    this.place = { at: "home" };
+    history.replaceState(this.entry, "", next === null ? "/" : `/r/${next}`);
+    this.arrive();
+    if (open) return void this.playOpen();
+    if (next === null) this.hint = "The next room couldn't be made. Try again.";
   }
 
   private async playOpen(): Promise<void> {
@@ -360,7 +374,8 @@ export class App extends LitElement {
   private take(way: Way): void {
     const { play, place } = this;
     const failure = play?.failure;
-    if (way === "again") {
+    if (way === "slow") this.settings.allowSlowDrawing();
+    if (way === "again" || way === "slow") {
       if (failure?.code === RoomClose.Version) return location.reload();
       this.drop();
       if (play?.request.kind === "solo") this.launch(play.request);

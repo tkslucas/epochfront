@@ -4,6 +4,7 @@ import type { EventBus } from "@openfront/shared/EventBus";
 import type { MapView } from "./Painter";
 import {
   createRenderSettings,
+  drawsInSoftware,
   MapRenderer,
   preloadAtlasData,
   renderDpr,
@@ -85,7 +86,8 @@ export async function createStage(
     }
   };
   const build = async (): Promise<Drawing> => {
-    if (settings.view() === "strategic") return strategic();
+    // The 3D world needs a graphics card.
+    if (settings.view() === "strategic" || drawsInSoftware()) return strategic();
     try {
       return await world();
     } catch (e) {

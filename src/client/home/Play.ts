@@ -21,6 +21,8 @@ export interface Failure {
   code: number | null;
   message: string;
   detail?: string;
+  /** What the browser lacks to draw the map. */
+  graphics?: string;
 }
 
 export type Request =
@@ -138,7 +140,8 @@ export class Play {
         this.changed();
       },
       onClosed: (code) => this.fail({ code, message: "" }),
-      onError: (message, detail) => this.fail({ code: null, message, detail }),
+      onError: (message, detail, graphics) =>
+        this.fail({ code: null, message, detail, graphics }),
       onExit: () => {
         this.gone = true;
         this.session = null;

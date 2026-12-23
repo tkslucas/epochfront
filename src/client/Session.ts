@@ -1,3 +1,4 @@
+import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   CustomGameMap,
   PlayerType,
@@ -9,7 +10,6 @@ import {
   GameUpdateType,
   type GameUpdateViewData,
 } from "@openfront/engine-api/game/GameUpdates";
-import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import type { GameStartInfo, Turn } from "@openfront/engine-api/Schemas";
 import { Config } from "@openfront/engine-lib/configuration/Config";
 import { EventBus } from "@openfront/shared/EventBus";
@@ -38,9 +38,10 @@ import {
 } from "./InputHandler";
 import type { Cleanup } from "./Lifecycle";
 import { Painter } from "./Painter";
-import { createStage, type Stage } from "./Stage";
+import { GLUnavailableError } from "./render/gl";
 import { audioMixer, initAudioMixer } from "./sound/AudioMixer";
 import { SoundManager } from "./sound/SoundManager";
+import { createStage, type Stage } from "./Stage";
 import { loadCachedTerrainMap, prepareWorld } from "./TerrainMapFileLoader";
 import { themeProvider } from "./theme/ThemeProvider";
 import { GoToPlayerEvent } from "./TransformHandler";
@@ -82,10 +83,14 @@ export interface SessionHandlers {
   /** Loading steps, from the start message to the first frame. */
   onLoading?(step: "map" | "world" | "ready"): void;
   /** Mounts the interface; its controllers tick with the game. */
-  mountHud(context: GameContext): { controllers: Controller[]; unmount: Cleanup };
+  mountHud(context: GameContext): {
+    controllers: Controller[];
+    unmount: Cleanup;
+  };
   onLink?(up: boolean): void;
   onClosed?(code: number): void;
-  onError(message: string, detail?: string): void;
+  /** `graphics`: what the browser lacks to draw the map. */
+  onError(message: string, detail?: string, graphics?: string): void;
   onExit(): void;
 }
 
@@ -170,6 +175,7 @@ export class Session {
       this.handlers.onError(
         "The game couldn't start",
         e instanceof Error ? e.message : String(e),
+        e instanceof GLUnavailableError ? e.glStatus : undefined,
       );
     });
   }
@@ -289,7 +295,10 @@ export class Session {
     this.handlers.onLoading?.("ready");
   }
 
-  private onUpdate(gu: GameUpdateViewData | ErrorUpdate, painter: Painter): void {
+  private onUpdate(
+    gu: GameUpdateViewData | ErrorUpdate,
+    painter: Painter,
+  ): void {
     if (this.left || this.game === null) return;
     if ("errMsg" in gu) {
       console.error(gu.stack);

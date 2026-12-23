@@ -192,6 +192,14 @@ export class UserSettings {
     write("quality", quality);
   }
 
+  /** They chose to play without a graphics card, however slow. */
+  slowDrawing(): boolean {
+    return read("slowDrawing") === "true";
+  }
+  allowSlowDrawing(): void {
+    write("slowDrawing", "true");
+  }
+
   graphicsOverrides(): GraphicsOverrides {
     return {};
   }

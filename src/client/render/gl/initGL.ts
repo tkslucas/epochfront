@@ -6,10 +6,11 @@
  * is unplayable. `failIfMajorPerformanceCaveat: true` forces a real GPU
  * context: Chrome returns null instead of silently handing back a software
  * context. We branch on that to gate the user with an actionable message
- * rather than running at 1fps.
+ * rather than running at 1fps, unless they said they want it anyway.
  */
 
 import { on } from "../../Lifecycle";
+import { UserSettings } from "../../UserSettings";
 import { getPaletteSize } from "./utils/ColorUtils";
 import { readRenderer } from "./utils/GlUtils";
 import { trackGpuMemory } from "./utils/GpuMemory";
@@ -72,6 +73,15 @@ function getContext(
   }
 }
 
+/** Whether this browser draws without a graphics card. */
+export function drawsInSoftware(): boolean {
+  const { gl } = getContext(document.createElement("canvas"), {});
+  if (gl === null) return false;
+  const software = SOFTWARE_RENDERER.test(readRenderer(gl));
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return software;
+}
+
 /**
  * Acquire a GPU-accelerated WebGL2 context on `canvas`.
  *
@@ -84,10 +94,11 @@ export function initGL(
   canvas: HTMLCanvasElement,
   attrs: WebGLContextAttributes = {},
 ): GLResult {
+  const slow = new UserSettings().slowDrawing();
   // 1. demand a GPU-accelerated context
   const { gl: accel, statusMessage: accelMessage } = getContext(canvas, {
     ...attrs,
-    failIfMajorPerformanceCaveat: true,
+    failIfMajorPerformanceCaveat: !slow,
   });
   if (accel) {
     // failIfMajorPerformanceCaveat does NOT reliably reject a software context
@@ -98,7 +109,7 @@ export function initGL(
     // the only gate. Inspect the renderer and gate if it's software; the game
     // is unplayable (~1fps) on it either way.
     const renderer = readRenderer(accel);
-    if (SOFTWARE_RENDERER.test(renderer)) {
+    if (!slow && SOFTWARE_RENDERER.test(renderer)) {
       return { gl: null, status: "software", renderer, statusMessage: "" };
     }
     // Fingerprinting protection caps texture sizes on an otherwise

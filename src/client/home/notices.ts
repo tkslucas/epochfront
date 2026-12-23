@@ -1,7 +1,7 @@
 import { RoomClose } from "@openfront/shared/RoomDefaults";
 import type { Failure } from "./Play";
 
-export type Way = "again" | "open" | "solo" | "home";
+export type Way = "again" | "open" | "solo" | "home" | "slow";
 
 export interface Notice {
   title: string;
@@ -11,6 +11,7 @@ export interface Notice {
 
 /** Why a room can't be entered or a game went on without us, and what next. */
 export function noticeOf(f: Failure): Notice {
+  if (f.graphics !== undefined) return noGraphics(f.graphics);
   switch (f.code) {
     case RoomClose.Full:
       return {
@@ -61,6 +62,32 @@ export function noticeOf(f: Failure): Notice {
       return {
         title: f.message,
         text: f.detail ?? "",
+        ways: [["again", "Try again"]],
+      };
+  }
+}
+
+function noGraphics(status: string): Notice {
+  switch (status) {
+    case "software":
+      return {
+        title: "Your graphics card is switched off",
+        text: "This browser draws without it, which is slow for a moving map. Turn on hardware acceleration in the browser's settings and restart it, or play anyway in the flat view.",
+        ways: [
+          ["again", "Try again"],
+          ["slow", "Play anyway"],
+        ],
+      };
+    case "blocked":
+      return {
+        title: "The browser has switched off 3D here",
+        text: "It does that after trouble with the graphics card. Restart the browser and the map works again.",
+        ways: [["again", "Try again"]],
+      };
+    default:
+      return {
+        title: "This browser can't draw the map",
+        text: "The game needs WebGL 2, which every current browser has. Update this one, or open the game in another.",
         ways: [["again", "Try again"]],
       };
   }
