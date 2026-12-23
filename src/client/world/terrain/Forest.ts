@@ -262,10 +262,10 @@ export class Forest {
     const { width: w, rows: h } = this.field;
     const x = tile % w;
     const y = (tile / w) | 0;
-    const r = Math.ceil(radius * 1.18);
+    const r = Math.ceil(radius * 1.16);
     for (let j = Math.max(0, y - r); j <= Math.min(h - 1, y + r); j++) {
       for (let i = Math.max(0, x - r); i <= Math.min(w - 1, x + r); i++) {
-        if (Math.hypot(i - x, j - y) > radius * (0.88 + 0.3 * valueNoise(i / 4, j / 4, 51))) continue;
+        if (Math.hypot(i - x, j - y) > radius * (0.9 + 0.26 * valueNoise(i / 4, j / 4, 51))) continue;
         this.blocked[j * w + i] += by;
         this.due[((j / CHUNK) | 0) * this.cols + ((i / CHUNK) | 0)] = 1;
       }

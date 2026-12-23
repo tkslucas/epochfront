@@ -611,7 +611,7 @@ export class WorldRenderer implements MapView, WorldContext {
       built.add(u.pos);
       before.delete(u.pos);
       const pad = padOf(u.unitType, u.level);
-      this.forest.clear(u.pos, pad);
+      this.forest.clear(u.pos, pad + 1.2);
       if (u.unitType !== UnitType.Port) this.moved(this.field.level(u.pos, pad, true));
       this.soil.settle(u.pos, pad - 1.5, u.ownerID, u.unitType === UnitType.City ? 6 + Math.min(5, u.level * 0.5) : 0);
     }

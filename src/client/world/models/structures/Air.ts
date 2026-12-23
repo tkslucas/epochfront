@@ -94,6 +94,10 @@ function curvedRoof(
   }
 }
 
+/** How high a runway lies: above `BED`, or the land would grow over its edges. */
+const RUNWAY = 0.187;
+const PAINT = RUNWAY + 0.013;
+
 /** A runway along x with bars at its ends and a broken line down the middle. */
 function runway(
   m: Mesh,
@@ -104,7 +108,7 @@ function runway(
   p: Paint,
 ): void {
   m.at(0, 0, z, ry, () => {
-    m.box(0, -SKIRT, 0, len, SKIRT + 0.087, w, p);
+    m.box(0, -SKIRT, 0, len, SKIRT + RUNWAY, w, p);
     const n = Math.round(len / 0.95);
     for (let i = 1; i + 1 < n; i++)
       mark(
@@ -113,14 +117,14 @@ function runway(
         0,
         (len / n) * 0.55,
         0.09,
-        0.1,
+        PAINT,
         P.white,
       );
     for (const s of [-1, 1])
       for (const q of [-0.36, -0.13, 0.13, 0.36])
-        mark(m, s * (len / 2 - 0.36), q * w, 0.46, w * 0.12, 0.1, P.white);
+        mark(m, s * (len / 2 - 0.36), q * w, 0.46, w * 0.12, PAINT, P.white);
     for (const s of [-1, 1])
-      mark(m, 0, s * (w / 2 - 0.06), len - 0.2, 0.05, 0.1, P.white);
+      mark(m, 0, s * (w / 2 - 0.06), len - 0.2, 0.05, PAINT, P.white);
   });
 }
 
@@ -710,7 +714,7 @@ function propField(m: Mesh, tier: number): void {
   const s = [0.82, 0.88, 0.94, 1][tier];
   hangar(m, -1.95 * k, -1.65 * k, 0.05, 3.0 * k, 2.2 * k);
   controlTower(m, 1.2 * k, -2.15 * k, [2.85, 3.35, 3.9, 4.45][tier], s);
-  airliner(m, -1.5 * k, 0.087, 2.25 * k, Math.PI / 2 - 0.04, 0.86 * s);
+  airliner(m, -1.5 * k, RUNWAY, 2.25 * k, Math.PI / 2 - 0.04, 0.86 * s);
   fighter(m, (tier > 0 ? 1.0 : 1.5) * k, 0.062, -0.05 * k, 0.35, s * 0.92);
   windsock(m, 4.05 * k, 1.15 * k, 1.15);
   tanker(m, -0.25 * k, 0.062, 0.88 * k, 1.75, P.red);
@@ -725,7 +729,7 @@ function propField(m: Mesh, tier: number): void {
     fighter(m, 2.5 * k, 0.062, 0.3 * k, 0.5, s * 0.92);
     hangar(m, 3.5 * k, -1.45 * k, -0.14, 1.75 * k, 1.5 * k);
   }
-  if (tier >= 2) fighter(m, 1.9 * k, 0.1, 2.42 * k, 1.45, s * 0.95, P.olive);
+  if (tier >= 2) fighter(m, 1.9 * k, PAINT, 2.42 * k, 1.45, s * 0.95, P.olive);
   if (tier >= 3) fighter(m, -3.55 * k, 0.05, 1.0 * k, 2.2, s * 0.9);
   // The circle by which pilots knew a field from above.
   m.lathe(
@@ -1130,7 +1134,7 @@ function jetBase(m: Mesh, tier: number): void {
   const s = [0.82, 0.88, 0.94, 1][tier];
   jetHall(m, 1.55 * k, -1.75 * k, -0.05, 3.4 * k, 2.0 * k);
   stemTower(m, -1.15 * k, -2.1 * k, [2.85, 3.35, 3.9, 4.45][tier], s);
-  stratojet(m, -0.75 * k, 0.087, 2.38 * k, Math.PI / 2 + 0.04, 0.84 * s);
+  stratojet(m, -0.75 * k, RUNWAY, 2.38 * k, Math.PI / 2 + 0.04, 0.84 * s);
   shelter(m, -3.4 * k, -0.7 * k, 0.55, 0.92 * s);
   dart(m, 0.1 - 2.5 * k, 0.062, 0.6 * k + 0.17, 0.75, 0.8 * s);
   dart(m, 1.5 * k, 0.062, 0.52, 0.25, 0.8 * s);
@@ -1140,7 +1144,7 @@ function jetBase(m: Mesh, tier: number): void {
     fuelTanks(m, 3.87 * k, -1.2 * k, -0.05, 1);
   }
   if (tier >= 2)
-    dart(m, 2.6 * k, 0.1, 2.24 * k, Math.PI / 2 + 0.04, 0.8 * s, P.white);
+    dart(m, 2.6 * k, PAINT, 2.24 * k, Math.PI / 2 + 0.04, 0.8 * s, P.white);
   if (tier >= 3) helicopter(m, -1.12, 0.062, -0.25, -0.9);
   windsock(m, 3.85 * k, 1.3 * k, 1.0);
   for (const [x, z, h] of [
