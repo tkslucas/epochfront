@@ -37,7 +37,10 @@ export class PlayerEpoch {
   /** Science earned with nothing to research. */
   banked = 0;
 
+  /** Golden ages not begun yet. */
   goldenAges = 0;
+  /** When the next one is picked for the player, once on offer. */
+  chooseBy: Tick | null = null;
   edict: { id: EdictId; until: Tick } | null = null;
 
   deeds: Deeds = {
@@ -87,6 +90,7 @@ export class PlayerEpoch {
       queue: [...this.queue],
       banked: this.banked,
       goldenAges: this.goldenAges,
+      chooseBy: this.chooseBy,
       edict: this.edict === null ? null : { ...this.edict },
       deeds: { ...this.deeds },
       heritageAt: this.heritageAt,
@@ -114,6 +118,7 @@ export class PlayerEpoch {
     e.queue = s.queue;
     e.banked = s.banked;
     e.goldenAges = s.goldenAges;
+    e.chooseBy = s.chooseBy;
     e.edict = s.edict;
     e.deeds = s.deeds;
     e.heritageAt = s.heritageAt;

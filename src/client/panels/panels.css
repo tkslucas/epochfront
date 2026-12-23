@@ -47,32 +47,6 @@
     0 8px 22px -8px rgb(0 0 0 / 0.7);
   text-shadow: 0 1px 1px rgb(60 38 0 / 0.65);
 }
-.ef-gilded-ready::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    105deg,
-    transparent 42%,
-    rgb(255 250 226 / 0.5) 50%,
-    transparent 58%
-  );
-  transform: translateX(-100%);
-  animation: ef-sheen 5s ease-in-out infinite;
-}
-.ef-gilded-ready:hover {
-  filter: brightness(1.12);
-}
-@keyframes ef-sheen {
-  0%,
-  60% {
-    transform: translateX(-100%);
-  }
-  85%,
-  100% {
-    transform: translateX(100%);
-  }
-}
 
 /* While a golden age runs, every hairline turns to gold. */
 :root[data-golden] .panel {
@@ -437,70 +411,65 @@
 
 /* ---- Golden ages ---- */
 
-.ef-edicts {
-  width: 660px;
-  border-color: rgb(240 208 128 / 0.7);
+.ef-golden {
+  overflow: hidden;
+  border-color: rgb(240 208 128 / 0.75);
 }
-.ef-edict-list {
+.ef-golden-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.75rem;
+  border-width: 0 0 1px;
+}
+.ef-golden-picks {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  padding: 14px;
-  overflow: auto;
+  gap: 0.4rem;
+  padding: 0.5rem;
 }
-.ef-edict {
+.ef-golden-pick {
+  position: relative;
   display: flex;
+  overflow: hidden;
   flex-direction: column;
   align-items: center;
-  gap: 0.6rem;
-  padding: 1.1rem 0.6rem 1rem;
-  border-radius: 9px;
-  text-align: center;
-  color: var(--color-paper);
+  gap: 0.1rem;
+  padding: 0.45rem 0.2rem 0.5rem;
+  border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--c) 30%, #1a2227),
-    #1a2227 75%
+    color-mix(in srgb, var(--c) 34%, #1a2227),
+    #1a2227 85%
   );
-  transition:
-    transform 0.12s,
-    border-color 0.12s;
+  color: var(--color-paper);
+  line-height: 1.2;
 }
-.ef-edict:hover:not(:disabled) {
-  transform: translateY(-2px);
+.ef-golden-pick:hover {
   border-color: #fff0cc;
+  filter: brightness(1.15);
 }
-.ef-edict:disabled {
-  opacity: 0.5;
+/* What it will be if nobody picks: its time runs out along the bottom. */
+.ef-golden-own {
+  border-color: #f0d590;
 }
-.ef-edict-seal {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 66px;
-  height: 66px;
-  border-radius: 999px;
-  border: 2px solid #f0d590;
-  background: var(--c);
-  color: #fffaf0;
+.ef-golden-own > i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: #f0d590;
+  transform-origin: left;
+  transition: transform 0.5s linear;
 }
-@media (max-width: 900px) {
-  .ef-edict-list {
-    grid-template-columns: 1fr;
-    gap: 7px;
-    padding: 10px;
-  }
-  .ef-edict {
-    flex-direction: row;
-    text-align: left;
-    padding: 0.55rem 0.8rem;
-  }
-  .ef-edict-seal {
-    width: 50px;
-    height: 50px;
-  }
+/* On a phone it reaches past its column, over the map. */
+ef-golden-age-card[compact] .ef-golden {
+  width: 10.75rem;
+  margin-right: -6rem;
+}
+ef-golden-age-card[compact] .ef-golden-picks {
+  gap: 0.3rem;
+  padding: 0.3rem;
 }
 
 /* ---- Wonders ---- */
@@ -1281,7 +1250,4 @@
 /* Its animation ends in nothing, so it can't just be made short. */
 :root.reduce-motion .ef-ceremony {
   animation: none !important;
-}
-:root.reduce-motion .ef-gilded-ready::after {
-  display: none;
 }

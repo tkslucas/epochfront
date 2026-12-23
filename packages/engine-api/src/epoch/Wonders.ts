@@ -32,7 +32,7 @@ export const WONDERS = [
     icon: "dolmen",
     ground: "plains",
     mods: { scienceFlat: 1 },
-    effect: "A golden age to call when you like",
+    effect: "A golden age",
   },
   {
     id: "great_pyramid",
@@ -106,7 +106,7 @@ export const WONDERS = [
     icon: "pagoda",
     ground: "plains",
     mods: { science: 0.1 },
-    effect: "A golden age to call when you like",
+    effect: "A golden age",
   },
   {
     id: "taj_mahal",
@@ -116,7 +116,7 @@ export const WONDERS = [
     icon: "indian-palace",
     ground: "any",
     mods: { golden: 0.5, gold: 0.08 },
-    effect: "A golden age to call when you like",
+    effect: "A golden age",
   },
   {
     id: "big_ben",

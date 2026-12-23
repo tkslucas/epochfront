@@ -162,16 +162,6 @@ export const HINTS: readonly HintRule[] = [
         : null,
   },
   {
-    id: "golden",
-    when: ({ own }) =>
-      own !== null && own.goldenAges > 0
-        ? {
-            text: "A golden age is yours to call. It keeps until you need it: for a war, a wonder or a race to the next age.",
-            open: "edicts",
-          }
-        : null,
-  },
-  {
     id: "strong",
     when: (hub, recorder) => {
       const them = neighbor(hub, recorder, (ratio) => ratio > 1.7);

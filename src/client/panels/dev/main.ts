@@ -33,7 +33,7 @@ bus.on(CallEdictEvent, (e) => world.callEdict(e.edict as "conquest"));
 bus.on(GoToPositionEvent, (e) => console.log("look", e.x, e.y));
 bus.on(GoToPlayerEvent, (e) => console.log("look at", e.player.displayName()));
 addEventListener("keydown", (e) => {
-  const panel = { t: "research", g: "edicts", v: "wonders" }[e.key];
+  const panel = { t: "research", v: "wonders" }[e.key];
   if (panel !== undefined) bus.emit(new TogglePanelEvent(panel as "research"));
   if (e.key === "Escape") bus.emit(new CloseViewEvent());
 });

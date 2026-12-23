@@ -30,7 +30,6 @@ export function getDefaultKeybinds(isMac: boolean): Record<string, string> {
     buildHydrogenBomb: "Shift+Digit9",
     buildMIRV: "Shift+Digit0",
     openResearch: "KeyT",
-    openGoldenAge: "KeyG",
     openWonders: "KeyV",
     attackRatioDown: "KeyZ",
     attackRatioUp: "KeyX",

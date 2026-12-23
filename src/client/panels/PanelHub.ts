@@ -19,7 +19,7 @@ import { CallEdictEvent, ResearchEvent } from "../Transport";
 import type { PlayerView } from "../view";
 import type { TimedMoment } from "../view/EpochView";
 
-export type PanelId = "research" | "wonders" | "edicts";
+export type PanelId = "research" | "wonders";
 
 /** Text on screen changes at most this often. */
 export const REFRESH_MS = 200;
@@ -175,11 +175,10 @@ export class PanelHub {
   }
 
   callEdict(edict: EdictId): void {
-    const before = this.own?.goldenAges ?? 0;
     this.context.bus.emit(new CallEdictEvent(edict));
     this.guess({
-      confirmed: (own) => own.goldenAges < before,
-      apply: (own) => ({ ...own, goldenAges: Math.max(0, before - 1) }),
+      confirmed: (own) => own.chooseBy === null,
+      apply: (own) => ({ ...own, chooseBy: null }),
     });
   }
 

@@ -3,10 +3,12 @@ import {
   LAST_AGE,
   TECHS_TO_ADVANCE,
 } from "@openfront/engine-api/epoch/Ages";
-import { type CivId } from "@openfront/engine-api/epoch/Civs";
+import { civDef, type CivId } from "@openfront/engine-api/epoch/Civs";
 import {
   type EdictId,
+  edictOf,
   GOLDEN_AGE_TICKS,
+  GOLDEN_CHOICE_TICKS,
 } from "@openfront/engine-api/epoch/GoldenAges";
 import {
   landmarkDef,
@@ -245,6 +247,7 @@ export class EpochSystem {
     const e = this.of(player);
     if (e === undefined || e.goldenAges < 1 || e.edict !== null) return;
     e.goldenAges--;
+    e.chooseBy = null;
     const ticks = Math.floor(GOLDEN_AGE_TICKS * (1 + e.mod("golden")));
     e.edict = { id: edict, until: this.game.ticks() + ticks };
     e.changed = true;
@@ -410,6 +413,15 @@ export class EpochSystem {
     const pace = this.paceOf(player);
     this.addScience(player, e, e.science * pace);
     this.checkEurekas(player, e);
+    this.offerGoldenAge(player, e);
+  }
+
+  /** Puts the next golden age on offer, and picks once time is up. */
+  private offerGoldenAge(player: Player, e: PlayerEpoch): void {
+    if (e.goldenAges < 1 || e.edict !== null) return;
+    const now = this.game.ticks();
+    e.chooseBy ??= now + GOLDEN_CHOICE_TICKS;
+    if (now >= e.chooseBy) this.callEdict(player, edictOf(civDef(e.civ).path));
   }
 
   /** How well the AI turns science to use, by difficulty. */
@@ -918,7 +930,7 @@ export class EpochSystem {
       science: e.science,
       goldRate: perTick * 10 + Math.round(e.tradeRate),
       tradeRate: Math.round(e.tradeRate),
-      goldenAges: e.goldenAges,
+      chooseBy: e.chooseBy,
       resources: Object.fromEntries(e.resources),
       heritageAt: e.heritageAt,
       adjacency: Object.fromEntries(e.adjacency),

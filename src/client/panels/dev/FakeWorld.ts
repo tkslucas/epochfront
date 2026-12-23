@@ -7,6 +7,7 @@ import { type CivId, civDef } from "@openfront/engine-api/epoch/Civs";
 import {
   edictDef,
   GOLDEN_AGE_TICKS,
+  GOLDEN_CHOICE_TICKS,
 } from "@openfront/engine-api/epoch/GoldenAges";
 import { LANDMARKS } from "@openfront/engine-api/epoch/Landmarks";
 import { addMods, type Mods } from "@openfront/engine-api/epoch/Mods";
@@ -183,6 +184,7 @@ export class FakeWorld {
   private progress = new Map<TechId, number>();
   private eurekas = new Set<TechId>();
   goldenAges = 0;
+  chooseBy: number | null = null;
   spawning = false;
   over = false;
 
@@ -410,6 +412,7 @@ export class FakeWorld {
   callEdict(id: "conquest"): void {
     if (this.goldenAges < 1) return;
     this.goldenAges--;
+    this.chooseBy = null;
     this.list[0].edict = { id, until: this.now + GOLDEN_AGE_TICKS };
     this.tell({ kind: "edict", player: 1, edict: id });
   }
@@ -438,6 +441,10 @@ export class FakeWorld {
     const me = this.list[0];
     me.goldNow += 1200 * (1 + me.ageNow);
     if (me.edict !== null && this.now >= me.edict.until) me.edict = null;
+    if (me.edict === null && this.goldenAges > 0) {
+      this.chooseBy ??= this.now + GOLDEN_CHOICE_TICKS;
+      if (this.now >= this.chooseBy) this.callEdict("conquest");
+    }
     const id = this.queue.find(
       (q) =>
         techDef(q).age <= me.ageNow &&
@@ -474,7 +481,7 @@ export class FakeWorld {
       science: this.science(),
       goldRate: 1200,
       tradeRate: 0,
-      goldenAges: this.goldenAges,
+      chooseBy: this.chooseBy,
       resources: {},
       heritageAt: null,
       adjacency: {},

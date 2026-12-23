@@ -26,6 +26,7 @@ export const PlayerEpochSchema = z.object({
   queue: Tech.array(),
   banked: zFinite(),
   goldenAges: zInt(),
+  chooseBy: zInt().nullable(),
   edict: z.object({ id: z.enum(EDICT_IDS), until: zInt() }).nullable(),
   deeds: z.object({
     villages: zInt(),

@@ -33,7 +33,6 @@ export const KEY_GROUPS: readonly {
     title: "Panels",
     keys: [
       ["openResearch", "Research"],
-      ["openGoldenAge", "Golden ages"],
       ["openWonders", "Wonders"],
       ["playerPanel", "Diplomacy with the player under the cursor"],
       ["emojiMenu", "Send an emoji"],

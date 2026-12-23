@@ -5,7 +5,6 @@ import type { GameContext } from "../Session";
 import "./GameplayTips";
 import "./chronicle/Chronicle";
 import { Recorder } from "./chronicle/Recorder";
-import "./Edicts";
 import "./GoldenAgeCard";
 import "./Moments";
 import type { PanelElement } from "./PanelElement";
@@ -19,7 +18,6 @@ const LAYERS = [
   "ef-moments",
   "ef-gameplay-tips",
   "ef-tech-tree",
-  "ef-edicts",
   "ef-wonders",
   "ef-chronicle",
 ] as const;

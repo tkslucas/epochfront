@@ -161,6 +161,28 @@ describe("research", () => {
     expect(e.edict).toBeNull();
   });
 
+  test("a golden age nobody picks follows the path, one at a time", async () => {
+    const w = await world(["britain", "greece"]);
+    const e = w.epoch.of(w.a)!;
+    e.goldenAges = 2;
+    w.run(20);
+    expect(e.chooseBy).not.toBeNull();
+    expect(e.edict).toBeNull();
+    w.run(150);
+    expect(e.edict?.id).toBe("fortune");
+    expect(e.chooseBy).toBeNull();
+    expect(e.goldenAges).toBe(1);
+    // The next is on offer only once this one ends.
+    w.run(700);
+    expect(e.chooseBy).toBeNull();
+    w.run(70);
+    expect(e.edict).toBeNull();
+    expect(e.chooseBy).not.toBeNull();
+    w.epoch.callEdict(w.a, "conquest");
+    expect(e.edict).toMatchObject({ id: "conquest" });
+    expect(e.goldenAges).toBe(0);
+  });
+
   test("a tech is out of reach until its age", async () => {
     const w = await world();
     const e = w.epoch.of(w.a)!;

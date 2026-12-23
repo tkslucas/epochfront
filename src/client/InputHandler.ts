@@ -185,7 +185,7 @@ export class TouchGhostPlacementDragStartEvent implements GameEvent {
 
 /** Opens a panel, or closes it when it is the one open. */
 export class TogglePanelEvent implements GameEvent {
-  constructor(public readonly panel: "research" | "edicts" | "wonders") {}
+  constructor(public readonly panel: "research" | "wonders") {}
 }
 
 const BUILD_KEYS: readonly { key: string; type: PlayerBuildableUnitType }[] = [
@@ -600,7 +600,6 @@ export class InputHandler {
     });
     for (const [key, panel] of [
       [this.keybinds.openResearch, "research"],
-      [this.keybinds.openGoldenAge, "edicts"],
       [this.keybinds.openWonders, "wonders"],
     ] as const) {
       this.addKeybindAndEvent(key, () => {

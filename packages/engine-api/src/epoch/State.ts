@@ -40,8 +40,8 @@ export interface EpochPrivate {
   science: number; // per second
   goldRate: number; // per second, all of it
   tradeRate: number; // of that, from ships, trains and piracy
-  /** Golden ages waiting to be called. */
-  goldenAges: number;
+  /** When the golden age on offer is picked for them; null without one. */
+  chooseBy: Tick | null;
   resources: Partial<Record<ResourceId, number>>;
   /** Heritage victory: tick it lands at, while enough wonders are held. */
   heritageAt: Tick | null;
