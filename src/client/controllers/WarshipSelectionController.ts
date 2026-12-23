@@ -100,6 +100,10 @@ export class WarshipSelectionController implements Controller {
     this.dragRectEl = el;
   }
 
+  dispose(): void {
+    this.dragRectEl?.remove();
+  }
+
   private updateDragRect(
     startX: number,
     startY: number,

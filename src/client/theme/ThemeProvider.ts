@@ -3,6 +3,7 @@ import {
   PlayerType,
   Team,
 } from "@openfront/engine-api/game/GameTypes";
+import { civDef } from "@openfront/engine-api/epoch/Civs";
 import { simpleHash } from "@openfront/engine-lib/Util";
 import { Colord, colord, LabaColor } from "colord";
 import { PALETTE_NAMES } from "../render/gl/GraphicsOverrides";
@@ -98,7 +99,10 @@ export class SettingsTheme implements Theme {
   private _focusedBorderColor: Colord;
   private _spawnHighlightColor: Colord;
 
-  constructor(private settings: ThemeSettings) {
+  constructor(
+    private settings: ThemeSettings,
+    private readonly civColors = false,
+  ) {
     const humanColors = settings.humanColors.map(colord);
     const nationColors = settings.nationColors.map(colord);
     const classicBotColors = settings.classicBotColors.map(colord);
@@ -157,6 +161,13 @@ export class SettingsTheme implements Theme {
     if (team !== null) {
       return this.teamColorForPlayer(team, player.id());
     }
+    const civ = player.epoch()?.civ;
+    if (civ !== undefined && player.type() !== PlayerType.Bot) {
+      const pool = this.nationColorAllocator;
+      return this.civColors
+        ? pool.prefer(player.id(), colord(civDef(civ).color))
+        : pool.assignColor(player.id());
+    }
     if (player.type() === PlayerType.Human) {
       return this.humanColorAllocator.assignColor(player.id());
     }
@@ -196,11 +207,7 @@ export class SettingsTheme implements Theme {
     while (contrast < contrastTarget) {
       if (loopCount > maxIterations) {
         // Prevent runaway loops
-        console.warn(`Infinite loop detected during structure color calculation.
-          Light color: ${colord(lightLAB).toRgbString()},
-          Dark color: ${colord(darkLAB).toRgbString()},
-          Contrast: ${contrast}`);
-        break;
+        break; // as far apart as this color allows
       } else if (loopCount > loopLimit) {
         // Increase the light color once the loop limit is reached (probably
         // because the dark color is already as dark as it can get).
@@ -301,7 +308,8 @@ function createThemes(): Record<ThemeName, SettingsTheme> {
   return Object.fromEntries(
     PALETTE_NAMES.map((name) => [
       name,
-      new SettingsTheme(createThemeSettings(name)),
+      // Civilizations' colors aren't picked for color blindness.
+      new SettingsTheme(createThemeSettings(name), name === "default"),
     ]),
   ) as Record<ThemeName, SettingsTheme>;
 }

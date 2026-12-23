@@ -286,6 +286,8 @@ export class GameView implements GameLike {
       this._namesDirty = true;
     }
 
+    this.epoch.meet(gu.updates[GameUpdateType.Epoch]);
+
     // Pass 1: ensure every player exists with up-to-date PlayerState. We need
     // all smallIDs registered before pass 2 can translate embargo PlayerIDs.
     // PlayerUpdate is now partial: only `id` is guaranteed; everything else

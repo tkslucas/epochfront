@@ -50,6 +50,13 @@ export class EpochView {
     this.chronicle.push(...this.moments);
   }
 
+  /** Who everyone is, needed before their views are made. */
+  meet(updates: readonly EpochGameUpdate[]): void {
+    for (const u of updates) {
+      for (const p of u.players ?? []) this.players.set(p.player, p);
+    }
+  }
+
   knows(tech: TechId): boolean {
     return this.known.has(tech);
   }

@@ -6,6 +6,9 @@ import lchPlugin from "colord/plugins/lch";
 extend([lchPlugin]);
 extend([labPlugin]);
 
+/** Two colors nearer than this are easily mistaken on the map. */
+const TOO_ALIKE = 0.09;
+
 /**
  * Assigns a stable, visually distinct color to each id from a pool, falling
  * back to a larger list once the pool is exhausted. Theme-agnostic: it knows
@@ -20,6 +23,17 @@ export class ColorAllocator {
   constructor(colors: Colord[], fallback: Colord[]) {
     this.availableColors = [...colors];
     this.fallbackColors = [...colors, ...fallback];
+  }
+
+  /** `wanted` for `id`, unless someone already wears a color much like it. */
+  prefer(id: string, wanted: Colord): Colord {
+    if (
+      !this.assigned.has(id) &&
+      minDeltaE(wanted, [...this.assigned.values()]) > TOO_ALIKE
+    ) {
+      this.assigned.set(id, wanted);
+    }
+    return this.assignColor(id);
   }
 
   /**
