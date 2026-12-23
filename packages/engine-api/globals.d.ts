@@ -38,5 +38,5 @@ interface TextDecoder {
   decode(input?: Uint8Array): string;
 }
 declare const TextDecoder: {
-  new (label?: string, options?: { fatal?: boolean }): TextDecoder;
+  new (label?: string, options?: { fatal?: boolean; ignoreBOM?: boolean }): TextDecoder;
 };

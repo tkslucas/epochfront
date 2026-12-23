@@ -3,7 +3,6 @@ import {
   CustomGameMap,
   Difficulty,
   GameMapSize,
-  GameMapType,
   GameMode,
   GameType,
 } from "@openfront/engine-api/game/GameTypes";
@@ -19,36 +18,18 @@ import {
   TurnSchema,
   WinnerSchema,
   WorldConfigSchema,
-  type WorldSize,
 } from "@openfront/engine-api/Schemas";
 import { zb, ZbContext } from "@openfront/zbin";
 import { z } from "zod";
+import { REAL_MAPS } from "./RoomDefaults";
+
+export * from "./RoomDefaults";
 
 /*
  * What the client and a room say to each other. Frames are zbin, so both
  * sides must come from the same build: the socket URL carries BUILD and the
  * room refuses any other.
  */
-
-/** Real-world maps on offer, besides generated worlds. */
-export const REAL_MAPS = [
-  GameMapType.World,
-  GameMapType.EuropeClassic,
-  GameMapType.Pangaea,
-  GameMapType.Asia,
-  GameMapType.SouthAmerica,
-  GameMapType.Africa,
-  GameMapType.NorthAmerica,
-  GameMapType.Caribbean,
-  GameMapType.Japan,
-  GameMapType.Britannia,
-  GameMapType.MareNostrum,
-  GameMapType.Mena,
-  GameMapType.Australia,
-  GameMapType.FourIslands,
-  GameMapType.Aegean,
-  GameMapType.RioDeJaneiro,
-] as const;
 
 export const RoomSettingsSchema = z.object({
   /** "generated" plays on `world`. */
@@ -61,26 +42,6 @@ export const RoomSettingsSchema = z.object({
   fog: z.boolean(),
 });
 export type RoomSettings = z.infer<typeof RoomSettingsSchema>;
-
-/** Rivals and tribes that suit each world size. */
-export const WORLD_CROWD: Record<WorldSize, { nations: number; tribes: number }> =
-  {
-    duel: { nations: 3, tribes: 8 },
-    small: { nations: 7, tribes: 16 },
-    standard: { nations: 13, tribes: 30 },
-    large: { nations: 22, tribes: 55 },
-  };
-
-export function defaultRoomSettings(seed: number): RoomSettings {
-  return {
-    map: "generated",
-    world: { seed, kind: "continents", size: "small" },
-    ...WORLD_CROWD.small,
-    difficulty: Difficulty.Medium,
-    speed: "standard",
-    fog: true,
-  };
-}
 
 /** Share of the land that wins by conquest, in tenths of a percent. */
 const CONQUEST_TENTHS = 650;
@@ -130,17 +91,6 @@ export const RoomInfoSchema = z.object({
   elapsed: zb.uint(),
 });
 export type RoomInfo = z.infer<typeof RoomInfoSchema>;
-
-/** Close codes the client acts on; anything else is a dropped connection. */
-export const RoomClose = {
-  /** Another build: reload to get this one. */
-  Version: 4001,
-  Full: 4002,
-  Bad: 4003,
-  /** The same player joined from another tab. */
-  Replaced: 4004,
-  Over: 4005,
-} as const;
 
 export const ClientFrameSchema = zb.compile(
   zb.discriminatedUnion("type", [

@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "epochfront",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-08",
+  // Only /api and /ws run code; everything else is a file or index.html.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/ws/*"],
+  },
+  // Must match the client in dist: wrangler deploy --var BUILD:<id>
+  "vars": { "BUILD": "dev" },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "RoomObject" },
+      { "name": "DIRECTORY", "class_name": "DirectoryObject" },
+    ],
+    // Games in progress finish on the code they started with.
+    "code_update_strategy": { "mode": "deferred", "max_delay": 21600 },
+  },
+  "exports": {
+    "RoomObject": { "type": "durable-object", "storage": "sqlite" },
+    "DirectoryObject": { "type": "durable-object", "storage": "sqlite" },
+  },
+  // Per address and minute.
+  "ratelimits": [
+    {
+      "name": "NEW_ROOMS",
+      "namespace_id": "7301",
+      "simple": { "limit": 6, "period": 60 },
+    },
+    {
+      "name": "ENTRIES",
+      "namespace_id": "7302",
+      "simple": { "limit": 60, "period": 60 },
+    },
+  ],
+  "observability": {
+    "enabled": true,
+    // One per WebSocket message would use up the day's logs.
+    "logs": { "invocation_logs": false },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 },
+  },
+}
