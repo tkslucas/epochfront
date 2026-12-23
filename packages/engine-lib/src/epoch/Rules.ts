@@ -53,8 +53,6 @@ export function basePrice(type: UnitType, owned: number): number | null {
   switch (type) {
     case UnitType.City:
       return Math.min(3_000_000, grown(100_000, owned));
-    case UnitType.Campus:
-      return grown(80_000, owned);
     case UnitType.Factory:
       return grown(100_000, owned);
     case UnitType.Port:
@@ -154,7 +152,7 @@ export interface Adjacency {
 const NO_ADJACENCY: Adjacency = { total: 0, parts: [] };
 
 /** Districts with an adjacency bonus. */
-export const ADJACENT = [UnitType.Campus, UnitType.Factory] as const;
+export const ADJACENT = [UnitType.Factory] as const;
 
 const LUXURIES = new Set([
   "gems",
@@ -164,8 +162,6 @@ const LUXURIES = new Set([
   "incense",
   "coffee",
 ]);
-const half = (x: number): number => Math.round(x * 2) / 2;
-
 /** Bonus a district would get on this tile, with its reasons. */
 export function adjacency(
   game: GameLike,
@@ -198,13 +194,6 @@ export function adjacency(
   };
 
   switch (type) {
-    case UnitType.Campus: {
-      add("High ground", Math.min(3, half(highGround(game, tile) * 5)));
-      add("Natural wonder", near((f) => f.kind === "landmark", 28) * 2);
-      add("Campuses", Math.min(1, own([UnitType.Campus], 32) * 0.5));
-      add("Wonders", Math.min(2, own([UnitType.Wonder], 36)));
-      break;
-    }
     case UnitType.Factory: {
       add(
         "Luxuries",
@@ -225,27 +214,6 @@ export function adjacency(
   return { total: total * (1 + player.mod("adjacency")), parts };
 }
 
-/** Share of hills and mountains within 12 tiles, sampled every 3. */
-function highGround(game: GameLike, tile: TileRef): number {
-  const cx = game.x(tile);
-  const cy = game.y(tile);
-  let high = 0;
-  let land = 0;
-  for (let dy = -12; dy <= 12; dy += 3) {
-    for (let dx = -12; dx <= 12; dx += 3) {
-      if (dx * dx + dy * dy > 144) continue;
-      if (!game.isValidCoord(cx + dx, cy + dy)) continue;
-      const t = game.ref(cx + dx, cy + dy);
-      if (!game.isLand(t)) continue;
-      land++;
-      const terrain = game.terrainType(t);
-      if (terrain === TerrainType.Highland) high += 0.7;
-      else if (terrain === TerrainType.Mountain) high += 1;
-    }
-  }
-  return land === 0 ? 0 : high / land;
-}
-
 function nearShore(game: GameLike, tile: TileRef, range: number): boolean {
   const cx = game.x(tile);
   const cy = game.y(tile);
@@ -259,6 +227,23 @@ function nearShore(game: GameLike, tile: TileRef, range: number): boolean {
   return false;
 }
 
+/** Science a second a civilization finds by itself, and with each city level. */
+export const BASE_SCIENCE = 1.3;
+export const CITY_SCIENCE = 1.2;
+/** Share of what an ally finds by themselves that they pass on, and to whom. */
+export const ALLY_SCIENCE = 0.5;
+export const TEACHERS = 3;
+
+/** Science a second from the allies who find the most. */
+export const alliesTeach = (found: readonly number[]): number =>
+  [...found]
+    .sort((a, b) => b - a)
+    .slice(0, TEACHERS)
+    .reduce((sum, own) => sum + own * ALLY_SCIENCE, 0);
+
+/** Science a second from trade with others worth so much gold a second. */
+export const tradeTeaches = (gold: number): number => 0.08 * Math.sqrt(gold);
+
 /** Per second, before the owner's percentage bonuses. */
 export function districtYield(
   type: UnitType,
@@ -267,9 +252,7 @@ export function districtYield(
 ): { science: number; gold: number } {
   switch (type) {
     case UnitType.City:
-      return { science: 0.45 * level, gold: 0 };
-    case UnitType.Campus:
-      return { science: level * (1.7 + 0.6 * adjacent), gold: 0 };
+      return { science: CITY_SCIENCE * level, gold: 0 };
     case UnitType.Factory:
       return { science: 0, gold: level * (220 + 80 * adjacent) };
     default:
@@ -310,27 +293,6 @@ export const SIEGE_GUARD = 0.85;
 export const WAR_PACE = [0.3, 0.35, 0.39, 0.47, 0.65];
 /** The defender's natural edge, by the attacker's age. */
 export const HOME_GROUND = [3.4, 2.7, 2.1, 1.5, 1.05];
-/** How many fair shares of the world an empire can hold, by age. */
-export const REACH_SHARES = [1.6, 2.1, 2.5, 3.2, 100];
-/** Floors that keep conquest possible with many rivals. */
-export const REACH_FLOOR = [0, 0.08, 0.16, 0.26, 1];
-
-/** Tiles a civilization can hold without strain. */
-export function reach(land: number, civs: number, age: number): number {
-  const share = Math.max(
-    REACH_FLOOR[age],
-    REACH_SHARES[age] / Math.max(2, civs),
-  );
-  return Math.round(land * Math.min(1, share));
-}
-
-/** What overreach leaves of an attack's strength and speed. */
-export function strain(tiles: number, limit: number): number {
-  if (tiles <= limit) return 1;
-  const over = limit / tiles;
-  return over * over * over;
-}
-
 /** Below a fair share of the world, people fight for what is left. */
 export const cornered = (fairShares: number): number =>
   1 + Math.max(0, 1 - fairShares);

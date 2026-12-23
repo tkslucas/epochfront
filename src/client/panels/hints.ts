@@ -1,4 +1,3 @@
-import { LAST_AGE } from "@openfront/engine-api/epoch/Ages";
 import {
   type BuildingDef,
   BUILDINGS,
@@ -26,10 +25,9 @@ export interface HintRule {
   when(hub: PanelHub, recorder: Recorder): Hint | null;
 }
 
-const DISTRICTS: readonly UnitType[] = [UnitType.Campus, UnitType.Factory];
+const DISTRICTS: readonly UnitType[] = [UnitType.Factory];
 const BUILD_ACTIONS: Partial<Record<UnitType, string>> = {
   [UnitType.City]: "buildCity",
-  [UnitType.Campus]: "buildCampus",
   [UnitType.Factory]: "buildFactory",
   [UnitType.DefensePost]: "buildDefensePost",
 };
@@ -133,9 +131,8 @@ export const HINTS: readonly HintRule[] = [
         );
       });
       if (open === undefined || Number(me.gold()) < 80_000) return null;
-      const near = open.does.split(". ")[1] ?? "";
       return {
-        text: `You can raise your first ${me.building(open.type).name.toLowerCase()}${key(hub, BUILD_ACTIONS[open.type])}. ${near}.`,
+        text: `You can build ${me.building(open.type).name.toLowerCase()}${key(hub, BUILD_ACTIONS[open.type])}: ${open.does.toLowerCase()}. It does best near luxuries, cities and the coast.`,
       };
     },
   },
@@ -164,9 +161,11 @@ export const HINTS: readonly HintRule[] = [
   {
     id: "scout",
     when: (hub) =>
-      hub.own?.scoutPrice === 0
+      hub.age === 0 &&
+      hub.context.game.epoch.scouts.size === 0 &&
+      Number(hub.me?.gold() ?? 0) > (hub.own?.scoutPrice ?? Infinity) * 2
         ? {
-            text: `Send a scout into the unknown${key(hub, "sendScout")}. They go there, then wander, and villages they find keep them going. The first is free.`,
+            text: `Send a scout into the unknown${key(hub, "sendScout")}. They go there, then wander, and villages they find keep them going.`,
           }
         : null,
   },
@@ -182,6 +181,21 @@ export const HINTS: readonly HintRule[] = [
         ? null
         : {
             text: `Your scouts are spies now${key(hub, "sendScout")}. Send one to where a rival makes gold or science, or to a fort, where no other fort is close. What they take counts once they are home.`,
+          };
+    },
+  },
+  {
+    id: "teachers",
+    when: (hub, recorder) => {
+      const { me, context } = hub;
+      if (me === null || !context.game.epoch.knows("writing")) return null;
+      if (me.allies().length > 0) return null;
+      const them = neighbor(hub, recorder, () => true);
+      return them === null
+        ? null
+        : {
+            text: `Allies teach you science, and you teach them. Offer ${landOf(them)} an alliance${key(hub, "requestAlliance")}: the more cities a friend has, the more you learn.`,
+            look: { player: them.smallID() },
           };
     },
   },
@@ -207,21 +221,6 @@ export const HINTS: readonly HintRule[] = [
             text: `${landOf(them)} next door has less than half your troops. This is the moment to attack.`,
             look: { player: them.smallID() },
           };
-    },
-  },
-  {
-    id: "reach",
-    when: ({ me, age }) => {
-      const reach = me?.epoch()?.reach ?? 0;
-      return me !== null &&
-        reach > 0 &&
-        age < LAST_AGE &&
-        me.numTilesOwned() > reach * 0.9
-        ? {
-            text: "Your empire is as large as this age can hold: beyond it, attacks weaken. Advance to hold more.",
-            open: "research",
-          }
-        : null;
     },
   },
   {

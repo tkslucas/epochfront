@@ -1064,16 +1064,16 @@ describe("InputHandler AutoUpgrade", () => {
       expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.City);
     });
 
-    test("Numpad4 sets ghost structure to Port when buildPort is Digit4", () => {
+    test("Numpad3 sets ghost structure to Port when buildPort is Digit3", () => {
       window.dispatchEvent(
-        new KeyboardEvent("keyup", { code: "Numpad4", key: "4" }),
+        new KeyboardEvent("keyup", { code: "Numpad3", key: "3" }),
       );
       expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.Port);
     });
 
-    test("Numpad9 sets ghost structure to Air strike when buildBomber is Digit9", () => {
+    test("Numpad8 sets ghost structure to Air strike when buildBomber is Digit8", () => {
       window.dispatchEvent(
-        new KeyboardEvent("keyup", { code: "Numpad9", key: "9" }),
+        new KeyboardEvent("keyup", { code: "Numpad8", key: "8" }),
       );
       expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.Bomber);
     });

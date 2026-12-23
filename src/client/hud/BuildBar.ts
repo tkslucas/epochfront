@@ -320,10 +320,10 @@ export class BuildBar extends HudElement {
           name,
           [
             spies
-              ? "Send one to a rival's building. In commerce or industry they steal gold, in an elders' hall they copy science, and a fort they stop for 20 s. What they take counts once they are back on your land or an ally's. Forts catch spies who come close"
+              ? "Send one to a rival's building. In commerce or industry they steal gold, in a city they copy science, and a fort they stop for 20 s. What they take counts once they are back on your land or an ally's. Forts catch spies who come close"
               : "Goes where you send them, then wanders until supplies run out. Your land and your allies' use none. Villages and natural wonders restock them. Click a scout to send it elsewhere",
             html`<span class="text-gold"
-              >${price === 0 ? "The first is free" : `${renderNumber(price)} gold${out > 0 ? ", less once one is back or gone" : ", more while others are out"}`}</span
+              >${price === 0 ? "Free" : `${renderNumber(price)} gold${out > 0 ? ", less once one is back or gone" : ", more while others are out"}`}</span
             >`,
             why,
           ],

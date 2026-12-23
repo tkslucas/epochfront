@@ -20,7 +20,6 @@ import { OwnerGrid } from "./OwnerGrid";
 import "./RadialMenu";
 import "./ScoutAim";
 import "./SpawnPrompt";
-import "./Standing";
 import type { Tooltip } from "./Tooltip";
 import "./Tooltip";
 import "./YieldRow";
@@ -81,7 +80,6 @@ export function mountHud(context: GameContext): {
   const standing = box(right, "game");
   const bar = box(standing, "bar");
   bar.classList.add("panel");
-  add(bar, "ef-standing");
   add(bar, "ef-link-status");
   add(bar, "ef-game-controls");
   add(standing, "ef-leaderboard");

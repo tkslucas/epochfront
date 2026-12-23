@@ -3,7 +3,13 @@ import {
   type PlayerActions,
   PlayerType,
   Relation,
+  UnitType,
 } from "@openfront/engine-api/game/GameTypes";
+import {
+  alliesTeach,
+  BASE_SCIENCE,
+  CITY_SCIENCE,
+} from "@openfront/engine-lib/epoch/Rules";
 import { renderNumber, renderTroops } from "@openfront/engine-lib/Format";
 import { html, nothing, type TemplateResult } from "lit";
 import { customElement, state } from "lit/decorators.js";
@@ -34,6 +40,7 @@ import {
   landShare,
   nameOf,
   share,
+  small,
   subtitle,
   wait,
 } from "./format";
@@ -178,6 +185,26 @@ export class Diplomacy extends HudElement {
     </section>`;
   }
 
+  /** What an ally of so many cities passes on; Writing makes it stick. */
+  private teaches(
+    me: PlayerView,
+    other: PlayerView,
+    words: string,
+  ): TemplateResult {
+    if (!this.game.epoch.knows("writing")) {
+      return html`<p class="mt-1.5 text-sm text-paper-dim">
+        With Writing, allies teach you science
+      </p>`;
+    }
+    const found =
+      BASE_SCIENCE + CITY_SCIENCE * other.totalUnitLevels(UnitType.City);
+    const more = alliesTeach([found]) * (1 + (me.epoch()?.mods.science ?? 0));
+    return html`<p class="mt-1.5 flex items-center gap-1.5 text-sm">
+      ${icon("erlenmeyer", "size-4 text-science")}${words}
+      <b class="text-science">+${small(more)}</b> science per second
+    </p>`;
+  }
+
   private alliance(
     me: PlayerView,
     other: PlayerView,
@@ -188,21 +215,23 @@ export class Diplomacy extends HudElement {
     if (pact === undefined) {
       const asked = me.isRequestingAllianceWith(other);
       return html`<button
-        class="btn mt-3 w-full"
-        ?disabled=${
-          asked || this.actions?.interaction?.canSendAllianceRequest !== true
-        }
-        @click=${() => this.emit(new SendAllianceRequestIntentEvent(me, other))}
-      >
-        ${icon("shaking-hands", "size-5 text-good")}
-        ${asked ? "Alliance offered" : "Offer an alliance"}
-      </button>`;
+          class="btn mt-3 w-full"
+          ?disabled=${
+            asked || this.actions?.interaction?.canSendAllianceRequest !== true
+          }
+          @click=${() => this.emit(new SendAllianceRequestIntentEvent(me, other))}
+        >
+          ${icon("shaking-hands", "size-5 text-good")}
+          ${asked ? "Alliance offered" : "Offer an alliance"}
+        </button>
+        ${this.teaches(me, other, "Allies would teach you")}`;
     }
     const left = Math.max(0, pact.expiresAt - this.game.ticks());
     return html`<div class="mt-3">
       <div class="flex items-baseline justify-between text-sm">
         <span>Alliance ends in</span><b>${wait(left / 10)}</b>
       </div>
+      ${this.teaches(me, other, "They teach you")}
       <div class="meter mt-1">
         <i
           class="bg-good"

@@ -183,7 +183,6 @@ export class SoundEffectController implements Controller {
       case UnitType.TransportShip:
         if (unit.owner() === myPlayer) this.emit("transport-ship");
         break;
-      case UnitType.Campus:
       case UnitType.Spaceport:
         if (unit.owner() === myPlayer) {
           this.eventBus.emit(new PlayCueEvent("place"));

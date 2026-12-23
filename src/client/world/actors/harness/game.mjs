@@ -54,7 +54,7 @@ try {
     );
   /** What a player is about to do, handed straight to the actors on the real ground. */
   const orders = async (stop) => {
-    await look(["City", "Campus", "Market"], 9);
+    await look(["City", "Factory"], 9);
     const show = (more, path) =>
       page.evaluate(([m, arc]) => {
         const { game, stage } = window.session, a = stage.view.actors, w = game.width();
@@ -77,7 +77,7 @@ try {
     });
   };
   const nuke = async (stop) => {
-    const at = await look(["City", "Campus", "Market"], 7);
+    const at = await look(["City", "Factory"], 7);
     await page.waitForTimeout(700);
     const [x, y] = at.match(/(\d+),(\d+)/).slice(1).map(Number);
     await page.evaluate(([tx, ty]) => {
@@ -141,7 +141,7 @@ try {
   /** Milliseconds of GPU and CPU the actors add, shown and hidden frame by frame. */
   const cost = async () => {
     for (const scale of [1.5, 3, 7, 14, 24]) {
-      const at = await look(["City", "Campus", "Market"], scale);
+      const at = await look(["City", "Factory"], scale);
       await page.waitForTimeout(1000);
       const line = await page.evaluate(async () => {
         const { view } = window.session.stage, { renderer, actors } = view;
@@ -211,7 +211,7 @@ try {
     await speed("normal");
     await page.waitForTimeout(2500);
     console.log("ticks", await page.evaluate(() => window.session.game.ticks()));
-    for (const [tag, types, scale] of [["town", ["City", "Campus", "Market"], 20], ["towns", ["City", "Campus", "Market"], 7], ["ships", ["Trade Ship", "Warship", "Transport"], 14], ["wonder", ["Wonder"], 14], ["port", ["Port"], 24], ["train", ["Train"], 20], ["wide", ["City"], 2.6]]) {
+    for (const [tag, types, scale] of [["town", ["City", "Factory"], 20], ["towns", ["City", "Factory"], 7], ["ships", ["Trade Ship", "Warship", "Transport"], 14], ["wonder", ["Wonder"], 14], ["port", ["Port"], 24], ["train", ["Train"], 20], ["wide", ["City"], 2.6]]) {
       if (only && !only.split(",").includes(tag)) continue;
       const at = await look(types, scale, false);
       if (at === null) continue;

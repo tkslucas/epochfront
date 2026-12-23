@@ -21,6 +21,7 @@ function own(over: Partial<EpochPrivate> = {}): EpochPrivate {
     costs: {},
     eurekaProgress: {},
     science: 2,
+    taught: { allies: 0, trade: 0 },
     goldRate: 0,
     tradeRate: 0,
     chooseBy: null,

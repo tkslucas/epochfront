@@ -214,6 +214,9 @@ export class TradeShipExecution implements Execution {
       this._dstPort.owner().addGold(gold, this._dstPort.tile());
       this.srcPort.owner().addTradeGold(gold);
       this._dstPort.owner().addTradeGold(gold);
+      this.mg
+        .epoch()
+        ?.tradedAbroad(this.srcPort.owner(), this._dstPort.owner(), gold);
       // Record stats
       this.mg
         .stats()

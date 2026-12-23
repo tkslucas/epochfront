@@ -71,10 +71,12 @@ import type { ClientID, GameSpeed } from "@openfront/engine-api/Schemas";
 import {
   ADJACENT,
   adjacency,
+  alliesTeach,
+  BASE_SCIENCE,
   districtYield,
   eurekaShare,
-  reach,
   techCost,
+  tradeTeaches,
   wonderPrice,
 } from "@openfront/engine-lib/epoch/Rules";
 import { scoutPrice } from "@openfront/engine-lib/epoch/Scouts";
@@ -102,7 +104,6 @@ export interface PlacedFeature {
 const ALL_TECHS = TECHS as readonly TechDef[];
 const DISTRICTS = [UnitType.City, ...ADJACENT] as const;
 
-const BASE_SCIENCE = 1.3;
 /** Seconds of science kept while nothing is being researched. */
 const BANK_SECONDS = 90;
 const LANDMARK_SIGHT = 14;
@@ -278,12 +279,7 @@ export class EpochSystem {
   priceOfScout(player: Player): number {
     const e = this.of(player);
     if (e === undefined || this.game.config().infiniteGold()) return 0;
-    return scoutPrice(
-      e.scoutsSent,
-      e.age,
-      e.known.has(SPY_TECH),
-      this.scoutsOf(player),
-    );
+    return scoutPrice(e.age, e.known.has(SPY_TECH), this.scoutsOf(player));
   }
 
   scoutsOf(player: Player): number {
@@ -359,6 +355,14 @@ export class EpochSystem {
       player: conqueror.smallID(),
       loser: loser.smallID(),
     });
+  }
+
+  /** Goods worth this much changed hands between two civilizations. */
+  tradedAbroad(a: Player, b: Player, gold: bigint): void {
+    for (const player of [a, b]) {
+      const e = this.of(player);
+      if (e !== undefined) e.abroadNow += Number(gold);
+    }
   }
 
   bombed(player: Player): void {
@@ -501,6 +505,8 @@ export class EpochSystem {
     }
     e.tradeRate += (e.tradeNow - e.tradeRate) / TRADE_SECONDS;
     e.tradeNow = 0;
+    e.abroadRate += (e.abroadNow - e.abroadRate) / TRADE_SECONDS;
+    e.abroadNow = 0;
     this.refresh(player, e);
     const pace = this.paceOf(player);
     this.addScience(player, e, e.science * pace);
@@ -580,7 +586,9 @@ export class EpochSystem {
       addMods(mods, wonderDef(id).mods);
     }
 
-    let science = BASE_SCIENCE + (mods.scienceFlat ?? 0);
+    e.taught = this.taught(player, e);
+    let science =
+      BASE_SCIENCE + (mods.scienceFlat ?? 0) + e.taught.allies + e.taught.trade;
     let gold = mods.goldFlat ?? 0;
     const previous = e.mods;
     e.mods = mods;
@@ -607,11 +615,26 @@ export class EpochSystem {
       e.changed = true;
     }
     e.voyage = voyage;
-    const limit = reach(this.game.numLandTiles(), this.byPlayer.size, e.age);
-    if (limit !== e.reach) {
-      e.reach = limit;
-      e.changed = true;
+  }
+
+  /** What others teach those who can write it down. */
+  private taught(player: Player, e: PlayerEpoch): PlayerEpoch["taught"] {
+    if (!e.known.has("writing")) return { allies: 0, trade: 0 };
+    const found = player
+      .allies()
+      .filter((ally) => ally.isAlive() && this.of(ally) !== undefined)
+      .map((ally) => this.foundBy(ally));
+    return { allies: alliesTeach(found), trade: tradeTeaches(e.abroadRate) };
+  }
+
+  /** The science a civilization finds by itself, before bonuses. */
+  private foundBy(player: Player): number {
+    let science = BASE_SCIENCE;
+    for (const city of player.units(UnitType.City)) {
+      if (city.isUnderConstruction()) continue;
+      science += districtYield(UnitType.City, city.level(), 0).science;
     }
+    return science;
   }
 
   private adjacencyOf(player: Player, e: PlayerEpoch, unit: Unit): number {
@@ -1020,7 +1043,6 @@ export class EpochSystem {
       mods: { ...e.mods },
       edict: e.edict === null ? null : { ...e.edict },
       voyage: e.voyage,
-      reach: e.reach,
     };
   }
 
@@ -1054,6 +1076,7 @@ export class EpochSystem {
       costs,
       eurekaProgress: eurekas,
       science: e.science,
+      taught: { ...e.taught },
       goldRate: perTick * 10 + Math.round(e.tradeRate),
       tradeRate: Math.round(e.tradeRate),
       chooseBy: e.chooseBy,

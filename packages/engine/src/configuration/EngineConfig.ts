@@ -26,7 +26,6 @@ import {
   fortRange,
   SIEGE_GUARD,
   SIEGE_WALLS,
-  strain,
   TRIBAL_PACE,
   WAR_PACE,
 } from "@openfront/engine-lib/epoch/Rules";
@@ -425,7 +424,6 @@ export class EngineConfig extends Config {
           UnitType.Factory,
           UnitType.Port,
         );
-      case UnitType.Campus:
       case UnitType.Bomber:
         return this.costWrapper((n) => basePrice(type, n) ?? 0, type);
       case UnitType.Spaceport:
@@ -523,12 +521,8 @@ export class EngineConfig extends Config {
     const epoch = game.epoch();
     if (epoch === null) return undefined;
     const mine = epoch.of(attacker);
-    const held =
-      mine === undefined || mine.reach === 0
-        ? 1
-        : strain(attacker.numTilesOwned(), mine.reach);
     if (defender === null) {
-      const expand = (1 + attacker.mod("expand")) * held;
+      const expand = 1 + attacker.mod("expand");
       return {
         strength: expand,
         speed: expand * SETTLING_PACE,
@@ -550,8 +544,8 @@ export class EngineConfig extends Config {
     if (siege) guard *= SIEGE_GUARD;
     return {
       walls: siege ? SIEGE_WALLS : 1,
-      strength: ((1 + attacker.mod("attack")) * held) / guard,
-      speed: (1 + attacker.mod("attackSpeed")) * pace * held,
+      strength: (1 + attacker.mod("attack")) / guard,
+      speed: (1 + attacker.mod("attackSpeed")) * pace,
     };
   }
 

@@ -70,8 +70,12 @@ export class PlayerEpoch {
   tradeRate = 0;
   /** The same, in the second under way. */
   tradeNow = 0;
+  /** Of that rate, what was traded with other civilizations. */
+  abroadRate = 0;
+  abroadNow = 0;
+  /** Science a second that others teach, before bonuses. */
+  taught = { allies: 0, trade: 0 };
   voyage = 0;
-  reach = 0;
 
   /** Something others can see changed. */
   changed = true;
@@ -108,8 +112,10 @@ export class PlayerEpoch {
       goldFlat: this.goldFlat,
       tradeRate: this.tradeRate,
       tradeNow: this.tradeNow,
+      abroadRate: this.abroadRate,
+      abroadNow: this.abroadNow,
+      taught: { ...this.taught },
       voyage: this.voyage,
-      reach: this.reach,
       changed: this.changed,
     };
   }
@@ -138,8 +144,10 @@ export class PlayerEpoch {
     e.goldFlat = s.goldFlat;
     e.tradeRate = s.tradeRate;
     e.tradeNow = s.tradeNow;
+    e.abroadRate = s.abroadRate;
+    e.abroadNow = s.abroadNow;
+    e.taught = s.taught;
     e.voyage = s.voyage;
-    e.reach = s.reach;
     e.changed = s.changed;
     return e;
   }

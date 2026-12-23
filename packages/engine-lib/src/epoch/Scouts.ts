@@ -23,16 +23,9 @@ const WAYS = [
   [1, -1],
 ] as const;
 
-/** Free the first time; then dearer with every age, for a spy, and for each out. */
-export const scoutPrice = (
-  sent: number,
-  age: number,
-  spy: boolean,
-  out: number,
-): number =>
-  sent === 0
-    ? 0
-    : ((spy ? 30_000 : 20_000) + 10_000 * age) * (1 + EACH_OUT * out);
+/** Dearer with every age, for a spy, and for each out. */
+export const scoutPrice = (age: number, spy: boolean, out: number): number =>
+  ((spy ? 30_000 : 20_000) + 10_000 * age) * (1 + EACH_OUT * out);
 /** What each one already out adds to the price of the next. */
 const EACH_OUT = 0.5;
 

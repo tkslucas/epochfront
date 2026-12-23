@@ -69,7 +69,7 @@ const LEANS: Partial<Record<ModKey, keyof Temper>> = {
   buildSpeed: "gold",
   science: "science",
   eureka: "science",
-  adjacency: "science",
+  adjacency: "gold",
   golden: "pride",
   wonderCost: "pride",
   wonderSpeed: "pride",
@@ -88,8 +88,6 @@ function worth(mods: Mods | undefined, temper: Temper): number {
 /** What each unlock is worth to a nation, before its temper. */
 function unlockWorth(type: UnitType, temper: Temper, coastal: boolean): number {
   switch (type) {
-    case UnitType.Campus:
-      return 3 * temper.science;
     case UnitType.DefensePost:
       return 1.6 * temper.land;
     case UnitType.TransportShip:
@@ -159,6 +157,7 @@ export class NationEpoch {
       for (const u of tech.unlocks ?? []) {
         value += unlockWorth(u, this.temper, coastal);
       }
+      if (tech.id === "writing") value += 3 * this.temper.science;
       const turns = turnedBy(tech.id);
       if (turns !== undefined) {
         value +=
@@ -176,10 +175,12 @@ export class NationEpoch {
     }
   }
 
-  /** The first scout is free: off to the nearest village. */
+  /** One scout early on, off to the nearest village. */
   private scout(epoch: EpochSystem): void {
     const home = this.player.spawnTile();
     if (home === undefined || !this.random.chance(6)) return;
+    const price = BigInt(epoch.priceOfScout(this.player));
+    if (this.player.gold() < price * 2n) return;
     let best: TileRef | null = null;
     let least = Infinity;
     for (const f of epoch.allFeatures()) {
@@ -388,9 +389,8 @@ export class NationEpoch {
 
 /** Levels of each building a nation wants per city level. */
 const PER_CITY: readonly [UnitType, number, keyof Temper][] = [
-  [UnitType.Campus, 0.8, "science"],
-  [UnitType.Port, 0.6, "gold"],
-  [UnitType.Factory, 0.75, "gold"],
+  [UnitType.Port, 0.75, "gold"],
+  [UnitType.Factory, 0.9, "gold"],
   [UnitType.SAMLauncher, 0.2, "land"],
   [UnitType.MissileSilo, 0.18, "attack"],
 ];

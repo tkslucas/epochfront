@@ -44,6 +44,7 @@ class TradeStationStopHandler implements TrainStopHandler {
     if (trainOwner !== stationOwner) {
       stationOwner.addGold(gold, station.tile());
       stationOwner.addTrainGold(gold);
+      mg.epoch()?.tradedAbroad(trainOwner, stationOwner, gold);
       mg.stats().trainExternalTrade(stationOwner, gold);
     }
     trainOwner.addGold(gold, station.tile());

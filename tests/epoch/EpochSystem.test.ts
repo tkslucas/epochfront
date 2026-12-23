@@ -15,6 +15,9 @@ import {
 } from "@openfront/engine-api/game/GameTypes";
 import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
 import {
+  ALLY_SCIENCE,
+  BASE_SCIENCE,
+  CITY_SCIENCE,
   cornered,
   HOME_GROUND,
   SIEGE_WALLS,
@@ -30,6 +33,7 @@ import {
   EpochSystem,
   type PlacedFeature,
 } from "@openfront/engine/epoch/EpochSystem";
+import { AllianceRequestExecution } from "@openfront/engine/execution/alliance/AllianceRequestExecution";
 import { AttackExecution } from "@openfront/engine/execution/AttackExecution";
 import { ConstructionExecution } from "@openfront/engine/execution/ConstructionExecution";
 import { SpawnExecution } from "@openfront/engine/execution/SpawnExecution";
@@ -141,15 +145,44 @@ describe("research", () => {
     w.a.addGold(1_000_000n);
     grant(w.game, w.a, 40, 40, 30);
     const at = w.game.ref(55, 55);
-    expect(w.a.canBuild(UnitType.Campus, at)).toBe(false);
-    w.epoch.research(w.a, "writing", "first");
-    nearly(w, w.a, "writing");
+    teach(w, w.a, "writing", "sailing");
+    w.epoch.of(w.a)!.age = 1;
+    expect(w.a.canBuild(UnitType.Factory, at)).toBe(false);
+    w.epoch.research(w.a, "currency", "first");
+    nearly(w, w.a, "currency");
     w.run(30);
-    expect(w.epoch.of(w.a)!.known.has("writing")).toBe(true);
-    expect(w.a.canBuild(UnitType.Campus, at)).not.toBe(false);
+    expect(w.epoch.of(w.a)!.known.has("currency")).toBe(true);
+    expect(w.a.canBuild(UnitType.Factory, at)).not.toBe(false);
     expect(w.moments).toContainEqual(
-      expect.objectContaining({ kind: "tech", tech: "writing" }),
+      expect.objectContaining({ kind: "tech", tech: "currency" }),
     );
+  });
+
+  test("allies and trade abroad teach those who can write", async () => {
+    const w = await world(["rome", "rome"]);
+    grant(w.game, w.b, 90, 20, 80);
+    w.b.buildUnit(UnitType.City, w.game.ref(120, 50), {});
+    const e = w.epoch.of(w.a)!;
+    w.run(20);
+    const alone = e.science;
+    w.game.addExecution(new AllianceRequestExecution(w.a, w.b.id()));
+    w.run(2);
+    w.game.addExecution(new AllianceRequestExecution(w.b, w.a.id()));
+    w.run(20);
+    expect(w.a.isAlliedWith(w.b)).toBe(true);
+    expect(e.science).toBeCloseTo(alone);
+    teach(w, w.a, "writing");
+    w.run(20);
+    expect(e.taught.allies).toBeCloseTo((BASE_SCIENCE + CITY_SCIENCE) * ALLY_SCIENCE);
+    expect(e.taught.trade).toBe(0);
+    for (let i = 0; i < 10; i++) {
+      w.epoch.tradedAbroad(w.a, w.b, 10_000n);
+      w.run(10);
+    }
+    expect(e.taught.trade).toBeGreaterThan(2);
+    expect(e.science).toBeGreaterThan(alone + 2);
+    // Bravo has yet to learn to write any of it down.
+    expect(w.epoch.of(w.b)!.taught).toEqual({ allies: 0, trade: 0 });
   });
 
   test("two techs of an age lead to the next, with a golden age", async () => {
@@ -281,7 +314,7 @@ describe("scouts", () => {
     tile: game.ref(x, y),
   });
 
-  test("the first is free, and collects what it passes", async () => {
+  test("each costs gold, and collects what it passes", async () => {
     const w = await world(["rome", "greece"], (game) => [
       village(game, 90, 52),
       village(game, 60, 120),
@@ -292,11 +325,12 @@ describe("scouts", () => {
         tile: game.ref(120, 50),
       },
     ]);
+    w.a.addGold(20_000n);
     const gold = w.a.gold();
-    expect(w.epoch.priceOfScout(w.a)).toBe(0);
+    expect(w.epoch.priceOfScout(w.a)).toBe(20_000);
     w.epoch.sendScout(w.a, w.game.ref(130, 50));
     expect(w.epoch.scoutsOf(w.a)).toBe(1);
-    expect(w.a.gold()).toBe(gold);
+    expect(w.a.gold()).toBe(gold - 20_000n);
     w.run(100);
     expect(w.epoch.allFeatures()[0].gone).toBe(true);
     w.run(1200);
@@ -308,6 +342,7 @@ describe("scouts", () => {
   test("once there it wanders to what is in sight, which keeps it going", async () => {
     const out = async (placed: (game: Game) => PlacedFeature[]) => {
       const w = await world(["rome", "greece"], placed);
+      w.a.addGold(20_000n);
       w.epoch.sendScout(w.a, w.game.ref(90, 50));
       let ticks = 0;
       while (w.epoch.scoutsOf(w.a) > 0 && ticks < 4000) {
@@ -334,6 +369,7 @@ describe("scouts", () => {
         w.a.createAllianceRequest(w.b)!.accept();
         expect(w.a.isAlliedWith(w.b)).toBe(true);
       }
+      w.a.addGold(20_000n);
       w.epoch.sendScout(w.a, w.game.ref(170, 60));
       w.run(1200);
       return w.epoch.scoutsOf(w.a);
@@ -347,6 +383,7 @@ describe("scouts", () => {
     const w = await world(["rome", "greece"], (game) => [
       village(game, 80, 130),
     ]);
+    w.a.addGold(20_000n);
     w.epoch.sendScout(w.a, w.game.ref(150, 50));
     w.run(43);
     const id = 1000 + w.a.smallID();
@@ -362,6 +399,7 @@ describe("scouts", () => {
     const w = await world(["rome", "greece"], (game) => [
       village(game, 90, 52),
     ]);
+    w.a.addGold(20_000n);
     w.epoch.sendScout(w.a, w.game.ref(130, 50));
     w.run(20);
     const { bytes, restored, again } = await roundTrip(w.game, "big_plains");
@@ -378,6 +416,7 @@ describe("scouts", () => {
 
   test("as many as they pay for, each dearer, and none for nonsense", async () => {
     const w = await world();
+    w.a.addGold(20_000n);
     w.epoch.sendScout(w.a, 0.5);
     w.epoch.sendScout(w.a, -4);
     expect(w.epoch.scoutsOf(w.a)).toBe(0);
@@ -410,7 +449,6 @@ describe("spies", () => {
     grant(w.game, w.a, 20, 20, 70);
     grant(w.game, w.b, 90, 20, 80);
     teach(w, w.a, "printing_press");
-    w.epoch.of(w.a)!.scoutsSent = 1;
     w.a.addGold(100_000n);
     w.b.addGold(1_000_000n);
     const units = built.map(([type, x, y]) =>
@@ -446,8 +484,8 @@ describe("spies", () => {
     expect(w.epoch.scoutsOf(a)).toBe(0);
   });
 
-  test("science from an elders' hall goes to what is being learned", async () => {
-    const { w, a, b, spy, told } = await rivals([UnitType.Campus, 110, 50]);
+  test("science from a city goes to what is being learned", async () => {
+    const { w, a, b, spy, told } = await rivals([UnitType.City, 110, 50]);
     w.epoch.research(a, "writing", "first");
     w.epoch.of(b)!.science = 5;
     spy(110, 50);
@@ -516,7 +554,7 @@ describe("spies", () => {
     w.run(20);
     teach(w, a, "printing_press");
     w.run(10);
-    w.epoch.sendScout(a, w.game.ref(120, 50), 2000 + a.smallID());
+    w.epoch.sendScout(a, w.game.ref(120, 50), 1000 + a.smallID());
     w.run(500);
     expect(told("spy_stole")).toHaveLength(1);
   });

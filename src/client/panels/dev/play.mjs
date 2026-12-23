@@ -67,7 +67,7 @@ try {
         if (s) bus.emit(new T.ResearchEvent(s.state.def.id));
       }
       const spot = me.units()[0]?.tile() ?? game.epoch.starts[0];
-      for (const type of o.thrift ? [] : [UnitType.City, UnitType.Campus]) {
+      for (const type of o.thrift ? [] : [UnitType.City, UnitType.Factory]) {
         const t = game.ref(
           game.x(spot) + Math.floor(Math.random() * 60 - 30),
           game.y(spot) + Math.floor(Math.random() * 60 - 30),

@@ -145,7 +145,6 @@ export class UnitImpl implements Unit {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
-      case UnitType.Campus:
       case UnitType.Spaceport:
       case UnitType.Wonder:
         this.mg.stats().unitBuild(_owner, this._type);
@@ -287,7 +286,6 @@ export class UnitImpl implements Unit {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
-      case UnitType.Campus:
       case UnitType.Spaceport:
       case UnitType.Wonder:
         this.mg.stats().unitCapture(newOwner, this._type);

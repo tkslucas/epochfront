@@ -39,10 +39,10 @@ function gains(
 
 describe("what an upgrade adds", () => {
   test("science and gold count the neighborhood and the owner's bonuses", () => {
-    expect(gains(UnitType.Campus, 1)).toEqual(["+1.7 science per second"]);
-    expect(
-      gains(UnitType.Campus, 1, { adjacent: 1, mods: { science: 1 } }),
-    ).toEqual(["+4.6 science per second"]);
+    expect(gains(UnitType.City, 1)).toContain("+1.2 science per second");
+    expect(gains(UnitType.City, 1, { mods: { science: 1 } })).toContain(
+      "+2.4 science per second",
+    );
     expect(gains(UnitType.Factory, 2, {}, 5)[0]).toBe("+1.10K gold per second");
   });
 

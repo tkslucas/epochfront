@@ -120,14 +120,25 @@ export class Yields extends HudElement {
       about: () => {
         const parts = own === null ? [] : districtParts(me, own, "science");
         // Before percentages, what districts don't explain is the people's own.
+        const allies = own?.taught.allies ?? 0;
+        const abroad = own?.taught.trade ?? 0;
         const base =
           rate / (1 + (mods.science ?? 0)) -
+          allies -
+          abroad -
           parts.reduce((sum, p) => sum + p.perSecond, 0);
         return tipCard("Science", [
           tipRow("Every second", `+${small(rate)}`),
           ...parts.map((p) => tipRow(p.label, `+${small(p.perSecond)}`)),
+          allies > 0 ? tipRow("Allies", `+${small(allies)}`) : nothing,
+          abroad > 0 ? tipRow("Trade abroad", `+${small(abroad)}`) : nothing,
           base > 0.05 ? tipRow("Your people", `+${small(base)}`) : nothing,
           ...modsAbout(mods, "science"),
+          allies + abroad > 0
+            ? nothing
+            : this.game.epoch.knows("writing")
+              ? "Allies and trade with other civilizations would teach you more"
+              : "With Writing, allies and trade abroad teach you more",
           dearer > 0
             ? `Technologies cost ${dearer}% more: you hold more than a fair share of the world`
             : nothing,

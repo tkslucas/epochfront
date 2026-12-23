@@ -7,7 +7,6 @@ import type { UserSettings } from "../UserSettings";
 
 export const BUILD_ACTION: Partial<Record<PlayerBuildableUnitType, string>> = {
   [UnitType.City]: "buildCity",
-  [UnitType.Campus]: "buildCampus",
   [UnitType.Port]: "buildPort",
   [UnitType.DefensePost]: "buildDefensePost",
   [UnitType.Factory]: "buildFactory",
@@ -60,7 +59,6 @@ export const KEY_GROUPS: readonly {
     title: "Build",
     keys: [
       ["buildCity", "City"],
-      ["buildCampus", "Campus"],
       ["buildPort", "Port"],
       ["buildFactory", "Commerce, later industry"],
       ["buildSpaceport", "Spaceport"],

@@ -16,7 +16,7 @@ export const MOD_KEYS = [
   "train",
   "science",
   "scienceFlat", // per second
-  "adjacency", // district adjacency × (1 + x)
+  "adjacency", // what is around commerce adds × (1 + x)
   "buildCost", // cost × (1 - x)
   "buildSpeed", // build time ÷ (1 + x)
   "wonderCost",
@@ -57,7 +57,7 @@ const PERCENT_LABELS: Partial<Record<ModKey, string>> = {
   trade: "trade ship gold",
   train: "train gold",
   science: "science",
-  adjacency: "district adjacency",
+  adjacency: "commerce from its surroundings",
   buildSpeed: "building speed",
   wonderSpeed: "wonder building speed",
   naval: "warship strength",

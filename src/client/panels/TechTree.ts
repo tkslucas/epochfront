@@ -215,7 +215,6 @@ export class TechTree extends PanelElement {
       style="left:${this.left(age) + GAP_X / 2}px;width:${
         this.width(age) - GAP_X
       }px"
-      title="Up to ${Math.round(this.hub!.reachShare(age) * 100)}% of the world"
     >
       ${icon(def.icon, age === now ? "size-6" : "size-4.5")}
       <span class="truncate">${ageTitle(age, age !== now)}</span>

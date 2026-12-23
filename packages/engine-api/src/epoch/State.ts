@@ -22,8 +22,6 @@ export interface EpochPublic {
   edict: { id: EdictId; until: Tick } | null;
   /** Voyage stages finished. */
   voyage: number;
-  /** Tiles it can hold before its attacks weaken (engine-lib Rules reach). */
-  reach: number;
 }
 
 /** What only its owner needs. Sent for humans, twice a second. */
@@ -40,6 +38,8 @@ export interface EpochPrivate {
   /** Eureka progress as [done, of] where it can be counted. */
   eurekaProgress: Partial<Record<TechId, [number, number]>>;
   science: number; // per second
+  /** Of that, before bonuses, what others teach. */
+  taught: { allies: number; trade: number };
   goldRate: number; // per second, all of it
   tradeRate: number; // of that, from ships, trains and piracy
   /** When the golden age on offer is picked for them; null without one. */

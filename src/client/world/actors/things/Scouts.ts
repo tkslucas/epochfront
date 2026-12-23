@@ -14,7 +14,7 @@ import type { Orders } from "./Orders";
 
 const iconOf = (type: UnitType) => BUILDINGS.find((b) => b.type === type)!.icon;
 /** What a spy brings home, by the building it came from. */
-const LOOT = { gold: iconOf(UnitType.Factory), science: iconOf(UnitType.Campus), fort: iconOf(UnitType.DefensePost) };
+const LOOT = { gold: iconOf(UnitType.Factory), science: "erlenmeyer", fort: iconOf(UnitType.DefensePost) };
 
 /** Ticks within which an order to go elsewhere is answered. */
 const ANSWER = 30;

@@ -13,17 +13,23 @@ import {
 } from "@openfront/engine-api/game/GameTypes";
 import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
 import type { MapFiles } from "@openfront/engine-api/game/MapFiles";
-import type { GameStartInfo, WorldKind, WorldSize } from "@openfront/engine-api/Schemas";
+import type {
+  GameStartInfo,
+  WorldKind,
+  WorldSize,
+} from "@openfront/engine-api/Schemas";
 import {
   HOME_GROUND,
-  REACH_FLOOR,
-  REACH_SHARES,
   TRADE_CEILING,
   WAR_PACE,
 } from "@openfront/engine-lib/epoch/Rules";
 import { generateWorld } from "@openfront/engine-lib/worldgen/index";
 import { createGameRunner } from "@openfront/engine/GameRunner";
-import { defaultRoomSettings, toGameConfig, WORLD_CROWD } from "@openfront/shared/Protocol";
+import {
+  defaultRoomSettings,
+  toGameConfig,
+  WORLD_CROWD,
+} from "@openfront/shared/Protocol";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -52,8 +58,6 @@ const tables: Record<string, number[]> = {
   TECH_BASE_COST: TECH_BASE_COST as unknown as number[],
   WAR_PACE,
   HOME_GROUND,
-  REACH_SHARES,
-  REACH_FLOOR,
   TRADE_CEILING,
 };
 for (const [table, row] of Object.entries(JSON.parse(arg.tune) as object)) {
@@ -62,12 +66,17 @@ for (const [table, row] of Object.entries(JSON.parse(arg.tune) as object)) {
 console.log = console.warn = console.debug = () => {};
 
 function realMap(name: string): MapFiles {
-  const dir = path.join("resources/maps", name.toLowerCase().replaceAll(" ", ""));
+  const dir = path.join(
+    "resources/maps",
+    name.toLowerCase().replaceAll(" ", ""),
+  );
   const bin = (f: string) => new Uint8Array(fs.readFileSync(path.join(dir, f)));
   return {
     map: name as GameMapType,
     mapSize: GameMapSize.Normal,
-    manifest: JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")),
+    manifest: JSON.parse(
+      fs.readFileSync(path.join(dir, "manifest.json"), "utf8"),
+    ),
     mapBin: bin("map.bin"),
     map4xBin: bin("map4x.bin"),
   };
@@ -102,7 +111,9 @@ const runner = await createGameRunner(start, undefined, files, (gu) => {
   for (const u of gu.updates[GameUpdateType.Epoch]) {
     for (const m of (u.moments ?? []) as (Moment & { tick: number })[]) {
       if (m.kind === "age") ageAt[m.age].push(m.tick);
-      if (/wonder_(built|taken|fallen)|conquest|voyage|heritage|spy_/.test(m.kind)) {
+      if (
+        /wonder_(built|taken|fallen)|conquest|voyage|heritage|spy_/.test(m.kind)
+      ) {
         const who = runner.game.playerBySmallID(m.player);
         const { kind, player: _, tick, ...rest } = m;
         moments.push(
@@ -118,7 +129,8 @@ const name = (id: number) => {
   const p = game.playerBySmallID(id);
   return p.isPlayer() ? p.name() : "?";
 };
-const t0 = () => ("startTick" in game ? (game as { startTick: number }).startTick : 0) ?? 0;
+const t0 = () =>
+  ("startTick" in game ? (game as { startTick: number }).startTick : 0) ?? 0;
 function clock(tick: number): string {
   const s = Math.max(0, Math.floor((tick - t0()) / 10));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -161,7 +173,7 @@ function report(i: number): void {
     const e = game.epoch()!.of(p)!;
     const lv = (t: UnitType) => p.unitsOwned(t);
     log(
-      `${p.name().padEnd(11)} ${((100 * p.numTilesOwned()) / land).toFixed(1).padStart(5)}%  ${AGES[e.age].id.padEnd(11)} techs ${String(e.known.size).padStart(2)}  sci ${e.science.toFixed(1).padStart(5)}  gold/s ${String(Number(game.config().goldAdditionRate(p)) * 10).padStart(5)} trade/s ${String(Math.round(e.tradeRate / 1000)).padStart(4)}K  bank ${String(Math.round(Number(p.gold()) / 1000)).padStart(5)}K  troops ${String(Math.round(p.troops() / 10000)).padStart(4)}K  city ${lv(UnitType.City)} camp ${lv(UnitType.Campus)} port ${lv(UnitType.Port)} fact ${lv(UnitType.Factory)} fort ${lv(UnitType.DefensePost)} sam ${lv(UnitType.SAMLauncher)} silo ${lv(UnitType.MissileSilo)} wonders ${e.wonders.length}`,
+      `${p.name().padEnd(11)} ${((100 * p.numTilesOwned()) / land).toFixed(1).padStart(5)}%  ${AGES[e.age].id.padEnd(11)} techs ${String(e.known.size).padStart(2)}  sci ${e.science.toFixed(1).padStart(5)}  gold/s ${String(Number(game.config().goldAdditionRate(p)) * 10).padStart(5)} trade/s ${String(Math.round(e.tradeRate / 1000)).padStart(4)}K  bank ${String(Math.round(Number(p.gold()) / 1000)).padStart(5)}K  troops ${String(Math.round(p.troops() / 10000)).padStart(4)}K  city ${lv(UnitType.City)} allies ${p.allies().length} taught ${(e.taught.allies + 0).toFixed(1)}+${e.taught.trade.toFixed(1)} port ${lv(UnitType.Port)} fact ${lv(UnitType.Factory)} fort ${lv(UnitType.DefensePost)} sam ${lv(UnitType.SAMLauncher)} silo ${lv(UnitType.MissileSilo)} wonders ${e.wonders.length}`,
     );
   }
 }
@@ -171,7 +183,11 @@ log(`\nages reached (first / median):`);
 ageAt.forEach((list, age) => {
   if (list.length === 0) return;
   list.sort((a, b) => a - b);
-  log(`  ${AGES[age].id.padEnd(11)} ${clock(list[0])} / ${clock(list[list.length >> 1])}  (${list.length})`);
+  log(
+    `  ${AGES[age].id.padEnd(11)} ${clock(list[0])} / ${clock(list[list.length >> 1])}  (${list.length})`,
+  );
 });
 if (arg.moments) log(`\n${moments.join("\n")}`);
-log(`\n${winner === "" ? "no winner yet" : `won: ${winner} at ${clock(game.ticks())}`}; ${ms.toFixed(2)} ms a tick, slowest ${slowest.toFixed(0)} ms, map ${game.width()}x${game.height()} land ${game.numLandTiles()}`);
+log(
+  `\n${winner === "" ? "no winner yet" : `won: ${winner} at ${clock(game.ticks())}`}; ${ms.toFixed(2)} ms a tick, slowest ${slowest.toFixed(0)} ms, map ${game.width()}x${game.height()} land ${game.numLandTiles()}`,
+);

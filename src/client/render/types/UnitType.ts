@@ -30,7 +30,6 @@ export const UT_FACTORY = "Factory" as const;
 export const UT_DEFENSE_POST = "Defense Post" as const;
 export const UT_SAM_LAUNCHER = "SAM Launcher" as const;
 export const UT_MISSILE_SILO = "Missile Silo" as const;
-export const UT_CAMPUS = "Campus" as const;
 export const UT_MONUMENT = "Monument" as const;
 export const UT_SPACEPORT = "Spaceport" as const;
 export const UT_WONDER = "Wonder" as const;
@@ -46,7 +45,6 @@ export const STRUCTURE_TYPES: ReadonlySet<string> = new Set([
   UT_DEFENSE_POST,
   UT_SAM_LAUNCHER,
   UT_MISSILE_SILO,
-  UT_CAMPUS,
   UT_MONUMENT,
   UT_SPACEPORT,
   UT_WONDER,
@@ -111,7 +109,6 @@ export const ALL_UNIT_TYPES = [
   UT_SAM_LAUNCHER,
   UT_MISSILE_SILO,
   UT_TRAIN,
-  UT_CAMPUS,
   UT_MONUMENT,
   UT_SPACEPORT,
   UT_WONDER,

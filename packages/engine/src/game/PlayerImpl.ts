@@ -145,7 +145,6 @@ Object.freeze(EMPTY_EMOJIS);
 /** Districts that lose levels when captured. */
 const SACKED: ReadonlySet<UnitType> = new Set([
   UnitType.City,
-  UnitType.Campus,
   UnitType.Port,
   UnitType.Factory,
 ]);
@@ -1707,7 +1706,6 @@ export class PlayerImpl implements Player {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
-      case UnitType.Campus:
       case UnitType.Wonder:
         return this.landBasedStructureSpawn(targetTile, validTiles);
       case UnitType.Spaceport:

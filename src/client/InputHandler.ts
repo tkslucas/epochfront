@@ -203,7 +203,6 @@ export class TogglePanelEvent implements GameEvent {
 
 const BUILD_KEYS: readonly { key: string; type: PlayerBuildableUnitType }[] = [
   { key: "buildCity", type: UnitType.City },
-  { key: "buildCampus", type: UnitType.Campus },
   { key: "buildFactory", type: UnitType.Factory },
   { key: "buildPort", type: UnitType.Port },
   { key: "buildDefensePost", type: UnitType.DefensePost },

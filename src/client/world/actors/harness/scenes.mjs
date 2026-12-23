@@ -1,4 +1,4 @@
-const TYPES = ["City", "Campus", "Market", "Factory", "Defense Post", "Siege Workshop", "Airfield", "SAM Launcher", "Missile Silo", "Spaceport"];
+const TYPES = ["City", "Factory", "Defense Post", "Siege Workshop", "Airfield", "SAM Launcher", "Missile Silo", "Spaceport"];
 
 const step = (seconds) => window.H.run(seconds);
 const split = () => {

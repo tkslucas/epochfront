@@ -53,7 +53,6 @@ export type OtherUnitType =
   | UnitType.SAMLauncher
   | UnitType.Warship
   | UnitType.Factory
-  | UnitType.Campus
   | UnitType.Spaceport
   | UnitType.Wonder;
 
@@ -65,7 +64,6 @@ export const unitTypeToOtherUnit = {
   [UnitType.SAMLauncher]: "saml",
   [UnitType.Warship]: "wshp",
   [UnitType.Factory]: "fact",
-  [UnitType.Campus]: "camp",
   [UnitType.Spaceport]: "spac",
   [UnitType.Wonder]: "wond",
 } as const satisfies Record<OtherUnitType, OtherUnit>;

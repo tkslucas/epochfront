@@ -9,7 +9,6 @@ import {
   type TechId,
 } from "@openfront/engine-api/epoch/Techs";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
-import { reach } from "@openfront/engine-lib/epoch/Rules";
 import { CloseViewEvent, TogglePanelEvent } from "../InputHandler";
 import type { Cleanup } from "../Lifecycle";
 import type { GameContext } from "../Session";
@@ -185,13 +184,6 @@ export class PanelHub {
   private guess(guess: Omit<Guess, "until">): void {
     this.guesses.push({ ...guess, until: performance.now() + GUESS_MS });
     this.beat();
-  }
-
-  /** Share of the world an age can hold before attacks weaken. */
-  reachShare(age: number): number {
-    const { game } = this.context;
-    const land = Math.max(1, game.numLandTiles());
-    return reach(land, game.epoch.players.size, age) / land;
   }
 
   /** Looks at a tile, or at a player's land when there is none. */

@@ -251,12 +251,6 @@ export class Config {
           upgradable: true,
         };
         break;
-      case UnitType.Campus:
-        info = {
-          constructionDuration: this.instantBuild() ? 0 : 4 * 10,
-          upgradable: true,
-        };
-        break;
       case UnitType.Spaceport:
         info = {
           constructionDuration: this.instantBuild()

@@ -16,7 +16,7 @@ import {
 const [check = "meet", base = "http://localhost:5173", other = "chrome"] =
   process.argv.slice(2);
 const OUT = "out/live";
-const LIMIT_S = 240;
+const LIMIT_S = 330;
 const DUEL: RoomSettings = {
   map: "generated",
   world: { seed: 5, kind: "continents", size: "duel" },

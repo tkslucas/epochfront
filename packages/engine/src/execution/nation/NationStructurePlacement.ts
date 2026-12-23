@@ -168,8 +168,6 @@ export class NationStructurePlacement {
         return this.portValue();
       case UnitType.SAMLauncher:
         return this.samLauncherValue(coverLand);
-      case UnitType.Campus:
-        return this.districtValue(type);
       default:
         throw new Error(`Value function not implemented for ${type}`);
     }

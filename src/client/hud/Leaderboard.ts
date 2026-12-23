@@ -131,6 +131,11 @@ export class Leaderboard extends HudElement {
     </thead>`;
   }
 
+  private goal(): number {
+    const { game } = this;
+    return game.config().percentageTilesOwnedToWin(game.elapsedGameSeconds());
+  }
+
   private row(p: PlayerView, rank: number, apart: boolean): TemplateResult {
     const me = p === this.me;
     const age = ageOf(p);
@@ -182,7 +187,9 @@ export class Leaderboard extends HudElement {
               <td>${renderTroops(p.troops())}</td>`
           : nothing
       }
-      <td class="font-bold">${share(landShare(this.game, p))}</td>
+      <td class="font-bold" ${tip(() => `${this.goal()}% of the land wins`)}>
+        ${share(landShare(this.game, p))}
+      </td>
     </tr>`;
   }
 }

@@ -50,7 +50,6 @@ export function structureExecution(structure: Unit): Execution {
       return new CityExecution(structure);
     case UnitType.Factory:
       return new FactoryExecution(structure);
-    case UnitType.Campus:
     case UnitType.Spaceport:
     case UnitType.Wonder:
       // The epoch system and combat read these; nothing to run.
@@ -232,7 +231,6 @@ export class ConstructionExecution implements Execution {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
-      case UnitType.Campus:
         this.mg.addExecution(structureExecution(this.structure!));
         break;
       case UnitType.Spaceport:
@@ -254,7 +252,6 @@ export class ConstructionExecution implements Execution {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
-      case UnitType.Campus:
       case UnitType.Spaceport:
         return true;
       default:

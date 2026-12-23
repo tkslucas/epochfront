@@ -20,7 +20,7 @@ export function districtParts(
   what: "science" | "gold",
 ): YieldPart[] {
   const parts: YieldPart[] = [];
-  for (const type of [UnitType.City, UnitType.Campus, UnitType.Factory]) {
+  for (const type of [UnitType.City, UnitType.Factory]) {
     let perSecond = 0;
     let levels = 0;
     for (const u of me.units(type)) {

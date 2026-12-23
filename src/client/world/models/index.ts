@@ -17,7 +17,6 @@ import {
   silo,
   spaceport,
 } from "./structures/Air";
-import { campus } from "./structures/Campus";
 import { city } from "./structures/City";
 import { factory } from "./structures/Factory";
 import { fortification } from "./structures/Fortification";
@@ -50,7 +49,6 @@ type Maker = (m: Mesh, age: number, tier: number, turned: boolean) => void;
 /** First age and drawing of each building. */
 const STRUCTURES = {
   [UnitType.City]: [0, city],
-  [UnitType.Campus]: [0, campus],
   [UnitType.Port]: [1, port],
   [UnitType.Factory]: [
     1,

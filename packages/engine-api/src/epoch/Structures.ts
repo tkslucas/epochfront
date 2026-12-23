@@ -36,19 +36,6 @@ export const BUILDINGS: readonly BuildingDef[] = [
     group: "district",
   },
   {
-    type: UnitType.Campus,
-    icon: "open-book",
-    from: 0,
-    names: [
-      "Elders' hall",
-      "Monastery school",
-      "University",
-      "Research center",
-    ],
-    does: "Science. Better near mountains and natural wonders",
-    group: "district",
-  },
-  {
     type: UnitType.Factory,
     icon: "two-coins",
     from: 1,

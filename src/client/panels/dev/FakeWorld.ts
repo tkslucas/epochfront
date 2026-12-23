@@ -144,7 +144,6 @@ export class FakePlayer {
       mods: this.mods(),
       edict: this.edict,
       voyage: this.voyage,
-      reach: 1e6,
     };
   }
 }
@@ -482,6 +481,7 @@ export class FakeWorld {
       costs,
       eurekaProgress,
       science: this.science(),
+      taught: { allies: 0, trade: 0 },
       goldRate: 1200,
       tradeRate: 0,
       chooseBy: this.chooseBy,

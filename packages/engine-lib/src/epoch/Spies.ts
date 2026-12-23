@@ -8,7 +8,7 @@ export const SPY_TECH: TechId = "printing_press";
 /** What a spy does at a rival's building. */
 export const SPY_JOBS: Partial<Record<UnitType, SpyJob>> = {
   [UnitType.Factory]: "gold",
-  [UnitType.Campus]: "science",
+  [UnitType.City]: "science",
   [UnitType.DefensePost]: "fort",
 };
 export const SPY_TARGETS = Object.keys(SPY_JOBS) as UnitType[];

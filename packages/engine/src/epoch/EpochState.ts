@@ -48,8 +48,10 @@ export const PlayerEpochSchema = z.object({
   goldFlat: zFinite(),
   tradeRate: zFinite(),
   tradeNow: zFinite(),
+  abroadRate: zFinite(),
+  abroadNow: zFinite(),
+  taught: z.object({ allies: zFinite(), trade: zFinite() }),
   voyage: zInt(),
-  reach: zInt(),
   changed: z.boolean(),
 });
 export type PlayerEpochState = z.infer<typeof PlayerEpochSchema>;

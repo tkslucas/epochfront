@@ -83,7 +83,8 @@ export const TECHS = [
     path: "science",
     icon: "quill-ink",
     requires: [],
-    unlocks: [UnitType.Campus],
+    mods: { science: 0.1 },
+    effect: "Allies and trade abroad teach you science",
     eureka: {
       text: "Border another civilization",
       rule: { kind: "meet", n: 1 },
@@ -237,8 +238,8 @@ export const TECHS = [
     },
     unlocks: [UnitType.SAMLauncher],
     eureka: {
-      text: "Own 6 university levels",
-      rule: { kind: "levels", type: UnitType.Campus, n: 6 },
+      text: "Earn 3M from trade",
+      rule: { kind: "tradeGold", n: 3_000_000 },
     },
     line: "They taught the dark to answer when called.",
   },
