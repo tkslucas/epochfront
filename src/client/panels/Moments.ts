@@ -27,7 +27,7 @@ import {
 } from "./story";
 
 const BANNER_MS = { mine: 5200, bad: 5600, world: 3800 } as const;
-const CEREMONY_MS = 6400;
+const CEREMONY_MS = 5000;
 const TOAST_MS = 4600;
 const MAX_TOASTS = 3;
 /** News this old is no longer worth stopping for. */
@@ -215,7 +215,7 @@ export class Moments extends PanelElement {
     if (innerWidth > 640) return "";
     const card = document.querySelector(".hud-cards");
     const y = card?.getBoundingClientRect().bottom ?? 0;
-    return y > 0 && y < innerHeight / 2 ? `top:${Math.round(y) + 8}px` : "";
+    return y > 0 && y < innerHeight / 2 ? `--news:${Math.round(y) + 8}px` : "";
   }
 
   private pins(hub: PanelHub): TemplateResult[] {
@@ -304,7 +304,7 @@ export class Moments extends PanelElement {
     </button>`;
   }
 
-  /** A new age of our own: the one time the whole width is ours. */
+  /** A new age of our own: a strip under the news, so the world stays in view. */
   private ceremony(hub: PanelHub, c: Shown<Ceremony>): TemplateResult {
     const age = AGES[c.age];
     const known = hub.context.game.epoch;
@@ -319,35 +319,36 @@ export class Moments extends PanelElement {
     }).slice(0, 5);
     return html`<div
       class="ef-ceremony"
-      style="--c:${age.accent}"
+      style="--c:${age.accent};${this.below()}"
       role="status"
     >
-      <div class="ef-ceremony-band"></div>
       <div class="ef-ceremony-body">
-        <span class="ef-ceremony-seal">
-          <i></i>
-          ${icon(age.icon, "size-14")}
-        </span>
-        ${
-          c.first
-            ? html`<p class="ef-ceremony-first">First in the world</p>`
-            : nothing
-        }
-        <h2>${age.name}</h2>
+        <div class="ef-ceremony-head">
+          <span class="ef-ceremony-seal">
+            <i></i>
+            ${icon(age.icon, "size-7")}
+          </span>
+          <h2>${age.name}</h2>
+          ${
+            c.first
+              ? html`<p class="ef-ceremony-first">First in the world</p>`
+              : nothing
+          }
+        </div>
         <ul>
           ${renamed.map(
             (b) =>
               html`<li>
-                ${icon(b.icon, "size-5")}${buildingName(b.type, c.age)}
+                ${icon(b.icon, "size-4")}${buildingName(b.type, c.age)}
               </li>`,
           )}
           <li>
-            ${icon("world", "size-5")}Hold up to
+            ${icon("world", "size-4")}Hold up to
             ${percent(hub.reachShare(c.age))} of the world (was
             ${percent(hub.reachShare(c.age - 1))})
           </li>
           <li class="text-gold">
-            ${icon("sun-radiations", "size-5")}Golden age
+            ${icon("sun-radiations", "size-4")}Golden age
           </li>
         </ul>
       </div>

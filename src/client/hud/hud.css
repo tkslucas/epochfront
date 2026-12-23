@@ -198,11 +198,12 @@ ef-feed {
 }
 
 .hud-board {
-  width: 15rem;
+  width: 12.5rem;
   overflow: hidden;
 }
 .hud-board-wide {
-  width: 30rem;
+  width: 21.5rem;
+  max-width: calc(100vw - 1rem);
 }
 .hud-board table {
   border-collapse: collapse;
@@ -259,10 +260,14 @@ ef-feed {
 }
 
 .hud-hover {
-  width: 17rem;
-  max-width: 100%;
-  padding: 0.7rem 0.85rem;
-  /* It follows the cursor's subject: it must never take the cursor. */
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: max-content;
+  min-width: 11rem;
+  max-width: 17rem;
+  padding: 0.6rem 0.8rem;
+  /* It follows the cursor: it must never take it. */
   pointer-events: none !important;
 }
 
@@ -798,9 +803,6 @@ ef-feed {
   .hud-map {
     width: 12.5rem;
   }
-  .hud-board-wide {
-    width: 27rem;
-  }
 }
 
 /* ---- Phones, both ways up ---- */
@@ -907,10 +909,6 @@ ef-feed {
   }
   .hud-hover {
     display: none;
-  }
-  .hud-board,
-  .hud-board-wide {
-    width: min(20rem, calc(100vw - 1rem));
   }
   .hud-side {
     top: auto;
