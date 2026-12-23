@@ -33,6 +33,7 @@ import {
   wireContext,
 } from "@openfront/shared/Protocol";
 import type { ZbContext } from "@openfront/zbin";
+import { on as whenever } from "./Lifecycle";
 import { LocalServer } from "./LocalServer";
 import type { PlayerView } from "./view";
 
@@ -227,6 +228,12 @@ export class Transport {
       this.local.start();
     } else {
       this.open();
+      // Once the network is back there is nothing left to wait for.
+      const again = () => {
+        clearTimeout(this.retrying);
+        if (this.socket === null) this.open();
+      };
+      this.unsubscribe.push(whenever(window, "online", again));
     }
   }
 

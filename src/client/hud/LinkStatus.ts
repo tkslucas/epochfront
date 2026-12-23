@@ -35,12 +35,15 @@ export class LinkStatus extends HudElement {
     });
   }
 
+  /** Also told of every failed try, which mustn't start the wait over. */
   changed(): void {
-    clearTimeout(this.timer);
-    this.late = false;
     if (!linked) {
-      this.timer = setTimeout(() => (this.late = true), PATIENCE_MS);
+      this.timer ??= setTimeout(() => (this.late = true), PATIENCE_MS);
+      return;
     }
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.late = false;
   }
 
   tick(): void {
