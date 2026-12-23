@@ -155,10 +155,16 @@ export function endingOf(hub: PanelHub, at: Tick, began: Tick): Ending {
   };
 }
 
-/** Civilizations by how they ended: standing first, then who lasted longest. */
-export function standings(
-  hub: PanelHub,
-): { player: PlayerView; share: number; fell: Tick | null }[] {
+export interface Standing {
+  player: PlayerView;
+  share: number;
+  age: number;
+  wonders: number;
+  fell: Tick | null;
+}
+
+/** Civilizations by how they stand: the living first, then who lasted longest. */
+export function standings(hub: PanelHub): Standing[] {
   const { game } = hub.context;
   const land = Math.max(1, game.numLandTiles());
   const fell = new Map<number, Tick>();
@@ -172,6 +178,8 @@ export function standings(
     .map((player) => ({
       player,
       share: player.numTilesOwned() / land,
+      age: player.age(),
+      wonders: player.epoch()!.wonders.length,
       fell: player.isAlive() ? null : (fell.get(player.smallID()) ?? 0),
     }))
     .sort((a, b) => {

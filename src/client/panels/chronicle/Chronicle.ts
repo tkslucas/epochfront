@@ -16,7 +16,14 @@ import { colorOf, emblem, fullName, landOf } from "../bits";
 import { PanelElement } from "../PanelElement";
 import type { PanelHub } from "../PanelHub";
 import { ageAccent, ageIcon, ageName, clock } from "../research";
-import { type Ending, endingOf, type Mark, marksOf, standings } from "./facts";
+import {
+  type Ending,
+  endingOf,
+  type Mark,
+  marksOf,
+  type Standing,
+  standings,
+} from "./facts";
 import { canFilm, compose, Film, record } from "./Film";
 import type { Recorder } from "./Recorder";
 
@@ -50,6 +57,7 @@ export class Chronicle extends PanelElement {
   private readonly told = new Set<"fallen" | "over">();
   private due: number | null = null;
   private overAt: number | null = null;
+  private standings: readonly Standing[] = [];
   private raf = 0;
   private lastFrame = 0;
   private saveJob: AbortController | null = null;
@@ -87,6 +95,7 @@ export class Chronicle extends PanelElement {
     if (this.due === null) {
       this.due = performance.now() + PAUSE_MS;
       this.overAt = game.ticks();
+      this.record(hub);
     }
     if (performance.now() < this.due) return;
     this.due = null;
@@ -94,17 +103,24 @@ export class Chronicle extends PanelElement {
     this.open(hub);
   }
 
+  /** The story so far. The world runs on after the end; the story doesn't. */
+  private record(hub: PanelHub): void {
+    this.recorder?.tick(true);
+    this.standings = standings(hub);
+  }
+
   open(hub: PanelHub): void {
     const { game } = hub.context;
     const { recorder } = this;
     if (recorder === null) return;
-    recorder.tick(true);
+    if (!game.gameOver()) this.record(hub);
     hub.context.bus.emit(new CloseViewEvent());
     this.returnFocus =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    this.marks = marksOf(hub);
+    const end = recorder.tickAt(this.last);
+    this.marks = marksOf(hub).filter((m) => m.tick <= end);
     this.film = new Film(
       game,
       recorder,
@@ -473,8 +489,7 @@ export class Chronicle extends PanelElement {
   private table(hub: PanelHub): TemplateResult {
     const mine = hub.me?.smallID();
     return html`<ol class="ef-standings scroll-thin">
-      ${standings(hub).map(({ player, share, fell }, i) => {
-        const e = player.epoch()!;
+      ${this.standings.map(({ player, share, age, wonders, fell }, i) => {
         return html`<li
           class="${player.smallID() === mine ? "ef-standing-me" : ""} ${
             fell === null ? "" : "ef-standing-fell"
@@ -489,17 +504,15 @@ export class Chronicle extends PanelElement {
             fell === null
               ? html`<span class="flex w-10 items-center gap-1" title="Wonders"
                     >${
-                      e.wonders.length > 0
+                      wonders > 0
                         ? html`${icon("great-pyramid", "size-4 text-gold")}${
-                            e.wonders.length
+                            wonders
                           }`
                         : nothing
                     }</span
                   >
-                  <span
-                    title=${ageName(e.age)}
-                    style="color:${ageAccent(e.age)}"
-                    >${icon(ageIcon(e.age), "size-5")}</span
+                  <span title=${ageName(age)} style="color:${ageAccent(age)}"
+                    >${icon(ageIcon(age), "size-5")}</span
                   >
                   <b class="w-11 text-right">${Math.round(share * 100)}%</b>`
               : html`<span class="text-sm text-paper-dim"
