@@ -24,7 +24,7 @@ import { port } from "./structures/Port";
 import { armed } from "./structures/Siege";
 import { jet, propBomber } from "./units/Aircraft";
 import { caravanCart, caravanLead } from "./units/Caravans";
-import { heavy, soldier, spy } from "./units/Figures";
+import { heavy, hound, scout, soldier, spy } from "./units/Figures";
 import { tradeShip, transport, warship } from "./units/Ships";
 import {
   hydrogen,
@@ -90,6 +90,8 @@ const UNITS = {
   starship,
   soldier,
   heavy,
+  scout,
+  hound,
   spy,
 } as const satisfies Record<string, (m: Mesh, age: number) => void>;
 
@@ -168,6 +170,8 @@ const GROUNDED: ReadonlySet<UnitModelKind> = new Set([
   "rocket",
   "soldier",
   "heavy",
+  "scout",
+  "hound",
   "spy",
 ]);
 
@@ -188,6 +192,8 @@ const EARLY: readonly UnitModelKind[] = [
   "caravan_cart",
   "soldier",
   "heavy",
+  "scout",
+  "hound",
   "spy",
 ];
 const LATE: readonly UnitModelKind[] = [

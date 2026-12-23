@@ -3,6 +3,7 @@ import { BUILDINGS } from "@openfront/engine-api/epoch/Structures";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import { scoutAt, scoutSupplies, suppliesLeft } from "@openfront/engine-lib/epoch/Scouts";
 import { SPY_HIDES } from "@openfront/engine-lib/epoch/Spies";
+import type { Color } from "three";
 import type { EpochView } from "../../../view/EpochView";
 import { unitModel } from "../../models";
 import { clamp01, smooth } from "../core/Env";
@@ -15,6 +16,8 @@ import type { Orders } from "./Orders";
 const iconOf = (type: UnitType) => BUILDINGS.find((b) => b.type === type)!.icon;
 /** What a spy brings home, by the building it came from. */
 const LOOT = { gold: iconOf(UnitType.Factory), science: "erlenmeyer", fort: iconOf(UnitType.DefensePost) };
+
+const TAU = Math.PI * 2;
 
 /** Ticks within which an order to go elsewhere is answered. */
 const ANSWER = 30;
@@ -45,6 +48,20 @@ export class Scouts {
       if (s.player === me) this.orders.move(to % width, Math.floor(to / width), me);
     }
     for (const id of this.yaws.keys()) if (!this.scouts.has(id)) this.yaws.delete(id);
+  }
+
+  /** Runs beside its master, and sits still when they do. */
+  private dog(x: number, z: number, yaw: number, size: number, pace: number, runs: boolean, color: Color, px: number): void {
+    const { env, models, shadows } = this.kit;
+    const away = 0.62 * size;
+    const lead = (0.15 + Math.sin(pace * 0.17) * 0.35) * size;
+    const dx = x + Math.cos(yaw) * away + Math.sin(yaw) * lead;
+    const dz = z - Math.sin(yaw) * away + Math.cos(yaw) * lead;
+    const y = Math.max(0, env.heightAt(dx, dz));
+    const d = models.at(dx, y + (runs ? Math.abs(Math.sin(pace * 0.8)) * 0.12 * size : 0), dz, yaw, size, color);
+    if (runs) d.pitch = Math.sin(pace * 1.6) * 0.2;
+    models.push(unitModel("hound", 0), px);
+    if (px > 3) shadows.cast(dx, dz, 0.35 * size, 0.3 * size, 0.3);
   }
 
   frame(): void {
@@ -83,13 +100,23 @@ export class Scouts {
       let top = y;
       if (show > 0) {
         const age = context.ageOf(s.player);
-        const model = unitModel(wet ? "transport" : s.spy ? "spy" : "soldier", age);
+        const model = unitModel(wet ? "transport" : s.spy ? "spy" : "scout", age);
         const { radius, height } = shapeOf(model);
-        const size = Math.min(5, Math.max(1.3, 34 / (height * px))) * show * here;
+        // Tall enough to be seen over the woods.
+        const size = Math.min(5, Math.max(age > 0 && !s.spy ? 1.8 : 2.2, 40 / (height * px))) * show * here;
         top = y + (wet ? height * 0.5 : height) * size;
-        const step = Math.abs(Math.sin(now * 0.9 + s.id));
-        models.at(x, wet ? 0.05 : y + step * 0.12 * size, z, yaw, wet ? size * 0.5 : size, color);
+        const walks = !wet && index + 1 < s.path.length && hides === null;
+        const rides = !s.spy && age > 0;
+        const pace = env.time * (rides ? 11 : 9) + (s.id % 7);
+        const step = walks ? Math.abs(Math.sin(pace)) : 0;
+        const d = models.at(x, wet ? 0.05 : y + step * (rides ? 0.09 : 0.05) * size, z, yaw, wet ? size * 0.5 : size, color);
+        if (walks) {
+          // Below -100 for riders, by whole turns.
+          d.flash = -((pace % TAU) + 0.01) - (rides ? TAU * 20 : 0);
+          d.pitch = rides ? Math.sin(pace * 2) * 0.025 : 0.06;
+        }
         models.push(model, px);
+        if (!wet && !s.spy && age === 0) this.dog(x, z, yaw, size, pace, walks, color, px);
         if (px > 3) shadows.cast(x, z, radius * size * 0.9, height * size * 0.5, 0.36);
         if (!wet && px > 5 && Math.random() < env.dt * 3) fx.puffs.puff(x, y + 0.1, z, 0, 0.3, 0, 0.9, 0.08, 0.24, 0, DUST, 1);
       }

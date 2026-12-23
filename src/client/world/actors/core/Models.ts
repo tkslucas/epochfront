@@ -19,30 +19,72 @@ import { Versions } from "./Lod";
 import { Stream } from "./Stream";
 import { shows, Sunlight } from "./Sunlight";
 
+/** Legs that step, a chest that turns against them, a cloak that streams. `mounted` leaves the chest be. */
+const STRIDE = /* glsl */ `
+void stride(inout vec3 p, float pace, float moves, bool mounted) {
+  // Of a horse, the legs across from each other go together.
+  float side = sign(p.x) * (abs(p.z) > 0.25 ? -sign(p.z) : 1.0);
+  float leg = max(0.0, 0.46 - p.y) * 2.17 * moves * step(abs(p.x), 0.205);
+  p.y += max(0.0, cos(pace) * side) * leg * 0.12;
+  p.z += sin(pace) * side * leg * 0.27;
+  if (p.z < -0.3 && p.y < 0.92 && !mounted) {
+    p.x += sin(pace * 0.6 + p.y * 6.0) * 0.05 * moves;
+    p.z -= (0.92 - p.y) * 0.22 * moves;
+  }
+  float twist = mounted ? 0.0 : -sin(pace) * 0.17 * moves * smoothstep(0.42, 0.75, p.y);
+  p.xz += vec2(p.z, -p.x) * twist;
+}
+`;
+
 /** Where a vertex goes: from per-frame instances, or marching on its own. */
 const PLACE = /* glsl */ `
 #ifdef MARCH
-  // iA: from.xz, to.xz; iB: birth, walk, life, seed; iC: rgb, scale
+  // iA: from.xz, to.xz; iB: birth, walk, life, seed + what it does; iC: rgb, scale
+  // 0 fights by hand, 1 shoots, 2 rides, 3 rolls; 4 more when driven back; 8 falls.
+  float does = floor(iB.w);
+  float seed = fract(iB.w);
   float age = uClock - iB.x;
-  float walk = clamp(age / iB.y, 0.0, 1.0);
-  vec2 at = mix(iA.xy, iA.zw, walk * (2.0 - walk));
-  float grow = smoothstep(0.0, 0.18, age) * (1.0 - smoothstep(iB.z - 0.5, iB.z, age));
-  float moving = 1.0 - smoothstep(0.75, 1.0, walk);
-  float pace = age * 11.0 + iB.w * 6.28;
+  bool falls = does > 7.5;
+  bool flees = does > 3.5 && !falls;
+  if (flees) does -= 4.0;
+  // Those driven back hold for a moment, then turn and run.
+  float hold = flees ? 0.3 + 0.45 * seed : 0.0;
+  float walk = clamp((age - hold) / iB.y, 0.0, 1.0);
+  float moving = falls ? 0.0 : smoothstep(0.0, 0.06, walk) * (1.0 - smoothstep(0.75, 1.0, walk));
   vec2 dir = iA.zw - iA.xy;
-  float yaw = atan(dir.x, dir.y) + (iB.w - 0.5) * 0.7;
+  vec2 ahead = normalize(dir);
+  vec2 at = falls ? iA.xy : mix(iA.xy, iA.zw, flees ? walk : walk * (2.0 - walk));
+  float grow = smoothstep(0.0, 0.18, age) * (1.0 - smoothstep(iB.z - 0.35, iB.z, age));
+  float pace = age * (flees ? 15.0 : 12.0) + seed * 6.28;
+  float yaw = atan(dir.x, dir.y) + (seed - 0.5) * 0.7;
+  if (flees) yaw += 3.1416 * (1.0 - smoothstep(hold - 0.15, hold + 0.2, age)) * (seed > 0.5 ? 1.0 : -1.0);
   float scale = iC.w * grow;
-  float pitch = 0.10 * moving;
-  float roll = sin(pace) * 0.10 * moving;
+  if (does < 2.5) stride(spot, pace, moving, does > 1.5);
+  float pitch = (does < 1.5 ? (flees ? 0.22 : 0.15) : 0.03) * moving;
+  float roll = does < 1.5 ? sin(pace) * 0.05 * moving : 0.0;
+  // Where they stand, they strike or shoot, each in their own time.
+  float beat = fract(age * (does < 0.5 ? 1.5 : 1.1) + seed * 7.0);
+  float blow = smoothstep(0.0, 0.10, beat) * (1.0 - smoothstep(0.10, 0.5, beat)) * (1.0 - moving) * (falls ? 0.0 : 1.0);
+  bool strikes = does < 0.5 || (does > 1.5 && does < 2.5);
+  at += ahead * blow * (strikes ? 0.34 : -0.12) * iC.w * (flees ? -1.0 : 1.0);
+  pitch += blow * (strikes ? 0.38 : -0.13);
+  if (falls) {
+    float down = smoothstep(0.25, 0.75, age);
+    pitch = -1.5 * down * down;
+    roll = (seed - 0.5) * down;
+    at -= ahead * down * 0.35 * iC.w;
+  }
   vec3 local = spot * scale;
-  vec3 origin = vec3(at.x, groundAt(at) + abs(sin(pace)) * 0.09 * iC.w * moving, at.y);
+  float hop = does < 1.5 ? 0.07 : does < 2.5 ? 0.11 : 0.015;
+  vec3 origin = vec3(at.x, groundAt(at) + abs(sin(pace)) * hop * iC.w * moving + (falls ? 0.08 : 0.0), at.y);
   vTint3 = iC.rgb;
   vGain = 1.0;
   vFlash = 0.0;
   vCut = 1e3;
   vChar = 0.0;
 #else
-  // iA: xyz, yaw; iB: scale, pitch, roll, cut; iC: rgb, glow gain; iD: flash, sink, squash, char
+  // iA: xyz, yaw; iB: scale, pitch, roll, cut; iC: rgb, glow gain; iD: flash (below 0, a step), sink, squash, char
+  if (iD.x < 0.0) stride(spot, -iD.x, 1.0, iD.x < -100.0);
   float yaw = iA.w;
   float pitch = iB.y;
   float roll = iB.z;
@@ -54,7 +96,7 @@ const PLACE = /* glsl */ `
   vec3 origin = iA.xyz;
   vTint3 = iC.rgb;
   vGain = iC.w;
-  vFlash = iD.x;
+  vFlash = max(0.0, iD.x);
   vCut = iB.w;
   vChar = iD.w;
 #endif
@@ -101,6 +143,7 @@ uniform float uPuff;
 ${GROUND}
 ${NOISE}
 ${LIGHT}
+${STRIDE}
 ${table("LOOK", "vec4", GRAINS)}
 // Faces are flat, so light is worked out here and pixels only add shadows, grain and gloss.
 #ifndef DEPTH
@@ -354,6 +397,7 @@ export interface Draw {
   g: number;
   b: number;
   glow: number;
+  /** Lit up when hit. Below 0, how far into its steps it walks; under -100 it rides. */
   flash: number;
   /** 0 standing to 1 collapsed. */
   sink: number;

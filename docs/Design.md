@@ -14,7 +14,7 @@ A real-time territory game built on OpenFront's engine, with Civilization's arc:
 
 ## Few buildings that grow
 
-A building keeps its slot on the build bar and one technology changes what it is (`turn` in `Structures.ts`): commerce, whose caravans walk dirt roads to nearby cities and ports, becomes industry with railways at Industrialization, and forts also help your own attacks nearby from Castles on. Flight brings airfields, whose planes drop atom bombs. Nuclear Fission turns them into missile silos, with the hydrogen bomb and MIRV. The bar has four groups: towns and forts, units you steer (scouts, warships), wonders and the spaceport, and missiles. Units have and the same badge on the map from afar.
+A building keeps its slot on the build bar and one technology changes what it is (`turn` in `Structures.ts`): commerce, whose caravans walk dirt roads to nearby cities and ports, becomes industry with railways at Industrialization, and forts also help your own attacks nearby from Castles on. Flight brings airfields, whose planes drop atom bombs. Nuclear Fission turns them into missile silos, with the hydrogen bomb and MIRV. The bar has four groups: towns and forts, units you steer (scouts, warships), wonders and the spaceport, and missiles. Units have the same badge on the map from afar.
 
 ## Three paths
 
@@ -80,6 +80,8 @@ Everything is drawn straight to the screen, without passes over the finished pic
 | `actors/things/Helm.ts` | Turns the engine's tile paths into the smooth courses boats are seen on |
 
 See the models side by side with `npx vite -c src/client/world/models/preview/vite.config.ts`. `models.test.ts` has the limits on their size and triangles.
+
+Soldiers are drawn by one shader that knows what each does (`MARCH` in `Models.ts`): march in, fight, turn and run, or fall. Those who lose a tile run for their own land, in their own color and age (`rout` in `Fronts.ts`).
 
 ## Conventions
 

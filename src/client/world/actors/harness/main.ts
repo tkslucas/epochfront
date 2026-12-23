@@ -61,7 +61,7 @@ const config = {
   deletionMarkDuration: () => 50,
   defensePostRange: () => 30,
 };
-const game = { myPlayer: () => null, isWater: (t: number) => height((t % W) + 0.5, Math.floor(t / W) + 0.5) <= 0, playerBySmallID: () => player, motionPlans: () => new Map(), frameData: () => ({ relationMatrix: relations, relationSize: 16 }) };
+const game = { myPlayer: () => null, ref: (x: number, z: number) => z * W + x, isLand: (t: number) => height((t % W) + 0.5, Math.floor(t / W) + 0.5) > 0, isWater: (t: number) => height((t % W) + 0.5, Math.floor(t / W) + 0.5) <= 0, playerBySmallID: () => player, motionPlans: () => new Map(), frameData: () => ({ relationMatrix: relations, relationSize: 16 }) };
 let scale = 10;
 const context = {
   renderer, scene, camera, config, game, width: W, height: H, sun, uniforms,
@@ -147,6 +147,7 @@ const movers: { u: UnitState; step(n: number): [number, number] | null; n: numbe
 const move = (u: UnitState, step: (n: number) => [number, number] | null) => movers.push({ u, step, n: 0 });
 const every: ((tick: number) => void)[] = [];
 const features = new Map<number, Feature>();
+const scouts = new Map<number, unknown>();
 let moments: (Moment & { tick: number })[] = [];
 const dead: UnitState[] = [];
 
@@ -172,7 +173,7 @@ function doTick(): void {
   }
   actors.updateUnits(units, tick);
   actors.updateStructures(units);
-  actors.updateEpoch({ features, moments, scouts: new Map(), spies: new Map(), forts: new Map(), shows: (f: Feature) => !f.gone } as never, game as never);
+  actors.updateEpoch({ features, moments, scouts, redirected: new Map(), spies: new Map(), forts: new Map(), shows: (f: Feature) => !f.gone } as never, game as never);
   moments = [];
   if (dead.length > 0) actors.applyDeadUnits(dead.map((u) => ({ unitType: u.unitType, pos: u.pos, reachedTarget: u.reachedTarget, ownerSmallID: u.ownerID })));
   for (const u of dead) units.delete(u.id);
@@ -218,7 +219,7 @@ function run(seconds: number): void {
   draw();
 }
 
-const api = { models, lodOf, actors, units, add, move, kill, claim, look, run, frame, draw, every, features, ages, owners, palette, paintGround, relations, height, ref, renderer, W, H, THREE, tell: (m: Moment) => moments.push({ ...m, tick }), tick: () => tick, doTick };
+const api = { models, lodOf, actors, units, add, move, kill, claim, look, run, frame, draw, every, features, scouts, ages, owners, palette, paintGround, relations, height, ref, renderer, W, H, THREE, tell: (m: Moment) => moments.push({ ...m, tick }), tick: () => tick, doTick };
 declare global {
   interface Window {
     H: typeof api;

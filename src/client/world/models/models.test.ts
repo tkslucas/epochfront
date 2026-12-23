@@ -145,10 +145,12 @@ describe("models", () => {
   it("units", () => {
     for (const kind of UNIT_MODEL_KINDS)
       for (const age of AGES) {
-        const figure = ["soldier", "heavy", "spy"].includes(kind);
+        const figure = ["soldier", "heavy", "scout", "hound", "spy"].includes(
+          kind,
+        );
         check(`${kind} ${age}`, unitModel(kind, age), {
-          triangles: figure ? 120 : 800,
-          radius: figure ? 1.4 : 2.45,
+          triangles: figure ? 570 : 800,
+          radius: figure ? 1.5 : 2.45,
         });
       }
   });

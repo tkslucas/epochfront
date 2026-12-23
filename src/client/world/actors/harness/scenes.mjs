@@ -230,6 +230,21 @@ export const SCENES = {
     await sheet(`air-${a}-${b}`, [["0.5 s", step, 0.5], ["1 s", step, 0.5], ["1.4 s", step, 0.4], ["1.7 s", step, 0.3], ["2 s", step, 0.3], ["2.2 s", step, 0.2], ["2.6 s", step, 0.4], ["3.4 s", step, 0.8], ["5 s", step, 1.6]], 3);
   },
 
+  /** Scouts of each age and a spy, walking. */
+  async scouts({ page, sheet, a = "60" }) {
+    await page.evaluate(split);
+    await page.evaluate((px) => {
+      const { H } = window;
+      for (let i = 0; i < 4; i++) {
+        H.ages.set(i + 1, Math.min(i, 2));
+        const path = Array.from({ length: 60 }, (_, k) => H.ref(150 + k, 150 + i * 4));
+        H.scouts.set(i + 1, { id: i + 1, player: i + 1, path, from: 0, until: 900, left: 900, away: null, spy: i === 3, task: null });
+      }
+      H.look(158, 156, px, 38);
+    }, Number(a));
+    await sheet("scouts", [["1 s", step, 1], ["+0.1 s", step, 0.1], ["+0.2 s", step, 0.1], ["+0.3 s", step, 0.1]], 2);
+  },
+
   /** A border pushed east; `a` ages, `b` pixels a tile. */
   async front({ page, sheet, a = "1", b = "24" }) {
     await page.evaluate(split);
@@ -249,7 +264,7 @@ export const SCENES = {
       });
       H.look(206, 165, px);
     }, [Number(a), Number(b)]);
-    await sheet(`front-${a}-${b}`, [["2 s", step, 2], ["4 s", step, 2]], 1);
+    await sheet(`front-${a}-${b}`, [["3 s", step, 3], ["+0.3 s", step, 0.3], ["+0.6 s", step, 0.3], ["+0.9 s", step, 0.3]], 2);
   },
 
   async orders({ page, sheet }) {

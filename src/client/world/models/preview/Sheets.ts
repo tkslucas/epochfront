@@ -237,7 +237,7 @@ export const SHEETS: Record<string, () => Sheet> = {
     })),
   }),
   ships: () => units(["transport", "tradeship", "warship"], 4.6),
-  figures: () => units(["soldier", "heavy", "spy"], 2.4),
+  figures: () => units(["soldier", "heavy", "scout", "hound", "spy"], 2.4),
   vehicles: () =>
     units(
       [
