@@ -50,6 +50,8 @@ function makeUnit(
     samUpgradeStartRange: null,
     samUpgradeTargetLevel: null,
     samUpgradeDuration: null,
+    variant: null,
+    buildTicks: null,
   };
 }
 

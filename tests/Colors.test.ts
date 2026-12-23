@@ -152,12 +152,13 @@ describe("colorblind theme", () => {
 describe.each(["default", "colorblind"] as const)(
   "tribe vs nation territory colors — %s theme",
   (themeName) => {
-    // territoryColor() only reads team/type/id from the player.
+    // territoryColor() only reads team/type/id/epoch from the player.
     const player = (type: PlayerType, id: string) =>
       ({
         team: () => null,
         type: () => type,
         id: () => id,
+        epoch: () => undefined,
       }) as unknown as PlayerView;
 
     const assignedColors = (type: PlayerType): Colord[] => {

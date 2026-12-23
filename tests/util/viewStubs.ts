@@ -17,11 +17,9 @@ import {
   PlayerUpdate,
   UnitUpdate,
 } from "@openfront/engine-api/game/GameUpdates";
-import { Player } from "@openfront/engine-api/Schemas";
 import { Config } from "@openfront/engine-lib/configuration/Config";
 import { GameMapImpl } from "@openfront/engine-lib/game/GameMapImpl";
 import { TerrainMapData } from "@openfront/engine-lib/game/TerrainMapLoader";
-import { PlayerCosmetics } from "@openfront/shared/WireSchemas";
 import { colord } from "colord";
 import { Theme } from "../../src/client/theme/ThemeProvider";
 import { GameView } from "../../src/client/view/GameView";
@@ -88,9 +86,6 @@ export interface GameViewStubOptions {
   width?: number;
   height?: number;
   myClientID?: string;
-  myUsername?: string;
-  myClanTag?: string | null;
-  humans?: Player[];
   config?: Config;
 }
 
@@ -101,10 +96,7 @@ export function makeGameView(opts: GameViewStubOptions = {}): GameView {
     opts.config ?? stubConfig(),
     stubTerrainMap(opts.width ?? 10, opts.height ?? 10),
     opts.myClientID,
-    opts.myUsername ?? "tester",
-    opts.myClanTag ?? null,
     "test-game",
-    opts.humans ?? [],
   );
 }
 
@@ -187,7 +179,6 @@ export interface PlayerViewStubOptions {
   game?: GameView;
   data?: Partial<PlayerUpdate>;
   nameData?: NameViewData;
-  cosmetics?: PlayerCosmetics;
 }
 
 /** Construct a PlayerView with minimal dependencies. */
@@ -196,7 +187,6 @@ export function makePlayerView(opts: PlayerViewStubOptions = {}): PlayerView {
     opts.game ?? makeGameView(),
     makePlayerUpdate(opts.data),
     opts.nameData ?? makeNameViewData(),
-    opts.cosmetics ?? {},
   );
 }
 

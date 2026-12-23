@@ -13,7 +13,7 @@ import { Game, Player } from "@openfront/engine/game/Game";
 import { createGameRunner } from "@openfront/engine/GameRunner";
 import { loadMapFiles } from "@openfront/shared/GameMapLoader";
 import { describe, expect, test } from "vitest";
-import { mapLoader } from "../client/replay/util/ArchiveGame";
+import { mapLoader } from "../util/StartGame";
 
 const CLIENT = "client001";
 

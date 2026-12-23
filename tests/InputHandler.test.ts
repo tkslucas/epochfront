@@ -44,6 +44,15 @@ import { UIState } from "../src/client/UIState";
 import { KEYBINDS_KEY, UserSettings } from "../src/client/UserSettings";
 import { GameView, PlayerView, UnitView } from "../src/client/view";
 
+function setKeybinds(binds: Record<string, string>): void {
+  const settings = new UserSettings();
+  for (const action in binds) settings.setKeybind(action, binds[action]);
+}
+
+function clearKeybinds(): void {
+  localStorage.setItem(`epochfront.${KEYBINDS_KEY}`, "{}");
+}
+
 class MockPointerEvent {
   button: number;
   clientX: number;
@@ -108,7 +117,7 @@ describe("InputHandler AutoUpgrade", () => {
 
   beforeEach(() => {
     testSettings = new UserSettings();
-    testSettings.removeCached(KEYBINDS_KEY, false);
+    clearKeybinds();
 
     mockGameView = {
       inSpawnPhase: () => false,
@@ -126,6 +135,7 @@ describe("InputHandler AutoUpgrade", () => {
       {
         attackRatio: 20,
         ghostStructure: null,
+        ghostWonder: null,
         rocketDirectionUp: true,
         upgradeMultiplier: 1,
       },
@@ -979,68 +989,6 @@ describe("InputHandler AutoUpgrade", () => {
     });
   });
 
-  describe("Keybinds JSON parsing", () => {
-    test("loads arrow movement and zoom fallback keys as configurable defaults", () => {
-      inputHandler.initialize();
-
-      expect((inputHandler as any).keybinds.moveUpArrow).toBe("ArrowUp");
-      expect((inputHandler as any).keybinds.moveLeftArrow).toBe("ArrowLeft");
-      expect((inputHandler as any).keybinds.moveDownArrow).toBe("ArrowDown");
-      expect((inputHandler as any).keybinds.moveRightArrow).toBe("ArrowRight");
-      expect((inputHandler as any).keybinds.zoomOutMinus).toBe("Minus");
-      expect((inputHandler as any).keybinds.zoomOutNumpad).toBe(
-        "NumpadSubtract",
-      );
-      expect((inputHandler as any).keybinds.zoomInEqual).toBe("Equal");
-      expect((inputHandler as any).keybinds.zoomInNumpad).toBe("NumpadAdd");
-    });
-
-    test("parses nested object values and flattens them to strings", () => {
-      const nested = {
-        moveUp: { key: "moveUp", value: "KeyZ" },
-      };
-      testSettings.setKeybinds(nested);
-
-      inputHandler.initialize();
-
-      expect((inputHandler as any).keybinds.moveUp).toBe("KeyZ");
-    });
-
-    test("accepts legacy string values", () => {
-      testSettings.setKeybinds({ moveUp: "KeyX" });
-
-      inputHandler.initialize();
-
-      expect((inputHandler as any).keybinds.moveUp).toBe("KeyX");
-    });
-
-    test("ignores non-string values and preserves defaults, removes 'Null' for unbound keys", () => {
-      const mixed = {
-        moveUp: { key: "moveUp", value: null },
-        moveLeft: "Null",
-      };
-      testSettings.setKeybinds(mixed);
-
-      inputHandler.initialize();
-
-      expect((inputHandler as any).keybinds.moveUp).toBe("KeyW");
-      // "Null" entries are removed entirely to indicate unbound keybind
-      expect((inputHandler as any).keybinds.moveLeft).toBeUndefined();
-    });
-
-    test("handles invalid JSON gracefully and warns", () => {
-      const spy = vi.spyOn(console, "warn").mockImplementation(() => {});
-      testSettings.setKeybinds("not a json");
-
-      inputHandler.initialize();
-
-      expect(spy).toHaveBeenCalled();
-      // default remains when parsing fails
-      expect((inputHandler as any).keybinds.moveUp).toBe("KeyW");
-      spy.mockRestore();
-    });
-  });
-
   describe("Enter key confirm ghost structure", () => {
     let uiState: UIState;
 
@@ -1048,6 +996,7 @@ describe("InputHandler AutoUpgrade", () => {
       uiState = {
         attackRatio: 20,
         ghostStructure: null,
+        ghostWonder: null,
         rocketDirectionUp: true,
       } as UIState;
       inputHandler = new InputHandler(
@@ -1130,6 +1079,7 @@ describe("InputHandler AutoUpgrade", () => {
       const uiState: UIState = {
         attackRatio: 20,
         ghostStructure: null,
+        ghostWonder: null,
         rocketDirectionUp: true,
       } as UIState;
       inputHandler = new InputHandler(
@@ -1148,18 +1098,18 @@ describe("InputHandler AutoUpgrade", () => {
       expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.City);
     });
 
-    test("Numpad5 sets ghost structure to MissileSilo when buildMissileSilo is Digit5", () => {
+    test("Numpad5 sets ghost structure to Port when buildPort is Digit5", () => {
       window.dispatchEvent(
         new KeyboardEvent("keyup", { code: "Numpad5", key: "5" }),
       );
-      expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.MissileSilo);
+      expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.Port);
     });
 
-    test("Numpad0 sets ghost structure to MIRV when buildMIRV is Digit0", () => {
+    test("Numpad0 sets ghost structure to Airfield when buildAirfield is Digit0", () => {
       window.dispatchEvent(
         new KeyboardEvent("keyup", { code: "Numpad0", key: "0" }),
       );
-      expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.MIRV);
+      expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.Airfield);
     });
 
     test("sets the preview ghost when the player is dead", () => {
@@ -1197,13 +1147,15 @@ describe("InputHandler AutoUpgrade", () => {
   describe("Digit keys still set ghost structure when bound to Numpad", () => {
     beforeEach(() => {
       inputHandler.destroy();
-      testSettings.setKeybinds({
+      setKeybinds({
         buildCity: "Numpad1",
         buildMIRV: "Numpad0",
+        buildAirfield: "Null",
       });
       const uiState: UIState = {
         attackRatio: 20,
         ghostStructure: null,
+        ghostWonder: null,
         rocketDirectionUp: true,
       } as UIState;
       inputHandler = new InputHandler(
@@ -1256,6 +1208,7 @@ describe("InputHandler AutoUpgrade", () => {
       const uiState: UIState = {
         attackRatio: 20,
         ghostStructure: null,
+        ghostWonder: null,
         rocketDirectionUp: true,
       } as UIState;
       inputHandler = new InputHandler(
@@ -1268,7 +1221,7 @@ describe("InputHandler AutoUpgrade", () => {
     });
 
     test("exact code match wins: Digit1 sets City when buildCity=Digit1 and buildFactory=Numpad1", () => {
-      testSettings.setKeybinds({
+      setKeybinds({
         buildCity: "Digit1",
         buildFactory: "Numpad1",
       });
@@ -1276,6 +1229,7 @@ describe("InputHandler AutoUpgrade", () => {
       const uiState: UIState = {
         attackRatio: 20,
         ghostStructure: null,
+        ghostWonder: null,
         rocketDirectionUp: true,
       } as UIState;
       inputHandler = new InputHandler(
@@ -1294,7 +1248,7 @@ describe("InputHandler AutoUpgrade", () => {
     });
 
     test("exact code match wins: Numpad1 sets Factory when buildCity=Digit1 and buildFactory=Numpad1", () => {
-      testSettings.setKeybinds({
+      setKeybinds({
         buildCity: "Digit1",
         buildFactory: "Numpad1",
       });
@@ -1302,6 +1256,7 @@ describe("InputHandler AutoUpgrade", () => {
       const uiState: UIState = {
         attackRatio: 20,
         ghostStructure: null,
+        ghostWonder: null,
         rocketDirectionUp: true,
       } as UIState;
       inputHandler = new InputHandler(
@@ -1320,11 +1275,12 @@ describe("InputHandler AutoUpgrade", () => {
     });
 
     test("digit alias used when no exact match: Numpad1 sets City when only buildCity=Digit1", () => {
-      testSettings.setKeybinds({ buildCity: "Digit1" });
+      setKeybinds({ buildCity: "Digit1" });
       inputHandler.destroy();
       const uiState: UIState = {
         attackRatio: 20,
         ghostStructure: null,
+        ghostWonder: null,
         rocketDirectionUp: true,
       } as UIState;
       inputHandler = new InputHandler(
@@ -1351,12 +1307,13 @@ describe("InputHandler AutoUpgrade", () => {
       uiState = {
         attackRatio: 20,
         ghostStructure: null,
+        ghostWonder: null,
         rocketDirectionUp: true,
       } as UIState;
     });
 
     test("Shift+Digit1 sets City when buildCity is bound to Shift+Digit1", () => {
-      testSettings.setKeybinds({ buildCity: "Shift+Digit1" });
+      setKeybinds({ buildCity: "Shift+Digit1" });
       inputHandler = new InputHandler(
         mockGameView,
         uiState,
@@ -1373,7 +1330,7 @@ describe("InputHandler AutoUpgrade", () => {
     });
 
     test("plain Digit1 does NOT trigger buildCity when bound to Shift+Digit1", () => {
-      testSettings.setKeybinds({ buildCity: "Shift+Digit1" });
+      setKeybinds({ buildCity: "Shift+Digit1" });
       inputHandler = new InputHandler(
         mockGameView,
         uiState,
@@ -1390,7 +1347,7 @@ describe("InputHandler AutoUpgrade", () => {
     });
 
     test("Shift+KeyB triggers boatAttack when bound to Shift+KeyB", () => {
-      testSettings.setKeybinds({ boatAttack: "Shift+KeyB" });
+      setKeybinds({ boatAttack: "Shift+KeyB" });
       inputHandler = new InputHandler(
         mockGameView,
         uiState,
@@ -1411,7 +1368,7 @@ describe("InputHandler AutoUpgrade", () => {
     });
 
     test("plain KeyB does NOT trigger boatAttack when bound to Shift+KeyB", () => {
-      testSettings.setKeybinds({ boatAttack: "Shift+KeyB" });
+      setKeybinds({ boatAttack: "Shift+KeyB" });
       inputHandler = new InputHandler(
         mockGameView,
         uiState,
@@ -1432,7 +1389,7 @@ describe("InputHandler AutoUpgrade", () => {
     });
 
     test("Shift+Digit1 and Digit1 can be bound to different actions without conflict", () => {
-      testSettings.setKeybinds({
+      setKeybinds({
         buildCity: "Digit1",
         buildFactory: "Shift+Digit1",
       });
@@ -1458,7 +1415,7 @@ describe("InputHandler AutoUpgrade", () => {
     });
 
     test("Numpad alias works with Shift+Digit keybind", () => {
-      testSettings.setKeybinds({ buildCity: "Shift+Digit1" });
+      setKeybinds({ buildCity: "Shift+Digit1" });
       inputHandler = new InputHandler(
         mockGameView,
         uiState,
@@ -1483,6 +1440,7 @@ describe("InputHandler AutoUpgrade", () => {
         {
           attackRatio: 20,
           ghostStructure: null,
+          ghostWonder: null,
           rocketDirectionUp: true,
           upgradeMultiplier: 1,
         },
@@ -1493,7 +1451,7 @@ describe("InputHandler AutoUpgrade", () => {
     });
 
     afterEach(() => {
-      new UserSettings().removeCached(KEYBINDS_KEY, false);
+      clearKeybinds();
     });
 
     test("N targets the player under the cursor", () => {
@@ -1540,11 +1498,13 @@ describe("InputHandler AutoUpgrade", () => {
   describe("Quick chat keybind", () => {
     beforeEach(() => {
       inputHandler.destroy();
+      setKeybinds({ quickChat: "KeyR", resetGfx: "KeyR" });
       inputHandler = new InputHandler(
         mockGameView,
         {
           attackRatio: 20,
           ghostStructure: null,
+          ghostWonder: null,
           rocketDirectionUp: true,
           upgradeMultiplier: 1,
         },
@@ -1555,7 +1515,7 @@ describe("InputHandler AutoUpgrade", () => {
     });
 
     afterEach(() => {
-      new UserSettings().removeCached(KEYBINDS_KEY, false);
+      clearKeybinds();
     });
 
     test("R opens quick chat at the last mouse position", () => {
@@ -1604,8 +1564,8 @@ describe("InputHandler AutoUpgrade", () => {
     });
 
     test("Shift+R resets graphics when altKey is bound to ShiftRight", () => {
-      new UserSettings().setKeybinds({
-        altKey: { value: "ShiftRight", key: "Shift" },
+      setKeybinds({
+        altKey: "ShiftRight",
       });
 
       const chats: ShowChatMenuEvent[] = [];
@@ -1630,6 +1590,7 @@ describe("InputHandler AutoUpgrade", () => {
         {
           attackRatio: 20,
           ghostStructure: null,
+          ghostWonder: null,
           rocketDirectionUp: true,
           upgradeMultiplier: 1,
         },
@@ -1640,7 +1601,7 @@ describe("InputHandler AutoUpgrade", () => {
     });
 
     afterEach(() => {
-      new UserSettings().removeCached(KEYBINDS_KEY, false);
+      clearKeybinds();
     });
 
     test("I emits ShowPlayerPanelEvent with the last mouse position", () => {
@@ -1711,6 +1672,7 @@ describe("InputHandler AutoUpgrade", () => {
         {
           attackRatio: 20,
           ghostStructure: null,
+          ghostWonder: null,
           rocketDirectionUp: true,
           upgradeMultiplier: 1,
         },
@@ -1721,7 +1683,7 @@ describe("InputHandler AutoUpgrade", () => {
     });
 
     afterEach(() => {
-      new UserSettings().removeCached(KEYBINDS_KEY, false);
+      clearKeybinds();
     });
 
     test("F opens the emoji menu at the last mouse position", () => {
@@ -1846,6 +1808,7 @@ describe("Warship box selection (Shift+drag)", () => {
     uiState = {
       attackRatio: 20,
       ghostStructure: null,
+      ghostWonder: null,
       rocketDirectionUp: true,
     } as UIState;
     inputHandler = new InputHandler(
@@ -2565,7 +2528,7 @@ describe("InputHandler right-click cancels unit selection (#4692)", () => {
   let canvas: HTMLCanvasElement;
 
   beforeEach(() => {
-    new UserSettings().removeCached(KEYBINDS_KEY, false);
+    clearKeybinds();
     canvas = document.createElement("canvas");
     canvas.width = 800;
     canvas.height = 600;
@@ -2578,6 +2541,7 @@ describe("InputHandler right-click cancels unit selection (#4692)", () => {
       {
         attackRatio: 20,
         ghostStructure: null,
+        ghostWonder: null,
         rocketDirectionUp: true,
         upgradeMultiplier: 1,
       },
@@ -2693,6 +2657,7 @@ describe("InputHandler teardown (OPE-411)", () => {
       {
         attackRatio: 20,
         ghostStructure: null,
+        ghostWonder: null,
         rocketDirectionUp: true,
         upgradeMultiplier: 1,
       },
@@ -2705,7 +2670,7 @@ describe("InputHandler teardown (OPE-411)", () => {
   let canvas: HTMLCanvasElement;
 
   beforeEach(() => {
-    new UserSettings().removeCached(KEYBINDS_KEY, false);
+    clearKeybinds();
     canvas = document.createElement("canvas");
     canvas.width = 800;
     canvas.height = 600;
@@ -3017,7 +2982,7 @@ describe("InputHandler teardown (OPE-411)", () => {
     beforeEach(() => {
       vi.useFakeTimers();
       settings = new UserSettings();
-      settings.removeCached(KEYBINDS_KEY, false);
+      clearKeybinds();
       bus = new EventBus();
       handler = new InputHandler(
         {
@@ -3027,6 +2992,7 @@ describe("InputHandler teardown (OPE-411)", () => {
         {
           attackRatio: 20,
           ghostStructure: null,
+          ghostWonder: null,
           rocketDirectionUp: true,
           upgradeMultiplier: 1,
         } as any,
@@ -3041,7 +3007,7 @@ describe("InputHandler teardown (OPE-411)", () => {
     });
 
     test("pans up when moveUp is bound to Shift+KeyW", () => {
-      settings.setKeybinds({ moveUp: "Shift+KeyW" });
+      setKeybinds({ moveUp: "Shift+KeyW" });
       handler.initialize();
 
       const emitSpy = vi.spyOn(bus, "emit");
@@ -3071,7 +3037,7 @@ describe("InputHandler teardown (OPE-411)", () => {
     });
 
     test("pans in all 4 directions with Shift-modified bindings", () => {
-      settings.setKeybinds({
+      setKeybinds({
         moveUp: "Shift+KeyW",
         moveDown: "Shift+KeyS",
         moveLeft: "Shift+KeyA",
@@ -3136,7 +3102,7 @@ describe("InputHandler teardown (OPE-411)", () => {
     });
 
     test("pans with Shift-modified arrow bindings (moveUpArrow etc.)", () => {
-      settings.setKeybinds({
+      setKeybinds({
         moveUpArrow: "Shift+ArrowUp",
         moveDownArrow: "Shift+ArrowDown",
         moveLeftArrow: "Shift+ArrowLeft",
@@ -3167,7 +3133,7 @@ describe("InputHandler teardown (OPE-411)", () => {
     });
 
     test("an unmodified press does NOT activate a Shift-only binding", () => {
-      settings.setKeybinds({ moveUp: "Shift+KeyW" });
+      setKeybinds({ moveUp: "Shift+KeyW" });
       handler.initialize();
 
       const emitSpy = vi.spyOn(bus, "emit");
@@ -3182,7 +3148,7 @@ describe("InputHandler teardown (OPE-411)", () => {
     });
 
     test("releasing Shift while the physical key remains held stops the action", () => {
-      settings.setKeybinds({ moveUp: "Shift+KeyW" });
+      setKeybinds({ moveUp: "Shift+KeyW" });
       handler.initialize();
 
       const emitSpy = vi.spyOn(bus, "emit");
@@ -3211,7 +3177,7 @@ describe("InputHandler teardown (OPE-411)", () => {
     });
 
     test("pressing Shift while the physical key is already held activates the binding", () => {
-      settings.setKeybinds({ moveUp: "Shift+KeyW" });
+      setKeybinds({ moveUp: "Shift+KeyW" });
       handler.initialize();
 
       const emitSpy = vi.spyOn(bus, "emit");
@@ -3241,7 +3207,7 @@ describe("InputHandler teardown (OPE-411)", () => {
     });
 
     test("zooms with Shift-modified zoom bindings (zoomIn, zoomOut)", () => {
-      settings.setKeybinds({
+      setKeybinds({
         zoomOut: "Shift+KeyQ",
         zoomIn: "Shift+KeyE",
         zoomOutNumpad: "Shift+NumpadSubtract",
@@ -3324,7 +3290,7 @@ describe("InputHandler teardown (OPE-411)", () => {
     });
 
     test("zooms with Shift-modified alternate zoom bindings (Equal, Minus)", () => {
-      settings.setKeybinds({
+      setKeybinds({
         zoomOutMinus: "Shift+Minus",
         zoomInEqual: "Shift+Equal",
       });
@@ -3423,7 +3389,7 @@ describe("InputHandler teardown (OPE-411)", () => {
     });
 
     test("window blur clears held action state", () => {
-      settings.setKeybinds({ moveUp: "Shift+KeyW" });
+      setKeybinds({ moveUp: "Shift+KeyW" });
       handler.initialize();
 
       const emitSpy = vi.spyOn(bus, "emit");
@@ -3451,7 +3417,7 @@ describe("InputHandler teardown (OPE-411)", () => {
     });
 
     test("unbound ('Null') bindings do not trigger continuous action", () => {
-      settings.setKeybinds({ moveUp: "Null" });
+      setKeybinds({ moveUp: "Null" });
       handler.initialize();
 
       const emitSpy = vi.spyOn(bus, "emit");
@@ -3611,7 +3577,7 @@ describe("InputHandler teardown (OPE-411)", () => {
     });
 
     test("clears physical code for Shift-modified zoom binds when Meta is released", () => {
-      settings.setKeybinds({ zoomIn: "Shift+KeyE" });
+      setKeybinds({ zoomIn: "Shift+KeyE" });
       handler.initialize();
 
       // Hold Shift+E, then press Meta
@@ -3651,7 +3617,7 @@ describe("InputHandler teardown (OPE-411)", () => {
     });
 
     test("preserves physical code for Shift-modified zoom binds held before Control", () => {
-      settings.setKeybinds({ zoomIn: "Shift+KeyE" });
+      setKeybinds({ zoomIn: "Shift+KeyE" });
       handler.initialize();
 
       const emitSpy = vi.spyOn(bus, "emit");
@@ -3692,7 +3658,7 @@ describe("InputHandler teardown (OPE-411)", () => {
     });
 
     test("holding ShiftRight and pressing another key does NOT add ShiftLeft to activeKeys", () => {
-      settings.setKeybinds({ moveUp: "Shift+KeyW" });
+      setKeybinds({ moveUp: "Shift+KeyW" });
       handler.initialize();
 
       const emitSpy = vi.spyOn(bus, "emit");
@@ -3736,7 +3702,7 @@ describe("InputHandler teardown (OPE-411)", () => {
       handler.initialize();
       expect(handler["keybinds"].moveUpArrow).toBe("ArrowUp");
 
-      settings.setKeybinds({ moveUpArrow: "Shift+ArrowUp" });
+      setKeybinds({ moveUpArrow: "Shift+ArrowUp" });
       expect(handler["keybinds"].moveUpArrow).toBe("Shift+ArrowUp");
     });
   });
@@ -3750,10 +3716,11 @@ describe("InputHandler prevent building stacking hold", () => {
     window.dispatchEvent(new KeyboardEvent(type, { code, ...init }));
 
   beforeEach(() => {
-    settings.removeCached(KEYBINDS_KEY, false);
+    clearKeybinds();
     state = {
       attackRatio: 20,
       ghostStructure: null,
+      ghostWonder: null,
       rocketDirectionUp: true,
       upgradeMultiplier: 1,
     };
@@ -3772,7 +3739,7 @@ describe("InputHandler prevent building stacking hold", () => {
 
   afterEach(() => {
     handler.destroy();
-    settings.removeCached(KEYBINDS_KEY, false);
+    clearKeybinds();
     document.body.innerHTML = "";
   });
 
@@ -3785,7 +3752,7 @@ describe("InputHandler prevent building stacking hold", () => {
     window.dispatchEvent(new Event("blur"));
     expect(state.preventStacking).toBe(false);
     key("keydown", "KeyH");
-    settings.setKeybinds({ preventStacking: "KeyV" });
+    setKeybinds({ preventStacking: "KeyV" });
     expect(state.preventStacking).toBe(false);
     key("keydown", "KeyH");
     expect(state.preventStacking).toBe(false);
@@ -3798,7 +3765,7 @@ describe("InputHandler prevent building stacking hold", () => {
   test.each(["KeyH", "ShiftLeft", "ShiftRight"])(
     "releasing %s clears Shift+H",
     (code) => {
-      settings.setKeybinds({ preventStacking: "Shift+KeyH" });
+      setKeybinds({ preventStacking: "Shift+KeyH" });
       key("keydown", "KeyH", { shiftKey: true });
       expect(state.preventStacking).toBe(true);
       key("keyup", code, { shiftKey: code === "KeyH" });
@@ -3845,12 +3812,13 @@ describe("GhostStructure Hotkeys tapping/Scrolling", () => {
       config: () => ({ gameConfig: () => ({}) }),
     } as unknown as GameView;
     testSettings = new UserSettings();
-    testSettings.removeCached(KEYBINDS_KEY, false);
+    clearKeybinds();
     mockCanvas = document.createElement("canvas");
     eventBus = new EventBus();
     uiState = {
       attackRatio: 20,
       ghostStructure: null,
+      ghostWonder: null,
       rocketDirectionUp: true,
       upgradeMultiplier: 1,
     } as UIState;
@@ -3861,7 +3829,7 @@ describe("GhostStructure Hotkeys tapping/Scrolling", () => {
       eventBus,
     );
     // Intentionally non-existing keys as keybinds.
-    testSettings.setKeybinds({
+    setKeybinds({
       buildAtomBomb: "F14",
       buildScrollModifier: "F13",
       buildCity: "F15",

@@ -150,6 +150,8 @@ function createMockSAMStructures(
       samUpgradeStartRange: isUpgrading ? 70 + (level - 1) * 16 : null,
       samUpgradeTargetLevel: isUpgrading ? level + 1 : null,
       samUpgradeDuration: isUpgrading ? 45 : null,
+      variant: null,
+      buildTicks: null,
     };
 
     structures.set(state.id, state);

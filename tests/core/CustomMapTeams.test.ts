@@ -19,7 +19,7 @@ import {
   toWireGameStartInfo,
 } from "@openfront/shared/SharedUtil";
 import { PlayerRecord } from "@openfront/shared/WireSchemas";
-import { config, human, mapLoader } from "../client/replay/util/ArchiveGame";
+import { config, human, mapLoader } from "../util/StartGame";
 
 test("a Duos game on a custom map puts humans and nations on teams, and records them", async () => {
   const start = toWireGameStartInfo({

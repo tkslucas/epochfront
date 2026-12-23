@@ -14,7 +14,7 @@ import {
   human,
   mapLoader,
   spawnOnLand,
-} from "../client/replay/util/ArchiveGame";
+} from "../util/StartGame";
 
 test("an update's name placements don't change as later ticks run", async () => {
   const start = toWireGameStartInfo({
