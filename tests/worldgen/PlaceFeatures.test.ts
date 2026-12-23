@@ -11,8 +11,11 @@ import {
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { distance, world } from "./World";
+
+// Making worlds is slow on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 const ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

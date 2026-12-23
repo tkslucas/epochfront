@@ -7,9 +7,8 @@ import {
 import { eachRun, findBodies } from "./Bodies";
 
 /**
- * What mapgen's deriveTerrain works out (shoreline, ocean, depth), for maps
- * with no impassable ground. The depth is half the distance to land in steps
- * along the axes, which two sweeps find without a search.
+ * What mapgen's deriveTerrain works out, for maps with no impassable ground.
+ * Depth is half the steps to land along the axes, which two sweeps find.
  */
 export function deriveBytes(terrain: Uint8Array, w: number, h: number): void {
   const n = w * h;

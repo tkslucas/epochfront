@@ -88,7 +88,7 @@ export function carve(plan: Plan, style: Style, seed: number): Relief {
   // Lakes that shrank left land behind.
   level(height, style.land);
   joinLands(height, w, h, plan, subSeed(seed, USE.necks));
-  const cliffs = upsample2(cliffsOf(plan, seed), plan.w, plan.h, false);
+  const cliffs = upsample2(cliffsOf(plan, seed), plan.w, plan.h);
   for (let y = 0, i = 0; y < h; y++) {
     const row = (y >> 1) * (w >> 1);
     for (let x = 0; x < w; x++, i++) {
@@ -152,7 +152,7 @@ function seaMask(crust: Float32Array, w: number, h: number): Uint8Array {
 function finer(g: Ground, detail: number, seed: number, use: number): Ground {
   const w = 2 * g.w;
   const h = 2 * g.h;
-  const up = (a: Float32Array) => upsample2(a, g.w, g.h, false);
+  const up = (a: Float32Array) => upsample2(a, g.w, g.h);
   const crust = up(g.crust);
   addNoise(crust, w, h, 10, detail, subSeed(seed, use));
   addNoise(crust, w, h, 5, detail / 2, subSeed(seed, use + 1));
@@ -171,9 +171,8 @@ function finer(g: Ground, detail: number, seed: number, use: number): Ground {
 }
 
 /**
- * Height against the sea, on the finest grid. Smooth coasts follow the great
- * valleys only and rugged ones the small ones too; the finest are left out,
- * or every coast would be fringed with inlets all alike.
+ * Height against the sea. Smooth coasts follow only the great valleys, rugged
+ * ones small ones too. The smallest would fringe every coast alike.
  */
 function coastOf(
   plan: Plan,
@@ -200,7 +199,7 @@ function coastOf(
     broad[i] = height(coarse, i) - SINK * sunk[i];
     wild[i] = smoothstep(-0.35, 0.45, wild[i]);
   }
-  const up = (a: Float32Array) => upsample2(a, plan.w, plan.h, false);
+  const up = (a: Float32Array) => upsample2(a, plan.w, plan.h);
   const smooth = up(broad);
   const share = up(wild);
   const drop = up(sunk);
@@ -208,7 +207,7 @@ function coastOf(
     const own = height(middle, i) - SINK * drop[i];
     smooth[i] += share[i] * (own - smooth[i]);
   }
-  const coast = upsample2(smooth, w, h, false);
+  const coast = upsample2(smooth, w, h);
   addNoise(coast, 2 * w, 2 * h, 8, 0.0035, subSeed(seed, USE.finest));
   addNoise(coast, 2 * w, 2 * h, 4, 0.0015, subSeed(seed, USE.finest + 1));
   return coast;

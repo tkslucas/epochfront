@@ -14,9 +14,8 @@ const MOUNTAIN = 20;
 const PEAK = 30;
 
 /**
- * A relief as terrain bytes at full size: land and its magnitude. `plains`
- * and `hills` are the shares of the land below the highlands and below the
- * mountains.
+ * A relief as terrain bytes at full size. `plains` and `hills` are the shares
+ * of the land below the highlands and below the mountains.
  */
 export function tilesOf(
   relief: Relief,
@@ -26,7 +25,7 @@ export function tilesOf(
   const w = 2 * relief.w;
   const h = 2 * relief.h;
   const n = w * h;
-  const height = upsample2(relief.height, relief.w, relief.h, false);
+  const height = upsample2(relief.height, relief.w, relief.h);
   let top = 0;
   for (let i = 0; i < n; i++) if (height[i] > top) top = height[i];
   const BINS = 8192;

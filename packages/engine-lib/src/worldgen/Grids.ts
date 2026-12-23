@@ -28,21 +28,14 @@ export function sample(
 }
 
 /**
- * A grid at twice the resolution. Cells are areas, so a fine cell's center
- * lies a quarter cell from its coarse one's; `sharp` keeps peaks and valleys
- * (Catmull-Rom), otherwise the result is slightly smoothed (B-spline).
+ * A grid at twice the resolution, slightly smoothed (a quadratic B-spline).
+ * Cells are areas: a fine one's center is off its coarse one's by a quarter.
  */
-export function upsample2(
-  g: Float32Array,
-  w: number,
-  h: number,
-  sharp: boolean,
-): Float32Array {
-  // Weights of the cells at -2, -1, 0, 1 for the first half of a cell; the
-  // second half mirrors them.
-  const [a, b, c, d] = sharp
-    ? [-0.0234375, 0.2265625, 0.8671875, -0.0703125]
-    : [0, 0.28125, 0.6875, 0.03125];
+export function upsample2(g: Float32Array, w: number, h: number): Float32Array {
+  // Weights of a cell and its neighbors, by the half of it they are for.
+  const OWN = 0.6875;
+  const NEAR = 0.28125;
+  const FAR = 0.03125;
   const W = w * 2;
   const H = h * 2;
   const mid = new Float32Array(W * h);
@@ -51,28 +44,24 @@ export function upsample2(
     const out = y * W;
     for (let x = 0; x < w; x++) {
       const i = row + x;
-      const m2 = g[x > 1 ? i - 2 : row];
-      const m1 = g[x > 0 ? i - 1 : row];
-      const p1 = g[x < w - 1 ? i + 1 : row + w - 1];
-      const p2 = g[x < w - 2 ? i + 2 : row + w - 1];
-      const v = c * g[i];
-      mid[out + 2 * x] = a * m2 + b * m1 + v + d * p1;
-      mid[out + 2 * x + 1] = d * m1 + v + b * p1 + a * p2;
+      const before = g[x > 0 ? i - 1 : i];
+      const after = g[x < w - 1 ? i + 1 : i];
+      const v = OWN * g[i];
+      mid[out + 2 * x] = NEAR * before + v + FAR * after;
+      mid[out + 2 * x + 1] = FAR * before + v + NEAR * after;
     }
   }
   const fine = new Float32Array(W * H);
   for (let y = 0; y < h; y++) {
-    const r0 = y * W;
-    const m2 = (y > 1 ? y - 2 : 0) * W;
-    const m1 = (y > 0 ? y - 1 : 0) * W;
-    const p1 = (y < h - 1 ? y + 1 : h - 1) * W;
-    const p2 = (y < h - 2 ? y + 2 : h - 1) * W;
-    const up = 2 * y * W;
+    const row = y * W;
+    const above = y > 0 ? row - W : row;
+    const below = y < h - 1 ? row + W : row;
+    const up = 2 * row;
     const down = up + W;
     for (let x = 0; x < W; x++) {
-      const v = c * mid[r0 + x];
-      fine[up + x] = a * mid[m2 + x] + b * mid[m1 + x] + v + d * mid[p1 + x];
-      fine[down + x] = d * mid[m1 + x] + v + b * mid[p1 + x] + a * mid[p2 + x];
+      const v = OWN * mid[row + x];
+      fine[up + x] = NEAR * mid[above + x] + v + FAR * mid[below + x];
+      fine[down + x] = FAR * mid[above + x] + v + NEAR * mid[below + x];
     }
   }
   return fine;
@@ -140,7 +129,7 @@ export function blur(
   }
 }
 
-const FAR = 0x3fffffff;
+const NOWHERE = 0x3fffffff;
 
 /**
  * Distance in cells from every cell to the nearest one where `mask` is
@@ -156,7 +145,7 @@ export function distanceTo(
   for (let y = 0, i = 0; y < h; y++) {
     for (let x = 0; x < w; x++, i++) {
       if (mask[i] === value) continue;
-      let v = FAR;
+      let v = NOWHERE;
       if (x > 0) v = Math.min(v, d[i - 1] + 5);
       if (y > 0) {
         v = Math.min(v, d[i - w] + 5);

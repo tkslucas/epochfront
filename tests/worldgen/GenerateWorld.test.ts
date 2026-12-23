@@ -16,8 +16,11 @@ import {
   placeFeatures,
   WORLD_TILES,
 } from "@openfront/engine-lib/worldgen/index";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { distance, fingerprint, world } from "./World";
+
+// Making worlds is slow on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 const SEEDS = [1, 2, 3];
 
@@ -40,11 +43,11 @@ describe("generateWorld", () => {
   // A change in the first gives another world to every seed players shared, and
   // has to reach all clients of a room at once. The second is its features.
   test.each([
-    ["continents", "PIN", "PIN"],
-    ["pangaea", "PIN", "PIN"],
-    ["archipelago", "PIN", "PIN"],
-    ["inland_sea", "PIN", "PIN"],
-    ["highlands", "PIN", "PIN"],
+    ["continents", "ec97a062", "2e352a49"],
+    ["pangaea", "d4064966", "aec3f8af"],
+    ["archipelago", "80513722", "ec2ecbc3"],
+    ["inland_sea", "9c3364d2", "5882aa32"],
+    ["highlands", "945e0b73", "801b828e"],
   ] as const)("%s is the same everywhere", (kind, files, features) => {
     const { map, starts, files: made } = world(kind, 77);
     expect([

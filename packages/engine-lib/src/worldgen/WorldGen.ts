@@ -31,9 +31,8 @@ const metadata = (
 });
 
 /**
- * The world a config describes, as the files of a Custom map. Every client
- * makes its own: the same config gives the same bytes everywhere. The
- * manifest's nations are `spots` start positions, best and fairest first.
+ * The same config gives every client the same bytes. The manifest's nations
+ * are `spots` start positions, best and fairest first.
  */
 export function generateWorld(config: WorldConfig, spots: number): MapFiles {
   const { kind, seed } = config;

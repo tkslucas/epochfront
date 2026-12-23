@@ -24,9 +24,8 @@ export const DIR_Y = [0, C, B, A, 1, A, B, C, 0, -C, -B, -A, -1, -A, -B, -C];
 const NOISE_GAIN = 1.5;
 
 /**
- * Adds one octave of gradient noise to a w x h grid. `period` is its
- * wavelength in cells. The lattice is turned by an angle drawn from the seed,
- * so octaves don't line up with the grid or each other.
+ * Adds an octave of gradient noise, `period` cells to a wave. Its lattice is
+ * turned by an angle from the seed, so that octaves don't line up.
  */
 export function addNoise(
   out: Float32Array,

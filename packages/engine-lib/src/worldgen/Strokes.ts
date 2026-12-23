@@ -40,10 +40,8 @@ export const normalize = (x: number, y: number): Heading => {
 };
 
 /**
- * What a line looks like from the cells near it. The callback gets, for each
- * cell within `reach` of the line, its distance to it, its distance along it
- * from the start, the line's half-width and strength there, and which side
- * of it the cell is on (1 or -1).
+ * Calls `fn` for each cell within `reach` of a line: its distance to the line
+ * and along it, the half-width and strength there, and its side (1 or -1).
  */
 export function eachNear(
   points: readonly Point[],

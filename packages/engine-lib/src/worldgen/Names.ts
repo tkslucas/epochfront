@@ -46,8 +46,8 @@ const BY_THE_SEA = [
   "Gull",
   "Heron",
   "Kelp",
-  "Net",
   "Pearl",
+  "Reef",
   "Salt",
   "Shell",
   "Tide",
@@ -85,9 +85,9 @@ const ENDINGS = [
   "haven",
   "hearth",
   "hollow",
+  "holt",
   "keep",
   "landing",
-  "light",
   "march",
   "meadow",
   "mere",
@@ -150,11 +150,8 @@ export class VillageNames {
           : ANYWHERE;
     const first = rng.randElement(rng.chance(3) ? ANYWHERE : local);
     const last = rng.randElement(ENDINGS);
-    const head = first.toLowerCase();
-    // "Stonestone" and "Loommill" don't read well.
-    if (head === last || head[head.length - 1] === last[0]) {
-      return this.draw(place);
-    }
-    return first + last;
+    // "Loommill" and "Shellwell" don't read well.
+    const clash = first.endsWith(last[0]) || first.endsWith(last.slice(-3));
+    return clash ? this.draw(place) : first + last;
   }
 }
