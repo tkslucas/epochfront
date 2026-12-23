@@ -1,6 +1,15 @@
 import type { Mesh, ProfilePoint, V2, V3 } from "./Mesh";
 import { SKIRT } from "./Mesh";
-import { Grain, P, type Paint, grained, plain, shade, tinted } from "./Paint";
+import {
+  Grain,
+  P,
+  type Paint,
+  asLand,
+  grained,
+  plain,
+  shade,
+  tinted,
+} from "./Paint";
 
 const TAU = Math.PI * 2;
 
@@ -26,7 +35,10 @@ export function pad(
     const k = r * (1 - m.random() * rough);
     return [Math.sin(a) * k * (o.sx ?? 1), Math.cos(a) * k * (o.sz ?? 1)];
   });
-  m.prism(outline, -SKIRT, SKIRT + h, P.dirt, { top: p, taper: 0.975 });
+  m.prism(outline, -SKIRT, SKIRT + h, P.dirt, {
+    top: p.grain === Grain.Turf ? asLand(p) : p,
+    taper: 0.975,
+  });
 }
 
 /** A flat patch on a pad: a street, a lawn, a bed; `outline` runs through [x, z]. */

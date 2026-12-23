@@ -20,6 +20,8 @@ export const enum Grain {
   Turf,
   /** Pools and basins: the reflection moves. */
   Water,
+  /** The land a model stands on: drawn plain, in the colors of wherever that is. */
+  Land,
   /** A wall with rows of windows, fitted to each side. */
   Windows,
   BrickWindows,
@@ -39,6 +41,7 @@ export const CELLS: readonly (readonly [number, number])[] = [
   [0.46, 0.36],
   [0.18, 40],
   [0.07, 0.22],
+  [1, 1],
   [1, 1],
   [0.4, 0.46],
   [0.4, 0.46],
@@ -90,6 +93,7 @@ export const windowed = (p: Paint, across = 0.4, up = 0.46): Paint => ({
   cell: [across, up],
 });
 export const plain = (p: Paint): Paint => ({ ...p, grain: Grain.Plain });
+export const asLand = (p: Paint): Paint => ({ ...p, grain: Grain.Land });
 export const tinted = (p: Paint, tint = 0.9): Paint => ({ ...p, tint });
 export const lit = (p: Paint, glow = 0.9): Paint => ({ ...p, glow });
 export const shade = (p: Paint, k: number): Paint => ({

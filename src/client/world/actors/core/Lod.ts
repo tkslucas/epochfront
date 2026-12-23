@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry } from "three";
 import { type Baking, bake, baking, finish } from "../../models/kit/Bake";
+import { footprintOf } from "../../models/kit/Footprint";
 
 /** Below this many pixels a unit, each coarser version stands in. */
 const STEPS = [
@@ -32,6 +33,7 @@ const made = new WeakMap<BufferGeometry, (BufferGeometry | undefined)[]>();
 
 /** Lets go of a model's own corners once all of its versions are there. */
 function empty(g: BufferGeometry): void {
+  footprintOf(g);
   for (const a of Object.values(g.attributes)) (a as BufferAttribute).array = new Float32Array(0);
 }
 

@@ -5,6 +5,7 @@ import { type BufferGeometry, Color } from "three";
 import type { EpochView } from "../../../view/EpochView";
 import { landmarkModel, resourceModel, villageModel } from "../../models";
 import { clamp01, hash, rand, smooth } from "../core/Env";
+import { Bed } from "../core/Models";
 import { SMOKE, STEAM } from "../fx/Puffs";
 import { iconCell } from "../overlay/Atlas";
 import { Progress, Shape } from "../overlay/Badges";
@@ -47,15 +48,22 @@ export class Features {
       const shows = epoch.shows(f);
       if (spot !== undefined) {
         spot.feature = f;
-        if (!shows && spot.gone === Infinity) spot.gone = env.time;
+        if (!shows && spot.gone === Infinity) {
+          spot.gone = env.time;
+          env.context.bed(-1 - f.id, null);
+        }
       } else if (shows) this.add(f);
     }
     if (this.version === this.structures.version) return;
     this.version = this.structures.version;
     for (const s of this.spots.values()) {
+      if (s.gone !== Infinity) continue;
       s.covered = false;
       for (const site of this.structures.sites.values())
         if (Math.hypot(site.x - s.x, site.z - s.z) < site.radius + s.radius * 0.7) s.covered = true;
+      // Numbered below zero, as buildings are above.
+      const { geometry, x, z, yaw } = s;
+      env.context.bed(-1 - s.feature.id, s.covered ? null : { geometry, x, z, yaw, scale: 1, wild: true });
     }
   }
 
@@ -116,6 +124,7 @@ export class Features {
         const size = big * (1 - show) * here;
         const d = models.at(s.x, s.y, s.z, s.yaw, size, s.color);
         d.squash = 1 + leaving * 0.4;
+        d.bed = Bed.Wild;
         d.flash = (1 - arrive) * 0.8 + leaving;
         models.push(s.geometry, px);
         if (px > 3) shadows.cast(s.x, s.z, s.radius * size * 0.85, s.height * size * 0.5, 0.36);

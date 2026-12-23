@@ -12,7 +12,10 @@ import {
   Scene,
   ShaderMaterial,
 } from "three";
+import land from "../../land.glsl?raw";
 import { bake, REACH, SPAN } from "../../models/kit/Bake";
+import { BED } from "../../models/kit/Footprint";
+import { Grain } from "../../models/kit/Paint";
 import type { Env } from "./Env";
 import { FINISH, GROUND, LIGHT, NOISE } from "./Glsl";
 import { Versions } from "./Lod";
@@ -98,7 +101,8 @@ const PLACE = /* glsl */ `
   vGain = iC.w;
   vFlash = max(0.0, iD.x);
   vCut = iB.w;
-  vChar = iD.w;
+  float bed = max(0.0, floor(iD.w * 0.5));
+  vChar = iD.w - bed * 2.0;
 #endif
   float cp = cos(pitch), sp = sin(pitch), cr = cos(roll), sr = sin(roll), cy = cos(yaw), sy = sin(yaw);
   mat3 rz = mat3(cr, sr, 0.0, -sr, cr, 0.0, 0.0, 0.0, 1.0);
@@ -120,6 +124,7 @@ const GRAINS = [
   [0, 0.26, 0, 0.04],
   [0.37, 0, 0.05, 0.2],
   [-1, 0, 0, 0],
+  [0, 0, 0, 0],
   [-2, 0.2, 0.27, 0],
   [-3, 0.2, 0.27, 0],
   [-4, 0.44, 0.44, 0],
@@ -143,6 +148,9 @@ uniform float uPuff;
 ${GROUND}
 ${NOISE}
 ${LIGHT}
+${land}
+uniform sampler2D uClimate;
+uniform vec2 uClimateScale;
 ${STRIDE}
 ${table("LOOK", "vec4", GRAINS)}
 // Faces are flat, so light is worked out here and pixels only add shadows, grain and gloss.
@@ -162,6 +170,9 @@ varying vec3 vWater; // place on the water, height above it
 #endif
 void main() {
   vec3 spot = aSpot.xyz * ${SPAN}.0;
+  float code = aSpot.w * 32767.0 + 0.5;
+  int kind = int(code / 128.0);
+  vec3 color = aHue.rgb * aHue.rgb;
   vec3 vTint3;
   float vGain, vFlash, vCut, vChar;
 ${PLACE}
@@ -170,6 +181,13 @@ ${PLACE}
 #endif
   vec3 world = origin + turned * local;
 #ifndef MARCH
+  bool green = color.g > color.r;
+  // Crops and flower beds are turf too.
+  bool lawn = kind == ${Grain.Land} || (kind == ${Grain.Turf} && green && bed == 1.0);
+  // Its floor goes under the ground, which lets through what it should; of what is wild only the land does.
+  if (spot.y < ${BED + 0.01} && (bed == 1.0 || (bed > 1.0 && lawn))) world.y -= ${BED + 0.01} * iB.x;
+  // The owner's curb is for a model on a card: here not even its shadow may show.
+  if (bed == 1.0 && kind == ${Grain.Land} && aHue.a > 0.5) world.y -= iB.x;
   // Foundations reach down to whatever slope they stand on.
   if (spot.y < -0.15 && iD.w >= 0.0 && pitch == 0.0) world.y = min(world.y, groundAt(world.xz) - 0.15);
 #endif
@@ -193,17 +211,30 @@ ${PLACE}
   vLook = vec4(0.0);
 #elif !defined(DEPTH)
   vec3 n = turned * aFace.xyz;
-  vec3 color = aHue.rgb * aHue.rgb;
   vec3 base = mix(color, vTint3 * (0.82 + 0.3 * dot(color, vec3(0.33))), aHue.a);
   if (vChar > 0.0) base = mix(base, vec3(0.05, 0.045, 0.04), vChar * (0.55 + 0.45 * hash21(floor(world.xz * 2.0))));
   float rim = 1.0 - abs(dot(n, eye));
   rim *= rim;
-  float code = aSpot.w * 32767.0 + 0.5;
-  int kind = int(code / 128.0);
+  float sun = max(dot(n, uSun), 0.0) * 0.95;
+#ifndef MARCH
+  if (bed > 0.0 && (lawn || (bed > 1.0 && kind != ${Grain.Water} && aFace.w <= 0.0))) {
+    // Lawns and the foot of wild rocks are the land's own color, under the land's own light.
+    vec4 climate = textureLod(uClimate, world.xz * uClimateScale, 0.0);
+    float cold = 1.0 - climate.g;
+    vec3 land = mix(herbage(climate.r, climate.a), TUNDRA, smoothstep(0.15, 0.6, cold));
+    land = mix(land, SNOW, smoothstep(0.0, 1.2, world.y - snowlineAt(cold)));
+    if (lawn && green) land *= clamp(dot(color, vec3(0.3, 0.6, 0.1)) / 0.32, 0.6, 1.5);
+    if (bed < 1.5) land = mix(land, owned(land, vTint3), 0.14);
+    // Sand and earth only lean toward it, and rocks where they come out of the ground.
+    float foot = lawn && green ? 1.0 : lawn ? 0.7 : (1.0 - smoothstep(0.05, 0.6, spot.y)) * smoothstep(4.0, 6.0, length(spot.xz));
+    base = mix(base, land, foot * (1.0 - aHue.a) * (1.0 - vChar));
+    sun *= mix(1.0, 0.97 / uSun.y, foot);
+  }
+#endif
   float open = floor(code - float(kind) * 128.0) / 127.0;
   vCell = aCell * ${REACH}.0;
   vLook = LOOK[kind];
-  vSun = base * uSunColor * max(dot(n, uSun), 0.0) * 0.95 * mix(0.62, 1.0, open);
+  vSun = base * uSunColor * sun * mix(0.62, 1.0, open);
   // Corners go warm as they darken: light in them has bounced around.
   vRest = base * ambient(n) * mix(vec3(0.30, 0.235, 0.225), vec3(1.0), open) + vFlash * vec3(1.0, 0.86, 0.55) * (0.35 + 0.65 * rim);
   float glow = max(aFace.w, 0.0);
@@ -212,6 +243,13 @@ ${PLACE}
   // Glass mirrors most at a slant, metal from everywhere.
   vGloss = vec4(reflect(-eye, n), gloss > 0.5 ? (gloss * 2.0 - 1.0) * (0.22 + 0.78 * rim * sqrt(rim)) : gloss * -2.0);
   vGloss.w *= mix(0.4, 1.0, open);
+#ifndef MARCH
+  // Pools take the tone of the sea, not of the sky.
+  if (bed > 0.0 && kind == ${Grain.Water}) {
+    vSun *= vec3(0.45, 0.80, 0.78);
+    vGloss.w *= 0.5;
+  }
+#endif
   vShade = shadeAt(world, n);
   float haze = hazeAt(world);
   vSun *= 1.0 - haze;
@@ -403,13 +441,22 @@ export interface Draw {
   sink: number;
   squash: number;
   char: number;
+  bed: Bed;
+}
+
+/** How a model lies in the ground: on top of it, or with the land coming up to it. */
+export const enum Bed {
+  None,
+  Site,
+  /** Only its own land gives way, and rocks take the land's color where they rise from it. */
+  Wild,
 }
 
 const FULL = 1e3;
 
 /** Every model on the map, rewritten each frame from what is in view. */
 export class Models {
-  readonly draw: Draw = { x: 0, y: 0, z: 0, yaw: 0, scale: 1, pitch: 0, roll: 0, cut: FULL, r: 1, g: 1, b: 1, glow: 1, flash: 0, sink: 0, squash: 1, char: 0 };
+  readonly draw: Draw = { x: 0, y: 0, z: 0, yaw: 0, scale: 1, pitch: 0, roll: 0, cut: FULL, r: 1, g: 1, b: 1, glow: 1, flash: 0, sink: 0, squash: 1, char: 0, bed: Bed.None };
   drawn = 0;
   triangles = 0;
   private readonly solid: ShaderMaterial;
@@ -482,6 +529,7 @@ export class Models {
     d.glow = d.squash = 1;
     d.pitch = d.roll = d.flash = d.sink = d.char = 0;
     d.cut = FULL;
+    d.bed = Bed.None;
     return d;
   }
 
@@ -547,7 +595,7 @@ export class Models {
     a[o + 12] = d.flash;
     a[o + 13] = d.sink;
     a[o + 14] = d.squash;
-    a[o + 15] = d.char;
+    a[o + 15] = d.char + d.bed * 2;
   }
 
   dispose(): void {

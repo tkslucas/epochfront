@@ -13,6 +13,7 @@ import {
 import {
   Grain,
   P,
+  asLand,
   type Paint,
   grained,
   mix,
@@ -276,7 +277,10 @@ const STAIRS = {
   ...grained(paint("#d6c9ae"), Grain.Tiles),
   cell: [0.8, 0.15] as const,
 };
-const MOSS: readonly [Paint, Paint] = [paint("#5f8a42"), paint("#94b35e")];
+const MOSS: readonly [Paint, Paint] = [
+  asLand(paint("#5f8a42")),
+  asLand(paint("#94b35e")),
+];
 const AUTUMN = [paint("#d08a35"), paint("#c25f31"), paint("#dcae48")];
 
 /** The wall along a line of crest points: a paved walk, stairs where it climbs, battlements on both sides. */
@@ -1192,7 +1196,7 @@ function lilies(m: Mesh, spots: readonly V3[]): void {
 export function angkorWat(m: Mesh): void {
   const rim = (a: number) =>
     6.92 - 0.12 * (1 + Math.sin(4 * a + 1)) - 0.08 * (1 + Math.sin(9 * a));
-  terrain(m, rim, plain(P.grass));
+  terrain(m, rim, asLand(P.grass));
   // The moat with its steps of stone, and the island in it.
   const [mx, m0, m1] = [4.65, -4.15, 4.45];
   m.quad(
@@ -1216,7 +1220,7 @@ export function angkorWat(m: Mesh): void {
   }
   m.box(0, 0, m0 - 0.09, mx * 2, 0.115, 0.22, SANDSTONE);
   m.box(0, 0, -0.25, 7.5, 0.24, 6.9, WEATHERED, {
-    top: plain(P.grass),
+    top: asLand(P.grass),
     taper: [0.985, 0.985],
   });
 
@@ -1370,13 +1374,17 @@ export function angkorWat(m: Mesh): void {
 
 const GRANITE = grained(paint("#b9b2a4"), Grain.Blocks);
 const CLIFF = [paint("#8f8a80"), paint("#a39d91"), paint("#7c776e")];
-const MEADOW = [paint("#7f9f55"), paint("#72934c"), paint("#8fab62")];
+const MEADOW = [paint("#7f9f55"), paint("#72934c"), paint("#8fab62")].map(
+  asLand,
+);
 const CROPS = [
   grained(paint("#c9a94a"), Grain.Thatch),
   grained(paint("#6a9a3f"), Grain.Turf),
   grained(paint("#a9b356"), Grain.Thatch),
 ];
-const CLOUD_FOREST = [paint("#4c7841"), paint("#5b8749"), paint("#3f683b")];
+const CLOUD_FOREST = [paint("#4c7841"), paint("#5b8749"), paint("#3f683b")].map(
+  asLand,
+);
 
 /** A steep peak lofted from rings of [radius, height, east, south]; ledges are green, walls are rock. */
 function peak(
@@ -2247,7 +2255,7 @@ function marbleBridge(
 export function forbiddenCity(m: Mesh): void {
   const rim = (a: number) =>
     6.94 - 0.12 * (1 + Math.sin(4 * a + 2)) - 0.08 * (1 + Math.sin(9 * a + 1));
-  terrain(m, rim, plain(P.grass));
+  terrain(m, rim, asLand(P.grass));
   // The moat, the walls with their tiled caps, the paved courts.
   patch(
     m,

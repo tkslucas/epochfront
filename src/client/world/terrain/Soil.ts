@@ -1,10 +1,11 @@
-import { DataTexture, LinearFilter, RGFormat, UnsignedByteType } from "three";
+import { DataTexture, LinearFilter, RGBAFormat, UnsignedByteType } from "three";
+import { type Footprint, printAt, spanOf } from "../models/kit/Footprint";
 import type { Climate } from "./Climate";
 import type { Field, Rect } from "./Field";
 import { tileHash, valueNoise } from "./Noise";
 import { trail } from "./Trail";
 
-/** Tiles from trodden ground to where nobody walks, beside a building and beside a way. */
+/** Tiles beside a way that its area takes in, and to where nobody walks. */
 const FADE = 2.2;
 const VERGE = 1.7;
 /** Tiles a building looks around for a city to be joined to, and a city for another. */
@@ -12,6 +13,8 @@ const NEAR = 40;
 const FAR = 64;
 /** With more to repaint than this, the whole map is quicker. */
 const MANY = 24;
+/** Tiles along a square of the map that tells where paving is. */
+const SQUARE = 16;
 
 interface Place {
   readonly x: number;
@@ -27,6 +30,18 @@ interface Place {
   area: Rect;
 }
 
+/** The ground under a model, turned and scaled as the model is. */
+interface Print {
+  readonly x: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly scale: number;
+  readonly foot: Footprint;
+  /** Part of the land itself: only its shade falls on the ground. */
+  readonly wild: boolean;
+  readonly area: Rect;
+}
+
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -34,12 +49,18 @@ const smooth = (a: number, b: number, x: number): number => {
 
 /**
  * What people have made of the land, one sample a tile: r earth trodden bare
- * around buildings and on the ways between them, g land under the plow.
+ * around buildings and on the ways between them, g land under the plow, b
+ * paving and water of a model for the ground to let through, a shade at the
+ * foot of what stands there.
  */
 export class Soil {
   readonly texture: DataTexture;
   private readonly data: Uint8Array;
   private readonly places = new Map<number, Place>();
+  private readonly prints = new Map<number, Print>();
+  /** Squares that a print with paving touches. */
+  private readonly paved: Uint8Array;
+  private readonly squares: number;
   private readonly stale: Rect[] = [];
   private lost = false;
   /** All of it has yet to reach the GPU. */
@@ -50,11 +71,12 @@ export class Soil {
     private readonly climate: Climate,
   ) {
     const { width, rows } = field;
-    this.data = new Uint8Array(width * rows * 2);
-    this.texture = new DataTexture(this.data, width, rows, RGFormat, UnsignedByteType);
+    this.data = new Uint8Array(width * rows * 4);
+    this.squares = Math.ceil(width / SQUARE);
+    this.paved = new Uint8Array(this.squares * Math.ceil(rows / SQUARE));
+    this.texture = new DataTexture(this.data, width, rows, RGBAFormat, UnsignedByteType);
     this.texture.magFilter = LinearFilter;
     this.texture.minFilter = LinearFilter;
-    this.texture.unpackAlignment = 1;
     this.texture.onUpdate = () => {
       this.whole = false;
     };
@@ -84,6 +106,24 @@ export class Soil {
     this.stale.push(place.area);
   }
 
+  /** Puts the ground of a model where it stands, with its middle at x and z. */
+  imprint(id: number, x: number, z: number, yaw: number, scale: number, foot: Footprint, wild: boolean): void {
+    const old = this.prints.get(id);
+    if (old?.foot === foot && old.scale === scale) return;
+    this.lift(id);
+    const reach = spanOf(foot) * scale * Math.SQRT2;
+    const area = this.within({ x0: Math.floor(x - reach), y0: Math.floor(z - reach), x1: Math.ceil(x + reach) + 1, y1: Math.ceil(z + reach) + 1 });
+    this.prints.set(id, { x, z, yaw, scale, foot, wild, area });
+    this.stale.push(area);
+  }
+
+  lift(id: number): void {
+    const print = this.prints.get(id);
+    if (print === undefined) return;
+    this.prints.delete(id);
+    this.stale.push(print.area);
+  }
+
   /** Brings the map up to date; returns the areas that changed. */
   update(): readonly Rect[] {
     if (this.lost) this.join();
@@ -91,12 +131,38 @@ export class Soil {
     const areas = this.stale.splice(0);
     if (areas.length > MANY) areas.splice(0, areas.length, { x0: 0, y0: 0, x1: this.field.width, y1: this.field.rows });
     for (const area of areas) this.paint(area);
+    if (areas.length > 0) this.pave();
     return areas;
+  }
+
+  private pave(): void {
+    this.paved.fill(0);
+    for (const { wild, area } of this.prints.values()) {
+      if (wild) continue;
+      for (let z = Math.floor(area.y0 / SQUARE); z * SQUARE < area.y1; z++)
+        for (let x = Math.floor(area.x0 / SQUARE); x * SQUARE < area.x1; x++) this.paved[z * this.squares + x] = 1;
+    }
+  }
+
+  /** Whether there may be paving in a square of ground, given its corner. */
+  pavedIn(x: number, z: number, size: number): boolean {
+    const { squares, paved } = this;
+    const end = Math.min(squares, Math.ceil((x + size) / SQUARE));
+    for (let j = Math.floor(z / SQUARE); j * SQUARE < z + size; j++)
+      for (let i = Math.floor(x / SQUARE); i < end; i++) if (paved[j * squares + i] === 1) return true;
+    return false;
   }
 
   /** Whether people keep a tile, by its index, free of trees. */
   open(i: number): boolean {
-    return this.data[i * 2] > 110 || this.data[i * 2 + 1] > 0;
+    const { data } = this;
+    return data[i * 4] > 110 || data[i * 4 + 1] > 0 || data[i * 4 + 2] > 60 || data[i * 4 + 3] > 70;
+  }
+
+  /** Whether a tile lies right beside a building or a way. */
+  beside(i: number): boolean {
+    const { data } = this;
+    return data[i * 4] > 8 || data[i * 4 + 3] > 8;
   }
 
   /** Places without a way find one to the nearest city of the same people. */
@@ -117,7 +183,7 @@ export class Soil {
         }
       }
       if (to === null || to === place.cutOff) continue;
-      place.way = trail(this.field, (x, z) => this.data[((z | 0) * width + (x | 0)) * 2] / 255, [place.x, place.z], [to.x, to.z]);
+      place.way = trail(this.field, (x, z) => this.data[((z | 0) * width + (x | 0)) * 4] / 255, [place.x, place.z], [to.x, to.z]);
       place.cutOff = to;
       if (place.way === null) continue;
       place.area = this.around(place);
@@ -137,29 +203,57 @@ export class Soil {
       r.y0 = Math.min(r.y0, Math.floor(way[i + 1] - FADE));
       r.y1 = Math.max(r.y1, Math.ceil(way[i + 1] + FADE) + 1);
     }
+    return this.within(r);
+  }
+
+  private within(r: Rect): Rect {
     return { x0: Math.max(0, r.x0), y0: Math.max(0, r.y0), x1: Math.min(this.field.width, r.x1), y1: Math.min(this.field.rows, r.y1) };
   }
 
   private paint(area: Rect): void {
     const { width } = this.field;
     const { data, texture } = this;
-    for (let y = area.y0; y < area.y1; y++) data.fill(0, (y * width + area.x0) * 2, (y * width + area.x1) * 2);
+    for (let y = area.y0; y < area.y1; y++) data.fill(0, (y * width + area.x0) * 4, (y * width + area.x1) * 4);
     for (const place of this.places.values()) {
-      const own = place.area;
-      const r = { x0: Math.max(own.x0, area.x0), y0: Math.max(own.y0, area.y0), x1: Math.min(own.x1, area.x1), y1: Math.min(own.y1, area.y1) };
-      if (r.x0 >= r.x1 || r.y0 >= r.y1) continue;
+      const r = shared(place.area, area);
+      if (r === null) continue;
       this.tread(place, r);
       if (place.farms > 0) this.plow(place, r);
     }
+    for (const print of this.prints.values()) {
+      const r = shared(print.area, area);
+      if (r !== null) this.press(print, r);
+    }
     this.whole ||= area.x1 - area.x0 === width;
     if (this.whole) texture.clearUpdateRanges();
-    // Counted in fours whatever the format, which is how three takes it.
     else for (let y = area.y0; y < area.y1; y++) texture.addUpdateRange((y * width + area.x0) * 4, (area.x1 - area.x0) * 4);
     texture.needsUpdate = true;
   }
 
-  private tread({ x, z, radius, way }: Place, r: Rect): void {
-    this.wear(r, x - radius - FADE, z - radius - FADE, x + radius + FADE, z + radius + FADE, (px, pz) => (Math.hypot(px - x, pz - z) - radius) / FADE);
+  private press({ x, z, yaw, scale, foot, wild }: Print, r: Rect): void {
+    const { width } = this.field;
+    const { data } = this;
+    const c = Math.cos(yaw) / scale;
+    const s = Math.sin(yaw) / scale;
+    for (let j = r.y0; j < r.y1; j++) {
+      for (let i = r.x0; i < r.x1; i++) {
+        const dx = i + 0.5 - x;
+        const dz = j + 0.5 - z;
+        const u = dx * c - dz * s;
+        const v = dx * s + dz * c;
+        const o = (j * width + i) * 4;
+        const most = (k: number, value: number) => {
+          if (value * 255 > data[o + k]) data[o + k] = value * 255;
+        };
+        most(3, printAt(foot, foot.shade, u, v));
+        if (wild) continue;
+        most(0, printAt(foot, foot.worn, u, v) * 1.25);
+        most(2, printAt(foot, foot.laid, u, v));
+      }
+    }
+  }
+
+  private tread({ way }: Place, r: Rect): void {
     if (way === null) return;
     for (let i = 0; i + 3 < way.length; i += 2) {
       const [ax, az, bx, bz] = [way[i] - 0.5, way[i + 1] - 0.5, way[i + 2] - 0.5, way[i + 3] - 0.5];
@@ -179,7 +273,7 @@ export class Soil {
     for (let z = Math.max(r.y0, Math.ceil(z0)); z < Math.min(r.y1, z1 + 1); z++) {
       for (let x = Math.max(r.x0, Math.ceil(x0)); x < Math.min(r.x1, x1 + 1); x++) {
         const v = 255 * (1 - Math.max(0, away(x, z)));
-        const i = (z * width + x) * 2;
+        const i = (z * width + x) * 4;
         if (v > this.data[i]) this.data[i] = v;
       }
     }
@@ -212,11 +306,16 @@ export class Soil {
               1.15 * (1 - smooth(farms * 0.3, farms, out));
           plots.set(key, there);
         }
-        if (there) this.data[(j * w + i) * 2 + 1] = 255;
+        if (there) this.data[(j * w + i) * 4 + 1] = 255;
       }
     }
   }
 }
+
+const shared = (a: Rect, b: Rect): Rect | null => {
+  const r = { x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1) };
+  return r.x0 < r.x1 && r.y0 < r.y1 ? r : null;
+};
 
 /** Must match `tilled` in ground.frag.glsl, which paints what is plowed here. */
 const PLOT = [3.6, 2.6] as const;

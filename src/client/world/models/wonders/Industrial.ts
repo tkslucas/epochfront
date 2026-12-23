@@ -3,12 +3,12 @@ import { broadleaf, bush, crag, palm, rock } from "../kit/Nature";
 import {
   Grain,
   P,
+  asLand,
   type Paint,
   grained,
   lit,
   mix,
   paint,
-  plain,
   shade,
   windowed,
 } from "../kit/Paint";
@@ -29,7 +29,7 @@ import { plaza } from "./Plaza";
 
 const TAU = Math.PI * 2;
 
-const LAWN = plain(P.grass);
+const LAWN = asLand(P.grass);
 const HONEY = paint("#ecd09a");
 const HONEY_DARK = paint("#d0a86c");
 const HONEY_LIGHT = paint("#ffe9bd");
@@ -2345,8 +2345,8 @@ export function goldenGate(m: Mesh): void {
         [1, 0, P.rock],
         [0.92, 0.6, P.rock],
         [0.8, 1.35, P.rockLight],
-        [0.62, 2.3, plain(P.dryGrass)],
-        [0.32, 3.05, plain(P.dryGrass)],
+        [0.62, 2.3, asLand(P.dryGrass)],
+        [0.32, 3.05, asLand(P.dryGrass)],
         [0, 3.3, LAWN],
       ],
       {

@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { footprintOf } from "../models/kit/Footprint";
+import { Mesh } from "../models/kit/Mesh";
+import { P } from "../models/kit/Paint";
 import { Climate } from "./Climate";
 import { Field } from "./Field";
 import { plotAt, Soil } from "./Soil";
@@ -27,6 +30,20 @@ describe("trail", () => {
 
   it("finds none across a sea", () => {
     expect(trail(land((x) => x > 50 && x < 60), untrodden, [40, 40], [70, 40])).toBeNull();
+  });
+});
+
+describe("field", () => {
+  it("fills in a shore under a building that reaches over the sea, and takes it back", () => {
+    const field = land((x) => x > 60);
+    const depth = field.coast.slice();
+    field.level(tile(57, 40), 8, true);
+    expect(field.filled(tile(64, 40))).toBe(true);
+    expect(field.isLand(tile(64, 40))).toBe(false);
+    expect(field.filled(tile(57, 40))).toBe(false);
+    expect(field.coast[tile(64, 70)]).toBe(depth[tile(64, 70)]);
+    field.release(tile(57, 40));
+    expect(field.coast).toEqual(depth);
   });
 });
 
@@ -72,6 +89,27 @@ describe("soil", () => {
     expect(soil.update()).toHaveLength(0);
   });
 
+  it("presses the ground of a model where it stands, and lifts it again", () => {
+    const soil = world();
+    const m = new Mesh(1);
+    m.box(0, 0, 0, 8, 0.1, 8, P.paving);
+    m.box(0, 0, 0, 2, 3, 2, P.brick);
+    const foot = footprintOf(m.build());
+    const at = (x: number, y: number, k: number) => (soil.texture.image.data as Uint8Array)[tile(x, y) * 4 + k];
+    soil.imprint(7, 60, 45, 0, 2, foot, false);
+    soil.update();
+    // Paving shows between the walls and the rim, but nothing past it, where there is no model.
+    expect(at(65, 45, 2)).toBeGreaterThan(150);
+    expect(at(69, 45, 2)).toBe(0);
+    expect(at(60, 45, 3)).toBeGreaterThan(200);
+    expect(at(66, 45, 3)).toBe(0);
+    soil.lift(7);
+    soil.imprint(-1, 60, 45, 0, 2, foot, true);
+    soil.update();
+    expect([at(65, 45, 0), at(65, 45, 2)]).toEqual([0, 0]);
+    expect(at(60, 45, 3)).toBeGreaterThan(200);
+  });
+
   it("plows whole plots around a city", () => {
     const soil = world();
     soil.settle(tile(60, 45), 3, 1, 9);
@@ -83,10 +121,10 @@ describe("soil", () => {
         const plot = plotAt(x + 0.5, y + 0.5);
         const middle = plotAt(plot.x, plot.z);
         expect([middle.col, middle.row]).toEqual([plot.col, plot.row]);
-        if (data[tile(x, y) * 2 + 1] === 0) continue;
+        if (data[tile(x, y) * 4 + 1] === 0) continue;
         fields++;
         // The shader asks at the middle of a plot, for all of it.
-        expect(data[tile(plot.x | 0, plot.z | 0) * 2 + 1]).toBe(255);
+        expect(data[tile(plot.x | 0, plot.z | 0) * 4 + 1]).toBe(255);
       }
     }
     expect(fields).toBeGreaterThan(40);

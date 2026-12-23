@@ -1,11 +1,15 @@
 import {
   Box3,
   BufferAttribute,
+  CustomBlending,
   Frustum,
+  Group,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Matrix4,
   Mesh,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   type PerspectiveCamera,
   ShaderMaterial,
   Vector3,
@@ -13,6 +17,7 @@ import {
 import paper from "../fog/paper.glsl?raw";
 import light from "../light.glsl?raw";
 import common from "./common.glsl?raw";
+import land from "../land.glsl?raw";
 import { PEAK } from "./Field";
 import fragment from "./ground.frag.glsl?raw";
 import vertex from "./ground.vert.glsl?raw";
@@ -51,15 +56,48 @@ function grid(): InstancedBufferGeometry {
   return g;
 }
 
+/** The patches drawn with one material. */
+class Sheet {
+  readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
+  count = 0;
+  private readonly patches = new Float32Array(MAX_PATCHES * 4);
+  private readonly attribute = new InstancedBufferAttribute(this.patches, 4);
+
+  constructor(material: ShaderMaterial) {
+    const geometry = grid();
+    geometry.setAttribute("patchAt", this.attribute);
+    this.mesh = new Mesh(geometry, material);
+    this.mesh.frustumCulled = false;
+  }
+
+  add(x: number, z: number, step: number, range: number): void {
+    if (this.count === MAX_PATCHES) return;
+    this.patches.set([x, z, step, range], this.count * 4);
+    this.count++;
+  }
+
+  flush(): void {
+    this.mesh.geometry.instanceCount = this.count;
+    this.attribute.clearUpdateRanges();
+    this.attribute.addUpdateRange(0, this.count * 4);
+    this.attribute.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
+
 /**
- * The ground and the sea in one draw: a quadtree of grid patches, finer near
+ * The ground and the sea in two draws: a quadtree of grid patches, finer near
  * the camera, whose vertices slide into the next level without a seam.
  */
 export class Ground {
-  readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
-  private readonly patches = new Float32Array(MAX_PATCHES * 4);
-  private readonly attribute: InstancedBufferAttribute;
-  private count = 0;
+  readonly group = new Group();
+  private readonly whole: Sheet;
+  /** Patches that let the paving of models show: only these pay for blending. */
+  private readonly open: Sheet;
   private readonly levels: number;
   private readonly ranges: Float32Array;
   private readonly frustum = new Frustum();
@@ -71,21 +109,27 @@ export class Ground {
     uniforms: ShaderMaterial["uniforms"],
     private readonly width: number,
     private readonly height: number,
+    /** Whether a square of ground has paving under it. */
+    private readonly laid: (x: number, z: number, size: number) => boolean,
   ) {
-    const geometry = grid();
-    this.attribute = new InstancedBufferAttribute(this.patches, 4);
-    geometry.setAttribute("patchAt", this.attribute);
     this.levels = Math.ceil(Math.log2(Math.max(width, height) / NODE)) + 1;
     this.ranges = new Float32Array(this.levels);
-    this.mesh = new Mesh(
-      geometry,
+    const shaders = {
+      uniforms,
+      vertexShader: `${common}\n${vertex}`,
+      fragmentShader: `${common}\n${paper}\n${light}\n${land}\n${fragment}`,
+    };
+    this.whole = new Sheet(new ShaderMaterial(shaders));
+    this.open = new Sheet(
       new ShaderMaterial({
-        uniforms,
-        vertexShader: `${common}\n${vertex}`,
-        fragmentShader: `${common}\n${paper}\n${light}\n${fragment}`,
+        ...shaders,
+        defines: { LAID: "" },
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneMinusSrcAlphaFactor,
       }),
     );
-    this.mesh.frustumCulled = false;
+    this.group.add(this.whole.mesh, this.open.mesh);
   }
 
   /** Picks the patches to draw. `screen` is the view's height in pixels. */
@@ -100,12 +144,10 @@ export class Ground {
     const near = Math.max(NODE * 3, screen / (2 * half * triangle));
     for (let i = 0; i < this.levels; i++) this.ranges[i] = near * (1 << i);
     this.ranges[this.levels - 1] = 1e9;
-    this.count = 0;
+    this.whole.count = this.open.count = 0;
     this.visit(0, 0, this.levels - 1);
-    this.mesh.geometry.instanceCount = this.count;
-    this.attribute.clearUpdateRanges();
-    this.attribute.addUpdateRange(0, this.count * 4);
-    this.attribute.needsUpdate = true;
+    this.whole.flush();
+    this.open.flush();
   }
 
   private visit(x: number, z: number, level: number): void {
@@ -129,22 +171,18 @@ export class Ground {
           continue;
         }
       }
-      if (this.count === MAX_PATCHES) return;
-      const at = this.count * 4;
-      this.patches[at] = cx;
-      this.patches[at + 1] = cz;
-      this.patches[at + 2] = 1 << level;
-      this.patches[at + 3] = this.ranges[level];
-      this.count++;
+      // Coarser patches are too far away for paving to show.
+      const sheet = level < 3 && this.laid(cx, cz, half) ? this.open : this.whole;
+      sheet.add(cx, cz, 1 << level, this.ranges[level]);
     }
   }
 
   get drawn(): number {
-    return this.count;
+    return this.whole.count + this.open.count;
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
+    this.whole.dispose();
+    this.open.dispose();
   }
 }

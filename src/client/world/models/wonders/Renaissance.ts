@@ -3,10 +3,10 @@ import { broadleaf, bush, pine } from "../kit/Nature";
 import {
   Grain,
   P,
+  asLand,
   type Paint,
   grained,
   paint,
-  plain,
   shade,
 } from "../kit/Paint";
 import {
@@ -241,7 +241,7 @@ function parapet(m: Mesh, path: readonly V2[], y: number): void {
 export function himejiCastle(m: Mesh): void {
   const rim = (a: number) =>
     6.92 - 0.1 * (1 + Math.sin(5 * a + 1)) - 0.07 * (1 + Math.sin(8 * a));
-  terrain(m, rim, plain(P.grass));
+  terrain(m, rim, asLand(P.grass));
   // The moat before the walls, and the bridge to the gate.
   const arc = (r: number) =>
     Array.from({ length: 15 }, (_, i): V2 => {
@@ -272,7 +272,7 @@ export function himejiCastle(m: Mesh): void {
     0,
     0.8,
     RAMPART,
-    { top: plain(P.leafLight), taper: 0.93 },
+    { top: asLand(P.leafLight), taper: 0.93 },
   );
   const T = 0.8;
   m.box(0, T, -1.5, 6.3, 1.2, 4.5, RAMPART, {
@@ -779,7 +779,7 @@ export function saintBasils(m: Mesh): void {
         [s * 4.7, -2],
       ],
       0.064,
-      plain(P.grass),
+      asLand(P.grass),
     );
 
   const C = -0.55;

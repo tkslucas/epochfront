@@ -1,5 +1,5 @@
 import { type Mesh, SKIRT, type V2, type V3 } from "../kit/Mesh";
-import { Grain, P, type Paint, grained } from "../kit/Paint";
+import { P, type Paint, asLand } from "../kit/Paint";
 
 /** Height of the land in a plaza and of the curb around it. */
 const LAND = 0.05;
@@ -12,13 +12,13 @@ const inset = (outline: readonly V2[], by: number, y: number): V3[] =>
     return [x * k, y, z * k];
   });
 
-/** The curb around every wonder: the owner's color, like the rim under a board game piece. */
+/** The curb around every wonder: the owner's color on a card, buried on the map. */
 export function curb(
   m: Mesh,
   outline: readonly V2[],
   p: Paint = P.owner,
 ): void {
-  const mosaic = grained(p, Grain.Flags);
+  const top = asLand(p);
   const rings = [
     inset(outline, 0, -SKIRT),
     inset(outline, 0.04, CURB),
@@ -33,7 +33,7 @@ export function curb(
         rings[i][k],
         rings[i + 1][k],
         rings[i + 1][j],
-        i === 1 ? mosaic : p,
+        top,
         i === 0 ? 0.86 : 1,
         1,
       );

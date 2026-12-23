@@ -34,7 +34,11 @@ const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 1, 4000
 const sun = new THREE.Vector3(-0.56, 0.62, -0.55).normalize();
 const fog = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 fog.needsUpdate = true;
+const climate = new THREE.DataTexture(new Uint8Array([115, 255, 0, 128]), 1, 1);
+climate.needsUpdate = true;
 const uniforms = {
+  uClimate: { value: climate },
+  uClimateScale: { value: new THREE.Vector2(1 / W, 1 / H) },
   uTime: { value: 0 },
   uSun: { value: sun },
   uSunColor: { value: new THREE.Color(1.62, 1.36, 0.98) },
@@ -74,6 +78,7 @@ const context = {
   tilePixels: () => scale,
   tilt: () => 0.6,
   shake: () => {},
+  bed: () => {},
   quality: { high: true, pixelRatio: 1 },
 } as unknown as WorldContext;
 

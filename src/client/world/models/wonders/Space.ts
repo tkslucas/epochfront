@@ -4,12 +4,12 @@ import { broadleaf, bush, crag, palm, rock } from "../kit/Nature";
 import {
   Grain,
   P,
+  asLand,
   type Paint,
   grained,
   lit,
   mix,
   paint,
-  plain,
   shade,
   windowed,
 } from "../kit/Paint";
@@ -40,7 +40,7 @@ import {
 
 const TAU = Math.PI * 2;
 
-const LAWN = plain(P.grass);
+const LAWN = asLand(P.grass);
 const TILE: Paint = lit({ ...paint("#fbf7ec"), gloss: 0.25 }, 0.05);
 const TILE_SHADE: Paint = lit({ ...paint("#e6dcc7"), gloss: 0.25 }, 0.05);
 const GRANITE = paint("#dcb497");

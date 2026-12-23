@@ -2,7 +2,16 @@ import type { ResourceId } from "@openfront/engine-api/epoch/Resources";
 import type { Mesh, V2, V3 } from "./kit/Mesh";
 import { SKIRT } from "./kit/Mesh";
 import { broadleaf } from "./kit/Nature";
-import { Grain, P, type Paint, grained, mix, paint, shade } from "./kit/Paint";
+import {
+  Grain,
+  P,
+  type Paint,
+  asLand,
+  grained,
+  mix,
+  paint,
+  shade,
+} from "./kit/Paint";
 import { awning, folds, patch } from "./kit/Parts";
 import {
   barrel,
@@ -17,7 +26,7 @@ import {
 
 const TAU = Math.PI * 2;
 /** Grass as dark as it lies on the land. */
-export const TURF = paint("#73904f");
+export const TURF = asLand(paint("#73904f"));
 const GRASS = [TURF, paint("#7f9a55"), paint("#8c9d58"), paint("#6b8748")];
 const SOIL = [
   paint("#a5824f"),
@@ -260,10 +269,12 @@ export function land(
       b,
       c,
       m.vary(
-        cover(
-          (a[0] + b[0] + c[0]) / 3,
-          (a[2] + b[2] + c[2]) / 3,
-          (a[1] + b[1] + c[1]) / 3,
+        asLand(
+          cover(
+            (a[0] + b[0] + c[0]) / 3,
+            (a[2] + b[2] + c[2]) / 3,
+            (a[1] + b[1] + c[1]) / 3,
+          ),
         ),
         0.09,
       ),

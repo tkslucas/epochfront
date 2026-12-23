@@ -45,7 +45,7 @@ import {
 import type { UserSettings } from "../UserSettings";
 import type { GameView } from "../view";
 import type { EpochView } from "../view/EpochView";
-import type { ActorsView, WorldContext } from "./context";
+import type { ActorsView, BedModel, WorldContext } from "./context";
 import { type Exploration, FOG_CELL } from "./fog/Exploration";
 import { chartFrame } from "./fog/Frame";
 import { type FlagAt, Flags } from "./fog/Flags";
@@ -55,6 +55,7 @@ import { Lettering } from "./labels/Lettering";
 import { Names } from "./labels/Names";
 import { grade } from "./Grade";
 import { padOf } from "./models";
+import { footprintOf } from "./models/kit/Footprint";
 import { Quality } from "./Quality";
 import { Climate } from "./terrain/Climate";
 import { Field, type Rect } from "./terrain/Field";
@@ -201,6 +202,8 @@ export class WorldRenderer implements MapView, WorldContext {
       uFogMap: { value: this.fogTexture as Texture },
       uMapSize: { value: new Vector2(this.width, this.height) },
       uHeightMap: { value: this.field.texture as Texture },
+      uClimate: { value: this.climate.texture as Texture },
+      uClimateScale: { value: new Vector2(...this.climate.scale) },
       uShadowMap: { value: null as Texture | null },
       uShadowMatrix: { value: new Matrix4() },
       uShadowOn: { value: 0 },
@@ -220,10 +223,8 @@ export class WorldRenderer implements MapView, WorldContext {
     const groundUniforms = {
       ...this.uniforms,
       uLight: { value: this.relight.texture },
-      uClimate: { value: this.climate.texture },
       uDetail: { value: detailTexture() },
       uSoil: { value: this.soil.texture },
-      uClimateScale: { value: new Vector2(...this.climate.scale) },
       uBorders: { value: this.territory.borders.texture },
       uTiles: { value: this.territory.tiles.texture },
       uPalette: { value: this.territory.palette },
@@ -236,8 +237,8 @@ export class WorldRenderer implements MapView, WorldContext {
       uLocal: { value: 0 },
     } satisfies ShaderMaterial["uniforms"];
     this.groundUniforms = groundUniforms;
-    this.ground = new Ground(groundUniforms, this.width, this.height);
-    this.scene.add(this.ground.mesh);
+    this.ground = new Ground(groundUniforms, this.width, this.height, (x, z, size) => this.soil.pavedIn(x, z, size));
+    this.scene.add(this.ground.group);
     this.forest = new Forest(groundUniforms, this.field, this.climate, this.soil);
     this.scene.add(this.forest.group);
     const frame = chartFrame(this.uniforms, this.width, this.height);
@@ -313,6 +314,11 @@ export class WorldRenderer implements MapView, WorldContext {
     return tech !== undefined && this.turns[smallID]?.includes(tech) === true;
   }
 
+  bed(id: number, model: BedModel | null): void {
+    if (model === null) this.soil.lift(id);
+    else this.soil.imprint(id, model.x, model.z, model.yaw, model.scale, footprintOf(model.geometry), model.wild);
+  }
+
   localPlayer(): number {
     return this.me;
   }
@@ -384,6 +390,7 @@ export class WorldRenderer implements MapView, WorldContext {
     this.territory.flush();
     if (this.shaking > 0.01) this.quake(dt);
     this.ground.select(this.camera, rect.height, quality.high ? 5 : 8);
+    for (const area of this.soil.update()) this.forest.disturb(area);
     this.forest.frame(this.camera, scale, quality.high ? 1 : 0.5);
     this.actors.frame(dt, now);
     this.flags.frame(dt);
@@ -548,8 +555,8 @@ export class WorldRenderer implements MapView, WorldContext {
         this.forest.release(f.tile);
         if (!this.built.has(f.tile)) this.moved(this.field.release(f.tile));
       } else {
-        this.forest.clear(f.tile, pad + 0.6);
-        if (!this.built.has(f.tile)) this.moved(this.field.level(f.tile, pad));
+        this.forest.clear(f.tile, pad);
+        if (!this.built.has(f.tile)) this.moved(this.field.level(f.tile, pad, true));
       }
       if (f.kind === "landmark") {
         this.names.setWonder(f.id, f.name, game.x(f.tile) + 0.5, game.y(f.tile) + 0.5);
@@ -604,8 +611,8 @@ export class WorldRenderer implements MapView, WorldContext {
       built.add(u.pos);
       before.delete(u.pos);
       const pad = padOf(u.unitType, u.level);
-      this.forest.clear(u.pos, pad + 0.9);
-      if (u.unitType !== UnitType.Port) this.moved(this.field.level(u.pos, pad + 0.3));
+      this.forest.clear(u.pos, pad);
+      if (u.unitType !== UnitType.Port) this.moved(this.field.level(u.pos, pad, true));
       this.soil.settle(u.pos, pad - 1.5, u.ownerID, u.unitType === UnitType.City ? 6 + Math.min(5, u.level * 0.5) : 0);
     }
     for (const tile of before) {
@@ -614,7 +621,6 @@ export class WorldRenderer implements MapView, WorldContext {
       this.soil.leave(tile);
     }
     this.dug();
-    for (const area of this.soil.update()) this.forest.disturb(area);
   }
   private readonly built = new Set<number>();
   private readonly fresh: Rect[] = [];

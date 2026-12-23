@@ -45,8 +45,11 @@ void main() {
   // A road has no sleepers, and ruts where the rails would be.
   if (part > 0.5 && part < 1.5) hide *= 1.0 - road;
   float high = part > 1.5 && part < 2.5 ? mix(1.0, 0.16, road) : 1.0;
-  float ground = max(groundAt(at), iA.w * 0.42);
-  vec3 p = vec3(at.x, ground, at.y) + vec3(across.x, 0.0, across.y) * position.x * widen;
+  vec2 off = across * position.x * widen;
+  // Leans with the slope it crosses, and stands a little proud of a steep one.
+  float ground = groundAt(at + off);
+  ground = max(ground + 0.3 * min(0.6, abs(ground - groundAt(at - off))), iA.w * 0.42);
+  vec3 p = vec3(at.x + off.x, ground, at.y + off.y);
   p.y += part > 2.5 ? position.y * ground : position.y * hide * high + 0.05 + far * 0.45;
   if (part > 2.5 && iA.w < 0.5) p = vec3(mid.x, -5.0, mid.y);
   vN = normalize(vec3(across.x, 0.0, across.y) * normal.x + vec3(0.0, normal.y, 0.0) + vec3(dir.x, 0.0, dir.y) * normal.z);

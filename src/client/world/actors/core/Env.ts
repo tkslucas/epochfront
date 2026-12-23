@@ -35,6 +35,8 @@ export class Env {
     uFogMap: { value: unknown };
     uMapSize: WorldContext["uniforms"]["uMapSize"];
     uHeightMap: { value: Texture };
+    uClimate: WorldContext["uniforms"]["uClimate"];
+    uClimateScale: WorldContext["uniforms"]["uClimateScale"];
     /** Tiles the fog texture spans; its last cells may reach past the map. */
     uFogSize: { value: { x: number; y: number } };
     uComplete: { value: boolean };
@@ -90,6 +92,8 @@ export class Env {
       uFogMap: u.uFogMap,
       uMapSize: u.uMapSize,
       uHeightMap: u.uHeightMap ?? { value: this.bake() },
+      uClimate: u.uClimate,
+      uClimateScale: u.uClimateScale,
       uFogSize: u.uFogSize ?? u.uMapSize,
       uComplete: u.uComplete ?? { value: true },
       uShadowMap: u.uShadowMap ?? { value: null },

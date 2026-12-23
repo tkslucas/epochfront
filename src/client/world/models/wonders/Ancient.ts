@@ -4,6 +4,7 @@ import { broadleaf, bush, cypress, hedge, palm, rock } from "../kit/Nature";
 import {
   Grain,
   P,
+  asLand,
   type Paint,
   grained,
   mix,
@@ -311,7 +312,7 @@ export function stonehenge(m: Mesh): void {
         ramp + (y - ramp) * Math.min(1, Math.max(0, off / step - 1)),
       );
     };
-  const turf = plain(P.grass);
+  const turf = asLand(P.grass);
   terrain(
     m,
     (a) =>
@@ -352,7 +353,7 @@ export function stonehenge(m: Mesh): void {
       );
       return [x, z];
     });
-  patch(m, worn(4.25, 4), Y + 0.013, plain(P.dryGrass));
+  patch(m, worn(4.25, 4), Y + 0.013, asLand(P.dryGrass));
   patch(m, worn(2.7, 6), Y + 0.026, mix(P.dirt, P.dryGrass, 0.4));
 
   // Of the outer circle only the back still carries its lintels.
@@ -908,7 +909,7 @@ export function greatPyramid(m: Mesh): void {
     (a) =>
       polar(a, Math.min(rim(a) - 0.04, r(a) + off), y);
   const Y = 0.41;
-  terrain(m, rim, plain(P.grass));
+  terrain(m, rim, asLand(P.grass));
   apron(
     m,
     -2.3,
@@ -935,13 +936,13 @@ export function greatPyramid(m: Mesh): void {
     foot,
     () =>
       m.pick([
-        mix(P.sand, P.dirt, 0.45),
-        mix(P.sand, P.dirt, 0.2),
-        plain(P.limestoneDark),
+        asLand(mix(P.sand, P.dirt, 0.45)),
+        asLand(mix(P.sand, P.dirt, 0.2)),
+        asLand(mix(P.sand, P.dirt, 0.7)),
       ]),
     0.05,
   );
-  apron(m, 0, TAU, 40, () => [0, Y, 0], brow, P.sand, 0.012);
+  apron(m, 0, TAU, 40, () => [0, Y, 0], brow, asLand(P.sand), 0.012);
 
   const [x, z] = [0.25, -1.45];
   m.box(x, 0, z, 8.05, Y + 0.04, 8.05, P.limestoneDark, { top: P.paving });
@@ -1416,7 +1417,7 @@ function reader(m: Mesh, x: number, y: number, z: number, ry: number): void {
 export function greatLibrary(m: Mesh): void {
   const rim = (a: number) =>
     6.9 - 0.14 * (1 + Math.sin(3 * a + 2)) - 0.07 * (1 + Math.sin(8 * a));
-  terrain(m, rim, plain(P.grass));
+  terrain(m, rim, asLand(P.grass));
   street(
     m,
     [
@@ -2112,7 +2113,7 @@ export function colossus(m: Mesh): void {
     44,
     (a) => polar(a, rim(a) - 0.2 - 0.3 * Math.sin(4 * a + 1) ** 2, 0.063),
     (a) => polar(a, rim(a) - 0.05, 0.063),
-    () => plain(m.pick([P.dryGrass, P.grass, P.grass])),
+    () => asLand(m.pick([P.dryGrass, P.grass, P.grass])),
     0.05,
   );
   apron(m, 0, TAU, 44, () => [0, 0.077, cz], shore(0.92), P.water, 0);
@@ -2694,7 +2695,7 @@ export function colosseum(m: Mesh): void {
     (off: number, y: number): Curve =>
     (a) =>
       oval((a / TAU) * BAYS, off, y);
-  terrain(m, rim, plain(P.grass), 34);
+  terrain(m, rim, asLand(P.grass), 34);
   apron(
     m,
     0,

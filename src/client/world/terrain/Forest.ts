@@ -18,7 +18,7 @@ import light from "../light.glsl?raw";
 import type { Climate } from "./Climate";
 import common from "./common.glsl?raw";
 import { type Field, PEAK, type Rect } from "./Field";
-import { tileHash } from "./Noise";
+import { tileHash, valueNoise } from "./Noise";
 import type { Soil } from "./Soil";
 import { TREES, Tree, treeShapes } from "./Trees";
 
@@ -257,14 +257,15 @@ export class Forest {
     this.stamp(tile, radius, -1);
   }
 
+  /** Woods close in on a clearing unevenly. */
   private stamp(tile: number, radius: number, by: 1 | -1): void {
     const { width: w, rows: h } = this.field;
     const x = tile % w;
     const y = (tile / w) | 0;
-    const r = Math.ceil(radius);
+    const r = Math.ceil(radius * 1.18);
     for (let j = Math.max(0, y - r); j <= Math.min(h - 1, y + r); j++) {
       for (let i = Math.max(0, x - r); i <= Math.min(w - 1, x + r); i++) {
-        if ((i - x) ** 2 + (j - y) ** 2 > radius * radius) continue;
+        if (Math.hypot(i - x, j - y) > radius * (0.88 + 0.3 * valueNoise(i / 4, j / 4, 51))) continue;
         this.blocked[j * w + i] += by;
         this.due[((j / CHUNK) | 0) * this.cols + ((i / CHUNK) | 0)] = 1;
       }
@@ -300,14 +301,20 @@ export class Forest {
         const z = (v + 0.08 + 0.84 * tileHash(u, v, 94)) * STEP;
         if (x < x0 || z < y0 || x >= x1 || z >= y1) continue;
         const i = (z | 0) * w + (x | 0);
-        if (coast[i] < 0.9 || blocked[i] > 0 || soil.open(i)) continue;
-        const rise = height[i];
+        if (blocked[i] > 0 || soil.open(i)) continue;
         const roll = tileHash(u, v, 92);
+        const filled = roll < 0.5 && field.filled(i);
+        if (coast[i] < (filled ? 0.2 : 0.9)) continue;
+        const rise = height[i];
         const own = tileHash(u, v, 96);
         const plant = (kind: Tree, size: number, hue: Rgb) => {
           const snowline = 9.4 - 8.5 * smooth(0.45, 1, 1 - climate.warmth(x, z));
           found.push({ kind, rank: rankOf(x, z), x, z, size, spin: tileHash(u, v, 95) * Math.PI * 2, hue, snow: smooth(snowline - 2.6, snowline + 0.2, rise) });
         };
+        if (filled) {
+          plant(Tree.Rock, 0.3 + 0.8 * own * own, blend(STONE, [0.30, 0.26, 0.21], tileHash(u, v, 97)));
+          continue;
+        }
         const steep = Math.max(Math.abs(rise - height[Math.min(i + 1, w * h - 1)]), Math.abs(rise - height[Math.min(i + w, w * h - 1)]));
         if (rise > 3.2 || steep > 0.7) {
           if (roll < 0.06 && rise < 6.5) plant(Tree.Rock, 0.4 + 0.9 * own * own, blend(STONE, [0.30, 0.26, 0.21], tileHash(u, v, 97)));
@@ -315,15 +322,17 @@ export class Forest {
         }
         const thick = climate.forest(x, z);
         const open = tileHash(u, v, 91) > thick * 1.25 - 0.12 && !(roll < 0.035 && coast[i] > 1.6);
-        if (open && (roll < 0.77 || coast[i] < 1.9)) continue;
+        // Stones and bushes gather where people build.
+        const beside = soil.beside(i);
+        if (open && (roll < (beside ? 0.5 : 0.77) || coast[i] < 1.9)) continue;
         const groves = climate.variation(x, z);
         const wet = climate.moisture(x, z);
         const tone = 0.84 + 0.34 * tileHash(u, v, 98);
         const paint = (c: Rgb): Rgb => [c[0] * tone, c[1] * tone, c[2] * tone];
         if (open) {
           // Bushes in drifts, and a stone here and there.
-          if (roll > 0.99) plant(Tree.Rock, 0.25 + 0.25 * own, blend(STONE, [0.30, 0.26, 0.21], own));
-          else if (roll > 0.94 - 0.17 * smooth(0.48, 0.70, groves)) plant(Tree.Bush, 0.30 + 0.36 * own * own, paint(blend(SCRUB, GREEN, smooth(0.18, 0.44, wet))));
+          if (roll > (beside ? 0.94 : 0.99)) plant(Tree.Rock, 0.25 + 0.25 * own, blend(STONE, [0.30, 0.26, 0.21], own));
+          else if (beside || roll > 0.94 - 0.17 * smooth(0.48, 0.70, groves)) plant(Tree.Bush, 0.30 + 0.36 * own * own, paint(blend(SCRUB, GREEN, smooth(0.18, 0.44, wet))));
           continue;
         }
         const warm = climate.warmth(x, z);

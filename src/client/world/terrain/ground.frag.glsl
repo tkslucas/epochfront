@@ -36,16 +36,10 @@ float actorSun(vec3 p) {
   return mix(1.0, l, uShadowOn * smoothstep(0.0, 0.04, min(e.x, e.y)));
 }
 
-const vec3 GRASS = vec3(0.121, 0.206, 0.068);
-const vec3 LUSH = vec3(0.068, 0.142, 0.050);
-const vec3 DRY = vec3(0.275, 0.222, 0.096);
-const vec3 DESERT = vec3(0.496, 0.350, 0.176);
 const vec3 WOOD = vec3(0.040, 0.078, 0.032);
 const vec3 ROCK = vec3(0.158, 0.136, 0.126);
 const vec3 SCREE = vec3(0.300, 0.256, 0.208);
-const vec3 SNOW = vec3(0.880, 0.900, 0.930);
 const vec3 SAND = vec3(0.640, 0.462, 0.250);
-const vec3 TUNDRA = vec3(0.178, 0.186, 0.120);
 
 vec3 toLinear(vec3 c) { return pow(c, vec3(2.2)); }
 
@@ -73,6 +67,13 @@ Owner ownerAt(vec2 p) {
   vec4 burnt = floor(high / 16.0);
   vec4 id = floor(vec4(a.r, b.r, c.r, d.r) * 255.0 + 0.5) + (high - burnt * 16.0) * 256.0;
   vec4 share = vec4(a.a, b.a, c.a, d.a);
+  // The open sea is nobody's, and nobody's neighbor.
+  bvec4 sea = equal(share, vec4(0.0));
+  if (any(sea)) {
+    vec4 known = id * vec4(not(sea));
+    id = mix(id, vec4(max(max(known.x, known.y), max(known.z, known.w))), vec4(sea));
+    share = mix(share, vec4(1.0), vec4(sea));
+  }
   Owner o;
   o.burnt = dot(burnt, weight) / 15.0;
   o.id = id.x;
@@ -220,14 +221,11 @@ vec3 landColor(vec2 p, float px, float h, float coast, inout vec3 n, inout vec2 
   float wet = climate.r + (near.r - 0.5) * 0.20;
   float cold = 1.0 - climate.g;
 
-  vec3 c = mix(DESERT, DRY, smoothstep(0.10, 0.27, wet));
-  c = mix(c, GRASS, smoothstep(0.26, 0.47, wet));
-  c = mix(c, LUSH, smoothstep(0.48, 0.80, wet) * 0.85);
+  vec3 c = herbage(wet, climate.a);
   // Meadows: drifts of taller, darker grass and of dry, pale grass.
   float drift = near.r * 0.6 + broad.g * 0.4;
   c = mix(c, c * vec3(0.70, 0.86, 0.86), smoothstep(0.49, 0.63, drift) * 0.75);
   c = mix(c, c * vec3(1.36, 1.20, 1.10), (1.0 - smoothstep(0.34, 0.47, drift)) * 0.75);
-  c = mix(c, c * vec3(1.22, 1.06, 0.88), smoothstep(0.45, 0.8, climate.a) * 0.5);
   c = mix(c, TUNDRA, smoothstep(0.15, 0.6, cold + (near.g - 0.5) * 0.3));
 
   // Highlands dry out, then break up into faces of rock.
@@ -239,7 +237,7 @@ vec3 landColor(vec2 p, float px, float h, float coast, inout vec3 n, inout vec2 
     float steep = 1.0 - n.y;
     stony = smoothstep(0.15, 0.30, steep + (near.g - 0.5) * 0.10) * smoothstep(1.5, 2.8, h);
     stony = max(stony, smoothstep(4.2, 6.0, h + (near.r - 0.5) * 2.4));
-    float snowline = mix(9.4, 0.9, smoothstep(0.45, 1.0, cold)) + (broad.r - 0.5) * 3.0;
+    float snowline = snowlineAt(cold) + (broad.r - 0.5) * 3.0;
     snow = smoothstep(snowline, snowline + 1.2, h - steep * 3.0);
     if (stony > 0.0 && uTilePixels > 2.6) {
       Rock rock = rockAt(p, px, stony, snowline, broad.g, rim);
@@ -357,10 +355,10 @@ vec3 seaColor(vec2 p, float coast, vec3 eye, float px, out vec3 shine) {
   return mix(c, vec3(0.83, 0.90, 0.90), min(1.0, surf) * near);
 }
 
-vec3 world(vec2 p, vec2 field, float px, vec3 eye) {
+vec3 world(vec2 p, vec2 field, float px, vec3 eye, vec4 soil, vec4 fine, float brink) {
   float h = field.x;
   Grain g;
-  g.fine = field.y > -5.0 ? texture2D(uNoise, p / 9.5) : vec4(0.5);
+  g.fine = fine;
   float coast = field.y + (g.fine.r - 0.5) * 0.55 * smoothstep(1.5, 5.0, uTilePixels) * exp(-abs(field.y) * 0.6);
   float sunlit = 1.0 - 0.20 * vClouds * smoothstep(0.7, 2.5, uTilePixels);
   sunlit *= actorSun(vPos);
@@ -386,7 +384,6 @@ vec3 world(vec2 p, vec2 field, float px, vec3 eye) {
     Owner o = ownerAt(bent);
     vec4 mark = o.id > 0.5 ? texelFetch(uPalette, ivec2(int(o.id), 2), 0) : vec4(0.0);
     if (uTilePixels > 3.0 && cover.y < 1.0) {
-      vec2 soil = textureLod(uSoil, p / uMapSize, 0.0).rg;
       float near = smoothstep(3.0, 6.0, uTilePixels) * (1.0 - cover.y);
       if (soil.g > 0.02) c = mix(c, tilled(c, p, px, g), near);
       // Feet leave ragged edges, road rollers straight ones.
@@ -400,7 +397,8 @@ vec3 world(vec2 p, vec2 field, float px, vec3 eye) {
     float flatness = uPolitical * 0.72;
     float sun = max(dot(n, uSun), 0.0) / uSun.y;
     sun = mix(sun, 1.0, flatness) * mix(shade.y, 1.0, flatness * 0.8) * sunlit;
-    float ao = mix(shade.x, 1.0, flatness * 0.5);
+    float ao = mix(shade.x, 1.0, flatness * 0.5) * (1.0 - 0.6 * soil.a);
+    c *= 1.0 - 0.38 * brink;
     vec3 lit = uSunColor * sun * 0.92 + ambient(n) * ao;
 
     vec3 glow = vec3(0.0);
@@ -415,7 +413,7 @@ vec3 world(vec2 p, vec2 field, float px, vec3 eye) {
       // Up close the color stains the ground, keeping its light and dark. From afar woods would look like another owner's land.
       c *= 1.0 + 0.9 * cover.x * uStain;
       float value = dot(c, vec3(0.3, 0.6, 0.1));
-      vec3 tinted = mix(fill * (0.35 + 2.4 * value), fill * (0.90 + 0.35 * value), uStain);
+      vec3 tinted = mix(owned(c, fill), fill * (0.90 + 0.35 * value), uStain);
       c = mix(c, tinted, clamp(tint, 0.0, 0.96) * (1.0 - 0.85 * o.burnt));
 
       float wide = min(max(mine ? 0.55 : 0.44, (mine ? 4.2 : 3.4) * px), mine ? 2.0 : 1.4);
@@ -463,6 +461,24 @@ vec3 world(vec2 p, vec2 field, float px, vec3 eye) {
   return color;
 }
 
+#ifdef LAID
+/** How much of a model's paving or water shows at a point, thinning out unevenly; `brink` is how near its edge is. */
+float laidAt(vec2 p, vec4 soil, vec4 fine, float px, out float brink) {
+  brink = 0.0;
+  if (soil.b < 0.08) return 0.0;
+  vec4 near = texture2D(uNoise, p / 21.0);
+  // Paving crumbles; banks of water only wander.
+  float rough = 0.25 + 0.75 * smoothstep(0.15, 0.5, soil.r);
+  float ragged = ((fine.r - 0.5) * 0.24 + (fine.g - 0.5) * 0.12 + (near.g - 0.5) * 0.9) * rough;
+  // Little may be added: past its rim a model has nothing to show.
+  ragged = soil.b + min(ragged, 0.08);
+  // From afar the model isn't there.
+  float there = smoothstep(4.4, 6.0, 1.0 / px);
+  brink = smoothstep(0.22, 0.46, ragged) * there;
+  return smoothstep(0.44, 0.52 + px, ragged) * there;
+}
+#endif
+
 void main() {
   vec2 p = vPos.xz;
   vec2 across = vec2(length(vec2(dFdx(p.x), dFdy(p.x))), length(vec2(dFdx(p.y), dFdy(p.y))));
@@ -492,8 +508,19 @@ void main() {
   }
 
   vec3 color = vec3(0.0);
+  float laid = 0.0;
   if (edge > -px) {
-    vec3 c = world(p, field, px, eye);
+    vec4 soil = uTilePixels > 3.0 && field.y > 0.0 ? textureLod(uSoil, p / uMapSize, 0.0) : vec4(0.0);
+    vec4 fine = field.y > -5.0 ? texture2D(uNoise, p / 9.5) : vec4(0.5);
+    float brink = 0.0;
+#ifdef LAID
+    laid = laidAt(p, soil, fine, px, brink);
+    if (laid > 0.99 && edge > 14.0) {
+      gl_FragColor = vec4(0.0);
+      return;
+    }
+#endif
+    vec3 c = world(p, field, px, eye, soil, fine, brink);
     c = mix(c, hazeColor(), hazeAt(vPos));
     if (!uComplete) c *= mix(0.42, 1.0, max(under, smoothstep(2.0, 5.0, edge)));
     color = toneMapping(c);
@@ -512,11 +539,12 @@ void main() {
     float ink = 1.0 - smoothstep(w * 0.25, w * 0.62, abs(edge));
     vec3 lined = mix(inkColor() * 0.93, vec3(1.0, 0.56, 0.17), heat);
     float sheetOver = 1.0 - smoothstep(-px * 0.5, px * 0.5, edge);
+    laid *= 1.0 - sheetOver;
     color = mix(color, toLinear(sheet), sheetOver);
     color = mix(color, toLinear(lined) * (1.0 + 0.8 * heat), ink * (0.85 + 0.15 * heat));
   }
 
   vec2 v = gl_FragCoord.xy / uScreen - 0.5;
   color *= 1.0 - 0.24 * smoothstep(0.35, 1.0, dot(v, v) * 1.9);
-  gl_FragColor = linearToOutputTexel(vec4(color, 1.0));
+  gl_FragColor = vec4(linearToOutputTexel(vec4(color, 1.0)).rgb, 1.0) * (1.0 - laid);
 }

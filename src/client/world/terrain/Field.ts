@@ -22,6 +22,8 @@ const RISE = Float32Array.from({ length: 32 }, (_, m) => {
 });
 /** Tiles between summits, more or less. */
 const SUMMITS = 12;
+/** Tiles of beach around a building that reaches out over the sea. */
+const BEACH = 2.4;
 /** How fast the ground may rise beside what was leveled for a building. */
 const BANK = 0.8;
 
@@ -39,6 +41,8 @@ interface Site {
   z: number;
   radius: number;
   height: number;
+  /** Where it reaches over the sea, the sea makes room for a shore. */
+  filled: boolean;
 }
 
 /**
@@ -51,8 +55,9 @@ export class Field {
   readonly texture: DataTexture;
   private readonly half: Uint16Array;
   private readonly scratch: Float32Array;
-  /** Heights before anything was built. */
+  /** Heights and coast before anything was built. */
   private readonly natural: Float32Array;
+  private readonly shore: Float32Array;
   private readonly sites = new Map<number, Site>();
   /** Summits on a loose grid: x, z, reach, height, turn. */
   private readonly summits: Float32Array;
@@ -70,6 +75,7 @@ export class Field {
     this.coast = new Float32Array(n);
     this.scratch = new Float32Array(n);
     this.natural = new Float32Array(n);
+    this.shore = new Float32Array(n);
     this.half = new Uint16Array(n * 2);
     const cols = (this.summitCols = Math.ceil(width / SUMMITS) + 2);
     const lines = Math.ceil(rows / SUMMITS) + 2;
@@ -112,12 +118,12 @@ export class Field {
   }
 
   /** Makes level ground for a building; returns what changed, if anything. */
-  level(tile: number, radius: number): Rect | null {
+  level(tile: number, radius: number, filled: boolean): Rect | null {
     const old = this.sites.get(tile);
     if (old?.radius === radius) return null;
     const x = tile % this.width;
     const z = (tile / this.width) | 0;
-    this.sites.set(tile, { x, z, radius, height: this.easiest(x, z, radius) });
+    this.sites.set(tile, { x, z, radius, height: this.easiest(x, z, radius), filled });
     return this.settle(this.around(x, z, Math.max(radius, old?.radius ?? 0)));
   }
 
@@ -145,7 +151,7 @@ export class Field {
   }
 
   /** The tiles a site of some radius can move, banks included. */
-  private around(x: number, z: number, radius: number, bank = 9): Rect {
+  private around(x: number, z: number, radius: number, bank = 12): Rect {
     const r = Math.ceil(radius) + bank;
     return {
       x0: Math.max(0, x - r),
@@ -163,6 +169,11 @@ export class Field {
 
   isLand(i: number): boolean {
     return (this.terrain[i] & LAND) !== 0;
+  }
+
+  /** Whether what is drawn as land is sea to the game. */
+  filled(i: number): boolean {
+    return this.coast[i] > 0 && !this.isLand(i);
   }
 
   /** Bilinear, as the texture unit reads it. */
@@ -194,7 +205,7 @@ export class Field {
 
   /** Two sweeps of a chamfer distance, on both sides of the coast at once. */
   private measureCoast({ x0, y0, x1, y1 }: Rect): void {
-    const { width: w, rows: h, terrain, coast: d } = this;
+    const { width: w, rows: h, terrain, shore: d } = this;
     for (let y = y0; y < y1; y++) d.fill(COAST_REACH, y * w + x0, y * w + x1);
     const D = Math.SQRT2;
     const relax = (i: number, j: number, step: number, best: number): number => {
@@ -271,15 +282,26 @@ export class Field {
 
   /** The ground as it is, with level places cut and filled into it. */
   private dig(r: Rect): void {
-    const { width: w, natural, height } = this;
-    for (let y = r.y0; y < r.y1; y++) height.set(natural.subarray(y * w + r.x0, y * w + r.x1), y * w + r.x0);
+    const { width: w, natural, height, shore, coast } = this;
+    for (let y = r.y0; y < r.y1; y++) {
+      height.set(natural.subarray(y * w + r.x0, y * w + r.x1), y * w + r.x0);
+      coast.set(shore.subarray(y * w + r.x0, y * w + r.x1), y * w + r.x0);
+    }
     for (const s of this.sites.values()) {
       const a = this.around(s.x, s.z, s.radius);
       for (let y = Math.max(a.y0, r.y0); y < Math.min(a.y1, r.y1); y++) {
         for (let x = Math.max(a.x0, r.x0); x < Math.min(a.x1, r.x1); x++) {
           const i = y * w + x;
+          const away = Math.hypot(x - s.x, y - s.z) - s.radius;
+          if (s.filled && shore[i] < BEACH + 1) {
+            const out = away - BEACH - 1.2 * valueNoise(x / 4.5, y / 4.5, 41);
+            // The sea deepens fast out there, to join the depth it had.
+            coast[i] = Math.max(coast[i], out < 0 ? -out : -out * (1 + (out / 7) ** 3 * 5));
+            const k = Math.min(1, Math.max(0, -out / BEACH));
+            height[i] = Math.max(height[i], s.height * k * (2 - k));
+          }
           if (!this.isLand(i)) continue;
-          const d = Math.max(0, Math.hypot(x - s.x, y - s.z) - s.radius);
+          const d = Math.max(0, away);
           const slack = (BANK * d * d) / (d + 0.8);
           height[i] = Math.min(s.height + slack, Math.max(s.height - slack, height[i]));
         }
@@ -288,7 +310,7 @@ export class Field {
   }
 
   private raise({ x0, y0, x1, y1 }: Rect): void {
-    const { width: w, terrain, natural: height, coast } = this;
+    const { width: w, terrain, natural: height, shore: coast } = this;
     for (let y = y0; y < y1; y++) {
       for (let i = y * w + x0; i < y * w + x1; i++) {
         const t = terrain[i];

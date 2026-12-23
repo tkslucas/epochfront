@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry } from "three";
+import { Grain } from "./Paint";
 
 /** What a packed coordinate of 1 stands for, in units. */
 export const SPAN = 16;
@@ -373,7 +374,7 @@ function pack(soup: Float32Array, n: number): BufferGeometry {
     // Nothing is drawn on plain faces, so their corners can be shared.
     for (let k = 0; k < 2; k++)
       spot[w * 2 + 8 + k] =
-        soup[o + GRAIN] === 0
+        soup[o + GRAIN] === Grain.Plain || soup[o + GRAIN] === Grain.Land
           ? 0
           : Math.round((soup[o + CELL + k] / REACH) * 32767);
     let h = 0;

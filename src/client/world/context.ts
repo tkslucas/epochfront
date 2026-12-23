@@ -1,6 +1,7 @@
 import type { UnitType } from "@openfront/engine-api/game/GameTypes";
 import type { Config } from "@openfront/engine-lib/configuration/Config";
 import type {
+  BufferGeometry,
   Color,
   Matrix4,
   PerspectiveCamera,
@@ -11,6 +12,16 @@ import type {
 } from "three";
 import type { MapView } from "../Painter";
 import type { GameView } from "../view";
+
+export interface BedModel {
+  readonly geometry: BufferGeometry;
+  readonly x: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly scale: number;
+  /** Part of the land itself: only its shade falls on the ground. */
+  readonly wild: boolean;
+}
 
 /** What the ground offers to everything that stands on it. */
 export interface WorldContext {
@@ -33,6 +44,9 @@ export interface WorldContext {
     uMapSize: { value: { x: number; y: number } };
     /** r = height as if all were seen; the ground drawn is lower at the paper's edge. */
     uHeightMap: { value: Texture };
+    /** r wet, g warm, b woods, a variation; the scale maps x and z to it. */
+    uClimate: { value: Texture };
+    uClimateScale: { value: { x: number; y: number } };
     /** The sun's depth map of all that stands here: the actors fill it, the ground reads it. */
     uShadowMap: { value: Texture | null };
     uShadowMatrix: { value: Matrix4 };
@@ -45,6 +59,8 @@ export interface WorldContext {
   heightAt(x: number, z: number): number;
   /** 0 unseen to 1 seen, as drawn right now. */
   seenAt(x: number, z: number): number;
+  /** Has the ground come up to a model that stands on it, until told with null that it's gone. */
+  bed(id: number, model: BedModel | null): void;
   /** Fill and border color of a player, by smallID. Live objects. */
   colorOf(smallID: number): { fill: Color; border: Color };
   ageOf(smallID: number): number;

@@ -10,6 +10,7 @@ import type { EpochView } from "../../../view/EpochView";
 import { GRAND, hasStructureModel, modelsOf, structureModel, tierOf, wonderModel } from "../../models";
 import { clamp01, hash, lerp, rand, smooth } from "../core/Env";
 import { HASTE } from "../core/Lod";
+import { Bed } from "../core/Models";
 import { SMOKE, SOOT, STEAM } from "../fx/Puffs";
 import { Spark } from "../fx/Sparks";
 import { iconCell } from "../overlay/Atlas";
@@ -161,6 +162,7 @@ export class Structures {
     this.shape(site);
     site.yaw = type === UnitType.Port ? this.toWater(x, z) : wonder !== null ? 0 : (hash(u.id) - 0.5) * 0.5;
     this.settle(site);
+    this.embed(site);
     this.sites.set(u.id, site);
     if (this.started && this.kit.fx.detail(x, z) > 0) this.kit.fx.dust(x, z, site.radius * 0.7, 9);
     return true;
@@ -187,7 +189,7 @@ export class Structures {
   }
   private readonly foreseen = new Set<string>();
 
-  /** Stands on the high side of its slope; the foundation fills the rest. */
+  /** Stands on the high side of its slope. */
   private settle(site: Site): void {
     const { env } = this.kit;
     const mid = env.heightAt(site.x, site.z);
@@ -196,11 +198,16 @@ export class Structures {
       return;
     }
     let high = mid;
-    for (let i = 0; i < 16; i++) {
-      const r = stretch(site) * (i < 8 ? 0.5 : 0.92);
+    for (let i = 0; i < 8; i++) {
+      const r = stretch(site) * 0.5;
       high = Math.max(high, env.heightAt(site.x + Math.cos(i * 0.785) * r, site.z + Math.sin(i * 0.785) * r));
     }
-    site.y = Math.max(0.02, Math.min(high, mid + stretch(site) * 0.3)) + 0.03;
+    site.y = Math.max(0.02, Math.min(high, mid + stretch(site) * 0.3));
+  }
+
+  /** The land comes up to its walls; a quay lies on top of it. */
+  private embed({ id, x, z, yaw, geometry, wonder }: Site): void {
+    this.kit.env.context.bed(id, { geometry, x, z, yaw, scale: wonder !== null ? GRAND : 1, wild: false });
   }
 
   private toWater(x: number, z: number): number {
@@ -242,6 +249,7 @@ export class Structures {
       if (tier !== site.tier) {
         site.tier = tier;
         this.shape(site);
+        this.embed(site);
       }
       changed = true;
       if (fx.detail(site.x, site.z) > 0) {
@@ -275,6 +283,7 @@ export class Structures {
     const { env, fx } = this.kit;
     site.leaving = site.state.markedForDeletion !== false;
     site.fell = env.time;
+    env.context.bed(site.id, null);
     if (site.leaving) fx.dust(site.x, site.z, site.radius * 0.8, 14);
     else if (env.visible(site.x, site.y, site.z, 12)) fx.collapse(site.x, site.z, site.radius);
   }
@@ -320,6 +329,7 @@ export class Structures {
     site.icon = iconCell(buildingLook(site.type, site.age, site.turned).icon);
     this.shape(site);
     this.settle(site);
+    this.embed(site);
     if (quiet) return;
     site.formed = env.time;
     if (fx.detail(site.x, site.z) > 0) {
@@ -423,6 +433,7 @@ export class Structures {
         const flash = Math.max(0, 1 - (now - s.formed) / 0.55) * (s.building ? 0 : 0.5) + Math.max(0, 1 - taken) * 0.55 * (s.taken > 0 ? 1 : 0);
         const d = models.at(s.x, s.y + s.hover * 0.12, s.z, s.yaw, size, s.color);
         d.squash = pop;
+        d.bed = s.type === UnitType.Port ? Bed.None : Bed.Site;
         d.flash = flash + s.hover * 0.12 + (lit > 0 ? 0.22 + 0.12 * Math.sin(now * 5) : 0);
         d.glow = 0.75 + s.age * 0.16;
         if (falling >= 0) {

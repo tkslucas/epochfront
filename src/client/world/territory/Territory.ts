@@ -191,7 +191,8 @@ export class Territory {
             float share = all > 0.0 ? mine / all : 1.0;
             float away = clamp((sqrt(near) - 0.5) / 4.0, 0.0, 1.0);
             uint high = (owner >> 8) | (uint(clamp(burnt / 10.0, 0.0, 1.0) * 15.0 + 0.5) << 4);
-            oBorder = vec4(float(owner & 255u) / 255.0, float(high) / 255.0, away, max(share, 0.56));
+            // A share of nothing marks the open sea: no border runs there, not even where a shore was filled in.
+            oBorder = vec4(float(owner & 255u) / 255.0, float(high) / 255.0, away, all > 0.0 ? max(share, 0.56) : 0.0);
           }`,
       }),
     );
@@ -200,20 +201,16 @@ export class Territory {
     this.fill = new FullScreenQuad(
       new ShaderMaterial({
         ...pass,
-        uniforms: { uState: { value: null }, uField: { value: field.texture } },
+        uniforms: { uState: { value: null } },
         vertexShader: `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
         fragmentShader: `
           precision highp float;
           precision highp int;
           precision highp usampler2D;
           uniform usampler2D uState;
-          uniform sampler2D uField;
           layout(location = 0) out uvec4 oState;
           void main() {
-            ivec2 at = ivec2(gl_FragCoord.xy);
-            uint s = texelFetch(uState, at, 0).r & 0x7fffu;
-            if (texelFetch(uField, at, 0).g < 0.0) s |= ${WATER}u;
-            oState = uvec4(s, 0u, 0u, 0u);
+            oState = uvec4(texelFetch(uState, ivec2(gl_FragCoord.xy), 0).r, 0u, 0u, 0u);
           }`,
       }),
     );
@@ -229,7 +226,7 @@ export class Territory {
   load(state: Uint16Array): void {
     const { width, rows } = this.field;
     const source = new DataTexture(
-      state as Uint16Array<ArrayBuffer>,
+      state.map((s, i) => (s & 0x7fff) | (this.field.isLand(i) ? 0 : WATER)) as Uint16Array<ArrayBuffer>,
       width,
       rows,
       RedIntegerFormat,
