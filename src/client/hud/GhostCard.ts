@@ -1,14 +1,10 @@
 import { buildingName, VOYAGE } from "@openfront/engine-api/epoch/Structures";
-import {
-  type WonderGround,
-  wonderDef,
-} from "@openfront/engine-api/epoch/Wonders";
+import { wonderDef } from "@openfront/engine-api/epoch/Wonders";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   type BuildableUnit,
   Cell,
   type PlayerBuildableUnitType,
-  Structures,
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
 import {
@@ -16,8 +12,6 @@ import {
   adjacency,
   type Adjacency,
   districtYield,
-  wonderGround,
-  wonderPrice,
 } from "@openfront/engine-lib/epoch/Rules";
 import { renderNumber } from "@openfront/engine-lib/Format";
 import { html, nothing, type TemplateResult } from "lit";
@@ -32,13 +26,8 @@ import {
 import { icon } from "../ui/Icon";
 import { signed, small } from "./format";
 import { HudElement } from "./HudElement";
+import { placementProblem } from "./placement";
 
-const GROUND: Record<WonderGround, string> = {
-  plains: "Needs flat ground",
-  hills: "Needs hills or mountains",
-  coast: "Needs the coast",
-  any: "",
-};
 const ADJACENT_TYPES: readonly UnitType[] = ADJACENT;
 
 /** Room for the ghost and the price drawn under it. */
@@ -236,36 +225,11 @@ export class GhostCard extends HudElement {
     `;
   }
 
-  /** Why it can't go here, in a few words, or null when it can. */
   private problem(type: PlayerBuildableUnitType): string | null {
-    const { answer, tile, game } = this;
-    const me = this.me!;
-    if (answer === null || answer.type !== type || tile === null) return null;
-    const wonder = this.context.uiState.ghostWonder;
-    const cost =
-      type === UnitType.Wonder && wonder !== null
-        ? wonderPrice(me, wonder)
-        : Number(answer.cost);
-    const short = cost - Number(me.gold());
-    if (short > 0) return `${renderNumber(short)} gold short`;
-    if (answer.canUpgrade !== false) return null;
-    if (answer.canBuild !== false) {
-      return wonder !== null &&
-        type === UnitType.Wonder &&
-        !wonderGround(game, wonderDef(wonder), answer.canBuild)
-        ? GROUND[wonderDef(wonder).ground]
-        : null;
-    }
-    if (type === UnitType.Warship) return "Needs water near a harbor";
-    if (!Structures.has(type)) {
-      return type === UnitType.Bomber
-        ? "Out of reach, or still reloading"
-        : "No missile ready";
-    }
-    if (!game.isLand(tile)) return "Needs land";
-    if (game.owner(tile) !== me) return "Not your land";
-    if (type === UnitType.Port) return "Needs the coast";
-    return "Too close to another building";
+    const { answer, tile } = this;
+    return answer?.type === type && tile !== null
+      ? placementProblem(this.context, this.me!, tile, answer)
+      : null;
   }
 
   private confirm(type: PlayerBuildableUnitType): TemplateResult {

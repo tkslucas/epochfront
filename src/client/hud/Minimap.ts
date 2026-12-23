@@ -8,7 +8,6 @@ import type { OwnerGrid } from "./OwnerGrid";
 
 type Rgb = readonly [number, number, number];
 const PARCHMENT: Rgb = [230, 213, 174];
-const INK: Rgb = [116, 88, 60];
 const WATER: Rgb = [33, 78, 98];
 const LAND: Rgb = [146, 150, 104];
 
@@ -30,7 +29,7 @@ export class Minimap extends HudElement {
   private dragging = false;
 
   protected start(): void {
-    this.open = !matchMedia("(width < 48rem), (height < 30rem)").matches;
+    this.fit((compact) => this.show(!compact));
     let frame = 0;
     const loop = () => {
       if (this.open) this.outline();
@@ -79,11 +78,8 @@ export class Minimap extends HudElement {
         let color: Rgb;
         let light = 1;
         if (seen < 0.5) {
-          const coast =
-            grid.land[right] !== grid.land[i] ||
-            grid.land[below] !== grid.land[i];
-          color = coast ? INK : PARCHMENT;
-          if (!coast && !isLand) light = 0.93;
+          // One tone for land and sea: a coast would give the world away.
+          color = PARCHMENT;
         } else if (!isLand) {
           color = WATER;
         } else if (owners[i] === 0) {
@@ -172,8 +168,8 @@ export class Minimap extends HudElement {
     this.dragging = false;
   };
 
-  private toggle(): void {
-    this.open = !this.open;
+  private show(open: boolean): void {
+    this.open = open;
     this.drawn = -1;
     this.corners = "";
     void this.updateComplete.then(() => {
@@ -188,7 +184,7 @@ export class Minimap extends HudElement {
       return html`<button
         class="panel hud-chip"
         aria-label="Show the map"
-        @click=${() => this.toggle()}
+        @click=${() => this.show(true)}
       >
         ${icon("treasure-map", "size-5")}
       </button>`;
@@ -218,7 +214,7 @@ export class Minimap extends HudElement {
       <button
         class="hud-fold"
         aria-label="Hide the map"
-        @click=${() => this.toggle()}
+        @click=${() => this.show(false)}
       >
         ${icon("cancel", "size-3")}
       </button>

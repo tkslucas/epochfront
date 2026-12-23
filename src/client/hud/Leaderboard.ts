@@ -31,7 +31,7 @@ export class Leaderboard extends HudElement {
   private orderedAt = -Infinity;
 
   protected start(): void {
-    this.folded = matchMedia("(width < 48rem), (height < 30rem)").matches;
+    this.fit((compact) => (this.folded = compact));
   }
 
   private rank(): PlayerView[] {

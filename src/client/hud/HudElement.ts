@@ -1,9 +1,12 @@
 import type { EventConstructor, GameEvent } from "@openfront/shared/EventBus";
 import { LitElement } from "lit";
 import { property } from "lit/decorators.js";
-import type { Cleanup } from "../Lifecycle";
+import { type Cleanup, on } from "../Lifecycle";
 import type { GameContext } from "../Session";
 import type { GameView, PlayerView } from "../view";
+
+/** Phones, both ways up; hud.css has the same query. */
+export const COMPACT = "(width < 48rem), (height < 30rem)";
 
 /** A piece of the HUD: light DOM, redrawn when the HUD ticks. */
 export abstract class HudElement extends LitElement {
@@ -46,6 +49,13 @@ export abstract class HudElement extends LitElement {
     handler: (event: T) => void,
   ): void {
     this.keep(this.context.bus.on(type, handler));
+  }
+
+  /** Calls back now, and when the screen becomes phone-sized or stops being. */
+  protected fit(handler: (compact: boolean) => void): void {
+    const compact = matchMedia(COMPACT);
+    handler(compact.matches);
+    this.keep(on(compact, "change", () => handler(compact.matches)));
   }
 
   protected emit(event: GameEvent): void {

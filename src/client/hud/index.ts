@@ -5,13 +5,14 @@ import "./AttackRatio";
 import "./BuildBar";
 import "./Diplomacy";
 import "./EmojiPicker";
+import { denyClicks } from "./deny";
 import type { Feed } from "./Feed";
 import "./Feed";
 import "./GameMenu";
 import "./GhostCard";
 import "./HoverCard";
 import "./hud.css";
-import type { HudElement } from "./HudElement";
+import { COMPACT, type HudElement } from "./HudElement";
 import "./Leaderboard";
 import "./LinkStatus";
 import "./Minimap";
@@ -26,7 +27,6 @@ export { showLink } from "./LinkStatus";
 
 /** Text faster than this can't be read anyway. */
 const REDRAW_MS = 200;
-const COMPACT = "(width < 48rem), (height < 30rem)";
 
 /** Puts the in-game interface on the page; the panels mount beside it. */
 export function mountHud(context: GameContext): {
@@ -122,6 +122,17 @@ export function mountHud(context: GameContext): {
   measure.observe(top);
   measure.observe(dock);
 
+  // On a phone the advisor stands above the dock: the corners make room.
+  let hint = 0;
+  const makeRoom = () => {
+    const box = compact.matches ? document.querySelector(".ef-advisor") : null;
+    const height = box === null ? 0 : (box as HTMLElement).offsetHeight + 12;
+    if (height === hint) return;
+    hint = height;
+    root.style.setProperty("--hint", `${height}px`);
+  };
+  const stopDenying = denyClicks(context);
+
   const { game } = context;
   const hud: Controller = {
     getTickIntervalMs: () => REDRAW_MS,
@@ -133,6 +144,7 @@ export function mountHud(context: GameContext): {
           : "play";
       for (const piece of pieces) piece.tick();
       tooltip.tick();
+      makeRoom();
     },
   };
   // Messages last one tick, so the feed reads every one of them.
@@ -141,6 +153,7 @@ export function mountHud(context: GameContext): {
     controllers: [listener, hud],
     unmount: () => {
       stopFitting();
+      stopDenying();
       measure.disconnect();
       page.removeProperty("--hud-top");
       page.removeProperty("--hud-bottom");

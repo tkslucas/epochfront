@@ -26,6 +26,7 @@ import {
   TogglePanelEvent,
   TouchGhostPlacementSelectEvent,
 } from "../InputHandler";
+import { PlayCueEvent } from "../sound/Sounds";
 import { icon } from "../ui/Icon";
 import type { GameView, PlayerView } from "../view";
 import { wait, withArticle } from "./format";
@@ -221,6 +222,7 @@ export class BuildBar extends HudElement {
         const { touched } = this;
         this.touched = false;
         if (!disabled || selected) this.select(type, touched);
+        else if (cost !== undefined) this.emit(new PlayCueEvent("deny"));
       }}
       @mouseenter=${() => this.highlight(type)}
       @mouseleave=${() => this.highlight(null)}

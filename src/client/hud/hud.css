@@ -805,6 +805,9 @@ button.hud-row:hover {
   .hud-board-wide :is(td, th):is(:nth-child(4), :nth-child(6)) {
     display: none;
   }
+  .hud-left {
+    padding-bottom: var(--hint, 0);
+  }
   .hud-cards {
     width: auto;
     align-items: flex-start;
@@ -866,6 +869,9 @@ button.hud-row:hover {
 
 /* Upright: the yields get a line of their own. */
 @media (width < 48rem) and (height >= 30rem) {
+  .hud-right {
+    padding-bottom: var(--hint, 0);
+  }
   .hud-top {
     height: auto;
     padding-top: calc(0.35rem + env(safe-area-inset-top));

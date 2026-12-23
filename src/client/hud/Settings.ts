@@ -1,4 +1,3 @@
-import { prefersReducedMotion } from "../utilities/ReducedMotion";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { all, on, whileConnected } from "../Lifecycle";
@@ -10,6 +9,7 @@ import {
   type Toggle,
   UserSettings,
 } from "../UserSettings";
+import { prefersReducedMotion } from "../utilities/ReducedMotion";
 import { KEY_GROUPS, keyName } from "./keys";
 import "./settings.css";
 
