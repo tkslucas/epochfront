@@ -88,23 +88,30 @@ export class Orders {
     const { env, fx } = this.kit;
     const c = env.context.colorOf(owner).fill;
     const r = Math.max(4, 30 / env.pixelsAt(x, 0, z));
+    fx.rings.own = true;
     fx.rings.mark(Disc.Chevrons, x + 0.5, z + 0.5, r, r, 0.9, c.r * 0.5 + 0.55, c.g * 0.5 + 0.5, c.b * 0.5 + 0.4, 1);
     fx.rings.mark(Disc.Ripple, x + 0.5, z + 0.5, r * 0.7, r * 0.9, 1.1, 1, 0.95, 0.8, 0.8);
+    fx.rings.own = false;
   }
 
   blocked(x: number, z: number): void {
     const { env, fx } = this.kit;
     const r = Math.max(2.4, 17 / env.pixelsAt(x, 0, z));
+    fx.rings.own = true;
     fx.rings.mark(Disc.Cross, x + 0.5, z + 0.5, r * 1.25, r, 0.75, ...RED, 1);
     fx.rings.wave(x + 0.5, z + 0.5, r * 0.6, r * 1.6, r * 0.3, 0.6, ...RED, 0.9, 0.3);
+    fx.rings.own = false;
   }
 
   frame(): void {
     for (const s of this.models.values()) s.begin();
+    const { rings } = this.kit.fx;
+    rings.own = true;
     this.build();
+    this.arc.frame(rings);
+    rings.own = false;
     this.threats();
     this.shields();
-    this.arc.frame(this.kit.fx.rings);
     for (const s of this.models.values()) s.end();
   }
 
@@ -250,7 +257,7 @@ export class Orders {
     const { relationMatrix, relationSize } = game.frameData();
     this.domes = [];
     for (const s of this.structures.sites.values()) {
-      if (s.type !== UnitType.SAMLauncher || s.building || s.fell !== Infinity || env.seenAt(s.x, s.z) < 0.3) continue;
+      if (s.type !== UnitType.SAMLauncher || s.building || s.fell !== Infinity || env.seenAt(s.x, s.z) < 0.1) continue;
       const friend = s.owner !== me && relationSize > 0 && relationMatrix[me * relationSize + s.owner] === 1;
       this.domes.push({ x: s.x, z: s.z, r: config.samRange(s.level), relation: s.owner === me ? 0 : friend ? 1 : 2, arcs: [] });
     }

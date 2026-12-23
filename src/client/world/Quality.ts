@@ -3,7 +3,8 @@ import type { Quality as Choice } from "../UserSettings";
 
 /** Frame time to stay under, in ms: 60 a second with some slack. */
 const SLOW = 19.5;
-const STEPS = [1, 0.85, 0.7, 0.55, 0.45];
+/** Shares of the native pixel ratio. The first can't be told from native on a dense screen. */
+const STEPS = [0.875, 0.75, 0.65, 0.55, 0.45];
 
 /**
  * Keeps frames short: when they run long it lowers the pixel ratio a step at
@@ -33,7 +34,7 @@ export class Quality {
     const choice = this.choice();
     if (choice === "high") return native;
     if (choice === "low") return Math.min(1, native);
-    return Math.max(0.6, native * STEPS[this.step]);
+    return native <= 1 && this.step === 0 ? native : Math.max(0.6, native * STEPS[this.step]);
   }
 
   /** `ms` since the last frame. Returns whether the drawing buffer changed. */

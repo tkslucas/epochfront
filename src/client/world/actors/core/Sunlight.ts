@@ -1,11 +1,11 @@
-import { DepthTexture, LessEqualCompare, LinearFilter, Matrix4, OrthographicCamera, type Scene, UnsignedIntType, Vector3, WebGLRenderTarget } from "three";
+import { DepthTexture, LessEqualCompare, LinearFilter, Matrix4, OrthographicCamera, RedFormat, type Scene, UnsignedIntType, Vector3, WebGLRenderTarget } from "three";
 import type { Env } from "./Env";
 
 const SIZE = 2048;
 
 /** The sun's view of what stands in sight, for real shadows on models and ground. */
 export class Sunlight {
-  private readonly target = new WebGLRenderTarget(SIZE, SIZE, { depthBuffer: true, stencilBuffer: false });
+  private readonly target = new WebGLRenderTarget(SIZE, SIZE, { format: RedFormat, depthBuffer: true, stencilBuffer: false });
   private readonly camera = new OrthographicCamera();
   private readonly right = new Vector3();
   private readonly up = new Vector3();
@@ -37,7 +37,7 @@ export class Sunlight {
     let t = -Infinity;
     for (let i = 0; i < 8; i++) {
       const c = this.corner.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, 0.5).unproject(view).sub(view.position).normalize();
-      const y = i & 4 ? 12 : 0;
+      const y = i & 4 ? 18 : 0;
       const reach = c.y < -0.08 ? (y - view.position.y) / c.y : 400;
       c.multiplyScalar(Math.min(reach, view.position.y * 4)).add(view.position);
       const u = c.dot(this.right);
@@ -72,7 +72,8 @@ export class Sunlight {
     renderer.clear(true, true, false);
     const { autoClear } = renderer;
     renderer.autoClear = false;
-    for (const scene of this.casters) renderer.render(scene, camera);
+    // Each render is a pass of its own on tiled GPUs, so empty ones are skipped.
+    for (const scene of this.casters) if (scene.children.some((c) => c.visible)) renderer.render(scene, camera);
     renderer.autoClear = autoClear;
     renderer.setRenderTarget(before);
     uShadowMap.value = this.target.depthTexture;

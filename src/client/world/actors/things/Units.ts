@@ -304,7 +304,7 @@ export class Units {
         if (t.way === Way.Air) this.exhaust(t, px0, py0, pz0, 0);
         continue;
       }
-      if (env.seenAt(t.x, t.z) < 0.4 && t.way !== Way.Air) continue;
+      if (env.seenAt(t.x, t.z) < 0.1 && !(t.way === Way.Air && t.owner === env.context.localPlayer())) continue;
       this.show(t, px0, py0, pz0);
     }
     this.finale();
@@ -350,13 +350,17 @@ export class Units {
       case UnitType.Warship:
         return "warship";
       case UnitType.Train:
-        return t.state.trainType === TrainType.Carriage ? "train_car" : "train_engine";
+        return t.state.trainType !== TrainType.Carriage ? "train_engine" : t.state.loaded ? "train_car" : "train_car_empty";
       case UnitType.Shell:
         return "shell";
       case UnitType.SAMMissile:
         return "interceptor";
       case UnitType.Bomber:
         return "bomber";
+      case UnitType.HydrogenBomb:
+        return "hydrogen";
+      case UnitType.MIRV:
+        return "mirv";
       case UnitType.MIRVWarhead:
         return "warhead";
       default:
@@ -477,6 +481,7 @@ export class Units {
       const k = (env.time - t.ending) / (t.type === UnitType.Bomber ? 2.6 : 2);
       if (k >= 1) continue;
       this.endings[kept++] = t;
+      if (env.seenAt(t.x, t.z) < 0.1) continue;
       const geometry = unitModel(this.kindOf(t), context.ageOf(t.owner));
       const px = env.pixelsAt(t.x, t.y, t.z);
       const long = shapeOf(geometry).radius * 2;

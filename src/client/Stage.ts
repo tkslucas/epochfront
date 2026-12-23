@@ -14,6 +14,7 @@ import { USER_SETTINGS_CHANGED_EVENT, type UserSettings } from "./UserSettings";
 import { createCanvas } from "./Utils";
 import type { GameView } from "./view";
 import { Exploration } from "./world/fog/Exploration";
+import { Veil } from "./world/fog/Veil";
 import { Actors } from "./world/actors";
 import { loadFaces, WorldRenderer } from "./world/WorldRenderer";
 import { WorldTransform } from "./world/WorldTransform";
@@ -22,6 +23,8 @@ import { WorldTransform } from "./world/WorldTransform";
 export interface Stage {
   view: MapView;
   transform: TransformHandler;
+  /** How well a tile is known, 0 to 1; half is the edge of the fog. */
+  seen(x: number, y: number): number;
   start(): void;
   dispose(): void;
 }
@@ -60,7 +63,7 @@ export async function createStage(
     await preloadAtlasData();
     transform.canTilt = false;
     transform.heightAt = () => 0;
-    return strategicDrawing(terrain, config, game, transform);
+    return strategicDrawing(terrain, config, game, transform, exploration);
   };
   const world = async (): Promise<Drawing> => {
     await loadFaces();
@@ -149,6 +152,7 @@ export async function createStage(
   return {
     view,
     transform,
+    seen: (x, y) => exploration.at(x, y),
     start: () => {
       raf = requestAnimationFrame(draw);
     },
@@ -175,11 +179,14 @@ function strategicDrawing(
   config: Config,
   game: GameView,
   transform: TransformHandler,
+  exploration: Exploration,
 ): Drawing {
   const map = terrain.gameMap;
   const width = map.width();
   const height = map.height();
   const canvas = mapCanvas();
+  const veil = new Veil(mapCanvas(), exploration, width, height);
+  canvas.after(veil.canvas);
 
   // The renderer asks for frames; the stage's loop grants them once the
   // camera is in place, so the two never drift apart.
@@ -211,7 +218,9 @@ function strategicDrawing(
   );
   return {
     view,
-    draw: (_, now) => {
+    draw: (dt, now) => {
+      exploration.frame(dt);
+      veil.frame(transform);
       const { scale, offsetX, offsetY } = transform;
       const { width: w, height: h } = transform.boundingRect();
       view.setCameraState(
@@ -225,6 +234,7 @@ function strategicDrawing(
     },
     dispose: () => {
       view.dispose();
+      veil.dispose();
       canvas.remove();
     },
   };

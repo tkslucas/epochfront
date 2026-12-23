@@ -6,7 +6,6 @@ import { type BufferGeometry, Color } from "three";
 import { STRUCTURE_TYPES, type UnitState } from "../../../render/types";
 import { hasStructureModel, structureModel, wonderModel } from "../../models";
 import { clamp01, hash, lerp, rand, smooth } from "../core/Env";
-import { GOLD } from "../fx/Fx";
 import { SMOKE, SOOT, STEAM } from "../fx/Puffs";
 import { Spark } from "../fx/Sparks";
 import { iconCell } from "../overlay/Atlas";
@@ -366,14 +365,14 @@ export class Structures {
       s.color.lerp(context.colorOf(s.owner).fill, taken >= 1 ? 1 : Math.min(1, env.dt * 5));
       if (!env.visible(s.x, s.y + s.height * 0.4, s.z, Math.max(s.radius * 1.8, s.height))) continue;
       const seen = env.seenAt(s.x, s.z);
-      if (seen < 0.3) continue;
+      if (seen < 0.1) continue;
       const px = env.pixelsAt(s.x, s.y, s.z);
       const show = 1 - smooth(FAR, NEAR, px);
       const lit = this.highlight === null ? 0 : this.highlight.has(s.type) ? 1 : -1;
       const progress = this.progress(s);
       const wonder = s.wonder !== null;
       const big = Math.min(1.75, 7.4 / s.radius, Math.max(1, 36 / (2 * s.radius * px)));
-      const reveal = smooth(0.3, 0.7, seen);
+      const reveal = smooth(0.1, 0.8, seen);
 
       if (show < 1 || wonder) {
         const born = clamp01((now - s.formed) / 0.55);
@@ -452,7 +451,7 @@ export class Structures {
       const owner = game.playerBySmallID(s.owner);
       if (!owner.isPlayer()) continue;
       const r = fort ? fortRange(config.defensePostRange(), owner) : siegeRange(owner, s.level);
-      if (!env.visible(s.x, s.y, s.z, r) || env.seenAt(s.x, s.z) < 0.3) continue;
+      if (!env.visible(s.x, s.y, s.z, r) || env.seenAt(s.x, s.z) < 0.1) continue;
       const mine = s.owner === me;
       fx.rings.ring(s.x, s.z, r, 0.3, mine ? 0.45 : 1, mine ? 0.95 : 0.22, mine ? 0.42 : 0.12, 0.85, fort ? 0 : 6, 1.5, 2);
     }

@@ -1,6 +1,7 @@
 import type { Config } from "@openfront/engine-lib/configuration/Config";
 import type {
   Color,
+  Matrix4,
   PerspectiveCamera,
   Scene,
   Texture,
@@ -31,6 +32,10 @@ export interface WorldContext {
     uMapSize: { value: { x: number; y: number } };
     /** r = height as if all were seen; the ground drawn is lower at the paper's edge. */
     uHeightMap: { value: Texture };
+    /** The sun's depth map of all that stands here: the actors fill it, the ground reads it. */
+    uShadowMap: { value: Texture | null };
+    uShadowMatrix: { value: Matrix4 };
+    uShadowOn: { value: number };
   };
   /** Height of the ground in world units; water is 0. */
   heightAt(x: number, z: number): number;

@@ -192,6 +192,9 @@ export class WorldRenderer implements MapView, WorldContext {
       uFogMap: { value: this.fogTexture as Texture },
       uMapSize: { value: new Vector2(this.width, this.height) },
       uHeightMap: { value: this.field.texture as Texture },
+      uShadowMap: { value: null as Texture | null },
+      uShadowMatrix: { value: new Matrix4() },
+      uShadowOn: { value: 0 },
       uFogSize: {
         value: new Vector2(exploration.cols * FOG_CELL, exploration.rows * FOG_CELL),
       },
@@ -393,6 +396,7 @@ export class WorldRenderer implements MapView, WorldContext {
   uploadTileAndTrailState(tileState: Uint16Array, _trail: Uint16Array): void {
     this.tileState = tileState;
     this.territory.load(tileState);
+    this.actors.onTiles([], tileState);
   }
 
   uploadLiveDelta(tileState: Uint16Array, changed: readonly number[]): void {
@@ -449,10 +453,12 @@ export class WorldRenderer implements MapView, WorldContext {
       // Dyes, not pastels: they have to show on grass and sand alike.
       const { r, g, b } = p.territoryColor().toRgb();
       const hsl = own.fill.setRGB(r / 255, g / 255, b / 255, SRGBColorSpace).getHSL(this.hsl, SRGBColorSpace);
+      // Ivory and slate stay so: with more color they would pass for another's.
+      const gray = hsl.s < 0.3;
       own.fill.setHSL(
         hsl.h,
-        Math.max(0.52, hsl.s * 0.9),
-        Math.min(0.52, Math.max(0.34, hsl.l * 0.74)),
+        gray ? hsl.s : Math.max(0.52, hsl.s * 0.9),
+        gray ? Math.min(0.7, Math.max(0.36, hsl.l * 0.82)) : Math.min(0.52, Math.max(0.34, hsl.l * 0.74)),
         SRGBColorSpace,
       );
     }
@@ -513,12 +519,7 @@ export class WorldRenderer implements MapView, WorldContext {
       return;
     }
     this.offered = true;
-    const flags: FlagAt[] = this.game.epoch.starts.map((tile) => ({
-      x: this.game.x(tile),
-      z: this.game.y(tile),
-      color: [0.93, 0.87, 0.72],
-      kind: 0,
-    }));
+    const flags: FlagAt[] = [];
     for (const c of centers) {
       flags.push({ x: c.x, z: c.y, color: [c.r, c.g, c.b], kind: c.isSelf ? 2 : 1 });
     }

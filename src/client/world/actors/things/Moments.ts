@@ -167,6 +167,7 @@ export class Moments {
   conquest(events: readonly ConquestFx[]): void {
     const { env, labels, fx } = this.kit;
     for (const e of events) {
+      if (env.seenAt(e.x, e.y) < 0.1) continue;
       const y = env.heightAt(e.x, e.y);
       fx.rings.wave(e.x, e.y, 1, 30, 2.6, 1.6, 1, 0.75, 0.3, 0.8, 0.4);
       fx.pillars.raise(e.x, e.y, 2.6, 30, 2.6, 1.5, 1.05, 0.45);
@@ -192,6 +193,7 @@ export class Moments {
         this.launches.splice(i, 1);
         continue;
       }
+      if (env.seenAt(l.x, l.z) < 0.1) continue;
       // Smoke first, then a slow climb that never stops gaining.
       const fly = Math.max(0, t - 1.6);
       const y = l.y + 0.8 + fly * fly * (l.stage === 2 ? 1.1 : 1.6);

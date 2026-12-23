@@ -205,12 +205,14 @@ export class Env {
     return this.context.heightAt(x, z);
   }
 
+  /** 0 up to the paper's edge, then quickly 1, so that nothing gives away what is under it. */
   seenAt(x: number, z: number): number {
-    return this.context.seenAt(x, z);
+    return clamp01((this.context.seenAt(x, z) - 0.5) * 2.5);
   }
 
   shake(strength: number, x: number, z: number): void {
-    this.extras.shake?.(strength, x, z);
+    const seen = this.seenAt(x, z);
+    if (seen > 0) this.extras.shake?.(strength * seen, x, z);
   }
 
   dispose(): void {

@@ -12,7 +12,7 @@ float groundAt(vec2 p) {
   float t = clamp((texture2D(uFogMap, p / uFogSize).r - 0.5) / 0.4, 0.0, 1.0);
   return h * t * t * (3.0 - 2.0 * t);
 }
-float seenAt(vec2 p) { return uComplete ? 1.0 : smoothstep(0.42, 0.58, texture2D(uFogMap, p / uFogSize).r); }
+float seenAt(vec2 p) { return uComplete ? 1.0 : smoothstep(0.5, 0.6, texture2D(uFogMap, p / uFogSize).r); }
 `;
 
 export const NOISE = /* glsl */ `

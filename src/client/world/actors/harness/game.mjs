@@ -1,26 +1,25 @@
 // node game.mjs [ticks to stop at] [subjects] [seconds at most] [query]  Plays the real game fast and catches what the actors do in it.
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-import { createServer } from "vite";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../..");
 const out = "/tmp/epoch-actors";
 fs.mkdirSync(out, { recursive: true });
 const [stops = "2600,6500", only = "", seconds = "90", query = "solo&size=small&seed=7&speed=blitz&civ=brazil"] = process.argv.slice(2);
-const server = await createServer({ root, configFile: path.join(root, "vite.config.ts"), cacheDir: "/tmp/epoch-actors/.vite-game", logLevel: "error", server: { port: 5183, strictPort: true, hmr: false } });
-await server.listen();
+// The dev server everyone shares: only one can use the project at a time.
+const server = process.env.SERVER ?? "http://localhost:5173/";
 const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--mute-audio", "--use-angle=metal", "--enable-gpu"] });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: Number(process.env.WIDTH ?? 1440), height: Math.round(Number(process.env.WIDTH ?? 1440) * 0.625) } });
   const seen = new Set();
   page.on("pageerror", (e) => console.error("page:", e.message));
   page.on("console", (m) => {
     const text = m.text().slice(0, 700);
-    if ((m.type() === "error" || m.type() === "warning") && !seen.has(text)) (seen.add(text), console.error("console:", text));
+    if ((m.type() !== "error" && m.type() !== "warning") || seen.has(text)) return;
+    seen.add(text);
+    console.error("console:", text);
   });
-  await page.goto(`${server.resolvedUrls.local[0]}?${query}`, { timeout: 120000 });
+  await page.goto(`${server}?${query}`, { timeout: 120000 });
   await page.waitForFunction(() => window.session?.stage && window.session.game?.ticks() > 1, null, { timeout: 120000 });
   await page.waitForTimeout(1500);
   const shot = async (tag) => {
@@ -46,7 +45,7 @@ try {
         for (const u of units.slice(0, 400)) {
           let n = 0;
           for (const v of units) if (Math.hypot((u.pos % w) - (v.pos % w), Math.floor(u.pos / w) - Math.floor(v.pos / w)) < 60) n++;
-          if (n > most) (most = n), (best = u);
+          if (n > most) [most, best] = [n, u];
         }
         if (best) stage.transform.lookAt(best.pos % w, Math.floor(best.pos / w), s);
         return best && `${best.unitType} ${best.pos % w},${Math.floor(best.pos / w)} (${most})`;
@@ -90,6 +89,42 @@ try {
       await shot(`${stop}-nuke-${tag}`);
     }
   };
+  /** Everything loud, set off where the player can't see: only their own order may show. */
+  const leak = async (stop) => {
+    const fire = (own) =>
+      page.evaluate((mine) => {
+        const { game, stage } = window.session, a = stage.view.actors, w = game.width();
+        const start = game.epoch.starts[0], sx = start % w, sz = Math.floor(start / w);
+        const x = sx + (sx > w / 2 ? -170 : 170), z = sz, tile = z * w + x;
+        stage.transform.lookAt(x, z, 6);
+        for (const k of ["updateNukeTelegraphs", "updateAttackRings", "updateGhostPreview"]) {
+          a[`__${k}`] ??= a[k].bind(a);
+          a[k] = () => {};
+        }
+        if (mine) {
+          a.__updateNukeTelegraphs([]);
+          a.__updateAttackRings([]);
+          a.__updateGhostPreview({ ghostType: "Atom Bomb", tileX: x, tileY: z, radiusTileX: 0, radiusTileY: 0, canBuild: true, canUpgrade: false, cost: 750000, showCost: true, canAfford: true, ghostRailPaths: [], overlappingRailroads: [], ownerID: 1, upgradeTargetTile: null, rangeRadius: 30, rangeWarning: "none" });
+          return "";
+        }
+        a.applyDeadUnits([{ unitType: "Atom Bomb", pos: tile, reachedTarget: true, ownerSmallID: 2 }]);
+        a.applyConquestEvents([{ x: x + 40, y: z, gold: 5000 }]);
+        a.__updateNukeTelegraphs([{ x: x - 50, y: z, innerRadius: 12, outerRadius: 30, relation: 2 }]);
+        a.__updateAttackRings([{ x: x + 60, y: z + 20, unitId: 1 }]);
+        for (const m of [{ kind: "voyage", stage: 2 }, { kind: "wonder_built" }, { kind: "landmark" }, { kind: "voyage_countdown" }]) a.moments.tell({ ...m, player: 2, tile: tile - 30 * w });
+        return `seen ${stage.view.seenAt(x, z)} at ${x},${z}`;
+      }, own);
+    await page.waitForTimeout(500);
+    console.log("leak", await fire(false));
+    for (const wait of [500, 1800]) {
+      await page.waitForTimeout(wait);
+      await shot(`${stop}-leak-${wait}`);
+    }
+    await page.waitForTimeout(4000);
+    await fire(true);
+    await page.waitForTimeout(700);
+    await shot(`${stop}-leak-own`);
+  };
   /** The world as the player has really explored it: nothing may leak out of the paper. */
   const fog = async (stop) => {
     for (const [tag, scale] of [["near", 9], ["far", 3], ["all", 1.2]]) {
@@ -99,6 +134,7 @@ try {
         stage.transform.lookAt(at % w, Math.floor(at / w), s);
       }, scale);
       await page.waitForTimeout(1300);
+      console.log("fog", await page.evaluate(() => { const { exploration } = window.session.stage.view, { game } = window.session; return JSON.stringify({ complete: exploration.complete, everything: exploration.everything, alive: game.myPlayer()?.isAlive() ?? null }); }));
       await shot(`${stop}-fog-${tag}`);
     }
   };
@@ -112,12 +148,16 @@ try {
         const gl = renderer.getContext(), ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
         const group = view.scene.children.find((c) => c.name === "actors");
         const got = { on: [], off: [], cast: [], cpu: [] }, open = [];
+        let frames = 0;
+        const casts = new Map();
         const draw = renderer.render, frame = actors.frame;
         let inside = false, n = 0;
         renderer.render = (scene, camera) => {
-          const q = gl.createQuery(), tag = inside ? "cast" : n % 2 ? "on" : "off";
+          // The ground's own passes into textures are nobody's business here.
+          if (!inside && scene !== view.scene) return draw.call(renderer, scene, camera);
+          const q = gl.createQuery();
           if (!inside) group.visible = n++ % 2 === 1;
-          const label = inside ? tag : group.visible ? "on" : "off";
+          const label = inside ? `cast${frames}` : group.visible ? "on" : "off";
           gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
           draw.call(renderer, scene, camera);
           gl.endQuery(ext.TIME_ELAPSED_EXT);
@@ -126,6 +166,7 @@ try {
         actors.frame = (dt, now) => {
           const t = performance.now();
           inside = true;
+          frames++;
           frame.call(actors, dt, now);
           inside = false;
           got.cpu.push(performance.now() - t);
@@ -135,14 +176,20 @@ try {
         actors.frame = frame;
         group.visible = true;
         await new Promise((done) => setTimeout(done, 300));
-        for (const [tag, q] of open) if (gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) got[tag].push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+        for (const [tag, q] of open) {
+          if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) continue;
+          const ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
+          if (tag.startsWith("cast")) casts.set(tag, (casts.get(tag) ?? 0) + ms);
+          else got[tag].push(ms);
+        }
+        got.cast = [...casts.values()];
         const at = (k, p) => { const a = got[k].sort((x, y) => x - y); return a.length ? +a[Math.floor((a.length - 1) * p)].toFixed(2) : 0; };
-        return JSON.stringify({ frames: got.on.length, gpuP20: +(at("on", 0.2) - at("off", 0.2)).toFixed(2), gpuMedian: +(at("on", 0.5) - at("off", 0.5)).toFixed(2), restMedian: at("off", 0.5), castMedian: at("cast", 0.5), casts: got.cast.length, cpuP20: at("cpu", 0.2), cpuMedian: at("cpu", 0.5), cpu95: at("cpu", 0.95) });
+        return JSON.stringify({ frames, on: got.on.length, off: got.off.length, gpuP20: +(at("on", 0.2) - at("off", 0.2)).toFixed(2), gpuMedian: +(at("on", 0.5) - at("off", 0.5)).toFixed(2), restMedian: at("off", 0.5), castP20: at("cast", 0.2), castMedian: at("cast", 0.5), casts: got.cast.length, cpuP20: at("cpu", 0.2), cpuMedian: at("cpu", 0.5), cpu95: at("cpu", 0.95) });
       });
       console.log("cost", scale, at, line, await page.evaluate(() => JSON.stringify(window.session.stage.view.actors.stats())));
     }
   };
-  if (!only.includes("fog"))
+  if (!/fog|leak/.test(only))
     await page.evaluate(() => {
       const e = window.session.stage.view.exploration;
       e.complete = e.everything = true;
@@ -175,9 +222,9 @@ try {
     if (only.includes("orders")) await orders(stop);
     if (only.includes("nuke")) await nuke(stop);
     if (only.includes("fog")) await fog(stop);
+    if (only.includes("leak")) await leak(stop);
     if (only.includes("cost")) await cost();
   }
 } finally {
   await browser.close();
-  await server.close();
 }

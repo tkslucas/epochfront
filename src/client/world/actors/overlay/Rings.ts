@@ -5,7 +5,7 @@ import { GLASS, GROUND, NOISE } from "../core/Glsl";
 import { Stream } from "../core/Stream";
 
 const BAND_VERTEX = /* glsl */ `
-// iA: x, z, radius, width; iB: rgb, alpha; iC: dash, spin, arc from, arc to; iD: glow, pixels, lift, fall
+// iA: x, z, radius, width; iB: rgb, alpha (below 0: over unseen ground too); iC: dash, spin, arc from, arc to; iD: glow, pixels, lift, fall
 attribute vec4 iA, iB, iC, iD;
 uniform float uFocal;
 varying float vAcross;
@@ -13,6 +13,8 @@ varying float vAlong;
 varying vec4 vColor;
 varying vec4 vStyle;
 varying float vWide;
+varying vec2 vWorld2;
+varying float vOpen;
 ${GROUND}
 void main() {
   float a = mix(iC.z, iC.w, position.x);
@@ -25,7 +27,9 @@ void main() {
   vAcross = position.y;
   vAlong = a * iA.z;
   vWide = w;
-  vColor = iB;
+  vWorld2 = at;
+  vOpen = step(iB.a, 0.0);
+  vColor = vec4(iB.rgb, abs(iB.a));
   vStyle = vec4(iC.x, iC.y, iD.x, iD.w);
   gl_Position = projectionMatrix * viewMatrix * vec4(at.x, max(groundAt(at), y - iD.z) + iD.z, at.y, 1.0);
 }`;
@@ -38,6 +42,9 @@ varying float vAlong;
 varying vec4 vColor;
 varying vec4 vStyle;
 varying float vWide;
+varying vec2 vWorld2;
+varying float vOpen;
+${GROUND}
 void main() {
   float d = abs(vAcross);
   // A dark hairline on both sides keeps the color readable on any ground.
@@ -56,7 +63,7 @@ void main() {
     line = wave * wave;
     rim = line;
   }
-  float a = max(line, rim * 0.7) * dash * vColor.a * uFaint;
+  float a = max(line, rim * 0.7) * dash * vColor.a * uFaint * max(vOpen, seenAt(vWorld2));
   if (a < 0.004) discard;
   vec3 c = mix(vec3(0.03, 0.03, 0.04), vColor.rgb, line / max(rim, 0.001));
   gl_FragColor = vec4(c * a, a * (1.0 - vStyle.z));
@@ -64,19 +71,21 @@ void main() {
 }`;
 
 const DISC_VERTEX = /* glsl */ `
-// iA: x, z, radius, lift; iB: rgb, alpha; iC: style, time, a, b
+// iA: x, z, radius, lift; iB: rgb, alpha (below 0: over unseen ground too); iC: style, time, a, b
 attribute vec4 iA, iB, iC;
 varying vec2 vAt;
 varying float vRadius;
 varying vec4 vColor;
 varying vec4 vStyle;
 varying vec2 vWorld2;
+varying float vOpen;
 ${GROUND}
 void main() {
   vec2 at = iA.xy + position.xy * iA.z;
   vAt = position.xy;
   vRadius = iA.z;
-  vColor = iB;
+  vOpen = step(iB.a, 0.0);
+  vColor = vec4(iB.rgb, abs(iB.a));
   vStyle = iC;
   vWorld2 = at;
   gl_Position = projectionMatrix * viewMatrix * vec4(at.x, groundAt(at) + iA.w, at.y, 1.0);
@@ -90,6 +99,8 @@ varying float vRadius;
 varying vec4 vColor;
 varying vec4 vStyle;
 varying vec2 vWorld2;
+varying float vOpen;
+${GROUND}
 ${NOISE}
 float chevron(vec2 p, float r) {
   // Four arrowheads pointing to the center.
@@ -131,7 +142,7 @@ void main() {
     float w = fract(d * 1.6 - vStyle.y * 1.6);
     a = smoothstep(0.75, 0.95, w) * (1.0 - smoothstep(0.95, 1.0, w)) * (1.0 - d) * 1.4;
   }
-  a *= vColor.a * uFaint;
+  a *= vColor.a * uFaint * max(vOpen, seenAt(vWorld2));
   if (a < 0.004) discard;
   gl_FragColor = vec4(c * a, a * cover);
   ${GLASS}
@@ -194,10 +205,13 @@ interface Timed {
   b: number;
   alpha: number;
   glow: number;
+  own: boolean;
 }
 
 /** Rings and discs that lie on the ground, over hills and sea alike. */
 export class Rings {
+  /** Set while drawing the player's own orders, the only thing shown over unseen ground. */
+  own = false;
   private readonly bands: Stream;
   private readonly discs: Stream;
   private readonly under: Stream;
@@ -246,7 +260,7 @@ export class Rings {
     a[o + 4] = r;
     a[o + 5] = g;
     a[o + 6] = b;
-    a[o + 7] = alpha;
+    a[o + 7] = this.own ? -alpha : alpha;
     // Whole dashes only, or the ends would not meet.
     a[o + 8] = dash > 0 && to - from >= TAU ? (TAU * radius) / Math.max(4, Math.round((TAU * radius) / dash)) : dash;
     a[o + 9] = spin;
@@ -271,7 +285,7 @@ export class Rings {
     a[o + 4] = r;
     a[o + 5] = g;
     a[o + 6] = b;
-    a[o + 7] = alpha;
+    a[o + 7] = this.own ? -alpha : alpha;
     a[o + 8] = style;
     a[o + 9] = time;
     a[o + 10] = a1;
@@ -280,12 +294,12 @@ export class Rings {
 
   /** A ring that grows and fades by itself. */
   wave(x: number, z: number, from: number, to: number, width: number, life: number, r: number, g: number, b: number, alpha = 1, glow = 0.5, delay = 0): void {
-    this.add({ disc: -1, x, z, from, to, width, life, born: this.env.time + delay, r, g, b, alpha, glow });
+    this.add({ disc: -1, x, z, from, to, width, life, born: this.env.time + delay, r, g, b, alpha, glow, own: this.own });
   }
 
   /** A disc that fades by itself. */
   mark(style: Disc, x: number, z: number, from: number, to: number, life: number, r: number, g: number, b: number, alpha = 1, delay = 0): void {
-    this.add({ disc: style, x, z, from, to, width: 0, life, born: this.env.time + delay, r, g, b, alpha, glow: 0 });
+    this.add({ disc: style, x, z, from, to, width: 0, life, born: this.env.time + delay, r, g, b, alpha, glow: 0, own: this.own });
   }
 
   private add(t: Timed): void {
@@ -305,6 +319,7 @@ export class Rings {
       }
       const eased = 1 - (1 - k) * (1 - k);
       const radius = lerp(t.from, t.to, eased);
+      this.own = t.own;
       if (t.disc === -1) {
         this.ring(t.x, t.z, radius, t.width * (1 - k * 0.5), t.r, t.g, t.b, t.alpha * (1 - k) ** 1.4, 0, 0, 1.5, 0, TAU, t.glow, 1);
       } else {
@@ -312,6 +327,7 @@ export class Rings {
         this.disc(t.disc, t.x, t.z, radius, t.r, t.g, t.b, t.alpha * fade, k);
       }
     }
+    this.own = false;
     this.bands.end();
     this.discs.end();
     this.under.end();

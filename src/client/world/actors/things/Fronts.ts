@@ -59,7 +59,7 @@ export class Fronts {
       const x = (tile % width) + 0.5;
       const z = Math.floor(tile / width) + 0.5;
       const y = env.heightAt(x, z);
-      if (!env.visible(x, y, z, 3) || env.seenAt(x, z) < 0.4) continue;
+      if (!env.visible(x, y, z, 3) || env.seenAt(x, z) < 0.1) continue;
       const px = env.pixelsAt(x, y, z);
       const fight = before !== 0;
       if (fight) {

@@ -17,7 +17,7 @@ varying float vAround;
 ${GROUND}
 void main() {
   float t = (uClock - iA.z) / iA.w;
-  if (t < 0.0 || t >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (t < 0.0 || t >= 1.0 || seenAt(iA.xy) < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vUp = position.y + 0.5;
   float r = iB.w * (0.4 + 0.6 * smoothstep(0.0, 0.12, t)) * (1.0 - 0.7 * smoothstep(0.6, 1.0, t)) * (1.0 + 0.35 * vUp);
   vWorld = vec3(iA.x + position.x * r, groundAt(iA.xy) + vUp * iC.x * smoothstep(0.0, 0.15, t), iA.y + position.z * r);

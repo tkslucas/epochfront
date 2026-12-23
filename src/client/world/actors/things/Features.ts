@@ -100,7 +100,7 @@ export class Features {
         continue;
       }
       if (!env.visible(s.x, s.y + s.height * 0.4, s.z, Math.max(s.radius * 1.8, s.height))) continue;
-      const seen = smooth(0.35, 0.75, env.seenAt(s.x, s.z));
+      const seen = env.seenAt(s.x, s.z);
       if (seen <= 0) continue;
       const px = env.pixelsAt(s.x, s.y, s.z);
       const { kind } = s.feature;

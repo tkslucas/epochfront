@@ -14,7 +14,22 @@ uniform float uGrid;
 uniform float uLocal;
 uniform float uTintNear;
 uniform vec2 uScreen;
+uniform highp sampler2DShadow uShadowMap;
+uniform mat4 uShadowMatrix;
+uniform float uShadowOn;
 varying vec3 vPos;
+
+/** What the actors' shadow map leaves of the sun. */
+float actorSun(vec3 p) {
+  if (uShadowOn < 0.01) return 1.0;
+  vec3 q = (uShadowMatrix * vec4(p, 1.0)).xyz;
+  vec2 e = min(q.xy, 1.0 - q.xy);
+  if (min(e.x, e.y) < 0.0 || q.z > 1.0) return 1.0;
+  float s = 1.2 / 2048.0;
+  float l = 0.25 * (texture(uShadowMap, q + vec3(s, s, 0.0)) + texture(uShadowMap, q + vec3(-s, s, 0.0))
+    + texture(uShadowMap, q + vec3(s, -s, 0.0)) + texture(uShadowMap, q + vec3(-s, -s, 0.0)));
+  return mix(1.0, l, uShadowOn * smoothstep(0.0, 0.04, min(e.x, e.y)));
+}
 
 const vec3 GRASS = vec3(0.215, 0.330, 0.092);
 const vec3 LUSH = vec3(0.128, 0.258, 0.072);
@@ -166,6 +181,7 @@ vec3 world(vec2 p, vec2 field, float px, vec3 eye) {
   n.y = sqrt(max(0.05, 1.0 - dot(n.xz, n.xz)));
   float clouds = smoothstep(0.50, 0.74, texture2D(uNoise, p / 620.0 + vec2(uTime * 0.0016, uTime * 0.0009)).r);
   float sunlit = 1.0 - 0.20 * clouds * smoothstep(0.7, 2.5, uTilePixels);
+  sunlit *= actorSun(vPos);
   float land = smoothstep(-px * 0.6, px * 0.6, coast);
 
   vec3 color = vec3(0.0);
@@ -205,11 +221,11 @@ vec3 world(vec2 p, vec2 field, float px, vec3 eye) {
       vec3 tinted = mix(fill * (0.35 + 2.4 * value), fill * (0.90 + 0.35 * value), uPolitical);
       c = mix(c, tinted, clamp(tint, 0.0, 0.96) * (1.0 - 0.85 * o.burnt));
 
-      float wide = min(max(mine ? 0.62 : 0.46, (mine ? 5.2 : 3.6) * px), mine ? 2.4 : 1.5);
+      float wide = min(max(mine ? 0.55 : 0.44, (mine ? 4.2 : 3.4) * px), mine ? 2.0 : 1.4);
       float shore = max(coast - 0.12, 0.0);
       float edge = min(o.away, mix(shore * 1.35, shore, uPolitical));
       float inner = 1.0 - smoothstep(wide * 0.5, min(wide * 4.0, 3.9), edge);
-      vec3 bright = mix(fill, vec3(1.0, 0.93, 0.78), mine ? 0.62 : 0.10) * (1.0 + 0.45 * mark.g);
+      vec3 bright = mix(fill, vec3(1.0, 0.93, 0.78), mine ? 0.48 : 0.10) * (1.0 + 0.45 * mark.g);
       if (mine && o.away < 1.6) {
         float to = o.other > 0.5 ? texelFetch(uPalette, ivec2(int(o.other), 2), 0).r : 0.0;
         if (to == 1.0) bright = mix(bright, vec3(0.30, 0.75, 0.95), 0.75);
@@ -231,9 +247,12 @@ vec3 world(vec2 p, vec2 field, float px, vec3 eye) {
     color += (vec3(0.95, 0.80, 0.50) * 0.16 + c * 0.45) * flash * land * mix(1.0, 0.55, uPolitical);
     if (o.burnt > 0.0) {
       // Cracks that still glow, breathing slowly.
-      float vein = abs(g.fine.g * 0.55 + g.near.g * 0.45 - 0.5);
+      float vein = abs(g.near.g * 0.82 + g.fine.r * 0.18 - 0.5);
       float breath = 0.75 + 0.25 * sin(uTime * 1.1 + g.near.r * 20.0);
-      color += (vec3(0.90, 0.62, 0.10) * (1.0 - smoothstep(0.0, 0.022, vein)) + vec3(0.16, 0.24, 0.03)) * o.burnt * 0.42 * breath * land;
+      float thin = max(0.010, 0.022 * px);
+      float hot = (1.0 - smoothstep(thin * 0.4, thin * 1.6, vein)) + 0.34 * exp(-vein * 26.0);
+      float pool = smoothstep(0.50, 0.68, g.near.r) * 0.5;
+      color += (vec3(0.62, 0.95, 0.10) * hot + vec3(0.10, 0.22, 0.02) * pool) * o.burnt * 0.62 * breath * land;
     }
   }
   if (uGrid > 0.0) {

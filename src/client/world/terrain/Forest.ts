@@ -1,9 +1,13 @@
 import {
   Box3,
-  type BufferGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  ConeGeometry,
+  CylinderGeometry,
   DynamicDrawUsage,
   Frustum,
   Group,
+  IcosahedronGeometry,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Matrix4,
@@ -34,6 +38,9 @@ const KINDS = 6;
 const LIMIT = 12000;
 /** Trees drawn at most, on a good machine. */
 const CROWD = 11000;
+/** Zoom under which a tree is a dozen pixels tall and takes the simple shape. */
+const SIMPLE = 9;
+const BARK = [0.075, 0.042, 0.022];
 
 const models = (): BufferGeometry[] => [
   treeModel("pine", 0),
@@ -43,6 +50,49 @@ const models = (): BufferGeometry[] => [
   treeModel("palm", 1),
   rockModel(1),
 ];
+
+/** The same tree in a few faces, as tall, as wide and of the same colors. */
+function simple(model: BufferGeometry, crown: "cone" | "ball"): BufferGeometry {
+  const at = model.getAttribute("position");
+  const color = model.getAttribute("color");
+  model.computeBoundingBox();
+  const { min, max } = model.boundingBox!;
+  const tint = [0, 0, 0];
+  let n = 0;
+  for (let i = 0; i < at.count; i++) {
+    if (at.getY(i) < max.y * 0.45) continue;
+    tint[0] += color.getX(i);
+    tint[1] += color.getY(i);
+    tint[2] += color.getZ(i);
+    n++;
+  }
+  const wide = (max.x - min.x + max.z - min.z) / 4;
+  const leaves =
+    crown === "cone"
+      ? new ConeGeometry(wide, max.y * 0.86, 6, 1, true).translate(0, max.y * 0.57, 0).toNonIndexed()
+      : new IcosahedronGeometry(1, 0).scale(wide * 0.98, max.y * 0.33, wide * 0.98).translate(0, max.y * 0.68, 0);
+  const trunk = new CylinderGeometry(wide * 0.16, wide * 0.2, max.y * 0.42, 3, 1, true)
+    .translate(0, max.y * 0.2, 0)
+    .toNonIndexed();
+  const shape = new BufferGeometry();
+  shape.setAttribute(
+    "position",
+    new BufferAttribute(
+      Float32Array.from([...leaves.getAttribute("position").array, ...trunk.getAttribute("position").array]),
+      3,
+    ),
+  );
+  const bark = leaves.getAttribute("position").count;
+  shape.computeVertexNormals();
+  const y = shape.getAttribute("position");
+  const paint = new Float32Array(y.count * 3);
+  for (let i = 0; i < y.count; i++) {
+    const shade = 0.78 + 0.34 * (y.getY(i) / max.y);
+    for (let k = 0; k < 3; k++) paint[i * 3 + k] = i < bark ? (tint[k] / n) * shade : BARK[k];
+  }
+  shape.setAttribute("color", new BufferAttribute(paint, 3));
+  return shape;
+}
 
 /**
  * Trees near the camera, the same ones every time: they stand where the
@@ -56,6 +106,9 @@ export class Forest {
   private readonly blocked: Uint8Array;
   private readonly sites = new Map<number, number>();
   private readonly meshes: Mesh<InstancedBufferGeometry, ShaderMaterial>[] = [];
+  /** Each kind's faces, far and near. */
+  private readonly shapes: [BufferGeometry, BufferGeometry][] = [];
+  private far = false;
   private readonly counts = new Int32Array(KINDS);
   private readonly frustum = new Frustum();
   private readonly matrix = new Matrix4();
@@ -132,7 +185,9 @@ export class Forest {
           gl_FragColor = linearToOutputTexel(gl_FragColor);
         }`,
     });
-    for (const model of models()) {
+    for (const [kind, model] of models().entries()) {
+      const crown = kind <= Kind.TallPine ? "cone" : kind <= Kind.WideLeaf ? "ball" : null;
+      this.shapes.push([crown ? simple(model, crown) : model, model]);
       const g = new InstancedBufferGeometry();
       for (const name of ["position", "normal", "color"]) {
         g.setAttribute(name, model.getAttribute(name));
@@ -142,6 +197,8 @@ export class Forest {
       g.setAttribute("tree", trees);
       g.instanceCount = 0;
       const mesh = new Mesh(g, this.material);
+      // Trees go first: the ground behind them is then never shaded.
+      mesh.renderOrder = -1;
       mesh.frustumCulled = false;
       this.meshes.push(mesh);
       this.group.add(mesh);
@@ -224,6 +281,7 @@ export class Forest {
     if (grown === 0) return;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
+    if (scale < SIMPLE !== this.far) this.shape(scale < SIMPLE);
     let same = !this.stale;
     let n = 0;
     for (let y = 0, chunk = 0; y < this.rows; y++) {
@@ -279,6 +337,15 @@ export class Forest {
       attribute.needsUpdate = true;
       mesh.geometry.instanceCount = this.counts[kind];
       mesh.visible = this.counts[kind] > 0;
+    });
+  }
+
+  private shape(far: boolean): void {
+    this.far = far;
+    this.meshes.forEach(({ geometry }, kind) => {
+      const from = this.shapes[kind][far ? 0 : 1];
+      geometry.setIndex(from.index);
+      for (const name of ["position", "normal", "color"]) geometry.setAttribute(name, from.getAttribute(name));
     });
   }
 

@@ -241,6 +241,10 @@ export class WorldTransform extends TransformHandler {
   }
 
   override screenToWorldCoordinatesFloat(screenX: number, screenY: number): { x: number; y: number } {
+    const { top, height } = this.boundingRect();
+    const up = (1 - (2 * (screenY - top)) / height) * HALF;
+    // Level with the eye or above it there is no ground.
+    if (up * this.sin >= this.cos) return { x: NaN, y: NaN };
     const p = this.pick(screenX, screenY);
     return { x: p.x, y: p.z };
   }

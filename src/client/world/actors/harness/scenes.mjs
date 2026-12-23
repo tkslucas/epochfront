@@ -56,7 +56,7 @@ export const SCENES = {
       H.look(176, 170, 22);
     });
     const done = () => {
-      for (const u of window.site) (u.underConstruction = false), (u.constructionStartTick = null);
+      for (const u of window.site) Object.assign(u, { underConstruction: false, constructionStartTick: null });
       window.H.tell({ kind: "wonder_built", player: 1, wonder: "taj_mahal", tile: window.site[2].pos });
       window.H.run(0.35);
     };
@@ -116,7 +116,7 @@ export const SCENES = {
       let x = 150, z = 171;
       while (x < 200) {
         path.push([x, z]);
-        if (x > 160 && x < 176 && z < 179) (path.push([x + 1, z]), z++);
+        if (x > 160 && x < 176 && z < 179) path.push([x + 1, z++]);
         x++;
       }
       const rail = new Uint8Array(H.W * H.H);
@@ -263,7 +263,7 @@ export const SCENES = {
       const { H } = window;
       for (let i = 1; i < 9; i++) H.ages.set(i, i % 8);
       let n = 0;
-      for (let z = 8; z < 292 && n < 1500; z += 6) for (let x = 6; x < 280 && n < 1500; x += 6.5) if (H.height(x, z) > 0.1) (H.add(types[n % 11], x, z, 1 + (n % 8), 1 + (n % 14)), n++);
+      for (let z = 8; z < 292 && n < 1500; z += 6) for (let x = 6; x < 280 && n < 1500; x += 6.5) if (H.height(x, z) > 0.1) { H.add(types[n % 11], x, z, 1 + (n % 8), 1 + (n % 14)); n++; }
       for (let i = 0; i < 600; i++) {
         const x = 300 + (i % 20) * 5.5, z = 10 + Math.floor(i / 20) * 9;
         H.move(H.add(["Trade Ship", "Warship", "Transport"][i % 3], x, z, 1 + (i % 8), 1, { health: i % 3 === 1 ? 600 : null }), (k) => [x + Math.sin(k * 0.05 + i) * 6, z + Math.cos(k * 0.05 + i) * 6]);
@@ -366,7 +366,7 @@ SCENES.gpu = async ({ page, log }) => {
       if (!ext) return "no timer queries";
       for (let i = 1; i < 9; i++) H.ages.set(i, i % 8);
       let n = 0;
-      for (let z = 8; z < 292 && n < 1500; z += 6) for (let x = 6; x < 280 && n < 1500; x += 6.5) if (H.height(x, z) > 0.1) (H.add(types[n % 11], x, z, 1 + (n % 8), 1 + (n % 14)), n++);
+      for (let z = 8; z < 292 && n < 1500; z += 6) for (let x = 6; x < 280 && n < 1500; x += 6.5) if (H.height(x, z) > 0.1) { H.add(types[n % 11], x, z, 1 + (n % 8), 1 + (n % 14)); n++; }
       for (let i = 0; i < 600; i++) H.add(["Trade Ship", "Warship", "Transport"][i % 3], 300 + (i % 20) * 5.5, 10 + Math.floor(i / 20) * 9, 1 + (i % 8), 1, { health: i % 3 === 1 ? 600 : null });
       const rows = [];
       const time = async (show) => {
@@ -405,10 +405,10 @@ SCENES.parts = async ({ page, log }) => {
       const ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
       for (let i = 1; i < 9; i++) H.ages.set(i, i % 8);
       let n = 0;
-      for (let z = 8; z < 292 && n < 1500; z += 6) for (let x = 6; x < 280 && n < 1500; x += 6.5) if (H.height(x, z) > 0.1) (H.add(types[n % 11], x, z, 1 + (n % 8), 1 + (n % 14)), n++);
+      for (let z = 8; z < 292 && n < 1500; z += 6) for (let x = 6; x < 280 && n < 1500; x += 6.5) if (H.height(x, z) > 0.1) { H.add(types[n % 11], x, z, 1 + (n % 8), 1 + (n % 14)); n++; }
       for (let i = 0; i < 600; i++) H.add(["Trade Ship", "Warship", "Transport"][i % 3], 300 + (i % 20) * 5.5, 10 + Math.floor(i / 20) * 9, 1 + (i % 8), 1, { health: i % 3 === 1 ? 600 : null });
       const { group } = H.actors;
-      const { models, shadows, badges, bars, labels } = H.actors.kit;
+      const { models, shadows, badges, bars } = H.actors.kit;
       const parts = { nothing: [], models: [models.casters], blobs: [shadows.stream.mesh], badges: [badges.stream.mesh], bars: [bars.stream.mesh], all: group.children };
       const rows = [];
       for (const p of [1.4, 3, 6, 12]) {
