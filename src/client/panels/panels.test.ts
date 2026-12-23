@@ -55,7 +55,7 @@ describe("research", () => {
     });
     expect(states.get("sailing")!.status).toBe("available");
     // Its requirement is known, but its age has not come.
-    expect(states.get("iron_working")!.status).toBe("locked");
+    expect(states.get("castles")!.status).toBe("locked");
   });
 
   it("suggests what a eureka already helps pay for", () => {

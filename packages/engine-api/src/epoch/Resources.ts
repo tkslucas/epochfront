@@ -117,7 +117,7 @@ export const RESOURCES = [
     icon: "horse-head",
     color: "#c79a6b",
     ground: ["plains"],
-    revealedBy: "iron_working",
+    revealedBy: "castles",
     mods: { attackSpeed: 0.06 },
   },
   {

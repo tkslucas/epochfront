@@ -3,19 +3,16 @@ import { broadleaf } from "../kit/Nature";
 import { P, lit } from "../kit/Paint";
 import {
   arcade,
-  awning,
   band,
   colonnade,
   flag,
   house,
-  lampPost,
   panes,
-  panesAround,
   squarePad,
   stall,
   steps,
 } from "../kit/Parts";
-import { amphora, barrel, coin, crates, vault } from "../kit/Props";
+import { barrel, coin, crates } from "../kit/Props";
 
 const CLOTHS = [P.owner, P.owner, P.cloth, P.owner];
 
@@ -31,51 +28,6 @@ function stalls(
       cloth: CLOTHS[i % CLOTHS.length],
     }),
   );
-}
-
-function agora(m: Mesh, tier: number): void {
-  squarePad(m, 4.8, P.paving, 0.1, true);
-  const stoa = (x: number, z: number, len: number, ry: number) =>
-    m.at(x, 0.1, z, ry, () => {
-      m.box(0, 0, 0, len, 0.16, 1.5, P.marble);
-      m.box(0, 0.16, -0.5, len, 1.15, 0.4, P.plaster, { top: false });
-      colonnade(
-        m,
-        0,
-        0.16,
-        0.55,
-        len - 0.3,
-        0,
-        Math.round(len / 0.62),
-        1,
-        0.11,
-        1.05,
-        P.marble,
-        5,
-      );
-      m.box(0, 1.21, 0, len, 0.14, 1.5, P.marble, { bottom: true });
-      m.roof(0, 1.35, 0, len, 0.5, 1.5, P.terracotta, { gable: P.marble });
-    });
-  stoa(0, -2.6, 5.4, 0);
-  if (tier >= 1) stoa(-2.75, 0.5, 3.4, Math.PI / 2);
-  if (tier >= 3) stoa(2.75, 0.5, 3.4, -Math.PI / 2);
-  const all = [
-    [-1, 0.1, 0.1],
-    [0.9, -0.3, -0.15],
-    [1.2, 1.4, 0.25],
-    [-0.9, 1.7, -0.2],
-    [0.2, 2.9, 0.1],
-  ] as const;
-  stalls(m, all.slice(0, 3 + Math.min(2, tier)));
-  for (const [x, z] of [
-    [-0.1, 0.8],
-    [0.15, 0.95],
-    [2.1, -1],
-  ])
-    amphora(m, x, 0.1, z, 0.5);
-  crates(m, 2.1, 0.1, 2.5, 0.9, 0.4);
-  coin(m, 0, 2.55, -2.6, 0.5);
-  m.box(0, 1.8, -2.6, 0.4, 0.3, 0.3, P.marble);
 }
 
 function guildhall(m: Mesh, tier: number): void {
@@ -238,59 +190,6 @@ function exchange(m: Mesh, tier: number): void {
   for (const z of [-0.4, -0.1]) barrel(m, 1, 0.1, z, 0.2);
 }
 
-function tradingHouse(m: Mesh, tier: number): void {
-  squarePad(m, 4.8, P.pavingDark, 0.1);
-  const hall = (x: number, w: number, h: number, len: number) => {
-    m.box(x, 0.1, -0.8, w, 1.1, len, P.brickLight, { top: false });
-    vault(
-      m,
-      x,
-      1.2,
-      -0.8,
-      w + 0.16,
-      h,
-      len + 0.1,
-      [P.owner, P.owner, P.glassPale, P.glass, P.owner, P.owner],
-      P.glassPale,
-      { segments: 6 },
-    );
-    panesAround(
-      m,
-      x,
-      0.15,
-      -0.8,
-      w,
-      1,
-      len,
-      [Math.round(w / 0.6), 6],
-      1,
-      P.window,
-      { w: 0.6, h: 0.7, back: false, lit: 0.3 },
-    );
-    for (let i = 0; i <= 4; i++) {
-      const a = (i / 4) * Math.PI;
-      m.beam(
-        [x, 1.24, len / 2 - 0.72],
-        [x + Math.cos(a) * w * 0.5, 1.24 + Math.sin(a) * h, len / 2 - 0.72],
-        0.07,
-        P.iron,
-      );
-    }
-  };
-  hall(0, 2.8, 1.5, 4.2);
-  if (tier >= 1) hall(-2.4, 1.7, 0.85, 3.4);
-  if (tier >= 2) hall(2.4, 1.7, 0.85, 3.4);
-  for (const s of [-1, 0, 1])
-    awning(m, s * 2.1, 1.15, 1.35, 0, 1.5, 0.75, 0.3, 5);
-  coin(m, 0, 3.15, 1.3, 0.48);
-  m.box(0, 2.6, 1.28, 0.3, 0.3, 0.2, P.iron);
-  crates(m, -2.4, 0.1, 2.7, 1);
-  crates(m, 0.4, 0.1, 2.6, 0.9, 0.7);
-  for (const x of [1.6, 1.95, 1.8])
-    barrel(m, x, 0.1, 2.7 + (x === 1.8 ? 0.35 : 0), 0.2);
-  for (const x of [-1.2, 1.2]) lampPost(m, x, 0.1, 2.6, 0.8);
-}
-
 function stockExchange(m: Mesh, tier: number): void {
   squarePad(m, 4.8, P.paving, 0.1);
   m.at(0, 0.1, -0.9, 0, () => {
@@ -409,14 +308,7 @@ function tradeTower(m: Mesh, tier: number): void {
   for (const x of [-3.2, 3.2]) broadleaf(m, x, 0.1, 1.5, 0.9, P.leaf, 1);
 }
 
-const BUILD = [
-  agora,
-  guildhall,
-  exchange,
-  tradingHouse,
-  stockExchange,
-  tradeTower,
-];
+const BUILD = [guildhall, exchange, stockExchange, tradeTower];
 
 export function market(m: Mesh, age: number, tier: number): void {
   m.at(0, 0, 0, 0, () => BUILD[age - 1](m, tier), [0.76, 0.84, 0.92, 1][tier]);

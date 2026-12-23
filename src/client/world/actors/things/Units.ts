@@ -389,7 +389,7 @@ export class Units {
     const age = context.ageOf(t.owner);
     const color: Color = context.colorOf(t.owner).fill;
     const px = env.pixelsAt(t.x, t.y, t.z);
-    const geometry = unitModel(this.kindOf(t), Math.max(age, t.type === UnitType.Train ? 4 : 0));
+    const geometry = unitModel(this.kindOf(t), Math.max(age, t.type === UnitType.Train ? 3 : 0));
     const shape = shapeOf(geometry);
     const now = env.time;
     const seed = hash(t.id);
@@ -453,7 +453,7 @@ export class Units {
 
   private stack(t: Track, smoke: readonly (readonly [number, number, number])[], size: number, px: number, age: number): void {
     const { env, fx } = this.kit;
-    if (px < 10 || env.time < t.nextSmoke || age < 4 || age > 5) return;
+    if (px < 10 || env.time < t.nextSmoke || age !== 3) return;
     t.nextSmoke = env.time + 0.09;
     const [lx, ly, lz] = smoke[Math.floor(Math.random() * smoke.length)];
     const c = Math.cos(t.yaw);

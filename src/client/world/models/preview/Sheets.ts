@@ -67,17 +67,17 @@ export const SHEETS: Record<string, () => Sheet> = {
   campus: () => byAge(UnitType.Campus, 0, [1, 3]),
   market: () => byAge(UnitType.Factory, 1, [1, 3]),
   port: () => byAge(UnitType.Port, 1, [1, 3]),
-  factory: () => byAge(UnitType.Factory, 4, [1, 3], 12, true),
+  factory: () => byAge(UnitType.Factory, 3, [1, 3], 12, true),
   defense: () => byAge(UnitType.DefensePost, 0, [1, 3]),
   siege: () => byAge(UnitType.DefensePost, 1, [1, 3], 12, true),
   air: () => ({
     columns: 4,
     span: 12,
     items: [
-      ...byAge(UnitType.MissileSilo, 5, [1, 3]).items,
-      ...byAge(UnitType.SAMLauncher, 5, [1, 3]).items,
-      ...byAge(UnitType.MissileSilo, 6, [1, 3], 12, true).items,
-      ...byAge(UnitType.Spaceport, 6, [1, 3]).items,
+      ...byAge(UnitType.MissileSilo, 3, [1, 3]).items,
+      ...byAge(UnitType.SAMLauncher, 3, [1, 3]).items,
+      ...byAge(UnitType.MissileSilo, 4, [1, 3], 12, true).items,
+      ...byAge(UnitType.Spaceport, 4, [1, 3]).items,
     ],
   }),
   wonders: () => ({

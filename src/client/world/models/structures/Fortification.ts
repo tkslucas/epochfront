@@ -3,7 +3,6 @@ import { SKIRT } from "../kit/Mesh";
 import { P, type Paint } from "../kit/Paint";
 import {
   archPoints,
-  around,
   band,
   banner,
   flag,
@@ -11,11 +10,10 @@ import {
   pad,
   palisade,
   panes,
-  squarePad,
   tower,
   wall,
 } from "../kit/Parts";
-import { barrel, crates, dish, gun, sandbags, tent, wheel } from "../kit/Props";
+import { crates, dish, gun, sandbags, tent, wheel } from "../kit/Props";
 
 const TAU = Math.PI * 2;
 
@@ -107,60 +105,6 @@ function palisadeFort(m: Mesh, tier: number): void {
   if (tier >= 1) tent(m, -1.7, 0.1, 1.2, 1.2, 0.9, 1.4, 0.8);
   flag(m, 0.1, 0.1, -2.6, 2.6, { w: 1.1 });
   m.cone(0.4, 0.1, 0.8, 0.2, 0.5, P.fire, { sides: 5 });
-}
-
-function stoneFort(m: Mesh, tier: number): void {
-  squarePad(m, 5, P.paving, 0.08);
-  const a = 3.3;
-  const c: V2[] = [
-    [-a, a],
-    [a, a],
-    [a, -a],
-    [-a, -a],
-  ];
-  wall(m, [-a, a], [-0.75, a], P.limestone, { h: 1.1 });
-  wall(m, [0.75, a], [a, a], P.limestone, { h: 1.1 });
-  for (let i = 1; i < 4; i++)
-    wall(m, c[i], c[(i + 1) % 4], P.limestone, { h: 1.1 });
-  c.forEach(([x, z]) => {
-    m.box(x, -SKIRT, z, 1.05, 1.9 + SKIRT, 1.05, P.limestoneDark, {
-      taper: 0.96,
-    });
-    m.roof(x, 1.9, z, 1, 0.55, 1, P.owner, { hip: 1, over: 0.18, lip: 0.06 });
-  });
-  for (const s of [-1, 1])
-    m.box(s * 0.85, 0, a, 0.7, 1.75, 0.85, P.limestone, {
-      top: P.limestoneDark,
-    });
-  m.box(0, 1.05, a, 1.1, 0.7, 0.7, P.limestone, { bottom: true });
-  banner(m, 0, 1.7, a + 0.35, 0, 0.6, 0.65);
-  m.at(0, 0.08, -0.9, 0, () => {
-    m.box(0, 0, 0, 2.5, 1, 1.7, P.marble, { top: false });
-    m.roof(0, 1, 0, 2.5, 0.5, 1.7, P.owner, { gable: P.marble, lip: 0.06 });
-    for (const x of [-0.9, -0.3, 0.3, 0.9])
-      m.lathe(
-        x,
-        0,
-        1.05,
-        [
-          [0.11, 0],
-          [0.09, 0.95],
-        ],
-        P.marble,
-        { sides: 5 },
-      );
-    m.box(0, 0.95, 0.95, 2.2, 0.12, 0.4, P.marble);
-  });
-  const barracks = [
-    [-2, 1.2],
-    [2, 1.2],
-    [-2.2, -2.2],
-  ].slice(0, 1 + Math.min(2, tier));
-  for (const [x, z] of barracks)
-    house(m, x, 0.08, z, 0.9, 0.6, 1.6, P.plaster, P.terracotta, {
-      roofH: 0.3,
-      cols: 1,
-    });
 }
 
 function castle(m: Mesh, tier: number): void {
@@ -309,79 +253,6 @@ function starFort(m: Mesh, tier: number): void {
   }
 }
 
-function redoubt(m: Mesh, tier: number): void {
-  pad(m, 4.9, P.grass, { sides: 14, rough: 0.03, trim: true });
-  const n = 9;
-  m.lathe(
-    0,
-    0,
-    0,
-    [
-      [4.15, 0],
-      [3.3, 0.85, P.grass],
-      [3, 0.85, P.brick],
-      [2.9, 0.12, P.dirt],
-      [0, 0.12],
-    ],
-    P.grass,
-    { sides: 14 },
-  );
-  m.cylinder(0, 0.1, 0, 1.95, 1.5, P.brick, { sides: n, top: P.pavingDark });
-  m.lathe(
-    0,
-    1.6,
-    0,
-    [
-      [2.1, 0],
-      [2.1, 0.22],
-      [1.7, 0.22],
-    ],
-    P.stoneLight,
-    { sides: n },
-  );
-  around(n, 1.86, (x, z, a) =>
-    m.at(x, 0.1, z, a, () => {
-      panes(m, 0, 0.62, 0, 0, 0.62, 0.5, 1, 1, P.black, {
-        w: 0.9,
-        h: 0.8,
-        lit: 0,
-      });
-    }),
-  );
-  m.cylinder(0, 1.6, 0, 1, 0.9, P.brickDark, { sides: n, top: P.owner });
-  m.lathe(
-    0,
-    2.5,
-    0,
-    [
-      [1.12, 0],
-      [1.12, 0.14, P.owner],
-      [0, 0.7],
-    ],
-    P.stoneLight,
-    { sides: n },
-  );
-  flag(m, 0, 3, 0, 1.4, { w: 0.9 });
-  const guns = 3 + tier;
-  around(
-    guns,
-    3.12,
-    (x, z, a) => cannon(m, x, 0.8, z, 1.15, a, P.iron),
-    -1.35,
-    1.35,
-  );
-  for (const s of [-1, 1])
-    m.at(s * 2.5, 0.1, -1.4, s, () => {
-      m.box(0, 0, 0, 0.9, 0.6, 1.1, P.brick);
-      m.roof(0, 0.6, 0, 1.1, 0.35, 0.9, P.owner, {
-        ry: Math.PI / 2,
-        gable: P.brick,
-      });
-    });
-  barrel(m, 0.4, 0.12, 2.4, 0.2);
-  barrel(m, 0.75, 0.12, 2.3, 0.2);
-}
-
 function pillbox(
   m: Mesh,
   x: number,
@@ -501,23 +372,8 @@ function hardened(m: Mesh, tier: number): void {
     );
 }
 
-const BUILD = [
-  palisadeFort,
-  stoneFort,
-  castle,
-  starFort,
-  redoubt,
-  bunker,
-  hardened,
-];
+const BUILD = [palisadeFort, castle, starFort, bunker, hardened];
 
 export function fortification(m: Mesh, age: number, tier: number): void {
-  m.at(
-    0,
-    0,
-    0,
-    0,
-    () => BUILD[age](m, tier),
-    [0.76, 0.84, 0.92, 1][tier] * (age === 1 ? 0.92 : 1),
-  );
+  m.at(0, 0, 0, 0, () => BUILD[age](m, tier), [0.76, 0.84, 0.92, 1][tier]);
 }

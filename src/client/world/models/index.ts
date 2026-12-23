@@ -53,19 +53,19 @@ const STRUCTURES = {
   [UnitType.Factory]: [
     1,
     (m, age, tier, turned) =>
-      turned ? factory(m, Math.max(4, age), tier) : market(m, age, tier),
+      turned ? factory(m, Math.max(3, age), tier) : market(m, age, tier),
   ],
   [UnitType.DefensePost]: [
     0,
     (m, age, tier, turned) =>
       turned ? armed(m, Math.max(1, age), tier) : fortification(m, age, tier),
   ],
-  [UnitType.SAMLauncher]: [5, airDefense],
+  [UnitType.SAMLauncher]: [3, airDefense],
   [UnitType.MissileSilo]: [
-    5,
+    3,
     (m, age, tier, turned) => (turned ? silo(m, tier) : airfield(m, age, tier)),
   ],
-  [UnitType.Spaceport]: [6, (m, _, tier) => spaceport(m, tier)],
+  [UnitType.Spaceport]: [4, (m, _, tier) => spaceport(m, tier)],
 } as const satisfies Partial<Record<UnitType, readonly [number, Maker]>>;
 
 export type StructureType = keyof typeof STRUCTURES;
@@ -131,8 +131,10 @@ export function structureModel(
   const [from, draw] = STRUCTURES[type];
   const a = clamp(age, from, LAST_AGE);
   const t = clamp(tier, 0, 3);
-  return cached(`${type}/${a}/${t}/${turned}`, a * 31 + t * 7 + 1, (m) =>
-    draw(m, a, t, turned),
+  return cached(
+    `${type}/${a}/${t}/${turned}`,
+    (a > 2 ? a + 2 : a + 1) * 31 + t * 7 + 1,
+    (m) => draw(m, a, t, turned),
   );
 }
 

@@ -1,19 +1,15 @@
 import "@fontsource/caesar-dressing/400.css";
-import "@fontsource/cinzel/700.css";
 import "@fontsource/orbitron/700.css";
 import "@fontsource/oswald/600.css";
 import "@fontsource/pirata-one/400.css";
-import "@fontsource/ultra/400.css";
 import { AGES } from "@openfront/engine-api/epoch/Ages";
 import { ROMAN } from "./Glyphs";
 
 /** Lettering of each age, and its size beside the others'. */
 const FACES: readonly { font: string; scale: number }[] = [
   { font: '"Caesar Dressing"', scale: 0.98 },
-  { font: '700 "Cinzel"', scale: 0.9 },
   { font: '"Pirata One"', scale: 1.16 },
   { font: "", scale: 1 },
-  { font: '"Ultra"', scale: 0.84 },
   { font: '600 "Oswald"', scale: 0.96 },
   { font: '700 "Orbitron"', scale: 0.86 },
 ];

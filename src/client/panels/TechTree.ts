@@ -44,7 +44,7 @@ import {
 const OPEN_W = 268;
 /** The others are an icon and a name, as wide as fits. */
 const SLIM_MIN = 134;
-const SLIM_MAX = 200;
+const SLIM_MAX = 320;
 const GAP_X = 12;
 /** The names of the rows, kept in view on the left. */
 const LABEL_W = 40;
@@ -463,7 +463,7 @@ export class TechTree extends PanelElement {
                   : nothing
               }
               ${
-                path.length > 1
+                path.length > 1 && total < 3600
                   ? html`<p class="mt-2 text-sm text-paper-dim">
                       ${clock(total)} with the ${path.length - 1} before it
                     </p>`

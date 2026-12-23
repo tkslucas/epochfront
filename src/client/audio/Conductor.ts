@@ -31,7 +31,7 @@ const PRESENCE: Record<Layer, number> = {
   golden: 0.95,
 };
 /** Evens out the ages' loudness, by measurement. */
-const LEVELS = [1.05, 1.2, 1.12, 1, 0.98, 1.05, 1.25, 0.8];
+const LEVELS = [1.05, 1.12, 1, 1.05, 0.8];
 /** The music stops adding voices here, which leaves room for cues. */
 const MUSIC_VOICES = 52;
 const DUCKED = 0.3;

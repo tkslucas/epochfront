@@ -3,8 +3,7 @@ import { CUE_NAMES } from "../cues";
 import { save, withPage } from "./browser";
 import type { Job } from "./page";
 
-const AGES =
-  "ancient classical medieval renaissance industrial modern space".split(" ");
+const AGES = "ancient medieval renaissance modern space".split(" ");
 
 const what = process.argv[2] ?? "calm";
 const only = process.argv[3];

@@ -2,34 +2,7 @@ import type { Mesh } from "../kit/Mesh";
 import { P } from "../kit/Paint";
 import { panes } from "../kit/Parts";
 import { gun, wheel } from "../kit/Props";
-import { cannon, fortification } from "./Fortification";
-
-function catapult(m: Mesh): void {
-  for (const s of [-1, 1]) {
-    m.box(s * 0.42, 0.28, 0, 0.16, 0.2, 2.2, P.wood);
-    m.beam([s * 0.42, 0.4, -0.35], [s * 0.42, 1.35, 0.35], 0.14, P.timber);
-    m.beam([s * 0.42, 0.4, 0.95], [s * 0.42, 1.35, 0.35], 0.14, P.timber);
-    for (const z of [-0.75, 0.75])
-      wheel(m, s * 0.62, 0.36, z, 0.36, 0.13, P.woodLight, 8);
-  }
-  m.beam([-0.5, 1.35, 0.35], [0.5, 1.35, 0.35], 0.18, P.timber);
-  m.beam([-0.5, 0.4, 0.95], [0.5, 0.4, 0.95], 0.14, P.wood);
-  m.beam([0, 0.45, 0.2], [0, 1.5, -1.35], 0.14, P.woodLight);
-  m.lathe(
-    0,
-    1.45,
-    -1.42,
-    [
-      [0.12, 0],
-      [0.32, 0.2, P.timber],
-      [0, 0.12],
-    ],
-    P.wood,
-    { sides: 7 },
-  );
-  m.blob(0, 1.72, -1.42, 0.22, P.stoneDark);
-  m.box(0, 0.46, 0.55, 0.7, 0.1, 0.5, P.owner);
-}
+import { fortification } from "./Fortification";
 
 function trebuchet(m: Mesh): void {
   for (const s of [-1, 1]) {
@@ -114,11 +87,11 @@ function rocketTruck(m: Mesh): void {
   });
 }
 
-const ENGINES = [catapult, trebuchet, bombard, null, howitzer, rocketTruck];
+const ENGINES = [trebuchet, bombard, howitzer, rocketTruck];
 
-const SIZES = [1.35, 1.05, 1.3, 1, 1.1, 1.1];
+const SIZES = [1.05, 1.3, 1.1, 1.1];
 /** How far before the fort; long barrels stand closer. */
-const AHEAD = [3, 3, 3, 3, 2.5, 2.8];
+const AHEAD = [3, 3, 2.5, 2.8];
 
 /** A fort with a siege engine before its walls. */
 export function armed(m: Mesh, age: number, tier: number): void {
@@ -130,8 +103,7 @@ export function armed(m: Mesh, age: number, tier: number): void {
     AHEAD[age - 1],
     0.3,
     () => {
-      if (engine) engine(m);
-      else cannon(m, 0, 0.08, 0, 2.4, 0, P.bronze);
+      engine(m);
     },
     SIZES[age - 1],
   );

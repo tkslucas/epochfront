@@ -1,7 +1,6 @@
 import type { Mesh, V3 } from "../kit/Mesh";
 import { P, type Paint } from "../kit/Paint";
 import { panes } from "../kit/Parts";
-import { gun, wheel } from "../kit/Props";
 
 interface HullOptions {
   deck?: Paint;
@@ -260,38 +259,6 @@ function galley(m: Mesh, war: boolean): void {
       );
 }
 
-function merchant(m: Mesh): void {
-  const deck = hull(m, 2.8, 1.1, 0.46, P.wood, {
-    bow: 0.32,
-    stern: 0.42,
-    tail: 0.5,
-    band: P.woodLight,
-  });
-  mast(m, 0.15, 0.4, 1.6);
-  sail(m, 0.75, 0.2, 1.4, 0.95, 0.28);
-  m.box(0, deck(-0.95), -0.9, 0.6, 0.34, 0.5, P.plaster, { top: P.terracotta });
-  for (const [x, z] of [
-    [-0.2, 0.75],
-    [0.15, 0.7],
-    [0, 0.95],
-    [0.2, -0.35],
-    [-0.2, -0.3],
-  ])
-    m.lathe(
-      x,
-      0.4,
-      z,
-      [
-        [0.04, 0],
-        [0.11, 0.16],
-        [0.05, 0.28],
-        [0, 0.3],
-      ],
-      P.terracotta,
-      { sides: 5 },
-    );
-}
-
 function cog(m: Mesh, war: boolean): void {
   hull(m, 2.9, 1.1, 0.5, P.wood, {
     bow: 0.34,
@@ -399,72 +366,6 @@ function funnel(
     { sides: 8 },
   );
   m.smokeAt(x, y + h, z);
-}
-
-function steamer(m: Mesh, trade: boolean): void {
-  const deck = hull(m, 3.6, 0.95, 0.46, P.ironDark, {
-    bow: 0.2,
-    stern: 0.12,
-    tail: 0.6,
-    band: P.owner,
-  });
-  m.box(0, 0.42, 0.05, 0.62, 0.32, 1.7, P.white, { top: P.woodLight });
-  panes(m, 0.31, 0.44, 0.05, Math.PI / 2, 1.6, 0.3, 6, 1, P.window, {
-    w: 0.5,
-    h: 0.6,
-    lit: 0.4,
-  });
-  panes(m, -0.31, 0.44, 0.05, -Math.PI / 2, 1.6, 0.3, 6, 1, P.window, {
-    w: 0.5,
-    h: 0.6,
-    lit: 0.4,
-  });
-  funnel(m, 0.72, 0.1, 0.17, 0.85);
-  if (!trade) {
-    for (const s of [-1, 1]) {
-      wheel(m, s * 0.58, 0.28, 0.1, 0.44, 0.24, P.red, 10);
-      m.box(s * 0.58, 0.46, 0.1, 0.3, 0.3, 0.85, P.owner, { taper: [1, 0.5] });
-    }
-    m.box(0, 0.74, 0.72, 0.4, 0.26, 0.3, P.white, { top: P.owner });
-  } else {
-    m.box(0, deck(1.05), 0.98, 0.42, 0.14, 0.42, P.woodLight);
-    m.box(0, deck(-1.1), -1.15, 0.42, 0.14, 0.42, P.woodLight);
-  }
-  for (const [z, h] of [
-    [1.15, 1.45],
-    [-0.95, 1.35],
-  ] as const) {
-    mast(m, z, 0.4, h, 0.05);
-    jib(m, [0, 0.75, z - 0.04], [0, 0.72, z - 0.62], [0, 0.35 + h, z - 0.04]);
-  }
-}
-
-function ironclad(m: Mesh): void {
-  hull(m, 3.7, 1.05, 0.34, P.ironDark, {
-    bow: 0.05,
-    tail: 0.45,
-    tip: 0.02,
-    band: P.iron,
-    deck: P.steelDark,
-  });
-  m.box(0, 0.28, -0.1, 0.8, 0.36, 1.5, P.iron, { taper: 0.84, top: P.owner });
-  for (const s of [-1, 1])
-    for (let i = 0; i < 3; i++)
-      m.box(s * 0.4, 0.4, -0.55 + i * 0.45, 0.16, 0.09, 0.09, P.black);
-  for (const [z, ry] of [
-    [1.02, 0],
-    [-1.2, Math.PI],
-  ]) {
-    m.cylinder(0, 0.28, z, 0.34, 0.3, P.steelDark, { sides: 9, top: P.owner });
-    m.at(0, 0, z, ry, () => {
-      for (const x of [-0.11, 0.11])
-        gun(m, 0.45, 0.62, 0.055, 0.04, P.ironDark, { x, z: 0.2, sides: 5 });
-    });
-  }
-  funnel(m, 0.62, -0.05, 0.18, 0.7);
-  m.box(0, 0.62, 0.48, 0.34, 0.26, 0.3, P.owner);
-  mast(m, -0.55, 0.6, 1, 0.04);
-  pennant(m, 1.6, -0.55, 0.42);
 }
 
 function turret(m: Mesh, y: number, z: number, ry: number, s = 1): void {
@@ -671,10 +572,8 @@ function missileCruiser(m: Mesh): void {
 export function transport(m: Mesh, age: number): void {
   [
     () => raft(m, false),
-    () => galley(m, false),
     () => cog(m, false),
     () => galleon(m, "transport"),
-    () => steamer(m, false),
     () => destroyer(m, false),
     () => assaultShip(m),
   ][age]();
@@ -682,10 +581,8 @@ export function transport(m: Mesh, age: number): void {
 export function tradeShip(m: Mesh, age: number): void {
   [
     () => raft(m, true),
-    () => merchant(m),
     () => cog(m, false),
     () => galleon(m, "trade"),
-    () => steamer(m, true),
     () => freighter(m),
     () => containerShip(m),
   ][age]();
@@ -693,10 +590,8 @@ export function tradeShip(m: Mesh, age: number): void {
 export function warship(m: Mesh, age: number): void {
   [
     () => galley(m, true),
-    () => galley(m, true),
     () => cog(m, true),
     () => galleon(m, "war"),
-    () => ironclad(m),
     () => destroyer(m, true),
     () => missileCruiser(m),
   ][age]();

@@ -19,7 +19,7 @@ import {
   wonderModel,
 } from "./index";
 
-const AGES = [0, 1, 2, 3, 4, 5, 6];
+const AGES = [0, 1, 2, 3, 4];
 const SIZES = { position: 3, normal: 3, color: 3, tint: 1, glow: 1 };
 
 interface Limits {
@@ -126,11 +126,8 @@ describe("models", () => {
   });
   it("smoke comes from inside the model", () => {
     const smoking = [
-      structureModel(UnitType.City, 4, 3),
-      structureModel(UnitType.Port, 4, 3),
-      ...[4, 5, 6].map((age) => structureModel(UnitType.Factory, age, 3, true)),
-      unitModel("transport", 4),
-      unitModel("train_engine", 4),
+      ...[3, 4].map((age) => structureModel(UnitType.Factory, age, 3, true)),
+      unitModel("transport", 3),
       landmarkModel("volcano"),
       landmarkModel("geysers"),
     ];

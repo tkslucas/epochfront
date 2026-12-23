@@ -78,6 +78,7 @@ export class WonderCard extends PanelElement {
           if (!this.leaving) this.stay();
         }}
       >
+        <div class="ef-wc-sheet"></div>
         <button
           class="ef-wc-art"
           title="Show on the map"
@@ -94,6 +95,7 @@ export class WonderCard extends PanelElement {
             <cite>${by}</cite>
           </blockquote>
         </div>
+        <i class="ef-wc-extra"></i>
         <button class="ef-wc-close" aria-label="Close" @click=${this.leave}>
           ${icon("cancel", "size-3")}
         </button>

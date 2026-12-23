@@ -218,10 +218,10 @@ describe("research", () => {
   test("a tech is out of reach until its age", async () => {
     const w = await world();
     const e = w.epoch.of(w.a)!;
-    const iron = TECHS.find((t) => t.id === "iron_working")!;
-    expect(e.canResearch(iron)).toBe(false);
+    const castles = TECHS.find((t) => t.id === "castles")!;
+    expect(e.canResearch(castles)).toBe(false);
     e.age = 1;
-    expect(e.canResearch(iron)).toBe(true);
+    expect(e.canResearch(castles)).toBe(true);
   });
 
   test("eurekas pay part of a tech", async () => {
@@ -589,7 +589,7 @@ describe("wonders", () => {
       w.game.addExecution(
         new WonderExecution(w.a, id, w.game.ref(28 + i * 14, 40)),
       );
-      w.run(620);
+      w.run(680);
     }
     expect(w.epoch.of(w.a)!.wonders).toHaveLength(8);
     expect(w.game.getWinner()).toBeNull();
@@ -652,7 +652,7 @@ describe("combat", () => {
       const w = await world();
       grant(w.game, w.a, 40, 40, 50);
       grant(w.game, w.b, 90, 40, 50);
-      if (strong) teach(w, w.a, "bronze_working", "iron_working", "gunpowder");
+      if (strong) teach(w, w.a, "bronze_working", "castles", "gunpowder");
       // Past the immunity every game opens with.
       w.run(80);
       w.a.setTroops(400_000);
@@ -667,7 +667,7 @@ describe("combat", () => {
     expect(await losses(true)).toBeLessThan((await losses(false)) * 0.9);
   });
 
-  test("forts help attacks nearby once their owner works iron", async () => {
+  test("forts help attacks nearby once their owner builds castles", async () => {
     const w = await world();
     grant(w.game, w.a, 40, 40, 50);
     grant(w.game, w.b, 90, 40, 50);
@@ -678,7 +678,7 @@ describe("combat", () => {
     const at = (x: number) =>
       w.game.config().epochCombat(w.game, w.a, w.b, w.game.ref(x, 60))!;
     expect(at(95).walls).toBe(1);
-    teach(w, w.a, "iron_working");
+    teach(w, w.a, "castles");
     expect(at(95).walls).toBe(SIEGE_WALLS);
     expect(at(95).strength).toBeGreaterThan(at(130).strength * 1.1);
     expect(at(130).walls).toBe(1);

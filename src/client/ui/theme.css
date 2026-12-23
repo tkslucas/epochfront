@@ -365,24 +365,15 @@
     --face: "Caesar Dressing";
   }
   .age-title[data-age="1"] {
-    --face: "Cinzel";
-    --even: 0.9;
-    font-weight: 700;
-  }
-  .age-title[data-age="2"] {
     --face: "Pirata One";
     --even: 1.16;
   }
-  .age-title[data-age="4"] {
-    --face: "Ultra";
-    --even: 0.8;
-  }
-  .age-title[data-age="5"] {
+  .age-title[data-age="3"] {
     --face: "Oswald";
     --even: 0.92;
     font-weight: 600;
   }
-  .age-title[data-age="6"] {
+  .age-title[data-age="4"] {
     --face: "Orbitron";
     --even: 0.84;
     font-weight: 700;

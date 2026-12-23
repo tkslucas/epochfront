@@ -1,6 +1,6 @@
 # Epochfront
 
-Take one people from the first fire to the stars. A real-time territory game in the browser: click to expand, trade, ally and fight, while seven ages pass and the map turns from parchment into a living 3D world.
+Take one people from the first fire to the stars. A real-time territory game in the browser: click to expand, trade, ally and fight, while five ages pass and the map turns from parchment into a living 3D world.
 
 ![Choosing where to settle on a parchment map of an unexplored world](docs/pictures/start.jpg)
 

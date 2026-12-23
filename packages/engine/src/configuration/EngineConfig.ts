@@ -545,7 +545,7 @@ export class EngineConfig extends Config {
       }
     }
     const siege =
-      mine?.known.has("iron_working") === true &&
+      mine?.known.has("castles") === true &&
       this.fortCovers(game, attacker, tile);
     if (siege) guard *= SIEGE_GUARD;
     return {

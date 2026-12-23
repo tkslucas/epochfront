@@ -1,8 +1,8 @@
 import type { Mesh } from "../kit/Mesh";
 import { P, type Paint } from "../kit/Paint";
 import { band, panes, panesAround, squarePad } from "../kit/Parts";
-import { crates, rails, vault } from "../kit/Props";
-import { sawtooth, smokestack } from "./City";
+import { rails, vault } from "../kit/Props";
+import { smokestack } from "./City";
 
 function pipe(
   m: Mesh,
@@ -35,41 +35,6 @@ function tank(
     p,
     { sides: 10 },
   );
-}
-
-function victorian(m: Mesh, tier: number): void {
-  squarePad(m, 4.9, P.pavingDark, 0.1);
-  sawtooth(m, -0.6, 0.1, -0.7, 5, 1.3, 2.8, 4, P.brick, P.owner);
-  panes(m, -0.6, 0.2, 0.7, 0, 4.8, 1, 9, 1, P.cloth, {
-    w: 0.55,
-    h: 0.8,
-    arched: true,
-    lit: 0.45,
-  });
-  const stacks = [
-    [2.8, -2],
-    [2.8, -0.9],
-    [2.8, 0.2],
-  ] as const;
-  for (const [x, z] of stacks.slice(0, 1 + Math.min(2, tier)))
-    smokestack(m, x, 0.1, z, 4.1 + (z < -1.5 ? 0.5 : 0), 0.3);
-  m.box(2.7, 0.1, -0.9, 1.3, 1, 3, P.brickDark, { top: P.slate });
-  m.box(-2.2, 0.1, 1.2, 1.4, 1.5, 1.2, P.brickLight, { top: false });
-  m.roof(-2.2, 1.6, 1.2, 1.4, 0.45, 1.2, P.slate, { gable: P.brickLight });
-  panes(m, -2.2, 0.2, 1.8, 0, 1.3, 1.3, 3, 2, P.window, {
-    w: 0.5,
-    h: 0.6,
-    lit: 0.4,
-  });
-  rails(m, [-3.6, 2.7], [3.6, 2.7], 0.12);
-  m.at(1.2, 0.2, 2.7, 0, () => {
-    m.box(0, 0.12, 0, 1.3, 0.45, 0.62, P.wood, { taper: 1.08, top: P.black });
-    for (const x of [-0.4, 0.4])
-      for (const s of [-1, 1])
-        m.box(x, 0, s * 0.3, 0.24, 0.22, 0.05, P.ironDark);
-  });
-  if (tier >= 1) m.cone(1.4, 0.1, 1.5, 0.75, 0.6, P.ironDark, { sides: 7 });
-  crates(m, -0.4, 0.1, 1.5, 1, 0.3);
 }
 
 function assembly(m: Mesh, tier: number): void {
@@ -242,8 +207,8 @@ function complex(m: Mesh, tier: number): void {
   }
 }
 
-const BUILD = [victorian, assembly, complex];
+const BUILD = [assembly, complex];
 
 export function factory(m: Mesh, age: number, tier: number): void {
-  m.at(0, 0, 0, 0, () => BUILD[age - 4](m, tier), [0.76, 0.84, 0.92, 1][tier]);
+  m.at(0, 0, 0, 0, () => BUILD[age - 3](m, tier), [0.76, 0.84, 0.92, 1][tier]);
 }

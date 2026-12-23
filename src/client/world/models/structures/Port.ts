@@ -1,15 +1,7 @@
 import type { Mesh, V2 } from "../kit/Mesh";
 import { P, type Paint } from "../kit/Paint";
-import {
-  arcade,
-  band,
-  flag,
-  house,
-  lampPost,
-  lattice,
-  panes,
-} from "../kit/Parts";
-import { amphora, barrel, container, crates, rails, vault } from "../kit/Props";
+import { arcade, band, flag, house, lampPost, panes } from "../kit/Parts";
+import { barrel, container, crates, vault } from "../kit/Props";
 
 const DECK = 0.28;
 
@@ -153,54 +145,6 @@ function woodCrane(
   );
 }
 
-function harbor(m: Mesh, tier: number): void {
-  quay(m, P.paving, P.limestone);
-  pier(m, -1.2, 0.9, 3.4, P.woodLight, P.timber);
-  if (tier >= 1) pier(m, 1.6, 0.8, 2.6, P.woodLight, P.timber);
-  m.at(-1.5, 0.12, -1.3, 0, () => {
-    m.box(0, 0, -0.2, 3.2, 1, 1.2, P.plaster, { top: false });
-    m.at(0, 0, 0.55, 0, () =>
-      arcade(m, 3.2, 0.95, 0.22, 4, P.marble, { segments: 4, open: 0.72 }),
-    );
-    m.roof(0, 1, 0.05, 3.2, 0.5, 1.7, P.owner, { gable: P.plaster, lip: 0.06 });
-  });
-  house(m, 1.5, 0.12, -1.6, 1.3, 0.9, 1.1, P.marble, P.terracotta, {
-    roofH: 0.35,
-  });
-  m.at(3.2, 0.1, -0.7, 0, () => {
-    const h = 2.3 + tier * 0.3;
-    m.box(0, 0, 0, 1.25, 0.35, 1.25, P.limestoneDark);
-    m.box(0, 0.35, 0, 0.9, h * 0.55, 0.9, P.marble, { taper: 0.85 });
-    m.lathe(
-      0,
-      0.35 + h * 0.55,
-      0,
-      [
-        [0.36, 0],
-        [0.3, h * 0.3],
-        [0.42, h * 0.33],
-        [0.42, h * 0.37],
-        [0.2, h * 0.37],
-      ],
-      P.marble,
-      { sides: 8 },
-    );
-    m.cone(0, 0.35 + h * 0.92, 0, 0.24, 0.55, P.fire, { sides: 6 });
-  });
-  rowboat(m, -2.3, 2.2, 0.15);
-  if (tier >= 1) rowboat(m, 0.5, 2.8, -0.2);
-  if (tier >= 2) rowboat(m, 2.6, 2.3, 0.1, P.woodLight);
-  for (const [x, z] of [
-    [-0.2, 0.2],
-    [0.1, 0.35],
-    [0.4, 0.15],
-    [0.15, 0],
-  ])
-    amphora(m, x, 0.12, z, 0.5);
-  crates(m, 0.95, DECK, 0.5, 0.8);
-  flag(m, -3.7, 0.12, 0.1, 2, { w: 0.9 });
-}
-
 function gabledStore(
   m: Mesh,
   x: number,
@@ -330,93 +274,6 @@ function shipyard(m: Mesh, tier: number): void {
   crates(m, -2.7, DECK, 3.1, 0.8);
 }
 
-function ironCrane(
-  m: Mesh,
-  x: number,
-  y: number,
-  z: number,
-  s: number,
-  ry: number,
-): void {
-  m.at(
-    x,
-    y,
-    z,
-    ry,
-    () => {
-      m.lathe(
-        0,
-        0,
-        0,
-        [
-          [0.42, 0],
-          [0.3, 0.8],
-        ],
-        P.iron,
-        { sides: 6 },
-      );
-      m.box(0, 0.8, -0.15, 0.75, 0.62, 0.95, P.owner);
-      lattice(m, 0, 1.1, 0.15, 0.34, 0.26, 0.4, 1, P.iron, 0.05);
-      m.beam([0, 1.2, 0.2], [0, 2.7, 1.9], 0.17, P.iron);
-      m.beam([0, 1.42, -0.5], [0, 2.7, 1.9], 0.05, P.ironDark);
-      m.beam([0, 2.65, 1.85], [0, 1, 1.85], 0.04, P.ironDark);
-      m.box(0, 0.68, 1.85, 0.4, 0.34, 0.4, P.woodLight, { bottom: true });
-    },
-    s,
-  );
-}
-
-function steamDocks(m: Mesh, tier: number): void {
-  quay(m, P.pavingDark, P.stoneDark);
-  const n = tier >= 2 ? 3 : 2;
-  for (let i = 0; i < n; i++) {
-    const x = -2.7 + i * 1.95;
-    m.box(x, 0.12, -1.35, 1.85, 1.5, 2.1, P.brick, { top: false });
-    m.roof(x, 1.62, -1.35, 2.1, 0.65, 1.85, i === 1 ? P.slate : P.owner, {
-      ry: Math.PI / 2,
-      gable: P.brick,
-    });
-    panes(m, x, 0.7, -0.3, 0, 1.7, 0.85, 3, 1, P.cloth, {
-      w: 0.45,
-      h: 0.75,
-      lit: 0.4,
-    });
-    panes(m, x, 0.12, -0.3, 0, 0.8, 0.55, 1, 1, P.timberDark, {
-      w: 1,
-      h: 1,
-      lit: 0,
-    });
-  }
-  m.smokeAt(0.2, 3.1, -2.35);
-  m.lathe(
-    0.2,
-    0.1,
-    -2.35,
-    [
-      [0.3, 0],
-      [0.18, 2.6, P.cloth],
-      [0.17, 2.8],
-      [0.22, 2.85],
-      [0.22, 3],
-      [0, 3],
-    ],
-    P.brickDark,
-    { sides: 7 },
-  );
-  lighthouse(m, 3.5, 0.1, -0.3, 3 + tier * 0.25, P.red, P.white);
-  m.box(-1.5, -0.8, 2.6, 1.7, 0.8 + DECK, 3.7, P.stone, { top: P.pavingDark });
-  rails(m, [-1.8, 0.8], [-1.8, 4.3], DECK + 0.02);
-  ironCrane(m, -1, DECK, 3.2, 1, 1.2);
-  ironCrane(m, 1.2, DECK, 0.4, 1, 0);
-  if (tier >= 2) {
-    pier(m, 2.7, 1, 2.8, P.woodLight, P.timber);
-    crates(m, 2.7, DECK, 2.6, 0.9);
-  }
-  if (tier >= 1) rowboat(m, 0.6, 3.2, 0.1, P.iron, 1.3);
-  for (const x of [-3.6, 2.1]) lampPost(m, x, DECK, 0.6, 0.7);
-  crates(m, -1.2, DECK, 1.6, 0.9);
-}
-
 function gantry(
   m: Mesh,
   x: number,
@@ -544,7 +401,7 @@ function containerPort(m: Mesh, tier: number): void {
   band(m, 3.7, 1.55, 0, 0.62, 0.3, 0.62, P.glassDark, 0.03);
 }
 
-const BUILD = [harbor, cogHaven, shipyard, steamDocks, seaport, containerPort];
+const BUILD = [cogHaven, shipyard, seaport, containerPort];
 
 export function port(m: Mesh, age: number, tier: number): void {
   const s = [0.8, 0.87, 0.93, 0.98][tier];

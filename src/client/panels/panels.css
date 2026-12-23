@@ -106,7 +106,7 @@
   min-height: 0;
   overscroll-behavior: contain;
 }
-/* No larger than its three rows and eight ages. */
+/* No larger than its three rows and five ages. */
 .ef-tree {
   inset: calc(var(--ef-top) + 10px) 14px auto;
   max-width: 1514px;
@@ -524,6 +524,11 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 10px;
+}
+@media (min-width: 1001px) {
+  .ef-wonder-row:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 @media (max-width: 1000px) {
   .ef-wonder-age {

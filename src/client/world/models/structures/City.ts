@@ -1,24 +1,19 @@
 import type { Mesh, ProfilePoint, V2 } from "../kit/Mesh";
 import { SKIRT } from "../kit/Mesh";
 import { broadleaf, cypress } from "../kit/Nature";
-import { P, type Paint, lit, shade, tinted } from "../kit/Paint";
+import { P, type Paint, shade, tinted } from "../kit/Paint";
 import {
   Plots,
-  arcade,
   around,
   band,
   banner,
-  column,
   flag,
-  house,
-  lampPost,
   pad,
   palisade,
   panes,
   panesAround,
   roofPaint,
   squarePad,
-  temple,
   tower,
   wall,
 } from "../kit/Parts";
@@ -186,113 +181,6 @@ function village(m: Mesh, tier: number): void {
     for (const s of [-1, 1])
       flag(m, s * 0.75, 0, R - 0.1, 1.5, { ry: s > 0 ? 0 : Math.PI, w: 0.7 });
   } else flag(m, R * 0.55, 0.08, R * 0.55, 1.6, { w: 0.75 });
-}
-
-function villa(m: Mesh, x: number, z: number, r: number, ry: number): void {
-  const w = r * 1.65;
-  const wallPaint = m.pick([P.marble, P.plaster, P.marble]);
-  m.at(x, 0.1, z, ry, () => {
-    const roof = roofPaint(m, P.terracotta, 0.55);
-    if (r > 0.72) {
-      house(m, 0, 0, -w * 0.24, w, 0.7, w * 0.5, wallPaint, roof, {
-        roofH: 0.3,
-        over: 0.1,
-      });
-      for (const s of [-1, 1])
-        m.box(s * w * 0.42, 0, w * 0.18, w * 0.16, 0.42, w * 0.44, wallPaint, {
-          top: P.terracottaDark,
-        });
-      m.box(0, 0, w * 0.18, w * 0.66, 0.05, w * 0.44, P.leafLight);
-      for (const s of [-0.24, 0, 0.24])
-        column(m, s * w, 0.05, w * 0.36, 0.06, 0.42, P.marble, 4);
-    } else
-      house(m, 0, 0, 0, w, m.range(0.55, 0.85), w * 0.72, wallPaint, roof, {
-        roofH: 0.3,
-        over: 0.1,
-      });
-  });
-}
-
-function cityState(m: Mesh, tier: number): void {
-  const R = RADIUS[tier];
-  pad(m, R, P.paving, { rough: 0.04, sides: 16 });
-  const plots = new Plots(m, R - 0.1);
-  plots.blockLine(0, 0, 0, R, 0.42);
-  const big = tier >= 2;
-  const tz = big ? -1.5 : -0.75;
-  if (big) {
-    const s = tier === 3 ? 1.05 : 0.9;
-    plots.block(0, tz, 1.95 * s);
-    m.prism(
-      [
-        [-1.9, 1.5],
-        [1.9, 1.5],
-        [2.1, -1],
-        [1.3, -1.7],
-        [-1.4, -1.65],
-        [-2.1, -0.9],
-      ].map(([x, z]): V2 => [x * s, tz + z * s]),
-      0,
-      0.75,
-      P.limestoneDark,
-      { taper: 0.9, top: P.limestone },
-    );
-    for (let i = 0; i < 4; i++)
-      m.box(0, 0, tz + 1.95 * s - i * 0.18, 1.1, 0.19 * (i + 1), 0.2, P.marble);
-    temple(m, 0, 0.75, tz, 2.2 * s, 2.6 * s, 0.95 * s, { nx: 5, nz: 6 });
-  } else {
-    plots.block(0, tz, 1.25);
-    temple(m, 0, 0.1, tz, 1.6, 1.8, 0.75, { nx: 4, nz: 4 });
-  }
-  m.box(0, 0.1, R * 0.52, 0.42, 0.22, 0.42, P.marbleShade);
-  column(m, 0, 0.32, R * 0.52, 0.12, 1.05, P.marble, 6);
-  m.lathe(
-    0,
-    1.37,
-    R * 0.52,
-    [
-      [0.1, 0],
-      [0.16, 0.2],
-      [0.05, 0.36],
-      [0.09, 0.46],
-      [0, 0.56],
-    ],
-    P.gold,
-    { sides: 5 },
-  );
-  if (tier >= 2) {
-    const len = Math.sqrt(R * R - 2.9 * 2.9) * 2;
-    m.at(tier === 3 ? 3.15 : 2.8, 0, 0, Math.PI / 2, () =>
-      arcade(m, len * 0.94, 1.55, 0.36, tier === 3 ? 6 : 5, P.limestone, {
-        open: 0.7,
-        spring: 0.72,
-      }),
-    );
-    m.box(
-      tier === 3 ? 3.15 : 2.8,
-      1.55,
-      0,
-      0.44,
-      0.1,
-      len * 0.94,
-      P.limestoneDark,
-      { top: P.water },
-    );
-    plots.blockLine(3, -len / 2, 3, len / 2, 0.3);
-  }
-  plots.scatter(
-    [3, 5, 6, 9][tier],
-    () => m.range(0.7, 0.92),
-    (x, z, r) => villa(m, x, z, r, square(m, toward(x, z), 0.05)),
-  );
-  plots.scatter(
-    [3, 4, 6, 9][tier],
-    () => m.range(0.46, 0.55),
-    (x, z, r) => villa(m, x, z, r, square(m, toward(x, z), 0.05)),
-  );
-  plots.scatter([4, 5, 7, 9][tier], 0.17, (x, z) =>
-    cypress(m, x, 0.1, z, m.range(0.8, 1.2)),
-  );
 }
 
 function timberHouse(
@@ -737,82 +625,6 @@ function renaissance(m: Mesh, tier: number): void {
   );
 }
 
-function terrace(
-  m: Mesh,
-  x: number,
-  z: number,
-  units: number,
-  ry: number,
-): void {
-  const uw = 0.62;
-  const w = units * uw;
-  m.at(x, 0.08, z, ry, () => {
-    const p = m.pick([P.brick, P.brickLight, P.brickDark]);
-    m.box(0, 0, 0, w, 0.78, 0.8, p, { top: false });
-    m.roof(0, 0.78, 0, w, 0.42, 0.8, roofPaint(m, P.slate, 0.55), {
-      over: 0.08,
-      gable: p,
-    });
-    panes(m, 0, 0.05, 0.4, 0, w * 0.96, 0.7, units * 2, 2, P.cloth, {
-      w: 0.42,
-      h: 0.55,
-      lit: 0.3,
-    });
-    for (let i = 0; i <= units; i += 2)
-      m.box(
-        -w / 2 + Math.min(w - 0.1, Math.max(0.1, i * uw)),
-        0.8,
-        0,
-        0.17,
-        0.66,
-        0.3,
-        P.brickDark,
-        { top: P.black },
-      );
-  });
-}
-
-function mansard(
-  m: Mesh,
-  x: number,
-  z: number,
-  w: number,
-  d: number,
-  h: number,
-  ry: number,
-): void {
-  m.at(x, 0.08, z, ry, () => {
-    const p = m.pick([P.limestone, P.plaster, P.brickLight]);
-    m.box(0, 0, 0, w, h, d, p, { top: false });
-    band(m, 0, h - 0.05, 0, w, 0.1, d, P.marble, 0.05);
-    m.box(
-      0,
-      h + 0.05,
-      0,
-      w * 0.98,
-      0.42,
-      d * 0.98,
-      roofPaint(m, P.slate, 0.7),
-      { taper: 0.76, top: P.slateDark },
-    );
-    panesAround(
-      m,
-      0,
-      0.05,
-      0,
-      w,
-      h - 0.1,
-      d,
-      [Math.round(w / 0.34), Math.round(d / 0.38)],
-      Math.round(h / 0.4),
-      P.window,
-      { w: 0.42, h: 0.6, back: false, lit: 0.25 },
-    );
-    for (const s of [-1, 1])
-      m.box(s * w * 0.34, h + 0.3, 0, 0.16, 0.45, 0.3, P.brickDark);
-  });
-}
-
 export function smokestack(
   m: Mesh,
   x: number,
@@ -887,163 +699,6 @@ export function sawtooth(
       );
     }
   });
-}
-
-function clockTower(m: Mesh, x: number, z: number, h: number, w: number): void {
-  m.box(x, 0.08, z, w, h, w, P.limestone, { taper: 0.97 });
-  band(m, x, h * 0.72, z, w, 0.08, w, P.marble);
-  band(m, x, h, z, w, 0.12, w, P.marble, 0.08);
-  for (let i = 0; i < 4; i++)
-    m.at(x, h * 0.88, z, (i * Math.PI) / 2, () => {
-      const f = w / 2 + 0.03;
-      const r = w * 0.32;
-      const ring = Array.from({ length: 8 }, (_, k): V2 => [
-        Math.cos((k / 8) * TAU) * r,
-        Math.sin((k / 8) * TAU) * r,
-      ]);
-      for (let k = 0; k < 8; k++)
-        m.tri(
-          [0, 0, f],
-          [...ring[k], f],
-          [...ring[(k + 1) % 8], f],
-          lit(P.cloth, 0.35),
-        );
-      m.quad(
-        [-0.02, 0, f + 0.02],
-        [0.02, 0, f + 0.02],
-        [0.02, r * 0.8, f + 0.02],
-        [-0.02, r * 0.8, f + 0.02],
-        P.black,
-      );
-      m.quad(
-        [0, -0.02, f + 0.02],
-        [r * 0.6, -0.02, f + 0.02],
-        [r * 0.6, 0.02, f + 0.02],
-        [0, 0.02, f + 0.02],
-        P.black,
-      );
-    });
-  m.lathe(
-    x,
-    h + 0.12,
-    z,
-    [
-      [w * 0.76, 0],
-      [w * 0.34, w * 0.8],
-      [w * 0.3, w * 1.05],
-      [0, w * 2],
-    ],
-    P.owner,
-    { sides: 4 },
-  );
-}
-
-function industrial(m: Mesh, tier: number): void {
-  const R = RADIUS[tier];
-  pad(m, R, P.pavingDark, { rough: 0.03, sides: 16 });
-  const plots = new Plots(m, R + 0.1);
-  plots.blockLine(-R, 0.35, R, 0.35, 0.24);
-  m.box(0, 0.06, 0.35, R * 1.86, 0.06, 0.4, P.asphalt);
-  const hall = [0.8, 1, 1.15, 1.3][tier];
-  m.at(0, 0, 0, 0, () => {
-    const z = -0.75 * hall;
-    mansard(m, 0, z, 1.9 * hall, 1.1 * hall, 0.95 * hall, 0);
-    clockTower(m, 0, z + 0.45 * hall, 1.95 * hall + tier * 0.2, 0.62 * hall);
-    m.box(0, 0.08, z + 0.88 * hall, 1, 0.12, 0.3, P.marble);
-    plots
-      .block(-0.55 * hall, z, 0.75 * hall)
-      .block(0.55 * hall, z, 0.75 * hall)
-      .block(0, 0, 0.5);
-  });
-  const fx = -R * 0.5;
-  const fz = R * 0.52;
-  const fw = [1.5, 1.9, 2.3, 2.6][tier];
-  m.at(fx, 0.08, fz, 0, () => {
-    sawtooth(m, 0, 0, 0, fw, 0.6, 1.15, 3, P.brick, P.ownerSoft);
-    panes(m, 0, 0.05, 0.575, 0, fw * 0.95, 0.5, 6, 1, P.window, {
-      w: 0.6,
-      h: 0.7,
-      lit: 0.4,
-    });
-  });
-  smokestack(m, fx - fw * 0.42, 0.05, fz - 0.95, 2.2 + tier * 0.45, 0.22);
-  if (tier >= 1)
-    smokestack(m, fx + fw * 0.05, 0.05, fz - 0.95, 1.9 + tier * 0.4, 0.2);
-  plots
-    .block(fx - fw * 0.25, fz, 0.78)
-    .block(fx + fw * 0.25, fz, 0.78)
-    .block(fx - fw * 0.42, fz - 0.95, 0.3)
-    .block(fx, fz - 0.95, 0.3);
-  if (tier >= 2) {
-    const gx = R * 0.56;
-    const gz = R * 0.5;
-    m.at(gx, 0.08, gz, 0, () => {
-      const len = 1.9;
-      const n = 6;
-      m.box(0, 0, 0, 1.7, 0.45, len, P.limestone, { top: false });
-      for (let i = 0; i < n; i++) {
-        const a = Math.PI * (i / n);
-        const b = Math.PI * ((i + 1) / n);
-        const q = (t: number, z: number) =>
-          [Math.cos(t) * 0.85, 0.45 + Math.sin(t) * 0.72, z] as const;
-        m.quad(
-          q(a, len / 2),
-          q(a, -len / 2),
-          q(b, -len / 2),
-          q(b, len / 2),
-          i === 0 || i === 5 ? P.owner : i % 2 ? P.glassPale : P.owner,
-        );
-        m.tri([0, 0.45, len / 2], q(a, len / 2), q(b, len / 2), P.glass);
-        m.tri([0, 0.45, -len / 2], q(b, -len / 2), q(a, -len / 2), P.glass);
-      }
-      panes(m, 0, 0, len / 2, 0, 1.5, 0.42, 3, 1, P.window, {
-        w: 0.6,
-        h: 0.8,
-        arched: false,
-      });
-    });
-    plots.block(gx, gz - 0.5, 0.95).block(gx, gz + 0.5, 0.95);
-  }
-  if (tier >= 3) {
-    const gx = -3.4;
-    const gz = -1.1;
-    m.cylinder(gx, 0, gz, 0.85, 1.1, P.rust, { sides: 10, top: P.owner });
-    around(6, 0.92, (x, z) =>
-      m.box(gx + x, 0, gz + z, 0.08, 1.45, 0.08, P.iron),
-    );
-    m.lathe(
-      gx,
-      1.38,
-      gz,
-      [
-        [0.96, 0],
-        [0.96, 0.08],
-      ],
-      P.iron,
-      { sides: 6 },
-    );
-    plots.block(gx, gz, 1);
-  }
-  const rows: number[] = [];
-  for (let z = -R + 0.75; z < R; z += 1.22) rows.push(z);
-  for (const z of rows) {
-    for (let x = -R; x < R; x += 0.35) {
-      const units = m.pick([2, 3, 3]);
-      const w = units * 0.62;
-      const cx = x + w / 2;
-      const spots = [-0.33, 0, 0.33].map((k) => cx + k * w);
-      if (!spots.every((q) => plots.free(q, z, 0.36))) continue;
-      if (m.chance(0.28))
-        mansard(m, cx, z, w * 0.95, 0.85, m.range(0.85, 1.25), 0);
-      else terrace(m, cx, z, units, 0);
-      for (const q of spots) plots.block(q, z, 0.42);
-      x += w;
-    }
-  }
-  plots.scatter([2, 3, 4, 5][tier], 0.24, (x, z) =>
-    broadleaf(m, x, 0.08, z, 0.75, P.leaf, 1),
-  );
-  for (const x of [-0.8, 0.8]) lampPost(m, x, 0.1, 0.72);
 }
 
 function decoTower(
@@ -1417,15 +1072,7 @@ function megacity(m: Mesh, tier: number): void {
   });
 }
 
-const BUILD = [
-  village,
-  cityState,
-  walledTown,
-  renaissance,
-  industrial,
-  metropolis,
-  megacity,
-];
+const BUILD = [village, walledTown, renaissance, metropolis, megacity];
 
 export function city(m: Mesh, age: number, tier: number): void {
   BUILD[age](m, tier);

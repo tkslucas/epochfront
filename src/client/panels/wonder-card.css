@@ -1,57 +1,100 @@
-/* A wonder's card, lower left. Each age sets its paper, ink, frame and sky. */
+/* A wonder's card, lower left: a thing of its age, put down a little askew.
+   The sheet is only the paper, so the wonder can stand out of it. */
 
 .ef-wc {
-  --paper: #d9b98a;
-  --ink: #3a2413;
-  --soft: #6d4c2e;
+  --tilt: -3deg;
+  --paper: #cda877;
+  --ink: #33200f;
+  --soft: #553518;
   --line: #8a5a30;
-  --sky: linear-gradient(#e79a55, #f3cf94);
+  --sky: linear-gradient(#e08b48, #f3cf94);
   --face: "Caesar Dressing";
-  --size: 1.4rem;
+  --size: 1.45rem;
+  --edge: none;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.42 -0.17'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
   position: relative;
+  isolation: isolate;
   width: 16.5rem;
   max-width: 100%;
-  overflow: hidden;
+  margin: 1.6rem 0.5rem 0.7rem;
+  padding: 0.65rem 0.65rem 0.85rem;
   color: var(--ink);
-  background: var(--paper);
-  border: 3px solid var(--line);
-  border-radius: 6px;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+  rotate: var(--tilt);
+  filter: drop-shadow(0 10px 12px rgb(0 0 0 / 0.45));
   pointer-events: auto;
-  animation: ef-wc-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  transition:
+    rotate 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.4),
+    translate 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+  animation: ef-wc-toss 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.15);
 }
-@keyframes ef-wc-in {
+.ef-wc:hover {
+  rotate: calc(var(--tilt) * 0.15);
+  translate: 0 -5px;
+}
+@keyframes ef-wc-toss {
   from {
     opacity: 0;
-    transform: translateY(1.25rem) rotate(-1.5deg);
+    transform: translate(-3rem, 4rem) rotate(-16deg) scale(0.8);
   }
 }
 :root.reduce-motion .ef-wc {
   animation: none;
+  transition: none;
+}
+
+.ef-wc-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: var(--edge);
+  background: var(--grain), var(--paper);
 }
 
 .ef-wc-art {
+  position: relative;
   display: block;
   width: 100%;
-  height: 9rem;
-  padding: 0.4rem;
-  background: var(--sky);
-  border-bottom: 2px solid var(--line);
+  height: 8.6rem;
   cursor: pointer;
 }
+.ef-wc-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--sky);
+  border: 2px solid var(--line);
+}
+/* Its head out of the picture. */
 .ef-wc-art img {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: auto -1.1rem 0.1rem;
+  width: calc(100% + 2.2rem);
+  max-width: none;
+  height: calc(100% + 2.3rem);
   object-fit: contain;
-  filter: drop-shadow(0 6px 5px rgb(0 0 0 / 0.28));
-  transition: scale 0.25s;
+  object-position: bottom;
+  filter: drop-shadow(0 6px 5px rgb(0 0 0 / 0.35));
+  transform-origin: bottom;
+  transition: scale 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+  animation: ef-wc-rise 0.55s 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards;
 }
 .ef-wc-art:hover img {
-  scale: 1.05;
+  scale: 1.07;
+}
+@keyframes ef-wc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.7);
+  }
+}
+:root.reduce-motion .ef-wc-art img {
+  animation: none;
+  transition: none;
 }
 
 .ef-wc-text {
-  padding: 0.6rem 0.8rem 0.75rem;
+  position: relative;
+  padding: 0.55rem 0.25rem 0;
 }
 .ef-wc-note {
   font-size: 0.85rem;
@@ -84,117 +127,348 @@
   font-style: normal;
   color: var(--soft);
 }
+/* What holds or marks it: a seal, a nail, tape. */
+.ef-wc-extra {
+  position: absolute;
+  pointer-events: none;
+}
 .ef-wc-close {
   position: absolute;
-  top: 0.4rem;
-  right: 0.4rem;
+  top: 0.9rem;
+  right: 0.9rem;
   display: grid;
   place-items: center;
   width: 1.6rem;
   height: 1.6rem;
   color: var(--ink);
-  background: color-mix(in srgb, var(--paper) 80%, transparent);
+  background: color-mix(in srgb, var(--paper) 85%, transparent);
   border-radius: 999px;
   cursor: pointer;
 }
 
-/* Ancient: ochre on a cave wall, with a chipped edge. */
+/* Ancient: ochre on a chipped slab. */
 .ef-wc[data-age="0"] {
-  border-radius: 14px 8px 16px 7px / 8px 15px 7px 14px;
+  --edge: polygon(
+    1.3% 0.7px,
+    13.3% 1.1px,
+    22.6% 2.8px,
+    38.4% 5.6px,
+    48.7% 1.6px,
+    58.5% 1.9px,
+    67.6% 0.7px,
+    79% 6.5px,
+    93.5% 5.6px,
+    calc(100% - 5.6px) 0.8%,
+    calc(100% - 2.2px) 11.2%,
+    calc(100% - 5.1px) 20.7%,
+    calc(100% - 6.2px) 26%,
+    calc(100% - 4.2px) 37.1%,
+    calc(100% - 3.5px) 43.5%,
+    calc(100% - 3.3px) 51.7%,
+    calc(100% - 6.5px) 63.5%,
+    calc(100% - 3.8px) 69.7%,
+    calc(100% - 6.4px) 79.4%,
+    calc(100% - 6.2px) 89.1%,
+    97.2% calc(100% - 2.9px),
+    85.6% calc(100% - 3px),
+    76.9% calc(100% - 2.1px),
+    62.2% calc(100% - 0.3px),
+    55.3% calc(100% - 4.4px),
+    42.9% calc(100% - 3.7px),
+    30.7% calc(100% - 2.4px),
+    16.7% calc(100% - 1.4px),
+    8.8% calc(100% - 1.4px),
+    4.4px 98.8%,
+    2.5px 88.3%,
+    2.2px 80.5%,
+    6.3px 73.9%,
+    0.4px 64.8%,
+    5.4px 54.6%,
+    1.7px 47.3%,
+    1.2px 38.2%,
+    0.3px 28.6%,
+    6.3px 19%,
+    5.1px 10.4%
+  );
+}
+.ef-wc[data-age="0"] .ef-wc-sheet {
   background:
-    radial-gradient(circle at 15% 85%, rgb(120 60 20 / 0.22), transparent 45%),
-    radial-gradient(
-      circle at 90% 60%,
-      rgb(255 235 190 / 0.35),
-      transparent 40%
-    ),
-    var(--paper);
+    var(--grain),
+    radial-gradient(circle at 15% 88%, rgb(110 50 15 / 0.35), transparent 45%),
+    radial-gradient(circle at 88% 55%, rgb(255 235 190 / 0.4), transparent 42%),
+    linear-gradient(160deg, #dcbb8c, #b98f5d);
+}
+.ef-wc[data-age="0"] .ef-wc-art::before {
+  border: 0;
+  clip-path: polygon(
+    3.3% 2.2px,
+    15.3% 5.2px,
+    28.6% 3px,
+    49.3% 0.5px,
+    61.1% 3.7px,
+    71.7% 2.3px,
+    90.7% 2.7px,
+    calc(100% - 4.4px) 0.9%,
+    calc(100% - 1.4px) 11.6%,
+    calc(100% - 3px) 27.1%,
+    calc(100% - 3.5px) 37.2%,
+    calc(100% - 2.3px) 48.1%,
+    calc(100% - 0.6px) 56.5%,
+    calc(100% - 4px) 69.9%,
+    calc(100% - 2.5px) 77.4%,
+    calc(100% - 1.6px) 89.1%,
+    98% calc(100% - 4.9px),
+    84.3% calc(100% - 5.3px),
+    65.1% calc(100% - 0.3px),
+    54.4% calc(100% - 3px),
+    42.7% calc(100% - 2.5px),
+    22.1% calc(100% - 0.7px),
+    10% calc(100% - 0.7px),
+    3.5px 95.1%,
+    1.2px 89%,
+    0.5px 75.1%,
+    0.1px 66.6%,
+    3px 51%,
+    2.5px 42.9%,
+    3.8px 33.6%,
+    3.5px 22.1%,
+    3.7px 6.8%
+  );
 }
 
-/* Classical: marble under a Greek key. */
+/* Medieval: a page of a painted book, under seal. */
 .ef-wc[data-age="1"] {
-  --paper: #f0ebe0;
-  --ink: #2f3138;
-  --soft: #6b6a68;
-  --line: #b08d45;
-  --sky: linear-gradient(#7fb4dc, #dcebf2);
-  --face: "Cinzel";
-  --size: 1.2rem;
-  border-radius: 2px;
-}
-.ef-wc[data-age="1"] .ef-wc-art {
-  border-bottom: 0;
-}
-.ef-wc[data-age="1"] .ef-wc-text::before {
-  content: "";
-  display: block;
-  height: 12px;
-  margin: -0.6rem -0.8rem 0.5rem;
-  background: #1f3f66
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='12'%3E%3Cpath d='M0 10.5h11.5v-9h-9v6h5v-3' fill='none' stroke='%23f0d894' stroke-width='1.4'/%3E%3Cpath d='M11 10.5h3' stroke='%23f0d894' stroke-width='1.4'/%3E%3C/svg%3E");
-}
-
-/* Medieval: a page of a painted book. */
-.ef-wc[data-age="2"] {
+  --tilt: 2.5deg;
   --paper: #f0dfb6;
   --ink: #34200f;
-  --soft: #7d3324;
-  --line: #9c2f25;
+  --soft: #742a1c;
+  --line: #d0a035;
   --sky:
-    radial-gradient(circle, rgb(240 205 110 / 0.5) 1.2px, transparent 1.6px) 0
+    radial-gradient(circle, rgb(240 205 110 / 0.55) 1.2px, transparent 1.6px) 0
       0 / 14px 14px,
     linear-gradient(#1f3f7c, #3c66a8);
   --face: "Pirata One";
-  --size: 1.6rem;
-  outline: 2px solid #d9a83a;
-  outline-offset: -6px;
+  margin-bottom: 1.6rem;
+  --size: 1.65rem;
+  --edge: polygon(
+    0.5% 2.4px,
+    8.2% 1.7px,
+    13.2% 2.8px,
+    21.3% 1.8px,
+    26.6% 0.8px,
+    31.3% 1.3px,
+    39.3% 0.2px,
+    46.2% 0.8px,
+    50.7% 0.1px,
+    59.4% 2.6px,
+    65.2% 2.2px,
+    68.9% 1.2px,
+    76.6% 0.4px,
+    84.2% 1.3px,
+    88% 2.9px,
+    94.1% 3.2px,
+    calc(100% - 1.6px) 1.3%,
+    calc(100% - 1.2px) 6%,
+    calc(100% - 0.7px) 9.7%,
+    calc(100% - 3px) 15%,
+    calc(100% - 2.7px) 19.7%,
+    calc(100% - 3.4px) 26.2%,
+    calc(100% - 2.6px) 30.7%,
+    calc(100% - 2px) 35.4%,
+    calc(100% - 0.4px) 39.6%,
+    calc(100% - 2.9px) 43.8%,
+    calc(100% - 3.2px) 50.2%,
+    calc(100% - 1.4px) 53.8%,
+    calc(100% - 1.6px) 58.6%,
+    calc(100% - 3.5px) 63.4%,
+    calc(100% - 0.1px) 67.5%,
+    calc(100% - 2.5px) 74.5%,
+    calc(100% - 1.7px) 78.1%,
+    calc(100% - 1.9px) 83.5%,
+    calc(100% - 0.8px) 88%,
+    calc(100% - 1.9px) 92.8%,
+    99.4% calc(100% - 0.6px),
+    92.7% calc(100% - 3.2px),
+    86.4% calc(100% - 2.1px),
+    80.3% calc(100% - 0.4px),
+    74.8% calc(100% - 2.8px),
+    66.3% calc(100% - 1.3px),
+    60.4% calc(100% - 2.4px),
+    53.4% calc(100% - 3.4px),
+    48.7% calc(100% - 3.5px),
+    40.7% calc(100% - 2.1px),
+    34.7% calc(100% - 1.7px),
+    30.1% calc(100% - 0.9px),
+    22.3% calc(100% - 0.6px),
+    18.5% calc(100% - 2.8px),
+    10.1% calc(100% - 1.7px),
+    3.6% calc(100% - 0.2px),
+    0.9px 99.3%,
+    1.5px 94.8%,
+    0.2px 89.6%,
+    3.1px 83.2%,
+    2.6px 79.6%,
+    0.9px 73.7%,
+    1.8px 69.4%,
+    0.1px 65.8%,
+    2.9px 59.6%,
+    3.1px 55.3%,
+    1.5px 50.5%,
+    3px 46.4%,
+    1.9px 41.6%,
+    2.7px 37.5%,
+    2.4px 30.4%,
+    0.1px 26.5%,
+    2.3px 21%,
+    2px 17.7%,
+    1.4px 11.2%,
+    3.2px 8.3%
+  );
 }
-.ef-wc[data-age="2"] h3::first-letter {
+.ef-wc[data-age="1"] .ef-wc-sheet {
+  background:
+    var(--grain),
+    radial-gradient(
+      120% 90% at 50% 45%,
+      transparent 60%,
+      rgb(120 70 20 / 0.45)
+    ),
+    var(--paper);
+}
+.ef-wc[data-age="1"] .ef-wc-art::before {
+  border: 3px double var(--line);
+  border-radius: 7rem 7rem 0 0 / 4.5rem 4.5rem 0 0;
+}
+.ef-wc[data-age="1"] h3::first-letter {
   color: #9c2f25;
-  font-size: 1.35em;
+  font-size: 1.4em;
+}
+.ef-wc[data-age="1"] .ef-wc-extra {
+  right: 0.7rem;
+  bottom: -0.75rem;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 47% 53% 50% 50% / 52% 46% 54% 48%;
+  background:
+    radial-gradient(
+      circle,
+      transparent 42%,
+      rgb(70 5 5 / 0.55) 45% 52%,
+      transparent 56%
+    ),
+    radial-gradient(circle at 35% 30%, #d9463c, #8d1a17 70%);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.4);
+}
+.ef-wc[data-age="1"] .ef-wc-extra::before {
+  content: "";
+  position: absolute;
+  inset: 60% 22% -55%;
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    #8d1a17 44%,
+    transparent 44% 56%,
+    #a8241f 56%
+  );
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    78% 84%,
+    56% 100%,
+    44% 100%,
+    22% 84%,
+    0 100%
+  );
 }
 
-/* Renaissance: a painting in a gilded frame. */
-.ef-wc[data-age="3"] {
+/* Renaissance: a painting on its nail, still swinging. */
+.ef-wc[data-age="2"] {
+  --tilt: -2deg;
   --paper: #3a2318;
   --ink: #f3e3c0;
   --soft: #cfae74;
-  --line: #c79a45;
-  --sky: linear-gradient(#8fa7a0, #e8d3a0);
+  --line: #a97b2e;
+  --sky:
+    radial-gradient(90% 70% at 70% 15%, rgb(255 238 190 / 0.75), transparent),
+    linear-gradient(#6f8f92, #e3cd9a 75%, #a98f58);
   --face: "IM Fell English";
   --size: 1.5rem;
-  border-radius: 3px;
-  border-width: 5px;
-  border-style: ridge;
+  margin-top: 3.4rem;
+  padding: 1.15rem 1.1rem 1.2rem;
+  transform-origin: 50% -2.4rem;
+  animation: ef-wc-swing 1.8s ease-out;
 }
-.ef-wc[data-age="3"] .ef-wc-art {
-  box-shadow: inset 0 0 26px rgb(50 25 5 / 0.6);
+@keyframes ef-wc-swing {
+  from {
+    opacity: 0;
+    transform: rotate(15deg);
+  }
+  25% {
+    opacity: 1;
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(4.5deg);
+  }
+  75% {
+    transform: rotate(-2deg);
+  }
+}
+.ef-wc[data-age="2"] .ef-wc-sheet {
+  background: var(--grain), var(--paper);
+  border: 0.8rem solid;
+  border-image: linear-gradient(
+      135deg,
+      #f7e2a0,
+      #b27f2c 22%,
+      #f0d283 45%,
+      #8f611d 62%,
+      #e8c56c 80%,
+      #8f611d
+    )
+    1;
+  box-shadow:
+    inset 0 0 0 2px #6d4714,
+    inset 0 0 18px rgb(0 0 0 / 0.6);
+}
+.ef-wc[data-age="2"] .ef-wc-art::before {
+  border: 0;
+  box-shadow: inset 0 0 26px rgb(50 25 5 / 0.65);
+}
+.ef-wc[data-age="2"] .ef-wc-extra {
+  inset: -2.35rem 18% auto;
+  height: 2.4rem;
+  background:
+    radial-gradient(
+      circle at 50% 5px,
+      #f3dfa4 0 2px,
+      #7d5a22 2.5px 5px,
+      transparent 5.5px
+    ),
+    linear-gradient(
+        to bottom right,
+        transparent 49%,
+        #8a6a35 49.5% 51%,
+        transparent 51.5%
+      )
+      left / 50% calc(100% - 5px) no-repeat,
+    linear-gradient(
+        to bottom left,
+        transparent 49%,
+        #8a6a35 49.5% 51%,
+        transparent 51.5%
+      )
+      right / 50% calc(100% - 5px) no-repeat;
+}
+.ef-wc[data-age="2"] .ef-wc-close {
+  top: 1.35rem;
+  right: 1.3rem;
 }
 
-/* Industrial: the front page. */
-.ef-wc[data-age="4"] {
-  --paper: #ece4d2;
-  --ink: #1d1a16;
-  --soft: #5d554a;
-  --line: #1d1a16;
-  --sky: linear-gradient(#b7ab95, #e2d8c2);
-  --face: "Ultra";
-  --size: 1.15rem;
-  border-width: 2px;
-  border-radius: 0;
-}
-.ef-wc[data-age="4"] .ef-wc-art img {
-  filter: sepia(0.75) contrast(1.1) drop-shadow(0 5px 4px rgb(0 0 0 / 0.3));
-}
-.ef-wc[data-age="4"] h3 {
-  margin-block: 0.2rem 0.35rem;
-  padding-block: 0.25rem;
-  border-block: 1px solid var(--line);
-  border-top-width: 3px;
-}
-
-/* Modern: a travel poster. */
-.ef-wc[data-age="5"] {
+/* Modern: a travel poster, taped up. */
+.ef-wc[data-age="3"] {
+  --tilt: -2.5deg;
   --paper: #17324a;
   --ink: #fbeccb;
   --soft: #f0b25c;
@@ -205,67 +479,158 @@
     #f6c069 9deg 18deg
   );
   --face: "Oswald";
-  --size: 1.4rem;
-  border-width: 2px;
-  border-radius: 2px;
+  --size: 1.5rem;
+  padding: 0.95rem 0.95rem 1.05rem;
 }
-.ef-wc[data-age="5"] h3 {
+.ef-wc[data-age="3"] .ef-wc-sheet {
+  background: var(--grain), var(--paper);
+  border: 0.45rem solid #f4ead2;
+}
+.ef-wc[data-age="3"] .ef-wc-art::before {
+  border: 0;
+}
+.ef-wc[data-age="3"] h3 {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+.ef-wc[data-age="3"] .ef-wc-extra {
+  inset: 0;
+}
+.ef-wc[data-age="3"] .ef-wc-extra::before,
+.ef-wc[data-age="3"] .ef-wc-extra::after {
+  content: "";
+  position: absolute;
+  top: -0.35rem;
+  width: 3.4rem;
+  height: 1.15rem;
+  background: rgb(238 222 170 / 0.82);
+  clip-path: polygon(
+    0 0,
+    3% 25%,
+    0 50%,
+    3% 75%,
+    0 100%,
+    100% 100%,
+    97% 75%,
+    100% 50%,
+    97% 25%,
+    100% 0
+  );
+}
+.ef-wc[data-age="3"] .ef-wc-extra::before {
+  left: -1.05rem;
+  rotate: -42deg;
+}
+.ef-wc[data-age="3"] .ef-wc-extra::after {
+  right: -1.05rem;
+  rotate: 40deg;
+}
 
-/* Space: light on glass. */
-.ef-wc[data-age="6"] {
+/* Space: light on glass, never quite still. */
+.ef-wc[data-age="4"] {
+  --tilt: 0deg;
   --paper: #0a1722;
   --ink: #dff6ff;
   --soft: #71cfe8;
   --line: #3fb8dc;
   --sky:
-    linear-gradient(rgb(90 210 240 / 0.14) 1px, transparent 1px) 0 0 / 16px 16px,
-    linear-gradient(90deg, rgb(90 210 240 / 0.14) 1px, transparent 1px) 0 0 /
+    linear-gradient(rgb(90 210 240 / 0.16) 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(90deg, rgb(90 210 240 / 0.16) 1px, transparent 1px) 0 0 /
       16px 16px,
-    linear-gradient(#0b1f38, #1d5a78);
+    radial-gradient(80% 90% at 50% 100%, #2a86a8, #0b1f38);
   --face: "Orbitron";
   --size: 1.1rem;
+  --edge: polygon(
+    1.1rem 0,
+    100% 0,
+    100% calc(100% - 1.1rem),
+    calc(100% - 1.1rem) 100%,
+    0 100%,
+    0 1.1rem
+  );
+  transform: perspective(48rem) rotateY(13deg) rotateX(4deg);
+  filter: drop-shadow(0 0 12px rgb(63 184 220 / 0.55));
+  animation:
+    ef-wc-beam 0.7s steps(7),
+    ef-wc-float 6s 0.7s ease-in-out infinite;
+}
+.ef-wc[data-age="4"]:hover {
+  transform: none;
+  animation-play-state: paused;
+}
+@keyframes ef-wc-beam {
+  from {
+    opacity: 0;
+    transform: perspective(48rem) rotateY(13deg) rotateX(4deg) scale(1.1, 0.02);
+  }
+  40% {
+    opacity: 0.9;
+  }
+  55% {
+    opacity: 0.35;
+  }
+}
+@keyframes ef-wc-float {
+  50% {
+    transform: perspective(48rem) rotateY(6deg) rotateX(-2deg) translateY(-5px);
+  }
+}
+.ef-wc[data-age="4"] .ef-wc-sheet {
+  background:
+    repeating-linear-gradient(
+      rgb(120 225 250 / 0.07) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(135deg, var(--line) 0.82rem, transparent 0.9rem),
+    linear-gradient(-45deg, var(--line) 0.82rem, transparent 0.9rem),
+    linear-gradient(160deg, rgb(18 60 84 / 0.92), rgb(6 16 26 / 0.92));
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.ef-wc[data-age="4"] .ef-wc-art::before {
   border-width: 1px;
-  border-radius: 10px;
-  box-shadow:
-    0 0 20px rgb(63 184 220 / 0.4),
-    0 10px 30px rgb(0 0 0 / 0.5);
+  clip-path: polygon(0.7rem 0, 100% 0, 100% 100%, 0 100%, 0 0.7rem);
 }
 
 /* Little height: the picture stands beside the words. */
 @media (width < 48rem), (height < 50rem) {
   .ef-wc {
     display: flex;
-    width: 22rem;
+    gap: 0.6rem;
+    width: 21.5rem;
+    margin-block: 0.9rem 0.6rem;
     font-size: 0.9rem;
+    rotate: calc(var(--tilt) * 0.5);
+  }
+  .ef-wc[data-age="2"] {
+    margin-top: 2.6rem;
   }
   .ef-wc-art {
     flex: none;
-    width: 7.5rem;
+    width: 7.2rem;
     height: auto;
-    border-right: 2px solid var(--line);
-    border-bottom: 0;
+    min-height: 6.5rem;
+  }
+  .ef-wc-art img {
+    inset: 0 -0.9rem;
+    width: calc(100% + 1.8rem);
+    height: 100%;
+    object-position: center 60%;
   }
   .ef-wc-text {
     flex: 1;
     min-width: 0;
-    padding: 0.4rem 0.6rem 0.5rem;
+    padding: 0;
   }
   /* On a phone the news stands above it. */
   .hud:not(:has(.hud-minimap)):has(.ef-wc) ef-feed {
-    margin-bottom: calc(var(--hint, 0px) + 13rem);
+    margin-bottom: calc(var(--hint, 0px) + 14.5rem);
   }
   .ef-wc h3 {
-    padding-right: 1.2rem;
+    padding-right: 1.4rem;
     font-size: calc(var(--size) * 0.82);
   }
   .ef-wc blockquote {
     margin-top: 0.3rem;
     padding-top: 0.3rem;
-  }
-  .ef-wc[data-age="1"] .ef-wc-text::before {
-    margin: -0.4rem -0.6rem 0.35rem;
   }
 }

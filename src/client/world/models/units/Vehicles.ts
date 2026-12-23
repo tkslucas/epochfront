@@ -19,71 +19,6 @@ function bogies(
     for (const s of [-1, 1]) wheel(m, s * w, r, z, r, 0.07, p, 7);
 }
 
-function steamEngine(m: Mesh): void {
-  m.smokeAt(0, 1.18, 0.66);
-  m.box(0, 0.24, 0, 0.52, 0.1, 1.9, P.owner);
-  along(m, 0.56, -0.25, () =>
-    m.lathe(
-      0,
-      0,
-      0,
-      [
-        [0.25, 0],
-        [0.25, 0.8, P.gold],
-        [0.255, 0.86, P.ironDark],
-        [0.24, 1.12, P.black],
-        [0, 1.16],
-      ],
-      P.owner,
-      { sides: 9 },
-    ),
-  );
-  m.box(0, 0.34, -0.58, 0.6, 0.62, 0.62, P.owner, { top: false });
-  m.roof(0, 0.96, -0.58, 0.62, 0.12, 0.6, P.ironDark, { over: 0.08 });
-  panes(m, 0.3, 0.6, -0.58, Math.PI / 2, 0.45, 0.28, 1, 1, P.lamp, {
-    w: 0.8,
-    h: 0.9,
-    lit: 1,
-  });
-  panes(m, -0.3, 0.6, -0.58, -Math.PI / 2, 0.45, 0.28, 1, 1, P.lamp, {
-    w: 0.8,
-    h: 0.9,
-    lit: 1,
-  });
-  m.lathe(
-    0,
-    0.78,
-    0.66,
-    [
-      [0.08, 0],
-      [0.09, 0.22],
-      [0.17, 0.4, P.black],
-      [0, 0.36],
-    ],
-    P.ironDark,
-    { sides: 7 },
-  );
-  m.lathe(
-    0,
-    0.78,
-    0.2,
-    [
-      [0.1, 0],
-      [0.09, 0.1],
-      [0, 0.18],
-    ],
-    P.gold,
-    { sides: 6 },
-  );
-  bogies(m, [-0.55, -0.1], 0.22);
-  bogies(m, [0.35, 0.68], 0.14);
-  m.box(0, 0.05, 1, 0.55, 0.22, 0.24, P.red, {
-    taper: [1, 0.3],
-    lean: [0, -0.06],
-  });
-  m.box(0, 0.66, 0.92, 0.12, 0.12, 0.08, P.lamp);
-}
-
 function streamliner(m: Mesh): void {
   m.box(0, 0.2, -0.2, 0.62, 0.55, 1.5, P.owner, {
     taper: [0.82, 1],
@@ -153,8 +88,7 @@ function electricEngine(m: Mesh): void {
 }
 
 export function trainEngine(m: Mesh, age: number): void {
-  if (age <= 4) steamEngine(m);
-  else if (age === 5) streamliner(m);
+  if (age <= 3) streamliner(m);
   else electricEngine(m);
 }
 
@@ -163,13 +97,7 @@ export function trainCar(m: Mesh, age: number, loaded = true): void {
   m.box(0, 0.2, 0, 0.52, 0.1, 1.7, P.ironDark);
   bogies(m, [-0.6, -0.35, 0.35, 0.6], 0.14);
   m.beam([0, 0.24, 0.8], [0, 0.24, 1], 0.07, P.black);
-  if (age <= 4) {
-    m.box(0, 0.3, 0, 0.58, 0.36, 1.6, P.wood, { taper: 1.05, top: false });
-    if (loaded) m.box(0, 0.5, 0, 0.56, 0.18, 1.5, P.black, { taper: 0.55 });
-    else m.box(0, 0.3, 0, 0.56, 0.04, 1.5, P.woodLight);
-    for (const z of [-0.5, 0, 0.5])
-      m.box(0, 0.32, z, 0.64, 0.34, 0.07, P.owner);
-  } else if (age === 5) {
+  if (age <= 3) {
     m.box(0, 0.3, 0, 0.6, 0.5, 1.65, P.owner, { top: false });
     m.roof(0, 0.8, 0, 1.65, 0.12, 0.6, P.steel, {
       ry: Math.PI / 2,
@@ -396,7 +324,7 @@ export function warhead(m: Mesh, age: number): void {
 }
 
 export function shell(m: Mesh, age: number): void {
-  if (age <= 3)
+  if (age <= 2)
     return m.blob(0, 0.16, 0, 0.16, P.ironDark, { rough: 0, detail: 0 });
   along(m, 0.13, -0.28, () =>
     m.lathe(

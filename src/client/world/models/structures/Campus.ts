@@ -5,16 +5,13 @@ import {
   arcade,
   around,
   band,
-  colonnade,
   domeProfile,
-  house,
   pad,
   panes,
   panesAround,
   squarePad,
-  steps,
 } from "../kit/Parts";
-import { armillary, book, dish, observatory, vault } from "../kit/Props";
+import { armillary, book, dish, observatory } from "../kit/Props";
 
 function eldersHall(m: Mesh, tier: number): void {
   pad(m, 4.1, P.dirt, { rough: 0.06, trim: true });
@@ -77,79 +74,6 @@ function eldersHall(m: Mesh, tier: number): void {
     0.9,
     5.4,
   );
-}
-
-function academy(m: Mesh, tier: number): void {
-  squarePad(m, 4.9, P.paving, 0.1);
-  m.box(0, 0.1, 0.3, 4, 0.05, 3.6, P.grass);
-  m.box(0, 0.1, 0.9, 0.8, 0.07, 4.6, P.paving);
-  const stoa = (x: number, z: number, len: number, ry: number) =>
-    m.at(x, 0.1, z, ry, () => {
-      m.box(0, 0, -0.35, len, 1, 0.35, P.plaster, { top: false });
-      m.box(0, 0, 0, len, 0.14, 1.1, P.marble);
-      colonnade(
-        m,
-        0,
-        0.14,
-        0.42,
-        len - 0.3,
-        0,
-        Math.round(len / 0.55),
-        1,
-        0.09,
-        0.88,
-        P.marble,
-        5,
-      );
-      m.roof(0, 1.02, 0, len, 0.42, 1.05, P.owner, {
-        gable: P.marble,
-        lip: 0.08,
-      });
-    });
-  stoa(-2.75, 0.5, 4.2, Math.PI / 2);
-  if (tier >= 1) stoa(2.75, 0.5, 4.2, -Math.PI / 2);
-  m.at(0, 0.1, -2.2, 0, () => {
-    steps(m, 0, 0, 0, 2.6, 2.1, 0.36, 3, P.marble);
-    m.cylinder(0, 0.36, 0, 0.82, 1.05, P.marbleShade, { sides: 8, top: false });
-    around(8, 1.1, (x, z) =>
-      m.lathe(
-        x,
-        0.36,
-        z,
-        [
-          [0.12, 0],
-          [0.09, 1.05],
-        ],
-        P.marble,
-        { sides: 5 },
-      ),
-    );
-    m.lathe(
-      0,
-      1.4,
-      0,
-      [
-        [1.32, 0],
-        [1.32, 0.16],
-        [1.2, 0.18, P.owner],
-        [0.95, 0.6, P.owner],
-        [0.55, 0.88, P.owner],
-        [0, 1.02],
-      ],
-      P.marble,
-      { sides: 12 },
-    );
-    m.blob(0, 2.5, 0, 0.13, P.gold, { rough: 0 });
-    panes(m, 0, 0.36, 0.8, 0, 0.45, 0.85, 1, 1, P.door, { w: 1, h: 1, lit: 0 });
-  });
-  armillary(m, 0, 0.1, 1.1, 0.72);
-  for (const [x, z] of [
-    [-1.35, 0],
-    [1.35, 0],
-    [-1.35, 1.6],
-    [1.35, 1.6],
-  ].slice(0, 2 + tier))
-    broadleaf(m, x, 0.12, z, 1, P.sage, 1);
 }
 
 function monastery(m: Mesh, tier: number): void {
@@ -281,47 +205,6 @@ function university(m: Mesh, tier: number): void {
       for (const z of [0.9, 2.2]) cypress(m, s * 1.5, 0.14, z, 1.1);
 }
 
-function institute(m: Mesh, tier: number): void {
-  squarePad(m, 4.9, P.pavingDark, 0.1, true);
-  m.box(0, 0.1, 2.3, 6, 0.05, 1.8, P.grass);
-  m.box(0, 0.1, 2.3, 0.9, 0.07, 2, P.paving);
-  house(m, 0, 0.1, -0.6, 6.2, 1.5, 1.7, P.brick, P.slate, {
-    roofH: 0.6,
-    hip: 0.7,
-    cols: 10,
-    rows: 2,
-    window: P.cloth,
-  });
-  m.box(0, 0.1, 0.1, 1.7, 1.9, 1.4, P.limestone, { top: false });
-  m.roof(0, 2, 0.1, 1.5, 0.55, 1.7, P.owner, {
-    ry: Math.PI / 2,
-    gable: P.limestone,
-    lip: 0.08,
-  });
-  colonnade(m, 0, 0.1, 0.95, 1.4, 0, 4, 1, 0.12, 1.45, P.marble, 6);
-  m.box(0, 1.55, 0.95, 1.75, 0.24, 0.35, P.marble);
-  panes(m, 0, 0.1, 0.8, 0, 0.5, 1, 1, 1, P.door, { w: 1, h: 1, lit: 0 });
-  observatory(m, -2.35, 0.1, -0.7, 1.12, 2, P.brickLight, P.owner, 0.35);
-  if (tier >= 1)
-    observatory(m, 2.5, 0.1, -0.7, 0.8, 1.9, P.brickLight, P.copper, -0.6);
-  if (tier >= 2) {
-    vault(
-      m,
-      2.2,
-      0.1,
-      2.2,
-      1.3,
-      0.95,
-      1.7,
-      [P.glassPale, P.glass],
-      P.glassPale,
-    );
-    book(m, -2.2, 0.1, 2.4, 1);
-  }
-  for (const x of [-1.3, 1.1].slice(0, 1 + (tier > 0 ? 1 : 0)))
-    broadleaf(m, x, 0.12, 2.6, 1);
-}
-
 function laboratory(m: Mesh, tier: number): void {
   squarePad(m, 4.9, P.paving, 0.1);
   m.box(-1.9, 0.1, 2.2, 2.6, 0.05, 1.8, P.grass);
@@ -409,15 +292,7 @@ function researchCenter(m: Mesh, tier: number): void {
   for (const x of [-3, -2.3]) bush(m, x, 0.12, 2.6, 0.35);
 }
 
-const BUILD = [
-  eldersHall,
-  academy,
-  monastery,
-  university,
-  institute,
-  laboratory,
-  researchCenter,
-];
+const BUILD = [eldersHall, monastery, university, laboratory, researchCenter];
 
 export function campus(m: Mesh, age: number, tier: number): void {
   m.at(0, 0, 0, 0, () => BUILD[age](m, tier), [0.74, 0.83, 0.92, 1][tier]);

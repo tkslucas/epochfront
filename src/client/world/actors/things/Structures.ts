@@ -447,11 +447,11 @@ export class Structures {
     const { env, fx } = this.kit;
     const { smoke } = shapeOf(s.geometry);
     s.nextSmoke = env.time + (smoke.length === 0 ? 5 : rand(0.28, 0.5));
-    if (smoke.length === 0 || s.age < 2) return;
+    if (smoke.length === 0 || s.age < 1) return;
     const [lx, ly, lz] = smoke[Math.floor(Math.random() * smoke.length)];
     const c = Math.cos(s.yaw);
     const n = Math.sin(s.yaw);
-    const tone = s.age <= 4 ? (Math.random() < 0.6 ? SOOT : SMOKE) : s.age <= 5 ? SMOKE : STEAM;
+    const tone = s.age <= 2 ? (Math.random() < 0.6 ? SOOT : SMOKE) : s.age === 3 ? SMOKE : STEAM;
     fx.puffs.puff(s.x + (lx * c + lz * n) * size, s.y + ly * size, s.z + (-lx * n + lz * c) * size, 0.12, rand(0.9, 1.3), 0.05, rand(2.4, 3.6), 0.1 * size, rand(0.34, 0.55) * size, 0, tone, 0.35);
   }
 

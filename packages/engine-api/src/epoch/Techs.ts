@@ -45,7 +45,7 @@ export interface TechDef {
 export const LEARN_CHOICE_TICKS = 30 * 10;
 
 /** Science a tech of each age costs, before speed and eurekas. */
-export const TECH_BASE_COST = [360, 720, 2100, 5500, 11_500, 20_500, 38_000];
+export const TECH_BASE_COST = [420, 1900, 6000, 17_000, 36_000];
 
 /** Share of a tech's cost its eureka pays. */
 export const EUREKA_SHARE = 0.4;
@@ -90,17 +90,26 @@ export const TECHS = [
     },
     line: "Now the dead can be asked for advice.",
   },
-  // Classical
+  // Medieval
   {
-    id: "iron_working",
-    name: "Iron Working",
+    id: "castles",
+    name: "Castles",
     age: 1,
     path: "attack",
-    icon: "anvil-impact",
+    icon: "castle",
     requires: ["bronze_working"],
-    mods: { attack: 0.1, attackSpeed: 0.08 },
-    eureka: { text: "Hold iron", rule: { kind: "resource", id: "iron" } },
-    line: "Common ore, uncommon consequences.",
+    mods: {
+      attack: 0.1,
+      attackSpeed: 0.08,
+      defense: 0.12,
+      troopCap: 0.12,
+      postRange: 10,
+    },
+    eureka: {
+      text: "Raise 3 fortifications",
+      rule: { kind: "levels", type: UnitType.DefensePost, n: 3 },
+    },
+    line: "Built to outlast the quarrel, and it did.",
   },
   {
     id: "currency",
@@ -109,7 +118,7 @@ export const TECHS = [
     path: "gold",
     icon: "two-coins",
     requires: ["sailing", "writing"],
-    mods: { gold: 0.1 },
+    mods: { gold: 0.2, trade: 0.15, buildCost: 0.1 },
     unlocks: [UnitType.Factory, UnitType.Port],
     eureka: { text: "Reach 2 villages", rule: { kind: "villages", n: 2 } },
     line: "Trust, stamped and carried in a purse.",
@@ -121,58 +130,15 @@ export const TECHS = [
     path: "science",
     icon: "classical-knowledge",
     requires: ["writing"],
-    mods: { science: 0.12, eureka: 0.05 },
+    mods: { science: 0.28, eureka: 0.05, vision: 30 },
     eureka: { text: "Discover a natural wonder", rule: { kind: "landmark" } },
     line: "The first useful answer was: it depends.",
-  },
-  // Medieval
-  {
-    id: "castles",
-    name: "Castles",
-    age: 2,
-    path: "attack",
-    icon: "castle",
-    requires: ["iron_working"],
-    mods: { defense: 0.12, troopCap: 0.12, postRange: 10 },
-    eureka: {
-      text: "Raise 3 fortifications",
-      rule: { kind: "levels", type: UnitType.DefensePost, n: 3 },
-    },
-    line: "Built to outlast the quarrel, and it did.",
-  },
-  {
-    id: "guilds",
-    name: "Guilds",
-    age: 2,
-    path: "gold",
-    icon: "gear-hammer",
-    requires: ["currency", "bronze_working"],
-    mods: { gold: 0.12, trade: 0.15, buildCost: 0.1 },
-    eureka: {
-      text: "Own 2 guildhall levels",
-      rule: { kind: "levels", type: UnitType.Factory, n: 2 },
-    },
-    line: "Good work, a fair price, and a very long apprenticeship.",
-  },
-  {
-    id: "education",
-    name: "Education",
-    age: 2,
-    path: "science",
-    icon: "graduate-cap",
-    requires: ["philosophy"],
-    mods: { science: 0.18, vision: 30 },
-    eureka: {
-      text: "Own 3 campus levels",
-      rule: { kind: "levels", type: UnitType.Campus, n: 3 },
-    },
-    line: "They argued so well that the town charged admission.",
   },
   // Renaissance
   {
     id: "gunpowder",
     name: "Gunpowder",
-    age: 3,
+    age: 2,
     path: "attack",
     icon: "musket",
     requires: ["castles", "currency"],
@@ -186,10 +152,10 @@ export const TECHS = [
   {
     id: "navigation",
     name: "Navigation",
-    age: 3,
+    age: 2,
     path: "gold",
     icon: "astrolabe",
-    requires: ["guilds", "education"],
+    requires: ["currency", "philosophy"],
     mods: { gold: 0.1, trade: 0.2, boatCount: 1, vision: 40 },
     unlocks: [UnitType.Warship],
     eureka: {
@@ -201,10 +167,10 @@ export const TECHS = [
   {
     id: "printing_press",
     name: "Printing Press",
-    age: 3,
+    age: 2,
     path: "science",
     icon: "bookshelf",
-    requires: ["education", "iron_working"],
+    requires: ["philosophy", "castles"],
     effect: "Your scouts become spies",
     mods: { science: 0.16, buildSpeed: 0.2 },
     eureka: {
@@ -213,52 +179,21 @@ export const TECHS = [
     },
     line: "An idea can be burned once. A thousand copies cannot.",
   },
-  // Industrial
-  {
-    id: "rifling",
-    name: "Rifling",
-    age: 4,
-    path: "attack",
-    icon: "winchester-rifle",
-    requires: ["gunpowder"],
-    mods: { attack: 0.1, defense: 0.12, troopGrowth: 0.1 },
-    eureka: { text: "Hold niter", rule: { kind: "resource", id: "niter" } },
-    line: "A small twist, and distance stopped being safe.",
-  },
-  {
-    id: "industrialization",
-    name: "Industrialization",
-    age: 4,
-    path: "gold",
-    icon: "factory",
-    requires: ["navigation"],
-    mods: { gold: 0.12, train: 0.25, boatSpeed: 0.5 },
-    eureka: {
-      text: "Own 5 trading house levels",
-      rule: { kind: "levels", type: UnitType.Factory, n: 5 },
-    },
-    line: "The clock moved into the workshop, and never left.",
-  },
-  {
-    id: "scientific_method",
-    name: "Scientific Method",
-    age: 4,
-    path: "science",
-    icon: "microscope",
-    requires: ["printing_press"],
-    mods: { science: 0.2, eureka: 0.05, cityTroops: 0.2 },
-    eureka: { text: "Have 5 eurekas", rule: { kind: "eurekas", n: 5 } },
-    line: "Being wrong became a kind of progress.",
-  },
   // Modern
   {
     id: "flight",
     name: "Flight",
-    age: 5,
+    age: 3,
     path: "attack",
     icon: "biplane",
-    requires: ["rifling"],
-    mods: { attackSpeed: 0.16, vision: 50 },
+    requires: ["gunpowder"],
+    mods: {
+      attack: 0.1,
+      attackSpeed: 0.16,
+      defense: 0.12,
+      troopGrowth: 0.1,
+      vision: 50,
+    },
     unlocks: [UnitType.MissileSilo, UnitType.Bomber],
     eureka: {
       text: "Conquer a civilization",
@@ -267,24 +202,39 @@ export const TECHS = [
     line: "Twelve seconds in the air, and no border was high enough.",
   },
   {
-    id: "mass_production",
-    name: "Mass Production",
-    age: 5,
+    id: "industrialization",
+    name: "Industrialization",
+    age: 3,
     path: "gold",
-    icon: "factory-arm",
-    requires: ["industrialization", "rifling"],
-    mods: { gold: 0.15, train: 0.15, buildCost: 0.12, buildSpeed: 0.25 },
-    eureka: { text: "Hold coal", rule: { kind: "resource", id: "coal" } },
-    line: "Any color you like, as long as it ships today.",
+    icon: "factory",
+    requires: ["navigation"],
+    mods: {
+      gold: 0.25,
+      train: 0.4,
+      boatSpeed: 0.5,
+      buildCost: 0.12,
+      buildSpeed: 0.25,
+    },
+    eureka: {
+      text: "Own 4 exchange levels",
+      rule: { kind: "levels", type: UnitType.Factory, n: 4 },
+    },
+    line: "The clock moved into the workshop, and never left.",
   },
   {
     id: "radar",
     name: "Radar",
-    age: 5,
+    age: 3,
     path: "science",
     icon: "radar-dish",
-    requires: ["scientific_method"],
-    mods: { science: 0.2, naval: 0.15, strikeResist: 0.3 },
+    requires: ["printing_press"],
+    mods: {
+      science: 0.38,
+      eureka: 0.05,
+      cityTroops: 0.2,
+      naval: 0.15,
+      strikeResist: 0.3,
+    },
     unlocks: [UnitType.SAMLauncher],
     eureka: {
       text: "Own 6 campus levels",
@@ -296,10 +246,10 @@ export const TECHS = [
   {
     id: "nuclear_fission",
     name: "Nuclear Fission",
-    age: 6,
+    age: 4,
     path: "attack",
     icon: "nuclear-bomb",
-    requires: ["flight", "scientific_method"],
+    requires: ["flight", "radar"],
     mods: { attack: 0.2 },
     unlocks: [UnitType.AtomBomb],
     eureka: { text: "Hold oil", rule: { kind: "resource", id: "oil" } },
@@ -308,10 +258,10 @@ export const TECHS = [
   {
     id: "globalization",
     name: "Globalization",
-    age: 6,
+    age: 4,
     path: "gold",
     icon: "earth-africa-europe",
-    requires: ["mass_production"],
+    requires: ["industrialization"],
     mods: { gold: 0.35, trade: 0.3, troopCap: 0.15, buildSpeed: 0.3 },
     eureka: {
       text: "Earn 10M from trade",
@@ -322,7 +272,7 @@ export const TECHS = [
   {
     id: "rocketry",
     name: "Rocketry",
-    age: 6,
+    age: 4,
     path: "science",
     icon: "rocket",
     requires: ["radar", "flight"],

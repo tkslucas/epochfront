@@ -3,7 +3,7 @@ import { AGES } from "./Ages";
 
 /** What a technology makes of a building. */
 interface Turn {
-  tech: "iron_working" | "industrialization" | "nuclear_fission";
+  tech: "castles" | "industrialization" | "nuclear_fission";
   icon?: string;
   /** As in BuildingDef, from the technology's age on. */
   names: readonly string[];
@@ -31,15 +31,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
     type: UnitType.City,
     icon: "house",
     from: 0,
-    names: [
-      "Village",
-      "City-state",
-      "Walled town",
-      "City",
-      "Industrial city",
-      "Metropolis",
-      "Megacity",
-    ],
+    names: ["Village", "Walled town", "City", "Metropolis", "Megacity"],
     does: "Raises maximum troops, adds a little science",
     group: "district",
   },
@@ -49,10 +41,8 @@ export const BUILDINGS: readonly BuildingDef[] = [
     from: 0,
     names: [
       "Elders' hall",
-      "Academy",
       "Monastery school",
       "University",
-      "Institute",
       "Laboratory",
       "Research center",
     ],
@@ -63,20 +53,13 @@ export const BUILDINGS: readonly BuildingDef[] = [
     type: UnitType.Factory,
     icon: "two-coins",
     from: 1,
-    names: [
-      "Agora",
-      "Guildhall",
-      "Exchange",
-      "Trading house",
-      "Stock exchange",
-      "Trade tower",
-    ],
+    names: ["Guildhall", "Exchange", "Stock exchange", "Trade tower"],
     does: "Gold. Better near luxuries, cities and the coast",
     group: "district",
     turn: {
       tech: "industrialization",
       icon: "factory",
-      names: ["Factory", "Assembly plant", "Industrial complex"],
+      names: ["Factory", "Industrial complex"],
       does: "Gold, and railways that link nearby cities and ports",
     },
   },
@@ -84,21 +67,14 @@ export const BUILDINGS: readonly BuildingDef[] = [
     type: UnitType.Port,
     icon: "anchor",
     from: 1,
-    names: [
-      "Harbor",
-      "Cog haven",
-      "Shipyard",
-      "Steam docks",
-      "Seaport",
-      "Container port",
-    ],
+    names: ["Harbor", "Shipyard", "Seaport", "Container port"],
     does: "Trade ships and warships. Coast only",
     group: "district",
   },
   {
     type: UnitType.Spaceport,
     icon: "rocket-flight",
-    from: 6,
+    from: 4,
     names: ["Spaceport"],
     does: "Three stages of the star voyage. Finish it and you win",
     group: "district",
@@ -107,24 +83,14 @@ export const BUILDINGS: readonly BuildingDef[] = [
     type: UnitType.DefensePost,
     icon: "white-tower",
     from: 0,
-    names: [
-      "Palisade",
-      "Fort",
-      "Castle",
-      "Star fort",
-      "Redoubt",
-      "Bunker",
-      "Hardened bunker",
-    ],
+    names: ["Palisade", "Castle", "Star fort", "Bunker", "Hardened bunker"],
     does: "Attackers nearby lose far more and move slowly",
     group: "military",
     turn: {
-      tech: "iron_working",
+      tech: "castles",
       names: [
-        "Catapult fort",
         "Trebuchet castle",
         "Bombard fort",
-        "Gun redoubt",
         "Howitzer bunker",
         "Rocket bunker",
       ],
@@ -134,15 +100,15 @@ export const BUILDINGS: readonly BuildingDef[] = [
   {
     type: UnitType.Warship,
     icon: "galleon",
-    from: 3,
-    names: ["Frigate", "Ironclad", "Destroyer", "Missile cruiser"],
+    from: 2,
+    names: ["Frigate", "Destroyer", "Missile cruiser"],
     does: "Patrols, sinks boats and captures trade. Click one to send it elsewhere",
     group: "unit",
   },
   {
     type: UnitType.MissileSilo,
     icon: "commercial-airplane",
-    from: 5,
+    from: 3,
     names: ["Airfield", "Air base"],
     does: "Launches air strikes",
     group: "military",
@@ -156,7 +122,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
   {
     type: UnitType.SAMLauncher,
     icon: "radar-dish",
-    from: 5,
+    from: 3,
     names: ["Flak battery", "Missile battery"],
     does: "Shoots down air strikes and missiles",
     group: "military",
@@ -164,7 +130,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
   {
     type: UnitType.Bomber,
     icon: "bomber",
-    from: 5,
+    from: 3,
     names: ["Air strike"],
     does: "Hits a small area. Levels a building down",
     group: "strike",
@@ -173,7 +139,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
   {
     type: UnitType.AtomBomb,
     icon: "nuclear-bomb",
-    from: 6,
+    from: 4,
     names: ["Atom bomb"],
     does: "Destroys everything in a wide area",
     group: "strike",

@@ -1,14 +1,9 @@
-/** The seven ages, in order. A player's age is an index into this list. */
+/** The five ages, in order. A player's age is an index into this list. */
 export const AGES = [
   {
     id: "ancient",
     name: "Ancient Age",
     icon: "stone-wheel",
-  },
-  {
-    id: "classical",
-    name: "Classical Age",
-    icon: "greek-temple",
   },
   {
     id: "medieval",
@@ -19,11 +14,6 @@ export const AGES = [
     id: "renaissance",
     name: "Renaissance",
     icon: "astrolabe",
-  },
-  {
-    id: "industrial",
-    name: "Industrial Age",
-    icon: "steam-locomotive",
   },
   {
     id: "modern",

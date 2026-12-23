@@ -32,9 +32,7 @@ export const SPEED_COST: Record<GameSpeed, number> = {
  * age: the closer to it, the less each ship adds. Without it ports pay for
  * ports, and gold soon means nothing.
  */
-export const TRADE_CEILING = [
-  40_000, 40_000, 60_000, 80_000, 100_000, 120_000, 170_000,
-];
+export const TRADE_CEILING = [40_000, 60_000, 80_000, 120_000, 170_000];
 
 /** What a ship or train is worth to someone who already earns `rate`. */
 export const tradeShare = (rate: number, age: number): number =>
@@ -306,13 +304,13 @@ export const SIEGE_GUARD = 0.85;
  * How fast land changes hands between civilizations, by the attacker's age:
  * war gathers pace as the world does.
  */
-export const WAR_PACE = [0.3, 0.32, 0.35, 0.38, 0.42, 0.48, 0.65];
+export const WAR_PACE = [0.3, 0.35, 0.39, 0.47, 0.65];
 /** The defender's natural edge, by the attacker's age. */
-export const HOME_GROUND = [3.4, 3, 2.6, 2.2, 1.8, 1.45, 1.05];
+export const HOME_GROUND = [3.4, 2.7, 2.1, 1.5, 1.05];
 /** How many fair shares of the world an empire can hold, by age. */
-export const REACH_SHARES = [1.5, 1.8, 2.1, 2.4, 2.8, 3.3, 100];
+export const REACH_SHARES = [1.6, 2.1, 2.5, 3.2, 100];
 /** Floors that keep conquest possible with many rivals. */
-export const REACH_FLOOR = [0, 0, 0.1, 0.15, 0.2, 0.28, 1];
+export const REACH_FLOOR = [0, 0.08, 0.16, 0.26, 1];
 
 /** Tiles a civilization can hold without strain. */
 export function reach(land: number, civs: number, age: number): number {

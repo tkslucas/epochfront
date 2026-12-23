@@ -64,34 +64,6 @@ const SOLDIERS: ((m: Mesh) => void)[] = [
     shield(m, DISC, COAT);
   },
   (m) => {
-    body(m, { legs: SKIN, torso: COAT, arms: SKIN });
-    m.box(0, 1.12, 0, 0.27, 0.14, 0.27, P.gold, { taper: 0.7 });
-    m.box(0, 1.2, -0.02, 0.06, 0.18, 0.34, P.red);
-    m.beam([-0.27, 0.05, 0.22], [-0.27, 1.38, 0.22], 0.045, P.wood);
-    m.lathe(
-      -0.27,
-      1.36,
-      0.22,
-      [
-        [0.06, 0],
-        [0, 0.18],
-      ],
-      P.steel,
-      { sides: 3 },
-    );
-    shield(
-      m,
-      [
-        [-0.2, -0.32],
-        [0.2, -0.32],
-        [0.2, 0.3],
-        [-0.2, 0.3],
-      ],
-      COAT,
-    );
-    m.box(0.25, 0.56, 0.29, 0.12, 0.12, 0.06, P.gold);
-  },
-  (m) => {
     body(m, {
       legs: P.steelDark,
       torso: COAT,
@@ -150,19 +122,6 @@ const SOLDIERS: ((m: Mesh) => void)[] = [
   },
   (m) => {
     body(m, {
-      legs: P.cloth,
-      torso: COAT,
-      arms: COAT,
-      right: [0.56, 0.24],
-      left: [0.66, 0.26],
-    });
-    m.box(0, 1.16, 0, 0.23, 0.24, 0.23, P.black, { taper: 1.12 });
-    m.box(0, 1.16, 0.13, 0.22, 0.04, 0.08, P.gold);
-    m.box(0, 0.66, 0.02, 0.08, 0.28, 0.25, P.white);
-    longGun(m, P.wood, P.steel);
-  },
-  (m) => {
-    body(m, {
       legs: P.oliveDark,
       torso: COAT,
       arms: P.olive,
@@ -197,22 +156,6 @@ const SOLDIERS: ((m: Mesh) => void)[] = [
     m.box(0, 1.03, 0.12, 0.24, 0.07, 0.05, P.black);
     m.box(0, 0.5, -0.22, 0.34, 0.42, 0.2, P.oliveDark);
     longGun(m, P.black, null);
-  },
-  (m) => {
-    m.jitter = 0.02;
-    for (const s of [-1, 1]) {
-      m.box(s * 0.16, 0, 0.04, 0.22, 0.5, 0.28, P.shell, {
-        taper: 0.75,
-        top: false,
-      });
-      m.box(s * 0.36, 0.82, 0, 0.24, 0.24, 0.32, COAT, { taper: 0.7 });
-      m.beam([s * 0.38, 0.84, 0], [s * 0.36, 0.5, 0.26], 0.15, P.carbon);
-    }
-    m.box(0, 0.46, 0, 0.42, 0.56, 0.34, P.shell, { taper: [1.25, 1.05] });
-    m.box(0, 0.62, 0.18, 0.18, 0.16, 0.05, P.neon);
-    m.box(0, 1.03, 0.02, 0.28, 0.27, 0.28, COAT, { taper: 0.75 });
-    m.box(0, 1.1, 0.14, 0.24, 0.08, 0.05, P.neon);
-    m.beam([-0.36, 0.5, 0.2], [-0.32, 0.58, 0.84], 0.12, P.carbon, 0.07);
   },
 ];
 
@@ -314,15 +257,6 @@ const HEAVIES: ((m: Mesh) => void)[] = [
     m.box(0, 0.6, -0.66, 0.28, 0.4, 0.2, SKIN);
   },
   (m) => {
-    horse(m, 0, 0, P.wood, null);
-    m.box(0, 0.7, -0.05, 0.36, 0.05, 0.42, P.cloth);
-    rider(m, -0.05, 0.72, COAT, P.gold);
-    m.beam([-0.26, 0.7, -0.35], [-0.24, 1.15, 0.95], 0.05, P.woodLight, 0.02);
-    m.at(0.22, 0.88, 0.12, 0.5, () =>
-      m.slab(DISC, 0.05, COAT, { back: false }),
-    );
-  },
-  (m) => {
     horse(m, 0, 0, P.white, COAT);
     rider(m, -0.05, 0.72, P.steel, P.steel);
     m.box(0, 1.33, -0.05, 0.06, 0.16, 0.2, COAT);
@@ -343,21 +277,8 @@ const HEAVIES: ((m: Mesh) => void)[] = [
     );
   },
   (m) => gunCrew(m, P.bronze),
-  (m) => gunCrew(m, P.iron),
   (m) => tank(m, false),
   (m) => tank(m, true),
-  (m) => {
-    for (const s of [-1, 1]) {
-      m.beam([s * 0.24, 0.72, 0], [s * 0.34, 0.4, -0.2], 0.16, P.carbon);
-      m.beam([s * 0.34, 0.42, -0.2], [s * 0.34, 0.06, 0.06], 0.16, P.shell);
-      m.box(s * 0.34, 0, 0.1, 0.24, 0.1, 0.42, P.carbon);
-      m.box(s * 0.5, 0.82, 0.04, 0.24, 0.3, 0.5, COAT, { taper: 0.8 });
-      m.beam([s * 0.5, 0.9, 0.2], [s * 0.5, 0.92, 0.8], 0.15, P.carbon, 0.04);
-    }
-    m.box(0, 0.66, 0, 0.56, 0.5, 0.62, P.shell, { taper: [0.8, 0.7] });
-    m.box(0, 0.88, 0.25, 0.36, 0.13, 0.12, P.neon);
-    m.box(0, 1.16, -0.08, 0.34, 0.12, 0.34, COAT);
-  },
 ];
 
 export const soldier = (m: Mesh, age: number): void => SOLDIERS[age](m);

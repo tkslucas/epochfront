@@ -40,7 +40,7 @@ const EACH_OUT = 0.5;
 export const HOME_SIGHT = 30;
 
 /** Ticks a scout lasts away from friendly land, without finding anything. */
-export const scoutSupplies = (age: number): number => 600 + 60 * age;
+export const scoutSupplies = (age: number): number => 600 + 85 * age;
 
 export const suppliesLeft = (
   s: { left: number; away: number | null },

@@ -67,7 +67,7 @@ export function drawLife(
     if (quiet.some((q) => within(q, x, y - size / 2, size * 0.7))) continue;
     settlement(ctx, shapes[era], x, y, size * grow, scene.civ.color);
   }
-  if (scene.age > 5) planes(ctx, p, scene);
+  if (scene.age > 3) planes(ctx, p, scene);
   if (scene.age > AGES.length - 0.55) rocket(ctx, p, scene);
   seal(ctx, p, scene, quiet);
   ctx.globalAlpha = 1;
@@ -130,7 +130,7 @@ function along(
 
 function ships(ctx: CanvasRenderingContext2D, p: Placement, s: Scene): void {
   if (s.age < 1) return;
-  const boat = boats[s.age >= 4.2 ? 1 : 0];
+  const boat = boats[s.age >= 3.2 ? 1 : 0];
   for (const [i, route] of ROUTES.entries()) {
     const lap = 46 + i * 9;
     const t = ((s.time + i * 17) / lap) % 1;
@@ -178,7 +178,7 @@ function planes(ctx: CanvasRenderingContext2D, p: Placement, s: Scene): void {
       ) +
       Math.PI / 2;
     ctx.save();
-    ctx.globalAlpha *= Math.min(1, s.age - 5) * 0.85;
+    ctx.globalAlpha *= Math.min(1, s.age - 3) * 0.85;
     ctx.translate(x, y);
     ctx.rotate(angle);
     ctx.fillStyle = pens().ink;

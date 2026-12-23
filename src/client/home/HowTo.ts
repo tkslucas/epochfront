@@ -61,13 +61,13 @@ const STEPS: readonly {
     title: "Learn, and build what you learn",
     text: `The tree has three rows: attack, gold and science. Any ${TECHS_TO_ADVANCE} technologies of an age carry you into the next.`,
     art: svg`<path d="M14 80h172" stroke=${INK} stroke-width="1.4" stroke-dasharray="1 4" stroke-linecap="round"/>
-      ${[0, 1, 2, 4, 7].map((era, i) => town(era, 28 + i * 36, 79, 22 + i * 3.6, RED))}`,
+      ${[0, 1, 2, 3, 4].map((era, i) => town(era, 28 + i * 36, 79, 22 + i * 3.6, RED))}`,
   },
   {
     title: "Choose your neighbors",
     text: "Ally, trade or attack. The slider sets how much of your army goes.",
     art: svg`${land()}${half(true, RED)}${half(false, BLUE)}
-      ${town(2, 52, 68, 28, RED)}${town(2, 148, 68, 28, BLUE)}
+      ${town(1, 52, 68, 28, RED)}${town(1, 148, 68, 28, BLUE)}
       ${emblem("shaking-hands", 100, 52, 14, "#5b4a37")}`,
   },
   {

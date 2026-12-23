@@ -24,7 +24,7 @@ export function airfield(m: Mesh, age: number, tier: number): void {
     0,
     0,
     () => {
-      squarePad(m, 5, age === 6 ? P.concrete : P.grass, 0.08);
+      squarePad(m, 5, age === 4 ? P.concrete : P.grass, 0.08);
       m.box(0, -SKIRT, 2.3, 7.7, SKIRT + 0.12, 1.7, P.asphalt, {
         top: P.asphalt,
       });
@@ -56,7 +56,7 @@ export function airfield(m: Mesh, age: number, tier: number): void {
           1.85,
           0.45,
           2.1,
-          age === 6 ? P.steel : P.woodLight,
+          age === 4 ? P.steel : P.woodLight,
           { top: false },
         );
         vault(
@@ -82,7 +82,7 @@ export function airfield(m: Mesh, age: number, tier: number): void {
       m.at(2.9, 0.08, -1.6, 0, () => {
         const h = 2.1 + tier * 0.25;
 
-        m.box(0, 0, 0, 0.75, h, 0.75, age === 6 ? P.concrete : P.plaster, {
+        m.box(0, 0, 0, 0.75, h, 0.75, age === 4 ? P.concrete : P.plaster, {
           taper: 0.85,
         });
         m.lathe(
@@ -102,7 +102,7 @@ export function airfield(m: Mesh, age: number, tier: number): void {
         m.beam([0, h + 0.8, 0], [0, h + 1.6, 0], 0.06, P.red);
         m.box(0, 0, 0.75, 1.3, 0.7, 0.9, P.plaster, { top: P.ownerSoft });
       });
-      const plane = age === 6 ? jet : propBomber;
+      const plane = age === 4 ? jet : propBomber;
       m.at(-0.9, 0.1, 2.25, Math.PI / 2 - 0.05, () => plane(m), 0.62);
       if (tier >= 1) m.at(-1.5, 0.05, 0.35, 0.2, () => plane(m), 0.5);
       if (tier >= 3) m.at(1, 0.05, 0.35, 0.2, () => plane(m), 0.5);
@@ -237,7 +237,7 @@ export function airDefense(m: Mesh, age: number, tier: number): void {
     0,
     0,
     () => {
-      if (age === 5) {
+      if (age === 3) {
         pad(m, 4.6, P.dirt, { rough: 0.06, sides: 12, trim: true });
         flak(m, -1.7, 0.6, -0.4, 1.15);
         flak(m, 1.8, -0.6, 0.35, 1.15);
@@ -264,7 +264,7 @@ export function airDefense(m: Mesh, age: number, tier: number): void {
         tent(m, -3, 0.08, -0.9, 1.8, 1.2, 1.9, 0.9);
         if (tier >= 1) tent(m, 2, 0.08, -3, 1.6, 1.1, 1.7, -0.4);
         flag(m, 0.6, 0.08, -2.7, 2.5, { w: 1.1, pole: P.steel });
-      } else if (age === 6) {
+      } else if (age === 4) {
         pad(m, 4.6, P.concrete, {
           rough: 0,
           sides: 8,

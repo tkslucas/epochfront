@@ -144,69 +144,6 @@ export const ENSEMBLES: readonly Ensemble[] = [
   },
   {
     theme: [
-      {
-        lead: "aulos",
-        accompany: fig("kithara", "0 . 1 2 .", 1),
-        drone: "aulosDrone",
-      },
-      {
-        lead: "kithara",
-        ornament: 0.5,
-        accompany: fig("lyreLow", "0 . . 2 .", 1),
-        drums: true,
-      },
-      {
-        lead: "aulos",
-        ornament: 0.35,
-        accompany: fig("kithara", "0 1 2 3 2", 1),
-        drums: true,
-      },
-    ],
-    second: [
-      {
-        lead: "aulos",
-        ornament: 0.2,
-        accompany: fig("kithara", "0 . 1 2+3 .", 1),
-      },
-      {
-        lead: "kithara",
-        shift: -12,
-        ornament: 0.3,
-        accompany: fig("lyreLow", "0 . . 1 .", 1),
-        drone: "aulosDrone",
-      },
-    ],
-    interlude: [
-      { accompany: fig("kithara", "0 1 2 3 2", 1) },
-      {
-        accompany: fig("kithara", "0 . 1 2+3 .", 1),
-        drone: "aulosDrone",
-        drums: true,
-      },
-    ],
-    kit: { low: "frameLow", middle: "frameHigh", high: "krotala" },
-    calm: { steps: 5, low: "x....", middle: "...x.", high: "....." },
-    war: [
-      {
-        steps: 10,
-        low: "X.....X...",
-        middle: "....X...x.",
-        high: "x.x.x.x.xx",
-      },
-      {
-        steps: 10,
-        low: "X.....X.X.",
-        middle: "..x.X....x",
-        high: "x.x.xxx.x.",
-      },
-    ],
-    ostinato: "kithara",
-    call: "salpinx",
-    shine: "kithara",
-    inner: "lyreLow",
-  },
-  {
-    theme: [
       { lead: "recorder", accompany: fig("lute", "0 . 1 2 . 1", 1) },
       {
         lead: "vielle",
@@ -297,64 +234,6 @@ export const ENSEMBLES: readonly Ensemble[] = [
     call: "sackbut",
     shine: "harpsichord",
     inner: "lute",
-  },
-  {
-    theme: [
-      { lead: "piano", accompany: fig("pianoLow", "0 1+2+3 1+2+3", 1) },
-      {
-        lead: "violin",
-        accompany: fig("pianoLow", "0 1 2 3 2 1", 0.5),
-        counter: "cello",
-      },
-      {
-        lead: "piano",
-        shift: 12,
-        ornament: 0.35,
-        accompany: fig("pianoLow", "0 . 1+2+3", 1),
-        pad: "strings",
-      },
-      {
-        lead: "cello",
-        shift: -12,
-        accompany: fig("piano", "0 1' 2' 3' 2' 1'", 0.5),
-      },
-    ],
-    second: [
-      {
-        lead: "violin",
-        accompany: fig("pianoLow", "0 1+2+3 1+2+3", 1),
-        pad: "strings",
-      },
-      {
-        lead: "piano",
-        ornament: 0.25,
-        accompany: fig("pianoLow", "0 1 2 3 2 1", 0.5),
-      },
-    ],
-    interlude: [
-      { accompany: fig("piano", "0 1 2 3 2 1", 0.5) },
-      { accompany: fig("piano", "0 . 1 2 3 .", 0.5), pad: "strings" },
-    ],
-    kit: { low: "bassDrum", middle: "snare", high: "cymbal" },
-    calm: { steps: 6, low: "......", middle: "......", high: "......" },
-    war: [
-      {
-        steps: 12,
-        low: "X...........",
-        middle: "....X...X.xx",
-        high: "X...........",
-      },
-      {
-        steps: 12,
-        low: "X.......x...",
-        middle: "x.x.X.x.X.xx",
-        high: "............",
-      },
-    ],
-    ostinato: "cello",
-    call: "horn",
-    shine: "celesta",
-    inner: "cello",
   },
   {
     theme: [

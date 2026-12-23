@@ -41,10 +41,8 @@ export function credits(close: () => void): TemplateResult {
       ${row(
         "Type",
         html`IM Fell English by Igino Marini and Alegreya Sans by Juan Pablo del
-        Peral, with Caesar Dressing, Cinzel, Pirata One, Oswald, and Orbitron,
-        all under the
-        ${link("https://openfontlicense.org", "Open Font License")}. Ultra by
-        Astigmatic, Apache License 2.0`,
+        Peral, with Caesar Dressing, Pirata One, Oswald, and Orbitron, all under
+        the ${link("https://openfontlicense.org", "Open Font License")}`,
       )}
     </dl>`,
   });

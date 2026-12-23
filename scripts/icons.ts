@@ -16,6 +16,7 @@ import { UI_ICONS } from "../src/client/ui/uiIcons";
 const used = new Set<string>([
   ...[AGES, CIVS, PATHS, EDICTS, LANDMARKS, RESOURCES, BUILDINGS, TECHS, WONDERS]
     .flatMap((list) => list.map((d) => d.icon as string)),
+  ...BUILDINGS.flatMap((b) => b.turn?.icon ?? []),
   ...UI_ICONS,
 ]);
 const icons = set.icons as Record<string, { body: string }>;

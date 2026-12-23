@@ -1,5 +1,5 @@
 /**
- * The written music. One theme, seven settings: its head (1-2-5) and its two
+ * The written music. One theme, five settings: its head (1-2-5) and its two
  * falling thirds (4-3-2, 7-6-5) stay put while meter, mode and harmony change.
  */
 export interface Section {
@@ -31,7 +31,6 @@ export interface AgeScore {
 }
 
 const D = 2;
-const G = 7;
 const A = 9;
 const C = 0;
 const mode = (tonic: number, steps: number[]) =>
@@ -64,40 +63,6 @@ const ancient: AgeScore = {
   interludes: [
     { bass: "D3:4 | G2:4 | A2:4 | D3:4", harmony: "D5 | G5 | A5 | D5" },
     { bass: "D3:4 | C3:4 | G2:4 | D3:4", harmony: "D5 | C5 | G5 | D5" },
-  ],
-};
-
-// 5/8, the cretic foot (long-short-long) of the Delphic hymns.
-const classical: AgeScore = {
-  id: "classical",
-  mode: "G Dorian",
-  tonic: G,
-  scale: mode(G, DORIAN),
-  beatsPerBar: 5,
-  beat: 60 / 132,
-  theme: {
-    melody:
-      "G4:2 A4:1 D5:2 | C5:2 Bb4:1 A4:2 | Bb4:2 C5:1 D5:1 G4:1 | A4:4 r:1 |" +
-      "G4:2 A4:1 D5:2 | F5:2 E5:1 D5:2 | C5:2 Bb4:1 A4:1 F4:1 | G4:4 r:1",
-    bass: "G2:5 | A2:5 | G2:5 | D3:5 | G2:5 | A2:5 | C3:3 D3:2 | G2:5",
-    harmony: "Gm | F/A | Gm | Dm | Gm | Dm/A | C:3 Dm:2 | Gm",
-  },
-  second: {
-    melody:
-      "D5:2 C5:1 D5:2 | E5:2 F5:1 E5:2 | C5:2 A4:1 C5:2 | D5:4 r:1 |" +
-      "Bb4:2 A4:1 G4:2 | A4:2 Bb4:1 C5:2 | A4:2 F4:1 A4:2 | G4:4 r:1",
-    bass: "G2:5 | C3:5 | A2:5 | D3:5 | G2:3 Bb2:2 | A2:5 | F2:5 | G2:5",
-    harmony: "Gm | C | F/A | Dm | Gm | F/A | F | Gm",
-  },
-  interludes: [
-    {
-      bass: "G2:5 | G2:5 | A2:5 | Bb2:5 | A2:5 | G2:5",
-      harmony: "Gm | C/G | F/A | Bb | Dm/A | Gm",
-    },
-    {
-      bass: "D3:5 | C3:5 | Bb2:5 | A2:5 | F2:5 | G2:5",
-      harmony: "Dm | F/C | Gm/Bb | F/A | F | Gm",
-    },
   ],
 };
 
@@ -197,62 +162,6 @@ const renaissance: AgeScore = {
   ],
 };
 
-// The bass falls by semitone through the first half: the old lament.
-const industrial: AgeScore = {
-  id: "industrial",
-  mode: "G minor, trio in B flat",
-  tonic: G,
-  scale: mode(G, MINOR),
-  beatsPerBar: 3,
-  beat: 60 / 104,
-  theme: {
-    melody:
-      "G4:2 A4:1 | D5:3 | C5:2 Bb4:1 | A4:3 | Bb4:2 C5:1 | D5:2 G4:1 | A4:3 | -:2 F#4:1 |" +
-      "G4:2 A4:1 | D5:3 | F5:2 Eb5:1 | D5:3 | C5:2 Bb4:1 | A4:2 F#4:1 | G4:3 | -:2 r:1",
-    counter:
-      "r:3 | A3:2 Bb3:1 | D4:2 C4:1 | C#4:3 | D4:2 Bb3:1 | G3:3 | C4:2 Bb3:1 | A3:3 |" +
-      "Bb3:3 | G3:2 D4:1 | C4:2 Bb3:1 | F4:3 | Eb4:3 | C4:2 A3:1 | Bb3:3 | G3:2 r:1",
-    bass:
-      "G2:3 | F#2:3 | F2:3 | E2:3 | Eb2:3 | D2:3 | D2:3 | D2:3 |" +
-      "G2:3 | Bb2:3 | C3:3 | D3:3 | Eb3:2 C3:1 | D3:3 | G2:3 | G2:3",
-    harmony:
-      "Gm | D7/F# | Bb/F | A7/E | Ebmaj7 | Gm/D | D7sus4 | D7 |" +
-      "Gm | Gm/Bb | Cm7 | Bb/D | Cm/Eb | D7 | Gm | Gm",
-    grips:
-      "G2+G3+Bb3+D4 | F#2+A3+C4+D4 | F2+F3+Bb3+D4 | E2+G3+A3+C#4 |" +
-      "Eb2+G3+Bb3+D4 | D2+G3+Bb3+D4 | D2+G3+A3+C4 | D2+F#3+A3+C4 |" +
-      "G2+D3+G3+Bb3 | Bb2+D3+G3+Bb3 | C3+Eb3+G3+Bb3 | D3+F3+Bb3+D4 |" +
-      "Eb3+G3+C4 | D3+F#3+A3+C4 | G2+D3+G3+Bb3 | G2+D3+G3+Bb3",
-  },
-  second: {
-    melody:
-      "F5:2 Eb5:1 | Bb4:3 | C5:2 D5:1 | C5:3 | D5:2 C5:1 | G4:3 | A4:2 Bb4:1 | C5:2 r:1 |" +
-      "F5:2 Eb5:1 | Bb4:3 | G5:2 F5:1 | Eb5:3 | D5:2 C5:1 | F4:2 A4:1 | Bb4:3 | -:2 r:1",
-    bass:
-      "Bb2:3 | D3:3 | C3:3 | A2:3 | G2:3 | C3:3 | F2:3 | A2:3 |" +
-      "Bb2:3 | G2:3 | Eb2:3 | Eb2:3 | F2:3 | F2:3 | Bb2:3 | D3:3",
-    harmony:
-      "Bb | Bb/D | F7/C | F7/A | Gm | Cm7 | F7 | F7/A |" +
-      "Bb | Gm | Eb | Ebm | Bb/F | F7 | Bb | D7",
-    grips:
-      "Bb2+F3+Bb3+D4 | D3+F3+Bb3+D4 | C3+F3+A3+Eb4 | A2+F3+C4+Eb4 |" +
-      "G2+D3+Bb3+D4 | C3+Eb3+Bb3+C4 | F2+Eb3+A3+C4 | A2+Eb3+F3+C4 |" +
-      "Bb2+D3+F3+Bb3 | G2+D3+G3+Bb3 | Eb2+Eb3+G3+Bb3 | Eb2+Eb3+Gb3+Bb3 |" +
-      "F2+D3+F3+Bb3 | F2+Eb3+F3+A3 | Bb2+D3+F3+Bb3 | D3+F#3+A3+C4",
-  },
-  interludes: [
-    // A full circle of fifths.
-    {
-      bass: "G2:3 | C3:3 | F2:3 | Bb2:3 | Eb2:3 | A2:3 | D2:3 | G2:3",
-      harmony: "Gm | Cm7 | F7 | Bbmaj7 | Ebmaj7 | Am7b5 | D7 | Gm",
-    },
-    {
-      bass: "Eb2:3 | F2:3 | G2:3 | D3:3 | Eb3:3 | C3:3 | D3:3 | D2:3",
-      harmony: "Eb | F7 | Gm | Bb/D | Ebmaj7 | Cm7 | D7sus4 | D7",
-    },
-  ],
-};
-
 const modern: AgeScore = {
   id: "modern",
   mode: "C minor with Dorian sixths",
@@ -303,7 +212,7 @@ const modern: AgeScore = {
   ],
 };
 
-// Home to D, now major; the industrial lament returns as a falling major scale.
+// Home to D, now major, over a falling scale.
 const space: AgeScore = {
   id: "space",
   mode: "D major, Lydian light",
@@ -347,10 +256,8 @@ const space: AgeScore = {
 
 export const SCORES: readonly AgeScore[] = [
   ancient,
-  classical,
   medieval,
   renaissance,
-  industrial,
   modern,
   space,
 ];

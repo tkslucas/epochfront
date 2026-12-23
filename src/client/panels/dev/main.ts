@@ -88,7 +88,7 @@ for (const tag of ["ef-research-card", "ef-golden-age-card"]) {
 const ages = { start: -1, early: 0, mid: 3, late: 6 }[at] ?? 0;
 if (ages >= 0) world.live(ages, tick);
 if (at !== "start" && at !== "early") {
-  world.research("mass_production", "first");
+  world.research("industrialization", "first");
   world.begin(world.list[1], "eiffel_tower" as WonderId, 200);
 }
 Object.assign(window, { world, bus, context, mounted, tick });

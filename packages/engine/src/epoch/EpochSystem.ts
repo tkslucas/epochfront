@@ -744,7 +744,7 @@ export class EpochSystem {
     f.gone = true;
     this.movedFeatures.add(f.id);
     e.deeds.villages++;
-    const scale = 1 + 0.7 * e.age;
+    const scale = 1 + 0.9 * e.age;
     const reward = this.drawReward(e);
     let amount = 0;
     let tech: TechId | undefined;

@@ -137,7 +137,7 @@ describe.each(ages)("$id", ({ age, score }) => {
 
 describe("harmony", () => {
   it("prepares the Renaissance suspensions and resolves them down by step", () => {
-    const { theme } = SCORES[3];
+    const { theme } = SCORES.find((s) => s.id === "renaissance")!;
     const alto = line(theme.alto!, 4);
     const bass = line(theme.bass, 4);
     // [beat, interval over the bass]: a ninth in bar 2, a fourth in bar 7.
@@ -156,7 +156,7 @@ describe("harmony", () => {
 
   it("voices every bridge and slow progression without parallels", () => {
     for (const { score } of ages.filter(({ id }) =>
-      ["space", "industrial"].includes(id),
+      ["space", "modern"].includes(id),
     ))
       for (const section of [score.theme, score.second, ...score.interludes]) {
         if (section.grips) continue;
