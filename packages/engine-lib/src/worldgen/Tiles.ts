@@ -78,9 +78,9 @@ export function tilesOf(
         out.fill(0, from, to);
         return;
       }
-      // Ponds become ground as high as their banks.
-      const left = out[from - 1];
-      const slope = (out[to] - left) / (to - from + 1);
+      // Ponds become ground as high as the land beyond their banks.
+      const left = Math.max(out[from - 1], out[from - 3]);
+      const slope = (Math.max(out[to], out[to + 2]) - left) / (to - from + 1);
       for (let i = from; i < to; i++) {
         out[i] = Math.floor(left + slope * (i - from + 1));
       }

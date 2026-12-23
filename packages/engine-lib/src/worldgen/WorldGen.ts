@@ -1,10 +1,14 @@
-import { CustomGameMap, GameMapSize } from "@openfront/engine-api/game/GameTypes";
+import {
+  CustomGameMap,
+  GameMapSize,
+} from "@openfront/engine-api/game/GameTypes";
 import { MapFiles, MapMetadata } from "@openfront/engine-api/game/MapFiles";
 import { WorldConfig, WorldSize } from "@openfront/engine-api/Schemas";
 import { countLandTiles, downscaleTerrain } from "../mapgen/TerrainBytes";
-import { planWorld, STYLE } from "./Layout";
+import { planWorld } from "./Layout";
 import { carve } from "./Relief";
 import { findStarts } from "./Starts";
+import { STYLE } from "./Style";
 import { deriveBytes } from "./TileBytes";
 import { tilesOf } from "./Tiles";
 

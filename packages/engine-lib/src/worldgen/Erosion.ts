@@ -1,13 +1,19 @@
 const DIAGONAL = 0.7071067811865476;
 const BUCKETS = 2048;
 
+/** Ground that rises while rivers cut into it. */
+export interface Rising {
+  /** Heights, 0 at sea. */
+  z: Float32Array;
+  /** Rise per step. */
+  rise: Float32Array;
+  /** The rivers' strength per step. */
+  cut: Float32Array;
+}
+
 /**
- * Rivers cutting into rising ground, which is what gives ranges their spurs
- * and valleys and the lowlands their drainage: dz/dt = uplift - k sqrt(A) S,
- * with A the area draining through a cell and S its slope downstream. Solved
- * implicitly from the sea up (Braun and Willett 2013) in the order a flood
- * rising from the sea reaches the cells (Barnes 2014), so any step size is
- * stable and nothing is left without a way to the sea.
+ * dz/dt = rise - cut sqrt(area drained) slope, solved from the sea up (Braun
+ * and Willett 2013) in the order a flood reaches the cells (Barnes 2014).
  */
 export class Erosion {
   /** Cells drained by each cell, itself included. */
@@ -39,20 +45,11 @@ export class Erosion {
     this.state = new Uint8Array(n);
   }
 
-  /**
-   * `steps` steps on heights `z`, which stay as they are at sea. `uplift` is
-   * per step, `k` the rivers' strength per step. Rivers find their course
-   * every other step: it hardly changes from one to the next.
-   */
-  run(
-    z: Float32Array,
-    uplift: Float32Array,
-    k: Float32Array,
-    steps: number,
-  ): void {
+  run(ground: Rising, steps: number): void {
     for (let s = 0; s < steps; s++) {
-      if ((s & 1) === 0) this.route(z);
-      this.cut(z, uplift, k);
+      // Rivers hardly change course from one step to the next.
+      if ((s & 1) === 0) this.route(ground.z);
+      this.cut(ground);
     }
   }
 
@@ -149,13 +146,13 @@ export class Erosion {
     }
   }
 
-  private cut(z: Float32Array, uplift: Float32Array, k: Float32Array): void {
+  private cut({ z, rise, cut }: Rising): void {
     const { order, receiver, slant, area, count } = this;
     for (let c = 0; c < count; c++) {
       const i = order[c];
-      const f =
-        k[i] * Math.sqrt(area[i]) * (slant[i] === 1 ? DIAGONAL : 1);
-      z[i] = (z[i] + uplift[i] + f * z[receiver[i]]) / (1 + f);
+      const step = slant[i] === 1 ? DIAGONAL : 1;
+      const f = cut[i] * Math.sqrt(area[i]) * step;
+      z[i] = (z[i] + rise[i] + f * z[receiver[i]]) / (1 + f);
     }
   }
 }

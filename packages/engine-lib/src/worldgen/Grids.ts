@@ -122,7 +122,8 @@ export function blur(
       for (let k = 1; k <= r; k++) sum += g[row + Math.min(k, w - 1)];
       for (let x = 0; x < w; x++) {
         line[x] = sum * norm;
-        sum += g[row + Math.min(x + r + 1, w - 1)] - g[row + Math.max(x - r, 0)];
+        sum +=
+          g[row + Math.min(x + r + 1, w - 1)] - g[row + Math.max(x - r, 0)];
       }
       for (let x = 0; x < w; x++) g[row + x] = line[x];
     }

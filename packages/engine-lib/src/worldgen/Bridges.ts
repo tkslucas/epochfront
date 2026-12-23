@@ -1,4 +1,5 @@
-import { Bodies } from "./Bodies";
+import type { Bodies } from "./Bodies";
+import type { Point } from "./Strokes";
 
 /** Where the waters nearest two landmasses meet. */
 export interface Link {
@@ -20,7 +21,7 @@ export interface Nearest {
   join(a: number, b: number): boolean;
 }
 
-/** Floods the water out from every body `big` accepts until they meet. */
+/** Floods the water out from every body `big` marks until the floods meet. */
 export function nearestBodies(
   bodies: Bodies,
   big: Uint8Array,
@@ -33,8 +34,7 @@ export function nearestBodies(
   const back = new Int32Array(n).fill(-1);
   const queue = new Int32Array(n);
   let tail = 0;
-  const runs = bodies.rowStart[h];
-  for (let r = 0; r < runs; r++) {
+  for (let r = 0; r < bodies.body.length; r++) {
     const b = bodies.body[r];
     if (big[b] !== 1) continue;
     for (let i = bodies.from[r]; i < bodies.to[r]; i++) {
@@ -44,40 +44,30 @@ export function nearestBodies(
   }
   const best = new Map<number, Link>();
   const count = bodies.size.length;
+  const step = (c: number, j: number) => {
+    const o = owner[c];
+    if (owner[j] < 0) {
+      owner[j] = o;
+      steps[j] = steps[c] + 1;
+      back[j] = c;
+      queue[tail++] = j;
+    } else if (owner[j] !== o) {
+      const a = Math.min(o, owner[j]);
+      const b = Math.max(o, owner[j]);
+      const gap = steps[c] + steps[j];
+      const link = best.get(a * count + b);
+      if (link === undefined || gap < link.gap) {
+        best.set(a * count + b, { a, b, gap, from: c, to: j });
+      }
+    }
+  };
   for (let head = 0; head < tail; head++) {
     const c = queue[head];
     const x = c % w;
-    const o = owner[c];
-    for (let side = 0; side < 4; side++) {
-      let j: number;
-      if (side === 0) {
-        if (c < w) continue;
-        j = c - w;
-      } else if (side === 1) {
-        if (c >= n - w) continue;
-        j = c + w;
-      } else if (side === 2) {
-        if (x === 0) continue;
-        j = c - 1;
-      } else {
-        if (x === w - 1) continue;
-        j = c + 1;
-      }
-      if (owner[j] < 0) {
-        owner[j] = o;
-        steps[j] = steps[c] + 1;
-        back[j] = c;
-        queue[tail++] = j;
-      } else if (owner[j] !== o) {
-        const a = Math.min(o, owner[j]);
-        const b = Math.max(o, owner[j]);
-        const gap = steps[c] + steps[j];
-        const link = best.get(a * count + b);
-        if (link === undefined || gap < link.gap) {
-          best.set(a * count + b, { a, b, gap, from: c, to: j });
-        }
-      }
-    }
+    if (c >= w) step(c, c - w);
+    if (c < n - w) step(c, c + w);
+    if (x > 0) step(c, c - 1);
+    if (x < w - 1) step(c, c + 1);
   }
   const links = [...best.values()].sort(
     (p, q) => p.gap - q.gap || p.a - q.a || p.b - q.b,
@@ -100,13 +90,25 @@ export function nearestBodies(
   };
 }
 
-/** The cells from one landmass to the other through the meeting place. */
-export function pathBack(near: Nearest, link: Link): number[] {
-  const out: number[] = [];
-  for (let c = link.from; c >= 0; c = near.back[c]) out.push(c);
-  out.reverse();
-  for (let c = link.to; c >= 0; c = near.back[c]) out.push(c);
-  // Every few cells is enough to draw it, and smooths the steps.
-  const stride = Math.max(1, Math.min(6, Math.floor(out.length / 3)));
-  return out.filter((_, i) => i % stride === 0 || i === out.length - 1);
+/** A line of half-width `r` from one landmass to the other. */
+export function pathBack(
+  near: Nearest,
+  link: Link,
+  w: number,
+  r: number,
+): Point[] {
+  const cells: number[] = [];
+  for (let c = link.from; c >= 0; c = near.back[c]) cells.push(c);
+  cells.reverse();
+  for (let c = link.to; c >= 0; c = near.back[c]) cells.push(c);
+  // A point every few cells smooths the steps out.
+  const stride = Math.max(1, Math.min(6, Math.floor(cells.length / 3)));
+  return cells
+    .filter((_, i) => i % stride === 0 || i === cells.length - 1)
+    .map((c) => ({
+      x: (c % w) + 0.5,
+      y: Math.floor(c / w) + 0.5,
+      r,
+      v: 1,
+    }));
 }

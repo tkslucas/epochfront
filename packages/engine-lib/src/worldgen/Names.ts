@@ -143,7 +143,11 @@ export class VillageNames {
       return `${rng.randElement(COUNTS)} ${rng.randElement(COUNTED)}`;
     }
     const local =
-      place === "shore" ? BY_THE_SEA : place === "hills" ? IN_THE_HILLS : ANYWHERE;
+      place === "shore"
+        ? BY_THE_SEA
+        : place === "hills"
+          ? IN_THE_HILLS
+          : ANYWHERE;
     const first = rng.randElement(rng.chance(3) ? ANYWHERE : local);
     const last = rng.randElement(ENDINGS);
     const head = first.toLowerCase();
