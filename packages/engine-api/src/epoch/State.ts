@@ -14,9 +14,11 @@ export interface EpochPublic {
   civ: CivId;
   age: number;
   techs: number;
-  /** The ones they know that change a building (Structures `turn`). */
+  /** The ones they know that change a building (Structures `turns`). */
   turns: TechId[];
   wonders: WonderId[];
+  /** Wonders whose effect is theirs now: held and not taken, or borrowed. */
+  effects: WonderId[];
   /** Sum of every bonus, so shared rules give the same answer on the client. */
   mods: Mods;
   edict: { id: EdictId; until: Tick } | null;
@@ -50,6 +52,8 @@ export interface EpochPrivate {
   learnNext: { tech: TechId; at: Tick } | null;
   /** Gold the next scout costs. */
   scoutPrice: number;
+  /** smallIDs of the countries, and the wonders, a visit to pays this age. */
+  visits: { countries: number[]; wonders: WonderId[] };
   resources: Partial<Record<ResourceId, number>>;
   /** Of the wonders they hold, those they built: only these count for heritage. */
   raised: WonderId[];
@@ -77,35 +81,53 @@ export interface Feature {
 
 export type VillageReward = "gold" | "troops" | "science" | "eureka" | "map";
 
-export type SpyJob = "gold" | "science" | "fort";
+export type SpyJob = "gold" | "science" | "off" | "wonder";
 
-/** What a spy is after, in one building. */
-export interface SpyTask {
+/** What a scout is to do at one building. */
+export interface ScoutTask {
   unit: number;
-  job: SpyJob;
   tile: TileRef;
   /** smallID of whose building it is. */
   owner: number;
-  /** When they are done hiding there; null on the way. */
+  /** Stand watch over one's own, look around, or do something to a rival's. */
+  job: SpyJob | "guard" | "visit";
+  /** When they are done there; null on the way. A guard stays. */
   hides: Tick | null;
   /** Gold or science on the way home; null before that. */
   loot: number | null;
 }
 
-/** Someone sent to look around. Where it is follows from the time. */
+/** Someone sent to look around. Where they are follows from the time. */
 export interface Scout {
   id: number;
   player: number;
   path: TileRef[];
   from: Tick;
+  /** How many times as fast as others they walk. */
+  pace: number;
   /** When they reach the end of the path, to choose another. */
   until: Tick;
-  /** Ticks of supplies left when they last left friendly land, or now if they are on it. */
-  left: number;
-  /** Since when supplies run down; null on friendly land, where they don't. */
-  away: Tick | null;
-  spy: boolean;
-  task: SpyTask | null;
+  /** When their time is up. */
+  ends: Tick;
+  task: ScoutTask | null;
+}
+
+/** The effect of a wonder in someone else's hands. */
+export interface Loan {
+  wonder: WonderId;
+  /** smallID of who has it. */
+  player: number;
+  until: Tick;
+  /** Its owner goes without. */
+  taken: boolean;
+}
+
+/** A line of fire on the ground, from end to end. */
+export interface Fire {
+  a: TileRef;
+  b: TileRef;
+  radius: number;
+  until: Tick;
 }
 
 /** Things worth telling: feed, banners, sounds, and the final chronicle. */
@@ -154,7 +176,38 @@ export type Moment =
       amount: number;
       tile: TileRef;
     }
-  | { kind: "spy_fort"; player: number; victim: number; tile: TileRef }
+  | {
+      kind: "spy_off";
+      player: number;
+      victim: number;
+      unit: string;
+      tile: TileRef;
+    }
+  | {
+      kind: "visit";
+      player: number;
+      host: number;
+      science: number;
+      tile: TileRef;
+    }
+  | {
+      kind: "loan";
+      player: number;
+      owner: number;
+      wonder: WonderId;
+      taken: boolean;
+      tile: TileRef;
+    }
+  | {
+      kind: "hit";
+      player: number;
+      victim: number;
+      /** Which of the WEAPONS. */
+      weapon: number;
+      /** How many of theirs it destroyed or set back. */
+      buildings: number;
+      tile: TileRef;
+    }
   | { kind: "spy_caught"; player: number; by: number; tile: TileRef }
   | { kind: "voyage"; player: number; stage: number; tile: TileRef }
   | { kind: "voyage_countdown"; player: number; at: Tick; tile: TileRef }
@@ -172,11 +225,14 @@ export interface EpochUpdate {
   /** Whole features: new ones, or ones whose owner or state changed. */
   features?: Feature[];
   moments?: (Moment & { tick: Tick })[];
-  /** Scouts who just set out. */
+  /** Scouts whose way changed. */
   scouts?: Scout[];
-  /** Forts a spy just knocked out. */
-  forts?: [unit: number, until: Tick][];
-  /** Buildings a spy just visited, which none can visit until then. */
+  /** Buildings a scout just switched off. */
+  off?: [unit: number, until: Tick][];
+  /** All of them, when any changed. */
+  loans?: Loan[];
+  fires?: Fire[];
+  /** Buildings a scout just robbed, which none can rob until then. */
   guarded?: [unit: number, until: Tick][];
   victory?: { player: number; how: VictoryKind };
   /** Good places to start, sent once at the beginning. */

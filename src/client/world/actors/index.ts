@@ -13,6 +13,7 @@ import { Badges } from "./overlay/Badges";
 import { Bars } from "./overlay/Bars";
 import { Labels } from "./overlay/Labels";
 import { Features } from "./things/Features";
+import { Fires } from "./things/Fires";
 import { Fronts } from "./things/Fronts";
 import type { Kit } from "./things/Kit";
 import { Moments } from "./things/Moments";
@@ -34,6 +35,7 @@ export class Actors implements ActorsView {
   private readonly orders: Orders;
   private readonly moments: Moments;
   private readonly scouts: Scouts;
+  private readonly fires: Fires;
 
   constructor(private readonly context: WorldContext) {
     const env = new Env(context);
@@ -57,7 +59,8 @@ export class Actors implements ActorsView {
     this.rails = new Rails(env, group);
     this.orders = new Orders(this.kit, group, this.structures, this.rails);
     this.moments = new Moments(this.kit, this.structures);
-    this.scouts = new Scouts(this.kit, this.orders);
+    this.scouts = new Scouts(this.kit, this.orders, this.structures);
+    this.fires = new Fires(this.kit);
     context.scene.add(group);
   }
 
@@ -76,6 +79,7 @@ export class Actors implements ActorsView {
     this.features.update(epoch);
     this.moments.update(epoch);
     this.scouts.update(epoch, game.myPlayer()?.smallID() ?? null);
+    this.fires.update(epoch);
   }
 
   onTiles(changed: readonly number[], tileState: Uint16Array): void {
@@ -166,6 +170,7 @@ export class Actors implements ActorsView {
     this.structures.ranges();
     this.units.frame();
     this.scouts.frame();
+    this.fires.frame();
     this.fronts.frame();
     this.rails.frame();
     this.orders.frame();

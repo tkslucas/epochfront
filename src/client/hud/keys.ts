@@ -36,7 +36,7 @@ export const KEY_GROUPS: readonly {
   {
     title: "Troops",
     keys: [
-      ["sendScout", "Send a scout or spy"],
+      ["sendScout", "Send a scout"],
       ["attackRatioDown", "Send fewer troops"],
       ["attackRatioUp", "Send more troops"],
       ["groundAttack", "Attack under the cursor"],
@@ -65,9 +65,9 @@ export const KEY_GROUPS: readonly {
       ["buildDefensePost", "Fortification"],
       ["buildWarship", "Warship"],
       ["buildSpaceport", "Spaceport"],
-      ["buildMissileSilo", "Airfield, later missile silo"],
+      ["buildMissileSilo", "Catapult, later cannon, airfield and silo"],
       ["buildSamLauncher", "Air defense"],
-      ["buildAtomBomb", "Atom bomb"],
+      ["buildAtomBomb", "Fire it, or drop firebombs"],
       ["buildHydrogenBomb", "Hydrogen bomb"],
       ["buildMIRV", "MIRV"],
       ["preventStacking", "Hold to build new instead of upgrading"],

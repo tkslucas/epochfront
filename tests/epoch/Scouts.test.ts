@@ -48,11 +48,13 @@ describe("a scout's walk", () => {
     const total = pathTicks(W, path);
     let last = 0;
     for (let t = 0; t <= total; t++) {
-      const { index, toward } = scoutAt(W, path, t);
+      const { index, toward } = scoutAt(W, { path, from: 0, pace: 1 }, t);
       expect(index + toward).toBeGreaterThanOrEqual(last);
       last = index + toward;
     }
     expect(last).toBe(path.length - 1);
-    expect(scoutAt(W, path, total + 50).index).toBe(path.length - 1);
+    expect(scoutAt(W, { path, from: 0, pace: 2 }, total).index).toBe(
+      path.length - 1,
+    );
   });
 });

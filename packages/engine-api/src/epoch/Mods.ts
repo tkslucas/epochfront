@@ -9,24 +9,20 @@ export const MOD_KEYS = [
   "expand", // wilderness: speed × (1 + x), losses ÷ (1 + x)
   "troopCap",
   "troopGrowth",
-  "cityTroops", // troops each city level adds × (1 + x)
   "gold", // worker and market income
   "goldFlat", // gold per second
-  "interest", // share of the gold saved, a minute
   "trade",
   "train",
   "science",
   "scienceFlat", // per second
   "adjacency", // what is around commerce adds × (1 + x)
   "buildCost", // cost × (1 - x)
-  "buildSpeed", // build time ÷ (1 + x)
   "wonderCost",
   "boatSpeed", // 0.4 and up doubles the pace of boats
   "boatCount", // extra boats at sea
   "naval", // warship health and damage
   "strikeCost", // bombs and missiles: cost × (1 - x)
-  "strikeResist", // troops lost to strikes × (1 - x)
-  "postRange", // tiles
+  "lookout", // tiles that scouts and boats see farther
   "vision", // tiles; ALL_VISION and up shows the whole world
   "golden", // golden age length × (1 + x)
   "eureka", // extra share of a tech's cost a eureka pays
@@ -52,12 +48,10 @@ const PERCENT_LABELS: Partial<Record<ModKey, string>> = {
   expand: "expansion into wilderness",
   troopCap: "maximum troops",
   troopGrowth: "troop growth",
-  cityTroops: "troops from cities",
   gold: "gold",
   trade: "trade ship gold",
   train: "train gold",
   science: "science",
-  buildSpeed: "building speed",
   naval: "warship strength",
 };
 
@@ -95,9 +89,6 @@ export function describeMods(mods: Mods): string[] {
       case "goldFlat":
         out.push(`+${Math.round(x)} gold per second`);
         break;
-      case "interest":
-        out.push(`Saved gold earns ${Math.round(x * 100)}% a minute`);
-        break;
       case "scienceFlat":
         out.push(`+${x} science per second`);
         break;
@@ -110,17 +101,14 @@ export function describeMods(mods: Mods): string[] {
       case "strikeCost":
         out.push(`Bombs and missiles cost ${percent(x).slice(1)} less`);
         break;
-      case "strikeResist":
-        out.push(`${percent(-x)} troops lost to strikes`);
-        break;
       case "boatSpeed":
         out.push("Boats sail twice as fast");
         break;
       case "boatCount":
         out.push(`+${x} ${x === 1 ? "boat" : "boats"} at sea`);
         break;
-      case "postRange":
-        out.push(`+${x} fortification range`);
+      case "lookout":
+        out.push("Scouts and boats see farther");
         break;
       case "vision":
         out.push(

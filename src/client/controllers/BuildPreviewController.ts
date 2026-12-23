@@ -7,6 +7,10 @@
  * is valid, and pushes preview data straight to the WebGL view.
  */
 
+import {
+  type WeaponDef,
+  weaponOf,
+} from "@openfront/engine-api/epoch/Structures";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   BuildableUnit,
@@ -17,11 +21,12 @@ import {
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
 import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
+import { wonderGround, wonderPrice } from "@openfront/engine-lib/epoch/Rules";
 import {
-  fortRange,
-  wonderGround,
-  wonderPrice,
-} from "@openfront/engine-lib/epoch/Rules";
+  FRIENDLY_FIRE,
+  stripOf,
+  strippedTiles,
+} from "@openfront/engine-lib/epoch/Shots";
 import {
   classifyNukeAllianceWarning,
   listNukeBreakAlliance,
@@ -45,6 +50,7 @@ import {
 import type { MapView } from "../Painter";
 import {
   buildNukeTrajectory,
+  buildShotTrajectory,
   type SAMInfo,
 } from "../render/gl/utils/NukeTrajectory";
 import type { GhostPreviewData, RangeWarning } from "../render/types";
@@ -107,6 +113,8 @@ export function samThreatensNukePreview(
 }
 
 interface NukeTrajectoryStatic {
+  /** Flies straight: a stone, a ball or planes. */
+  straight: boolean;
   srcX: number;
   srcY: number;
   targetTile: TileRef;
@@ -198,6 +206,10 @@ function isGhostDataEqual(
   );
 }
 
+/** What the player's launchers throw, fire or drop now. */
+const weaponInUse = (game: GameView): WeaponDef =>
+  weaponOf({ includes: (tech) => game.epoch.knows(tech) });
+
 // The silo the engine will launch from (PlayerImpl.nukeSpawn).
 function findBestSilo(
   myPlayer: NonNullable<ReturnType<GameView["myPlayer"]>>,
@@ -207,11 +219,15 @@ function findBestSilo(
 ) {
   const silos = myPlayer.units(UnitType.MissileSilo);
   const candidates: (LaunchCandidate & { silo: (typeof silos)[number] })[] = [];
+  const reach =
+    nukeType === UnitType.AtomBomb ? weaponInUse(game).reach : Infinity;
   for (let i = 0; i < silos.length; i++) {
     const u = silos[i];
     if (!u.isActive() || u.isInCooldown() || u.isUnderConstruction()) {
       continue;
     }
+    if (game.epoch.off.has(u.id())) continue;
+    if (game.euclideanDistSquared(u.tile(), target) > reach * reach) continue;
     candidates.push({
       silo: u,
       tile: u.tile(),
@@ -276,6 +292,7 @@ function isTrajectoryEqual(
 ): boolean {
   return (
     prev !== null &&
+    prev.straight === next.straight &&
     prev.srcX === next.srcX &&
     prev.srcY === next.srcY &&
     prev.targetTile === next.targetTile &&
@@ -658,15 +675,23 @@ export class BuildPreviewController implements Controller {
       return;
     }
     if (!posChanged && traj === this.prevTrajRef) return;
-    const data = buildNukeTrajectory(
-      traj.srcX,
-      traj.srcY,
-      w.x - 0.5,
-      w.y - 0.5,
-      this.game.height(),
-      traj.directionUp,
-      traj.sams,
-    );
+    const data = traj.straight
+      ? buildShotTrajectory(
+          traj.srcX,
+          traj.srcY,
+          w.x - 0.5,
+          w.y - 0.5,
+          traj.sams,
+        )
+      : buildNukeTrajectory(
+          traj.srcX,
+          traj.srcY,
+          w.x - 0.5,
+          w.y - 0.5,
+          this.game.height(),
+          traj.directionUp,
+          traj.sams,
+        );
     const tx = Math.floor(w.x);
     const ty = Math.floor(w.y);
     if (
@@ -791,6 +816,13 @@ export class BuildPreviewController implements Controller {
         this.traitorMarkAllySmallIds.add(ally.smallID());
       }
     }
+    if (nukeType === UnitType.AtomBomb) {
+      const hit = this.friendsShot(tileRef);
+      if (hit.size === 0) return "none";
+      return [...hit].some((id) => this.traitorMarkAllySmallIds.has(id))
+        ? "traitor"
+        : "breaksAlliance";
+    }
     const magnitude = this.game.config().nukeMagnitudes(nukeType);
     const threshold = this.game.config().nukeAllianceBreakThreshold(nukeType);
     return classifyNukeAllianceWarning({
@@ -801,6 +833,22 @@ export class BuildPreviewController implements Controller {
       noMarkAllySmallIds: this.noMarkAllySmallIds,
       threshold,
     });
+  }
+
+  /** Allies whose land the weapon in use would hit there, by smallID. */
+  private friendsShot(target: TileRef): Set<number> {
+    const { game } = this;
+    const me = game.myPlayer();
+    const hit = new Set<number>();
+    if (me === null) return hit;
+    const src = findBestSilo(me, game, target, UnitType.AtomBomb)?.tile();
+    if (src === undefined) return hit;
+    const strip = stripOf(game, weaponInUse(game), src, target);
+    const allies = new Set(me.allies().map((a) => a.smallID()));
+    for (const [id, tiles] of strippedTiles(game, strip)) {
+      if (tiles >= FRIENDLY_FIRE && allies.has(id)) hit.add(id);
+    }
+    return hit;
   }
 
   private resolveGhostTarget(
@@ -1035,14 +1083,19 @@ export class BuildPreviewController implements Controller {
       tileRef,
       rangeWarning,
     );
-    const sams = collectThreateningSams(
-      this.game,
-      myPlayer,
-      this.teammateIds,
-      this.allyIds,
-      betrayedIds,
-    );
+    const straight = type === UnitType.AtomBomb;
+    const sams =
+      straight && weaponInUse(this.game).burns === 0
+        ? []
+        : collectThreateningSams(
+            this.game,
+            myPlayer,
+            this.teammateIds,
+            this.allyIds,
+            betrayedIds,
+          );
     return {
+      straight,
       srcX: this.game.x(bestSilo.tile()),
       srcY: this.game.y(bestSilo.tile()),
       targetTile: tileRef,
@@ -1103,6 +1156,7 @@ export class BuildPreviewController implements Controller {
     ) {
       return EMPTY_ID_SET;
     }
+    if (unitType === UnitType.AtomBomb) return this.friendsShot(targetTile);
     return listNukeBreakAlliance({
       game: this.game,
       targetTile,
@@ -1123,16 +1177,16 @@ export class BuildPreviewController implements Controller {
         const level = this.resolveGhostRangeLevel(u) ?? 1;
         return this.game.config().samRange(level);
       }
-      case UnitType.AtomBomb:
+      case UnitType.AtomBomb: {
+        const { line, radius } = weaponInUse(this.game);
+        return line / 2 + radius;
+      }
       case UnitType.HydrogenBomb:
         return this.game.config().nukeMagnitudes(u.type).outer;
       case UnitType.Factory:
         return this.game.config().trainStationMaxRange();
       case UnitType.DefensePost:
-        return fortRange(
-          this.game.config().defensePostRange(),
-          this.game.myPlayer()!,
-        );
+        return this.game.config().defensePostRange();
       default:
         return 0;
     }
@@ -1616,12 +1670,16 @@ export class BuildPreviewController implements Controller {
     const broken =
       unitType === UnitType.MIRV
         ? [this.game.ownerID(tile)]
-        : listNukeBreakAlliance({
-            game: this.game,
-            targetTile: tile,
-            magnitude: this.game.config().nukeMagnitudes(unitType),
-            threshold: this.game.config().nukeAllianceBreakThreshold(unitType),
-          });
+        : unitType === UnitType.AtomBomb
+          ? this.friendsShot(tile)
+          : listNukeBreakAlliance({
+              game: this.game,
+              targetTile: tile,
+              magnitude: this.game.config().nukeMagnitudes(unitType),
+              threshold: this.game
+                .config()
+                .nukeAllianceBreakThreshold(unitType),
+            });
 
     let blocked = false;
     for (const smallId of broken) {

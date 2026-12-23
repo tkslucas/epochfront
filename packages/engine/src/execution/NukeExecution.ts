@@ -477,7 +477,6 @@ export class NukeExecution implements Execution {
       }
       const outgoingAttacks = player.outgoingAttacks();
       const maxTroops = config.maxTroops(player);
-      const exposed = 1 - Math.min(0.8, player.mod("strikeResist"));
       mg.epoch()?.bombed(player);
       // nukeDeathFactor could compute the complete fallout in a single call instead
       for (let i = 0; i < numImpactedTiles; i++) {
@@ -489,7 +488,7 @@ export class NukeExecution implements Execution {
             player.troops(),
             numTilesLeft,
             maxTroops,
-          ) * exposed,
+          ),
         );
         for (const attack of outgoingAttacks) {
           const attackTroops = attack.troops();

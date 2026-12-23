@@ -5,6 +5,12 @@ import type { CueName } from "../audio";
 export type SoundEffect =
   | "ka-ching"
   | "conquered"
+  | "catapult-launch"
+  | "cannon-launch"
+  | "planes-launch"
+  | "stone-hit"
+  | "cannon-hit"
+  | "firebomb-hit"
   | "atom-hit"
   | "atom-launch"
   | "hydrogen-hit"
@@ -38,6 +44,12 @@ export type SoundEffect =
 export const soundEffectUrls: ReadonlyMap<SoundEffect, string> = new Map([
   ["ka-ching", assetUrl("sounds/effects/ka-ching.mp3")],
   ["conquered", assetUrl("sounds/effects/conquered.mp3")],
+  ["catapult-launch", assetUrl("sounds/effects/catapult-launch.mp3")],
+  ["cannon-launch", assetUrl("sounds/effects/cannon-launch.mp3")],
+  ["planes-launch", assetUrl("sounds/effects/planes-launch.mp3")],
+  ["stone-hit", assetUrl("sounds/effects/stone-hit.mp3")],
+  ["cannon-hit", assetUrl("sounds/effects/cannon-hit.mp3")],
+  ["firebomb-hit", assetUrl("sounds/effects/firebomb-hit.mp3")],
   ["atom-hit", assetUrl("sounds/effects/atom-hit.mp3")],
   ["atom-launch", assetUrl("sounds/effects/atom-launch.mp3")],
   ["hydrogen-hit", assetUrl("sounds/effects/hydrogen-hit.mp3")],
@@ -122,6 +134,12 @@ const CUE_CATEGORY: Record<SoundEffect, Exclude<CueCategory, "ambience">> = {
 
   // Effects — the world and the player's own actions.
   "atom-launch": "effects",
+  "catapult-launch": "effects",
+  "cannon-launch": "effects",
+  "planes-launch": "effects",
+  "stone-hit": "effects",
+  "cannon-hit": "effects",
+  "firebomb-hit": "effects",
   "atom-hit": "effects",
   "hydrogen-launch": "effects",
   "hydrogen-hit": "effects",

@@ -14,6 +14,7 @@ export const CUE_NAMES = [
   "voyage",
   "countdown",
   "alarm",
+  "intruder",
   "victory",
   "defeat",
   "click",
@@ -103,6 +104,7 @@ const LEVELS: Record<CueName, number> = {
   voyage: 1,
   countdown: 0.95,
   alarm: 2.4,
+  intruder: 0.9,
   age: 0.76,
   victory: 0.58,
   defeat: 1.35,
@@ -183,6 +185,16 @@ function written(name: CueName, age: number): Cue {
           ...chord("frameHigh", 0.0, 0.1, [0], 0.4),
           ...chord("frameHigh", 0.24, 0.1, [0], 0.35),
           ...chord("frameLow", 0.4, 0.3, [0], 0.5),
+        ],
+      };
+    // Two soft steps on dry leaves: someone is here.
+    case "intruder":
+      return {
+        duck: 0,
+        notes: [
+          ...chord("frameLow", 0, 0.25, [0], 0.45),
+          ...chord("frameHigh", 0.17, 0.12, [0], 0.3),
+          ...chord("harp", 0.3, 0.9, [-5, 1], 0.42),
         ],
       };
     case "resource":

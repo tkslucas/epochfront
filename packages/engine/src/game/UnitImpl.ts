@@ -77,6 +77,7 @@ export class UnitImpl implements Unit {
   private _trainType: TrainType | undefined;
   private _wonder: WonderId | undefined;
   private _buildTicks: number | undefined;
+  private _shot: number | undefined;
   // Nuke only
   private _deletionAt: number | null = null;
   private _samLauncherState: SamLauncherState | undefined;
@@ -132,6 +133,7 @@ export class UnitImpl implements Unit {
     this._loaded =
       "loaded" in params ? (params.loaded ?? undefined) : undefined;
     this._trainType = "trainType" in params ? params.trainType : undefined;
+    this._shot = "shot" in params ? params.shot : undefined;
     if ("wonder" in params) {
       this._wonder = params.wonder as WonderId;
       this._buildTicks = params.buildTicks as number;
@@ -225,7 +227,7 @@ export class UnitImpl implements Unit {
       trainType: this._trainType,
       loaded: this._loaded,
       variant:
-        this._wonder === undefined ? undefined : wonderIndex(this._wonder),
+        this._wonder === undefined ? this._shot : wonderIndex(this._wonder),
       buildTicks: this._underConstruction ? this._buildTicks : undefined,
     };
     return update;
@@ -579,6 +581,10 @@ export class UnitImpl implements Unit {
     this._buildTicks = ticks;
   }
 
+  shot(): number | undefined {
+    return this._shot;
+  }
+
   wonder(): WonderId | undefined {
     return this._wonder;
   }
@@ -923,6 +929,7 @@ export class UnitImpl implements Unit {
       trainType: this._trainType ?? null,
       deletionAt: this._deletionAt,
       wonder: this._wonder ?? null,
+      shot: this._shot ?? null,
       buildTicks: this._buildTicks ?? null,
       samLauncherState: this._samLauncherState
         ? {
@@ -978,6 +985,7 @@ export class UnitImpl implements Unit {
     this._trainType = s.trainType ?? undefined;
     this._deletionAt = s.deletionAt;
     this._wonder = s.wonder ?? undefined;
+    this._shot = s.shot ?? undefined;
     this._buildTicks = s.buildTicks ?? undefined;
     this._samLauncherState = s.samLauncherState
       ? { ...s.samLauncherState }
@@ -987,8 +995,9 @@ export class UnitImpl implements Unit {
 
 export const UnitSnapshot = snapshotType({
   name: "Unit",
-  version: 3,
+  version: 4,
   migrations: {
+    3: (d) => ({ ...d, shot: null }),
     2: (d) => ({ ...d, wonder: null, buildTicks: null }),
     // v1 rebuilt a silo's departure schedule from its cooldown queue at each
     // launch; rebuild it once from the saved queue the same way.
@@ -1008,6 +1017,7 @@ export const UnitSnapshot = snapshotType({
     lastTile: zTile(),
     active: z.boolean(),
     wonder: z.enum(WONDER_IDS).nullable(),
+    shot: zInt().nullable(),
     buildTicks: zInt().nullable(),
     targetTile: zTile().nullable(),
     targetPlayer: zPlayerRef().nullable(),

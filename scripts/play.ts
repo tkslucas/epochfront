@@ -112,7 +112,9 @@ const runner = await createGameRunner(start, undefined, files, (gu) => {
     for (const m of (u.moments ?? []) as (Moment & { tick: number })[]) {
       if (m.kind === "age") ageAt[m.age].push(m.tick);
       if (
-        /wonder_(built|taken|fallen)|conquest|voyage|heritage|spy_/.test(m.kind)
+        /wonder_(built|taken|fallen)|conquest|voyage|heritage|spy_|visit|loan|hit/.test(
+          m.kind,
+        )
       ) {
         const who = runner.game.playerBySmallID(m.player);
         const { kind, player: _, tick, ...rest } = m;

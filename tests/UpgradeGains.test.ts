@@ -48,14 +48,14 @@ describe("what an upgrade adds", () => {
 
   test("commerce sends more caravans, industry more trains", () => {
     expect(gains(UnitType.Factory, 1)[1]).toMatch(/^\+\d+% caravans$/);
-    const lines = gains(UnitType.Factory, 1, { turns: ["industrialization"] });
+    const lines = gains(UnitType.Factory, 1, { turns: ["roads", "industry"] });
     expect(lines[1]).toMatch(/^\+\d+% trains$/);
   });
 
   test.each([
     [UnitType.City, /maximum troops/],
     [UnitType.Port, /trade ships/],
-    [UnitType.MissileSilo, /2 strikes ready at once, up from 1/],
+    [UnitType.MissileSilo, /2 shots ready at once, up from 1/],
     [UnitType.SAMLauncher, /2 missiles ready at once, up from 1/],
   ])("%s says what it is for", (type, words) => {
     expect(gains(type, 1)[0]).toMatch(words);

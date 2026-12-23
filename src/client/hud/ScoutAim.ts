@@ -1,5 +1,4 @@
-import type { Scout } from "@openfront/engine-api/epoch/State";
-import { MAX_SCOUTS, suppliesLeft } from "@openfront/engine-lib/epoch/Scouts";
+import { MAX_SCOUTS } from "@openfront/engine-lib/epoch/Scouts";
 import { renderNumber } from "@openfront/engine-lib/Format";
 import { html, nothing } from "lit";
 import { customElement } from "lit/decorators.js";
@@ -14,9 +13,9 @@ import { SendScoutEvent } from "../Transport";
 import { icon } from "../ui/Icon";
 import type { GameView, PlayerView } from "../view";
 import { beside } from "./beside";
+import { doing, errandWords, spies } from "./errand";
 import { HudElement } from "./HudElement";
 import { scoutNear } from "./scoutNear";
-import { hasSpies, spyWords } from "./spyTarget";
 
 export interface ScoutState {
   out: number;
@@ -103,7 +102,7 @@ export class ScoutAim extends HudElement {
   tick(): void {
     const { uiState } = this.context;
     const { scouts } = this.game.epoch;
-    // It ran out of supplies while its next place was being chosen.
+    // Its time was up while its next place was being chosen.
     if (typeof uiState.aiming === "number" && !scouts.has(uiState.aiming)) {
       this.stop();
     }
@@ -122,14 +121,14 @@ export class ScoutAim extends HudElement {
     }
     if (uiState.ghostStructure !== null) input.setGhostStructure(null);
     uiState.aiming = scout ?? "new";
-    this.game.epoch.aimingSpy = hasSpies(this.game);
+    this.game.epoch.aiming = true;
     this.touch = matchMedia("(pointer: coarse)").matches;
     this.requestUpdate();
   }
 
   private stop(): void {
     this.context.uiState.aiming = null;
-    this.game.epoch.aimingSpy = false;
+    this.game.epoch.aiming = false;
     this.requestUpdate();
   }
 
@@ -139,7 +138,7 @@ export class ScoutAim extends HudElement {
     beside(box, this.pointer.x, this.pointer.y, 18);
   }
 
-  /** What a spy would do under the pointer. */
+  /** What a scout would do under the pointer. */
   private aimed(): string {
     const { me, game } = this;
     const { x, y } = this.context.stage.transform.screenToWorldCoordinates(
@@ -148,26 +147,7 @@ export class ScoutAim extends HudElement {
     );
     if (me === null || !game.isValidCoord(x, y)) return "";
     if (this.context.stage.seen(x, y) < 0.5) return "";
-    return spyWords(game, me, game.ref(x, y));
-  }
-
-  private doing(s: Scout): string {
-    const now = this.game.ticks();
-    const { task } = s;
-    if (task === null) {
-      return `${Math.ceil(suppliesLeft(s, now) / 10)} s of supplies left`;
-    }
-    if (task.hides !== null) {
-      return `Hiding for ${Math.max(0, Math.ceil((task.hides - now) / 10))} s`;
-    }
-    if (task.loot !== null) {
-      return `Taking ${renderNumber(task.loot)} ${task.job} home`;
-    }
-    return {
-      gold: "On the way to steal gold",
-      science: "On the way to copy science",
-      fort: "On the way to stop a fort",
-    }[task.job];
+    return errandWords(game, me, game.ref(x, y));
   }
 
   updated(): void {
@@ -178,23 +158,16 @@ export class ScoutAim extends HudElement {
     const { aiming } = this.context.uiState;
     const over = this.game.epoch.scouts.get(this.over ?? -1);
     if (!aiming && over === undefined) return nothing;
-    const spies = hasSpies(this.game);
     const text = !aiming
-      ? `${this.doing(over!)}. Click to redirect`
+      ? `${doing(over!, this.game.ticks())}. Click to redirect`
       : this.aimed() ||
         (typeof aiming === "number" ? "Go here instead" : "Explore here");
     return html`<div
       class="hud-aim panel ${this.touch ? "hud-aim-touch" : ""}"
       role="status"
     >
-      ${icon(spies ? "spy" : "spyglass", "size-5")}
-      ${
-        !this.touch
-          ? text
-          : spies
-            ? "Tap where a rival makes gold or science, or a fort"
-            : "Tap where to explore"
-      }
+      ${icon(spies(this.me) ? "spy" : "spyglass", "size-5")}
+      ${this.touch ? "Tap where to explore, or a building" : text}
     </div>`;
   }
 }

@@ -102,17 +102,18 @@ function ownerShare(g: BufferGeometry): number {
 
 describe("models", () => {
   for (const type of STRUCTURE_TYPES)
-    it.each([false, true])(
-      `${type} in every age and size, turned %s`,
-      (turned) => {
+    it.each([0, 1, 2, 3])(
+      `${type} in every age and size, stage %s`,
+      (stage) => {
         const from = buildingDef(type)!.from;
-        const armed = turned && type === UnitType.DefensePost;
         for (const age of AGES)
           for (const tier of [0, 1, 2, 3]) {
-            const g = structureModel(type, age, tier, turned);
+            const g = structureModel(type, age, tier, stage);
             const name = `${type} ${age}.${tier}`;
             check(name, g, {
-              triangles: type === UnitType.City || armed ? 3900 : 3000,
+              triangles: type === UnitType.City || (type === UnitType.MissileSilo && stage < 2)
+                  ? 3900
+                  : 3000,
               radius: 5.25,
             });
             expect(ownerShare(g), `${name} owner color`).toBeGreaterThan(0.03);
@@ -122,7 +123,7 @@ describe("models", () => {
               padOf(type, level) + 0.3,
             );
             expect(g).toBe(
-              structureModel(type, Math.max(age, from), tier, turned),
+              structureModel(type, Math.max(age, from), tier, stage),
             );
           }
       },
@@ -156,7 +157,7 @@ describe("models", () => {
   });
   it("smoke comes from inside the model", () => {
     const smoking = [
-      ...[3, 4].map((age) => structureModel(UnitType.Factory, age, 3, true)),
+      ...[3, 4].map((age) => structureModel(UnitType.Factory, age, 3, 2)),
       unitModel("transport", 3),
       landmarkModel("volcano"),
       landmarkModel("geysers"),

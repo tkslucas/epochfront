@@ -1,3 +1,4 @@
+import set from "@iconify-json/game-icons/icons.json" with { type: "json" };
 /** Writes src/client/ui/icons.gen.ts: the game-icons.net icons the game uses. */
 import { AGES } from "@openfront/engine-api/epoch/Ages";
 import { CIVS } from "@openfront/engine-api/epoch/Civs";
@@ -8,15 +9,23 @@ import { RESOURCES } from "@openfront/engine-api/epoch/Resources";
 import { BUILDINGS } from "@openfront/engine-api/epoch/Structures";
 import { TECHS } from "@openfront/engine-api/epoch/Techs";
 import { WONDERS } from "@openfront/engine-api/epoch/Wonders";
-import set from "@iconify-json/game-icons/icons.json" with { type: "json" };
 import fs from "node:fs";
 import { CUSTOM_ICONS } from "../src/client/ui/customIcons";
 import { UI_ICONS } from "../src/client/ui/uiIcons";
 
 const used = new Set<string>([
-  ...[AGES, CIVS, PATHS, EDICTS, LANDMARKS, RESOURCES, BUILDINGS, TECHS, WONDERS]
-    .flatMap((list) => list.map((d) => d.icon as string)),
-  ...BUILDINGS.flatMap((b) => b.turn?.icon ?? []),
+  ...[
+    AGES,
+    CIVS,
+    PATHS,
+    EDICTS,
+    LANDMARKS,
+    RESOURCES,
+    BUILDINGS,
+    TECHS,
+    WONDERS,
+  ].flatMap((list) => list.map((d) => d.icon as string)),
+  ...BUILDINGS.flatMap((b) => b.turns?.flatMap((t) => t.icon ?? []) ?? []),
   ...UI_ICONS,
 ]);
 const icons = set.icons as Record<string, { body: string }>;

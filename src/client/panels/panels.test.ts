@@ -29,6 +29,7 @@ function own(over: Partial<EpochPrivate> = {}): EpochPrivate {
     chooseBy: null,
     learnNext: null,
     scoutPrice: 0,
+    visits: { countries: [], wonders: [] },
     resources: {},
     raised: [],
     heritageAt: null,
@@ -41,42 +42,40 @@ describe("research", () => {
   it("tells apart what can be learned now and what waits", () => {
     const states = techStates(
       own({
-        known: ["bronze_working"],
-        queue: ["currency", "philosophy"],
-        costs: { currency: 100 } as EpochPrivate["costs"],
-        progress: { currency: 40 },
+        known: ["forts"],
+        queue: ["commerce", "harbor"],
+        costs: { commerce: 100 } as EpochPrivate["costs"],
+        progress: { commerce: 40 },
       }),
       0,
     );
-    expect(states.get("bronze_working")!.status).toBe("known");
-    expect(states.get("currency")).toMatchObject({
+    expect(states.get("forts")!.status).toBe("known");
+    expect(states.get("commerce")).toMatchObject({
       status: "researching",
       seconds: 30,
     });
-    expect(states.get("philosophy")).toMatchObject({
+    expect(states.get("harbor")).toMatchObject({
       status: "queued",
       order: 2,
     });
-    expect(states.get("sailing")!.status).toBe("available");
+    expect(states.get("boats")!.status).toBe("available");
     // Its requirement is known, but its age has not come.
-    expect(states.get("castles")!.status).toBe("locked");
+    expect(states.get("catapult")!.status).toBe("locked");
   });
 
   it("suggests what a eureka already helps pay for", () => {
-    const costs = Object.fromEntries(
-      ["bronze_working", "sailing"].map((id) => [id, 100]),
-    );
+    const costs = Object.fromEntries(["forts", "boats"].map((id) => [id, 100]));
     const states = techStates(
-      own({ known: ["currency"], costs, eurekas: ["bronze_working"] }),
+      own({ known: ["commerce"], costs, eurekas: ["forts"] }),
       0,
     );
     const [first] = suggestTechs(states, 0);
-    expect(first.state.def.id).toBe("bronze_working");
+    expect(first.state.def.id).toBe("forts");
     expect(first.why).toBe("Eureka met");
   });
 
   it("counts what is left before the next age", () => {
-    const known: TechId[] = ["currency", "navigation"];
+    const known: TechId[] = ["commerce", "compass"];
     expect(techsToAdvance(known, 0)).toBe(1);
     expect(techsToAdvance([], 7)).toBe(0);
   });
@@ -101,9 +100,7 @@ describe("story", () => {
   };
 
   it("keeps rivals' small steps quiet", () => {
-    expect(
-      tell({ kind: "tech", player: 2, tech: "sailing" }, teller),
-    ).toBeNull();
+    expect(tell({ kind: "tech", player: 2, tech: "boats" }, teller)).toBeNull();
     expect(
       tell({ kind: "age", player: 2, age: 1, first: false }, teller),
     ).toBeNull();
@@ -133,7 +130,7 @@ describe("story", () => {
       tell({ kind: "conquest", player, loser: 3 }, teller)!.kind;
     expect(beats(2)).toBe("aside");
     expect(beats(1)).toBe("banner");
-    const eureka = { kind: "eureka", tech: "sailing" } as const;
+    const eureka = { kind: "eureka", tech: "boats" } as const;
     expect(tell({ ...eureka, player: 1 }, teller)!.kind).toBe("aside");
     expect(tell({ ...eureka, player: 2 }, teller)).toBeNull();
   });
@@ -150,7 +147,7 @@ describe("the tech tree", () => {
 
   it("has everyone learn Currency before anything medieval", () => {
     for (const t of TECHS.filter((t) => t.age === 1)) {
-      expect(researchPath(t.id, new Set())).toContain("currency");
+      expect(researchPath(t.id, new Set())).toContain("commerce");
     }
   });
 });

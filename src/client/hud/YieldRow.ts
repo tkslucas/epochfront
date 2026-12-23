@@ -1,9 +1,5 @@
 import { TECHS } from "@openfront/engine-api/epoch/Techs";
-import {
-  interestOf,
-  techCost,
-  tradeShare,
-} from "@openfront/engine-lib/epoch/Rules";
+import { techCost, tradeShare } from "@openfront/engine-lib/epoch/Rules";
 import { renderNumber, renderTroops } from "@openfront/engine-lib/Format";
 import { html, nothing, type TemplateResult } from "lit";
 import { customElement } from "lit/decorators.js";
@@ -44,18 +40,14 @@ export class Yields extends HudElement {
         const districts = own === null ? [] : districtParts(me, own, "gold");
         const earned = me.tradeGold() + me.trainGold() + me.piracyGold();
         const share = tradeShare(trade, me.age());
-        const interest = interestOf(me);
         return tipCard("Gold", [
           tipRow("Every second", `+${renderNumber(rate)}`),
           ...(trade > 0
-            ? [tipRow("Ships, caravans and trains", `+${renderNumber(trade)}`)]
+            ? [tipRow("Ships and overland trade", `+${renderNumber(trade)}`)]
             : []),
           ...districts.map((p) =>
             tipRow(p.label, `+${renderNumber(p.perSecond)}`),
           ),
-          interest >= 1
-            ? tipRow("Interest on savings", `+${renderNumber(interest)}`)
-            : nothing,
           ...(own === null
             ? []
             : [list(resourcesFor(own, "goldFlat", "gold"))]),
@@ -105,7 +97,7 @@ export class Yields extends HudElement {
           ...(own === null
             ? []
             : [list(resourcesFor(own, "troopCap", "troopGrowth"))]),
-          ...modsAbout(mods, "troopCap", "troopGrowth", "cityTroops"),
+          ...modsAbout(mods, "troopCap", "troopGrowth"),
           html`<span class="mt-1.5 block text-paper"
             >They grow fastest around half of the maximum</span
           >`,
@@ -145,9 +137,9 @@ export class Yields extends HudElement {
           ...modsAbout(mods, "science"),
           allies + abroad > 0
             ? nothing
-            : this.game.epoch.knows("philosophy")
+            : this.game.epoch.knows("printing_press")
               ? "Allies and trade with other civilizations would teach you more"
-              : "With Philosophy, allies and trade abroad teach you more",
+              : "With the printing press, allies and trade abroad teach you more",
           dearer > 0
             ? `Technologies cost ${dearer}% more: you hold more than a fair share of the world`
             : nothing,

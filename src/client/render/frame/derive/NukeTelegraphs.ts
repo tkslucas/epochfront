@@ -1,5 +1,7 @@
+import { WEAPONS } from "@openfront/engine-api/epoch/Structures";
+import { lineOf } from "@openfront/engine-lib/epoch/Shots";
 import type { NukeTelegraphData, UnitState } from "../../types";
-import { NUKE_MAGNITUDES } from "../../types";
+import { NUKE_MAGNITUDES, UT_ATOM_BOMB } from "../../types";
 
 // Must match RelationMatrix.ts
 const RELATION_FRIENDLY = 1;
@@ -47,7 +49,10 @@ export function extractNukeTelegraphs(
   localPlayerID = 0,
   relationMatrix?: Uint8Array,
   relationSize = 0,
-  motionPlans?: ReadonlyMap<number, { startTick: number }>,
+  motionPlans?: ReadonlyMap<
+    number,
+    { startTick: number; path?: ArrayLike<number> }
+  >,
   currentTick = 0,
 ): NukeTelegraphData[] {
   const telegraphs: NukeTelegraphData[] = [];
@@ -57,11 +62,27 @@ export function extractNukeTelegraphs(
     const plan = motionPlans?.get(u.id);
     if (plan && plan.startTick > currentTick) continue;
 
-    const mag = NUKE_MAGNITUDES[u.unitType];
+    const weapon =
+      u.unitType === UT_ATOM_BOMB ? WEAPONS[u.variant ?? -1] : undefined;
+    const mag =
+      weapon === undefined
+        ? NUKE_MAGNITUDES[u.unitType]
+        : { inner: weapon.radius * 0.5, outer: weapon.radius };
     if (!mag) continue;
+    const x = u.targetTile % mapW;
+    const y = (u.targetTile - x) / mapW;
+    const from = plan?.path?.[0] ?? u.pos;
     telegraphs.push({
-      x: u.targetTile % mapW,
-      y: (u.targetTile - (u.targetTile % mapW)) / mapW,
+      x,
+      y,
+      ...(weapon !== undefined &&
+        weapon.line > 0 && {
+          line: lineOf(
+            weapon,
+            { x: from % mapW, y: Math.floor(from / mapW) },
+            { x, y },
+          ),
+        }),
       innerRadius: mag.inner,
       outerRadius: mag.outer,
       relation: classifyOwner(

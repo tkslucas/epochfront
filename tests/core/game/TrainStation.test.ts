@@ -69,7 +69,7 @@ describe("TrainStation", () => {
       owner: vi.fn().mockReturnValue(player),
       level: vi.fn(),
       tradeStopsVisited: vi.fn().mockReturnValue(0),
-      isCaravan: vi.fn().mockReturnValue(false),
+      earns: vi.fn((gold: bigint) => gold),
     } as any;
   });
 
@@ -82,9 +82,9 @@ describe("TrainStation", () => {
     expect(unit.owner().addGold).toHaveBeenCalledWith(1000n, unit.tile());
   });
 
-  it("pays a caravan less than a train", () => {
+  it("pays what the train earns there", () => {
     unit.type.mockReturnValue(UnitType.City);
-    (trainExecution as any).isCaravan.mockReturnValue(true);
+    (trainExecution as any).earns.mockReturnValue(300n);
 
     new TrainStation(game, unit).onTrainStop(trainExecution);
 

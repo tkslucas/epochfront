@@ -1,3 +1,4 @@
+import type { Scout } from "@openfront/engine-api/epoch/State";
 import type { GameMap, TileRef } from "@openfront/engine-api/game/GameMap";
 
 /** Only endless gold gets this many out: it keeps the game from slowing down. */
@@ -23,22 +24,24 @@ const WAYS = [
   [1, -1],
 ] as const;
 
-/** Dearer with every age, for a spy, and for each out. */
-export const scoutPrice = (age: number, spy: boolean, out: number): number =>
-  ((spy ? 30_000 : 20_000) + 10_000 * age) * (1 + EACH_OUT * out);
-/** What each one already out adds to the price of the next. */
-const EACH_OUT = 0.5;
+/** Twice as dear every age, and half as much again for each out, up to five times. */
+export const scoutPrice = (age: number, out: number): number =>
+  20_000 * (1 << age) * Math.min(5, 1 + 0.5 * out);
 
-/** How far a civilization sees from its border. */
-export const HOME_SIGHT = 30;
+/** Ticks a scout is out for. One with something in their hands comes home first. */
+export const SCOUT_TICKS = 1200;
 
-/** Ticks a scout lasts away from friendly land, without finding anything. */
-export const scoutSupplies = (age: number): number => 600 + 85 * age;
-
-export const suppliesLeft = (
-  s: { left: number; away: number | null },
+/** Ticks they have left, whatever they are doing. */
+export const scoutLeft = (
+  { ends, task }: Pick<Scout, "ends" | "task">,
   now: number,
-): number => (s.away === null ? s.left : Math.max(0, s.left - (now - s.away)));
+): number => {
+  const busy =
+    task !== null &&
+    task.job !== "guard" &&
+    (task.hides !== null || task.loot !== null);
+  return Math.max(busy ? 1 : 0, ends - now);
+};
 
 const middle = (map: GameMap, x: number, y: number): TileRef | null => {
   const tx = x * STEP + STEP / 2;
@@ -109,7 +112,7 @@ export function scoutPath(
   return path.reverse();
 }
 
-/** Ticks between two neighbors on a scout's path. */
+/** Ticks between two neighbors on the path of a scout at an even pace. */
 function stepTicks(width: number, a: TileRef, b: TileRef): number {
   const straight =
     a % width === b % width || Math.floor(a / width) === Math.floor(b / width);
@@ -124,13 +127,17 @@ export function pathTicks(width: number, path: readonly TileRef[]): number {
   return total;
 }
 
-/** The last place it passed, and how far it is toward the next, 0 to 1. */
+/** The last place they passed, and how far they are toward the next, 0 to 1. */
 export function scoutAt(
   width: number,
-  path: readonly TileRef[],
-  elapsed: number,
+  {
+    path,
+    from,
+    pace,
+  }: { path: readonly TileRef[]; from: number; pace: number },
+  now: number,
 ): { index: number; toward: number } {
-  let left = Math.max(0, elapsed);
+  let left = Math.max(0, now - from) * pace;
   for (let i = 1; i < path.length; i++) {
     const step = stepTicks(width, path[i - 1], path[i]);
     if (left < step) return { index: i - 1, toward: left / step };

@@ -266,7 +266,7 @@ export class VoyageExecution implements Execution {
       return;
     }
     const stage = VOYAGE[this.port.level()];
-    const apollo = mg.epoch()?.of(this.player)?.wonders;
+    const apollo = mg.epoch()?.of(this.player)?.effects;
     const price = discounted(
       stage.cost,
       apollo?.includes("apollo_program") ? 0.4 : 0,

@@ -204,6 +204,7 @@ describe.each(VARIANTS)("full game snapshots: %s", (_, overrides) => {
         "Abandon",
         "Epoch",
         "EpochOrder",
+        "Shot",
         "Takeover",
         "Voyage",
         "Wonder",

@@ -28,6 +28,7 @@ import { ageTitle } from "../ui/ageTitle";
 import { icon } from "../ui/Icon";
 import type { PlayerView, UnitView } from "../view";
 import { beside } from "./beside";
+import { spies } from "./errand";
 import { civOf, emblem, isTribe, small, wait } from "./format";
 import { gainRows } from "./gainRows";
 import { HudElement } from "./HudElement";
@@ -423,16 +424,20 @@ export class HoverCard extends HudElement {
   }
 
   private scout(s: Scout): TemplateResult {
+    const owner = this.game.playerBySmallID(s.player) as PlayerView;
+    const thief = spies(owner) && this.me?.isFriendly(owner) !== true;
     return html`${this.heading(
-      s.spy ? "spy" : "spyglass",
+      thief ? "spy" : "spyglass",
       "#f1e8d6",
-      s.spy ? "Spy" : "Scout",
-      s.spy ? "Out to steal" : "Exploring",
+      "Scout",
+      s.task?.job === "guard" ? "On guard" : "Exploring",
     )}
     ${this.lines([
-      s.spy
-        ? "Takes gold or science, or stops a fort. Your own forts catch it"
-        : "Looks for villages and natural wonders. It can't attack",
+      s.task?.job === "guard"
+        ? "Catches scouts who come to steal here"
+        : thief
+          ? "Can steal, or switch buildings off. A scout of yours on guard catches it"
+          : "Learns from every country it visits. It does no harm",
     ])}`;
   }
 

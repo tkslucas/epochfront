@@ -9,6 +9,70 @@ const split = () => {
 };
 
 export const SCENES = {
+  /** A stone, a ball and a row of firebombs, from launcher to landing; `a` is the weapon. */
+  async shots({ page, sheet, a = "0" }) {
+    await page.evaluate(split);
+    await page.evaluate((w) => {
+      const { H } = window;
+      H.ages.set(1, w + 1).set(2, w + 1);
+      H.stage.at = w;
+      H.add("Missile Silo", 176, 170, 1, 2);
+      H.add("Defense Post", 216, 170, 2);
+      H.add("City", 226, 158, 2, 4);
+      H.add("City", 238, 178, 2, 8);
+      H.run(4);
+      const from = [176, 170];
+      const to = [w === 0 ? 216 : 232, 170];
+      const speed = [3, 6, 7][w];
+      const n = Math.ceil((to[0] - from[0]) / speed);
+      const u = H.add("Atom Bomb", from[0], from[1], 1, 1, { variant: w, targetTile: H.ref(...to) });
+      H.move(u, (k) => (k <= n ? [from[0] + ((to[0] - from[0]) * k) / n, 170] : null));
+      H.every.push(() => {
+        if (u.isActive || window.burnt || w < 2) return;
+        window.burnt = true;
+        H.epoch.fires = [{ a: H.ref(to[0] - 42, 170), b: H.ref(to[0] + 42, 170), radius: 8, until: H.tick() + 100 }];
+      });
+      H.look(206, 170, 14, 45);
+    }, Number(a));
+    await sheet(`shots-${a}`, (a === "2" ? [0.3, 0.4, 0.5, 0.4, 1, 3, 4, 2, 3] : [0.2, 0.3, 0.3, 0.3, 0.4, 0.5]).map((s) => [`+${s}`, (s) => H.run(s), s]), 3);
+  },
+
+  /** Scouts at work: exploring, on guard, stealing and carrying it home. */
+  async errands({ page, sheet, a = "3" }) {
+    await page.evaluate(split);
+    await page.evaluate((age) => {
+      const { H } = window;
+      H.ages.set(1, age).set(2, age);
+      H.add("City", 226, 170, 2, 8);
+      H.add("City", 180, 170, 1, 4);
+      const walk = (id, player, x, z, more = {}) => H.scouts.set(id, { id, player, path: Array.from({ length: 20 }, (_, i) => H.ref(x + i * 4, z)), from: H.tick(), pace: 1, until: 9999, ends: H.tick() + 700, task: null, ...more });
+      const stays = (x, z) => ({ path: [H.ref(x, z)] });
+      const task = (job, hides, loot = null) => ({ unit: 1, tile: 0, owner: 2, job, hides, loot });
+      walk(1, 1, 170, 184);
+      walk(2, 1, 0, 0, { ...stays(220, 162), task: task("science", H.tick() + 90) });
+      walk(3, 2, 0, 0, { ...stays(232, 180), task: task("guard", H.tick() + 700) });
+      walk(4, 1, 200, 178, { task: task("gold", null, 40000) });
+      walk(5, 2, 0, 0, { ...stays(186, 162), task: task("gold", H.tick() + 60) });
+      H.epoch.visits.countries = [2];
+      H.epoch.aiming = true;
+      H.look(204, 172, 18, 48);
+    }, Number(a));
+    await sheet(`errands-${a}`, [[18, 2], [6, 0.5], [2.6, 0.5], [1.3, 0.5]].map(([px, s]) => [`${px} px a tile`, ([px, s]) => (H.look(204, 172, px, 48), H.run(s)), [px, s]]), 2);
+  },
+
+  /** A trail, a paved road and rails. */
+  async roads({ page, sheet }) {
+    await page.evaluate(split);
+    await page.evaluate(() => {
+      const { H } = window;
+      const rail = new Uint8Array(H.W * H.H);
+      for (let x = 150; x < 230; x++) rail[H.ref(x, 170)] = 2;
+      H.actors.uploadRailroadState(rail);
+      H.look(190, 170, 24, 48);
+    });
+    await sheet("roads", [0, 1, 2].map((k) => [`stage ${k}`, (k) => ((H.stage.at = k), H.run(3)), k]), 3);
+  },
+
   /** Ships that arrive tie up; those sunk go down. */
   async arrive({ page, sheet }) {
     await page.evaluate(() => {

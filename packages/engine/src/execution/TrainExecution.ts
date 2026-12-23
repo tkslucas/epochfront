@@ -1,5 +1,6 @@
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import { TrainType, UnitType } from "@openfront/engine-api/game/GameTypes";
+import { type Haul, haulGold, HAULS } from "@openfront/engine-lib/epoch/Rules";
 import { MotionPlanRecord } from "@openfront/engine-lib/game/MotionPlans";
 import {
   zInt,
@@ -41,20 +42,20 @@ export class TrainExecution implements Execution {
     private source: TrainStation,
     private destination: TrainStation,
     private numCars: number,
-    caravan = false,
+    private haul: Haul | null = null,
   ) {
-    if (!caravan) return;
-    this.speed = CARAVAN_SPEED;
-    this.spacing = 3; // A horse and its cart are longer than a car.
+    if (haul === null) return;
+    this.speed = HAULS[haul].speed;
+    this.spacing = HAULS[haul].spacing;
   }
 
   public owner(): Player {
     return this.player;
   }
 
-  /** A walking caravan, from before its owner had rails. */
-  public isCaravan(): boolean {
-    return this.speed === CARAVAN_SPEED;
+  /** What it earns where a train would earn `gold`. */
+  public earns(gold: bigint): bigint {
+    return this.haul === null ? gold : haulGold(this.haul, gold);
   }
 
   public tradeStopsVisited(): number {
@@ -440,6 +441,7 @@ export class TrainExecution implements Execution {
       source: w.station(this.source),
       destination: w.station(this.destination),
       numCars: this.numCars,
+      haul: this.haul,
     });
   }
 
@@ -471,14 +473,12 @@ export class TrainExecution implements Execution {
     this.source = r.station(s.source);
     this.destination = r.station(s.destination);
     this.numCars = s.numCars;
+    this.haul = s.haul ?? null;
   }
 }
 
 /** Cars per train (TrainStationExecution's); bounds what a snapshot holds. */
 export const TRAIN_CARS = 5;
-/** Between the merchant in front and the last cart. */
-export const CARAVAN_CARS = 1;
-const CARAVAN_SPEED = 1;
 
 const TrainExecutionStateSchema = z.object({
   active: z.boolean(),
@@ -502,6 +502,7 @@ const TrainExecutionStateSchema = z.object({
   source: zRef(),
   destination: zRef(),
   numCars: zInt().min(0).max(TRAIN_CARS),
+  haul: z.enum(["caravan", "coach", "train"]).nullable().optional(),
 });
 type TrainExecutionState = z.infer<typeof TrainExecutionStateSchema>;
 

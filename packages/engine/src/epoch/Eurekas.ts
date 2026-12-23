@@ -32,6 +32,8 @@ export function eurekaProgress(
       return [player.allies().length, rule.n];
     case "villages":
       return [e.deeds.villages, rule.n];
+    case "hits":
+      return [e.deeds.hits, rule.n];
     case "landmark":
       return [e.deeds.landmarks > 0 ? 1 : 0, 1];
     case "wonders":

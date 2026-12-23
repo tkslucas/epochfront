@@ -9,7 +9,7 @@ import { RESOURCES } from "@openfront/engine-api/epoch/Resources";
 import type { EpochPrivate } from "@openfront/engine-api/epoch/State";
 import {
   buildingDef,
-  buildingLook,
+  lookOf,
   turnedBy,
 } from "@openfront/engine-api/epoch/Structures";
 import {
@@ -94,6 +94,8 @@ export interface Unlock {
   name: string;
   does: string;
   kind: "building" | "wonder" | "resource" | "effect";
+  /** A building everyone with the path already has, made better. */
+  better?: boolean;
   /** A resource's own. */
   color?: string;
 }
@@ -111,16 +113,19 @@ export function unlocksOf(def: TechDef, age: number): Unlock[] {
       });
       continue;
     }
-    if (buildingDef(type) === undefined) continue;
+    // What a launcher throws comes with it.
+    if (type === UnitType.AtomBomb || buildingDef(type) === undefined) continue;
     out.push({
-      ...buildingLook(type, Math.max(age, def.age), false),
+      ...lookOf(type, Math.max(age, def.age), []),
       kind: "building",
     });
   }
-  const turns = turnedBy(def.id);
+  const turns = turnedBy(def.id as TechId);
   if (turns !== undefined) {
+    const look = lookOf(turns.type, Math.max(age, def.age), [def.id as TechId]);
     out.push({
-      ...buildingLook(turns.type, Math.max(age, def.age), true),
+      ...look,
+      better: buildingDef(turns.type)?.names.includes(look.name),
       kind: "building",
     });
   }
@@ -205,7 +210,7 @@ export function suggestTechs(
     if (def.age === age) score += 1;
     if (def.mods?.science !== undefined) score += 1;
     if (building !== undefined) score += 1.5;
-    if (def.id === "currency") score += 2.5;
+    if (def.id === "commerce") score += 2.5;
     if (state.eureka) {
       score += 2;
       why = "Eureka met";

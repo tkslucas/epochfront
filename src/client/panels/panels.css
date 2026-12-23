@@ -170,6 +170,15 @@
   font-size: 1.25rem;
   color: var(--color-paper);
 }
+.ef-age-spies {
+  display: grid;
+  flex: none;
+  padding: 0.2rem;
+  border-radius: 999px;
+  color: #1a1712;
+  background: var(--color-brass-light);
+  font-size: 0.95rem;
+}
 .ef-age-now > .ef-icon {
   color: var(--color-brass-light);
 }

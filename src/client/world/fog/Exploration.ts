@@ -135,19 +135,23 @@ export class Exploration {
       w.cells.add(cell);
       this.stampCell(cell, w.radius, mine !== undefined);
     }
+    const farther = (id: number): number => {
+      const p = game.playerBySmallID(id);
+      return p.isPlayer() ? p.mod("lookout") : 0;
+    };
     const boats = [UnitType.Warship, UnitType.TransportShip] as const;
     for (const id of this.watchers.keys()) {
       for (const unit of game.unitsOwnedBy(id)) {
         if (!boats.includes(unit.type() as (typeof boats)[number])) continue;
         const tile = unit.tile();
-        this.look(game.x(tile), game.y(tile), BOAT_SIGHT);
+        this.look(game.x(tile), game.y(tile), BOAT_SIGHT + farther(id));
       }
     }
     for (const s of game.epoch.scouts.values()) {
       if (!this.watchers.has(s.player)) continue;
-      const { index } = scoutAt(this.width, s.path, game.ticks() - s.from);
+      const { index } = scoutAt(this.width, s, game.ticks());
       const tile = s.path[index];
-      this.look(game.x(tile), game.y(tile), SCOUT_SIGHT);
+      this.look(game.x(tile), game.y(tile), SCOUT_SIGHT + farther(s.player));
     }
     for (const m of game.epoch.moments) {
       if (m.kind !== "village" || m.reward !== "map") continue;

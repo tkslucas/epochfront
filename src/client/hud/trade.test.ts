@@ -58,6 +58,7 @@ describe("what trade brings", () => {
       );
     };
     expect(amounts([])).toEqual(["3.00K", "7.50K", "10.5K"]);
-    expect(amounts(["industrialization"])).toEqual(["10.0K", "25.0K", "35.0K"]);
+    expect(amounts(["roads"])).toEqual(["6.00K", "15.0K", "21.0K"]);
+    expect(amounts(["roads", "industry"])).toEqual(["10.0K", "25.0K", "35.0K"]);
   });
 });

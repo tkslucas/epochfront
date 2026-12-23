@@ -1,4 +1,5 @@
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
+import { HAULS } from "@openfront/engine-lib/epoch/Rules";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import {
   zInt,
@@ -14,7 +15,7 @@ import type {
   SnapshotReader,
   SnapshotWriter,
 } from "../snapshot/SnapshotContext";
-import { CARAVAN_CARS, TRAIN_CARS, TrainExecution } from "./TrainExecution";
+import { TRAIN_CARS, TrainExecution } from "./TrainExecution";
 
 export class TrainStationExecution implements Execution {
   private mg: Game;
@@ -97,19 +98,23 @@ export class TrainStationExecution implements Execution {
 
     // Pick a destination randomly.
     // Could be improved to pick a lucrative trip
-    const destination = cluster.randomTradeDestination(owner, this.random);
+    const haul = this.mg.epoch()?.haul(owner) ?? null;
+    const destination = cluster.randomTradeDestination(
+      owner,
+      this.random,
+      haul === null ? undefined : { from: station, reach: HAULS[haul].reach },
+    );
     if (destination === null) return;
     if (destination === station) return;
 
-    const rails = this.mg.epoch()?.railways(owner) ?? true;
     this.mg.addExecution(
       new TrainExecution(
         this.mg.railNetwork(),
         owner,
         station,
         destination,
-        rails ? this.numCars : CARAVAN_CARS,
-        !rails,
+        haul === null ? this.numCars : HAULS[haul].cars,
+        haul,
       ),
     );
     this.lastSpawnTick = currentTick;

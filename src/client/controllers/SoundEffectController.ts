@@ -46,6 +46,14 @@ const NUKE_INBOUND_MESSAGES = new Set<MessageType>([
   MessageType.MIRV_INBOUND,
 ]);
 
+/** By weapon: stones, balls, planes. */
+const SHOT_LAUNCHES = [
+  "catapult-launch",
+  "cannon-launch",
+  "planes-launch",
+] as const;
+const SHOT_HITS = ["stone-hit", "cannon-hit", "firebomb-hit"] as const;
+
 export class SoundEffectController implements Controller {
   private lastMirvHitSoundTick = -Infinity;
   private lastNukeWarningSoundTick = -Infinity;
@@ -124,7 +132,9 @@ export class SoundEffectController implements Controller {
     }
     switch (unit.type()) {
       case UnitType.AtomBomb:
-        this.onNukeDetonation(unit, "atom-hit");
+        if (this.concerns(unit)) {
+          this.onNukeDetonation(unit, SHOT_HITS[unit.variant() ?? 0]);
+        }
         break;
       case UnitType.MIRVWarhead:
         this.onMirvWarheadDetonation(unit);
@@ -133,6 +143,16 @@ export class SoundEffectController implements Controller {
         this.onNukeDetonation(unit, "hydrogen-hit");
         break;
     }
+  }
+
+  /** Shots are common: only ours and those at us are heard. */
+  private concerns(shot: UnitView): boolean {
+    const me = this.game.myPlayer();
+    const to = shot.targetTile();
+    return (
+      shot.owner() === me ||
+      (to !== undefined && me !== null && this.game.owner(to) === me)
+    );
   }
 
   private onMirvWarheadDetonation(unit: UnitView): void {
@@ -150,7 +170,7 @@ export class SoundEffectController implements Controller {
     const myPlayer = this.game.myPlayer();
     switch (unit.type()) {
       case UnitType.AtomBomb:
-        this.emit("atom-launch");
+        if (this.concerns(unit)) this.emit(SHOT_LAUNCHES[unit.variant() ?? 0]);
         break;
       case UnitType.HydrogenBomb:
         this.emit("hydrogen-launch");
@@ -225,7 +245,7 @@ export class SoundEffectController implements Controller {
 
   /** Whether the player's commerce is industry, with its noise and its trains. */
   private industrial(): boolean {
-    return this.game.epoch.knows("industrialization");
+    return this.game.epoch.knows("industry");
   }
 
   private handleTrainStation(unit: UnitView): void {

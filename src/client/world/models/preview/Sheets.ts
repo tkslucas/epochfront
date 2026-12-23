@@ -48,7 +48,7 @@ const byAge = (
   from: number,
   tiers: number[],
   span = 12,
-  turned = false,
+  stage = 0,
 ): Sheet => ({
   columns: tiers.length === 4 ? 4 : 4,
   span,
@@ -57,7 +57,7 @@ const byAge = (
     .flatMap((age) =>
       tiers.map((tier) => ({
         label: `${type} ${age}.${tier}`,
-        build: () => structureModel(type, age, tier, turned),
+        build: () => structureModel(type, age, tier, stage),
       })),
     ),
 });
@@ -174,16 +174,23 @@ export const SHEETS: Record<string, () => Sheet> = {
   city: () => byAge(UnitType.City, 0, [0, 1, 2, 3]),
   market: () => byAge(UnitType.Factory, 0, [1, 3]),
   port: () => byAge(UnitType.Port, 1, [1, 3]),
-  factory: () => byAge(UnitType.Factory, 3, [1, 3], 12, true),
+  factory: () => byAge(UnitType.Factory, 3, [1, 3], 12, 2),
   defense: () => byAge(UnitType.DefensePost, 0, [1, 3]),
-  siege: () => byAge(UnitType.DefensePost, 1, [1, 3], 12, true),
+  siege: () => ({
+    columns: 4,
+    span: 12,
+    items: [
+      ...byAge(UnitType.MissileSilo, 1, [0, 1, 2, 3], 12, 0).items.slice(0, 4),
+      ...byAge(UnitType.MissileSilo, 2, [0, 1, 2, 3], 12, 1).items.slice(0, 8),
+    ],
+  }),
   air: () => ({
     columns: 4,
     span: 12,
     items: [
-      ...byAge(UnitType.MissileSilo, 3, [1, 3]).items,
+      ...byAge(UnitType.MissileSilo, 3, [1, 3], 12, 2).items,
       ...byAge(UnitType.SAMLauncher, 3, [1, 3]).items,
-      ...byAge(UnitType.MissileSilo, 4, [1, 3], 12, true).items,
+      ...byAge(UnitType.MissileSilo, 4, [1, 3], 12, 3).items,
       ...byAge(UnitType.Spaceport, 3, [1, 3]).items,
     ],
   }),
@@ -246,7 +253,8 @@ export const SHEETS: Record<string, () => Sheet> = {
         "train_engine",
         "train_car",
         "bomber",
-        "bomb",
+        "stone",
+        "cannonball",
         "hydrogen",
         "mirv",
         "rocket",

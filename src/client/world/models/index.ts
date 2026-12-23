@@ -26,7 +26,7 @@ import { factory } from "./structures/Factory";
 import { fortification } from "./structures/Fortification";
 import { market } from "./structures/Market";
 import { port } from "./structures/Port";
-import { armed } from "./structures/Siege";
+import { siegeYard } from "./structures/Siege";
 import { jet, propBomber } from "./units/Aircraft";
 import { caravanCart, caravanLead } from "./units/Caravans";
 import { heavy, hound, scout, soldier, spy } from "./units/Figures";
@@ -35,9 +35,10 @@ import {
   hydrogen,
   interceptor,
   mirv,
-  bomb,
+  cannonball,
   shell,
   starship,
+  stone,
   trainCar,
   trainEngine,
   warhead,
@@ -45,7 +46,8 @@ import {
 import { village } from "./Village";
 import { wonder } from "./wonders";
 
-type Maker = (m: Mesh, age: number, tier: number, turned: boolean) => void;
+/** `stage`: how many of its turns it has taken. */
+type Maker = (m: Mesh, age: number, tier: number, stage: number) => void;
 
 /** First age and drawing of each building. */
 const STRUCTURES = {
@@ -53,18 +55,19 @@ const STRUCTURES = {
   [UnitType.Port]: [1, port],
   [UnitType.Factory]: [
     0,
-    (m, age, tier, turned) =>
-      turned ? factory(m, Math.max(3, age), tier) : market(m, age, tier),
+    (m, age, tier, stage) =>
+      stage === 2 ? factory(m, Math.max(3, age), tier) : market(m, age, tier),
   ],
-  [UnitType.DefensePost]: [
-    0,
-    (m, age, tier, turned) =>
-      turned ? armed(m, Math.max(1, age), tier) : fortification(m, age, tier),
-  ],
+  [UnitType.DefensePost]: [0, fortification],
   [UnitType.SAMLauncher]: [3, airDefense],
   [UnitType.MissileSilo]: [
-    3,
-    (m, age, tier, turned) => (turned ? silo(m, tier) : airfield(m, age, tier)),
+    1,
+    (m, age, tier, stage) =>
+      stage === 3
+        ? silo(m, tier)
+        : stage === 2
+          ? airfield(m, Math.max(3, age), tier)
+          : siegeYard(m, stage === 0 ? 0 : age > 2 ? 2 : 1, tier),
   ],
   [UnitType.Spaceport]: [3, (m, _, tier) => spaceport(m, tier)],
 } as const satisfies Partial<Record<UnitType, readonly [number, Maker]>>;
@@ -84,7 +87,8 @@ const UNITS = {
   train_car: (m: Mesh, age: number) => trainCar(m, age),
   train_car_empty: (m: Mesh, age: number) => trainCar(m, age, false),
   bomber: (m: Mesh, age: number) => (age >= LAST_AGE ? jet(m) : propBomber(m)),
-  bomb,
+  stone,
+  cannonball,
   hydrogen,
   mirv,
   warhead,
@@ -170,21 +174,17 @@ export function structureModel(
   type: UnitType,
   age: number,
   tier: number,
-  turned = false,
+  stage = 0,
 ): BufferGeometry {
   if (!hasStructureModel(type))
     throw new Error(`No structure model for ${type}`);
   const [from, draw] = STRUCTURES[type];
   const a = clamp(age, from, LAST_AGE);
   const t = clamp(tier, 0, 3);
-  return cached(
-    `${type}/${a}/${t}/${turned}`,
-    DICE[a] * 31 + t * 7 + 1,
-    (m) => {
-      draw(m, a, t, turned);
-      peopled(m, type, a, t);
-    },
-  );
+  return cached(`${type}/${a}/${t}/${stage}`, DICE[a] * 31 + t * 7 + 1, (m) => {
+    draw(m, a, t, stage);
+    peopled(m, type, a, t);
+  });
 }
 
 export function wonderModel(id: WonderId): BufferGeometry {
@@ -237,7 +237,6 @@ const LATE: readonly UnitModelKind[] = [
   "train_car",
   "train_car_empty",
   "bomber",
-  "bomb",
   "shell",
   "interceptor",
 ];

@@ -141,6 +141,7 @@ export class FakePlayer {
       techs: this.known.size,
       turns: [...this.known].filter((t) => TURN_TECHS.has(t)),
       wonders: [...this.wonders],
+      effects: [...this.wonders],
       mods: this.mods(),
       edict: this.edict,
       science: 12,
@@ -489,8 +490,9 @@ export class FakeWorld {
       learnNext:
         this.queue.length > 0
           ? null
-          : { tech: "sailing", at: this.now + LEARN_CHOICE_TICKS / 2 },
+          : { tech: "boats", at: this.now + LEARN_CHOICE_TICKS / 2 },
       scoutPrice: 0,
+      visits: { countries: [], wonders: [] },
       resources: {},
       raised: [...me.wonders],
       heritageAt: null,

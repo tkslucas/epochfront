@@ -117,7 +117,7 @@ export const RESOURCES = [
     icon: "horse-head",
     color: "#c79a6b",
     ground: ["plains"],
-    revealedBy: "castles",
+    revealedBy: "catapult",
     mods: { attackSpeed: 0.06 },
   },
   {
@@ -127,7 +127,7 @@ export const RESOURCES = [
     icon: "anvil",
     color: "#a9b4c0",
     ground: ["hills", "mountain"],
-    revealedBy: "bronze_working",
+    revealedBy: "forts",
     mods: { attack: 0.06 },
   },
   {
@@ -137,7 +137,7 @@ export const RESOURCES = [
     icon: "barrel",
     color: "#d9d3b0",
     ground: ["plains", "hills"],
-    revealedBy: "gunpowder",
+    revealedBy: "cannon",
     mods: { attack: 0.07 },
   },
   {
@@ -147,7 +147,7 @@ export const RESOURCES = [
     icon: "mine-wagon",
     color: "#5a5f69",
     ground: ["hills", "mountain"],
-    revealedBy: "industrialization",
+    revealedBy: "industry",
     mods: { gold: 0.05, train: 0.15 },
   },
   {
@@ -157,7 +157,7 @@ export const RESOURCES = [
     icon: "drop",
     color: "#39404d",
     ground: ["plains", "shore"],
-    revealedBy: "flight",
+    revealedBy: "firebomb",
     mods: { attackSpeed: 0.06, strikeCost: 0.08 },
   },
   {
@@ -167,7 +167,7 @@ export const RESOURCES = [
     icon: "radioactive",
     color: "#a9d14b",
     ground: ["hills", "mountain"],
-    revealedBy: "nuclear_fission",
+    revealedBy: "hydrogen_bomb",
     mods: { strikeCost: 0.12, science: 0.03 },
   },
 ] as const satisfies readonly ResourceDef[];

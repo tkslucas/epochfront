@@ -9,7 +9,7 @@ import { Stream } from "../core/Stream";
 const VERTEX = /* glsl */ `
 // position: across, up, along the tile 0-1; part: 0 bed, 1 sleeper, 2 rail, 3 pier
 attribute float part;
-attribute vec4 iA; // x, z, kind 1-6 (a road: 8 more), over water
+attribute vec4 iA; // x, z, kind 1-6 (a road: 8 more, a paved one 16), over water
 attribute vec4 iB; // rgb, blend
 uniform float uFocal;
 varying vec3 vN;
@@ -23,7 +23,8 @@ vec2 side(float k) {
 }
 void main() {
   float road = step(8.0, iA.z);
-  float kind = iA.z - 8.0 * road;
+  float paved = step(16.0, iA.z);
+  float kind = iA.z - 8.0 * road - 8.0 * paved;
   float a = 0.0, b = 1.0;
   if (kind < 1.5) { a = 0.0; b = 1.0; }
   else if (kind < 2.5) { a = 2.0; b = 3.0; }
@@ -56,8 +57,9 @@ void main() {
   vec3 bed = mix(vec3(0.33, 0.27, 0.20), vec3(0.10, 0.085, 0.075), far);
   vColor = part < 0.5 ? bed : part < 1.5 ? vec3(0.17, 0.095, 0.05) : part < 2.5 ? vec3(0.42, 0.43, 0.45) : vec3(0.36, 0.30, 0.24);
   vec3 earth = mix(vec3(0.40, 0.25, 0.12), vec3(0.24, 0.14, 0.065), far);
+  earth = mix(earth, mix(vec3(0.52, 0.49, 0.43), vec3(0.42, 0.39, 0.34), far), paved);
   vec3 plank = vec3(0.20, 0.115, 0.055);
-  if (road > 0.5) vColor = part < 0.5 ? mix(earth, plank * 1.5, iA.w) : part < 2.5 ? mix(vec3(0.27, 0.16, 0.075), plank, iA.w) : plank;
+  if (road > 0.5) vColor = part < 0.5 ? mix(earth, plank * 1.5, iA.w) : part < 2.5 ? mix(mix(vec3(0.27, 0.16, 0.075), vec3(0.37, 0.35, 0.31), paved), plank, iA.w) : plank;
   vColor = mix(vColor, iB.rgb, iB.a);
   vAlpha = seenAt(mid);
   vWorld = p;
@@ -176,12 +178,12 @@ export class Rails {
     this.ghost.end();
   }
 
-  /** Laid track, or a road on the land of someone without railways. */
+  /** A trail, a paved road or laid track, by how their owner trades. */
   private lay(tile: number, kind: number): void {
     const { context } = this.env;
     const owner = context.game.ownerID(tile);
-    const rails = context.turned(owner, UnitType.Factory);
-    this.put(this.stream, tile, rails ? kind : kind + 8, 0, 0, 0, 0);
+    const more = [8, 16, 0][context.stage(owner, UnitType.Factory)];
+    this.put(this.stream, tile, kind + more, 0, 0, 0, 0);
   }
 
   private put(s: Stream, tile: number, kind: number, r: number, g: number, b: number, blend: number): void {

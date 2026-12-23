@@ -12,6 +12,7 @@ import {
   type TechId,
 } from "@openfront/engine-api/epoch/Techs";
 import { eurekaShare } from "@openfront/engine-lib/epoch/Rules";
+import { SPY_AGE } from "@openfront/engine-lib/epoch/Spies";
 import { renderNumber } from "@openfront/engine-lib/Format";
 import {
   html,
@@ -218,6 +219,13 @@ export class TechTree extends PanelElement {
     >
       ${icon(def.icon, age === now ? "size-6" : "size-4.5")}
       <span class="truncate">${ageTitle(age, age !== now)}</span>
+      ${
+        age === SPY_AGE
+          ? html`<span class="ef-age-spies" data-tip="Scouts can now spy"
+              >${icon("spy")}</span
+            >`
+          : nothing
+      }
     </div>`;
   }
 

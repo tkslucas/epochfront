@@ -29,6 +29,7 @@ import type {
   EpochPublic,
   EpochUpdate,
   Feature,
+  Fire,
   FeatureKind,
   Moment,
   VictoryKind,
@@ -38,6 +39,7 @@ import {
   buildingDef,
   HERITAGE_SECONDS,
   HERITAGE_WONDERS,
+  stageOf,
   TURN_TECHS,
   VOYAGE,
   VOYAGE_COUNTDOWN_SECONDS,
@@ -47,7 +49,7 @@ import {
   type QueuePlace,
   requeue,
   type TechDef,
-  techDef,
+  TECH_BASE_COST,
   techFor,
   type TechId,
   TECHS,
@@ -74,12 +76,16 @@ import {
   BASE_SCIENCE,
   districtYield,
   eurekaShare,
+  type Haul,
+  haulOf,
+  SPEED_COST,
   techCost,
   tradeTeaches,
   wonderPrice,
 } from "@openfront/engine-lib/epoch/Rules";
 import { scoutPrice } from "@openfront/engine-lib/epoch/Scouts";
-import { SPY_TECH } from "@openfront/engine-lib/epoch/Spies";
+import { inStrip } from "@openfront/engine-lib/epoch/Shots";
+import { VISIT_SHARE } from "@openfront/engine-lib/epoch/Spies";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import type { Game, Player, Unit } from "../game/Game";
 import type {
@@ -87,10 +93,10 @@ import type {
   SnapshotWriter,
 } from "../snapshot/SnapshotContext";
 import type { EpochState, PlayerEpochState } from "./EpochState";
+import { Errands, type ErrandsState } from "./Errands";
 import { eurekaProgress } from "./Eurekas";
 import { PlayerEpoch } from "./PlayerEpoch";
 import { Scouting, type ScoutingWorld, type Walker } from "./Scouting";
-import { Spying, type SpyingState } from "./Spying";
 
 /** A feature as the world generator places it. */
 export interface PlacedFeature {
@@ -127,7 +133,10 @@ export class EpochSystem {
   private adjacencyAt = new Map<number, Tick>();
   /** Which nation each player who left had, in case they return. */
   private left = new Map<ClientID, number>();
-  spying: Spying;
+  errands: Errands;
+  /** Lines of fire that nobody can cross. */
+  private fires: Fire[] = [];
+  private newFires = false;
   private scouting: Scouting;
   private announced = false;
   private started = false;
@@ -145,7 +154,7 @@ export class EpochSystem {
     private readonly speed: GameSpeed,
     restored?: readonly PlayerEpochState[],
   ) {
-    this.spying = this.spies();
+    this.errands = this.errandsOf();
     this.scouting = this.scouts();
     if (restored !== undefined) {
       // Restoring: the game's players may still be empty shells.
@@ -203,9 +212,30 @@ export class EpochSystem {
     return tech === null || e.known.has(tech);
   }
 
-  /** Whether their commerce is industry: trains on rails, not caravans on roads. */
-  railways(player: Player): boolean {
-    return this.of(player)?.known.has("industrialization") ?? true;
+  /** What carries their goods. */
+  haul(player: Player): Haul {
+    const e = this.of(player);
+    return e === undefined
+      ? "train"
+      : haulOf(stageOf(UnitType.Factory, e.knows));
+  }
+
+  /** Whether a scout has switched this building off. */
+  isOff(unit: Unit): boolean {
+    return this.errands.isOff(unit.id());
+  }
+
+  /** Whether a wonder does something for them now. */
+  enjoys(player: Player, wonder: WonderId): boolean {
+    return this.of(player)?.effects.includes(wonder) ?? false;
+  }
+
+  burning(tile: TileRef): boolean {
+    if (this.fires.length === 0) return false;
+    const now = this.game.ticks();
+    return this.fires.some(
+      (f) => f.until > now && inStrip(this.game.map(), f, tile),
+    );
   }
 
   costOf(player: Player, tech: TechDef): number {
@@ -277,7 +307,7 @@ export class EpochSystem {
   priceOfScout(player: Player): number {
     const e = this.of(player);
     if (e === undefined || this.game.config().infiniteGold()) return 0;
-    return scoutPrice(e.age, e.known.has(SPY_TECH), this.scoutsOf(player));
+    return scoutPrice(e.age, this.scoutsOf(player));
   }
 
   scoutsOf(player: Player): number {
@@ -310,20 +340,20 @@ export class EpochSystem {
         f.kind === "village"
           ? this.reachVillage(f, player)
           : this.discover(f, player),
-      ageOf: (player) => this.byPlayer.get(player)?.age ?? 0,
-      sails: (player) =>
-        this.byPlayer.get(player)?.known.has("sailing") ?? false,
-      spies: (player) =>
-        this.byPlayer.get(player)?.known.has(SPY_TECH) ?? false,
+      sails: (player) => this.byPlayer.get(player)?.known.has("boats") ?? false,
+      lookout: (player) => this.byPlayer.get(player)?.mod("lookout") ?? 0,
+      pace: (player) =>
+        this.byPlayer.get(player)?.effects.includes("eiffel_tower") ? 2 : 1,
     };
-    return new Scouting(world, this.spying, walkers);
+    return new Scouting(world, this.errands, walkers);
   }
 
-  private spies(state?: SpyingState): Spying {
-    return new Spying(
+  private errandsOf(state?: ErrandsState): Errands {
+    return new Errands(
       {
         game: this.game,
         plays: (player) => this.of(player) !== undefined,
+        ageOf: (player) => this.of(player)?.age ?? 0,
         scienceOf: (player) => this.of(player)?.science ?? 0,
         learning: (player) => {
           const e = this.of(player);
@@ -333,6 +363,16 @@ export class EpochSystem {
         learn: (player, science) => {
           const e = this.of(player);
           if (e !== undefined) this.addScience(player, e, science);
+        },
+        lesson: (player) =>
+          TECH_BASE_COST[this.of(player)?.age ?? 0] *
+          SPEED_COST[this.speed] *
+          VISIT_SHARE,
+        enjoys: (player, wonder) => this.enjoys(player, wonder),
+        changed: (player) => this.markChanged(player),
+        robbed: (player) => {
+          const e = this.of(player);
+          if (e !== undefined) e.robbedAt = this.game.ticks();
         },
         tell: (moment) => this.tell(moment),
       },
@@ -368,6 +408,33 @@ export class EpochSystem {
     if (e !== undefined) e.deeds.bombed = true;
   }
 
+  /** A shot landed, and what each it reached lost there. */
+  hit(
+    player: Player,
+    weapon: number,
+    tile: TileRef,
+    lost: ReadonlyMap<Player, number>,
+  ): void {
+    for (const [victim, buildings] of lost) {
+      if (victim === player) continue;
+      const e = this.of(player);
+      if (e !== undefined && this.of(victim) !== undefined) e.deeds.hits++;
+      this.tell({
+        kind: "hit",
+        player: player.smallID(),
+        victim: victim.smallID(),
+        weapon,
+        buildings,
+        tile,
+      });
+    }
+  }
+
+  burn(fire: Fire): void {
+    this.fires.push(fire);
+    this.newFires = true;
+  }
+
   wonderStarted(player: Player, id: WonderId, tile: TileRef): void {
     this.tell({
       kind: "wonder_started",
@@ -389,7 +456,6 @@ export class EpochSystem {
       tile: unit.tile(),
     });
     if (e === undefined) return;
-    if (id === "stonehenge" || id === "forbidden_city") e.goldenAges++;
     this.refresh(player, e);
   }
 
@@ -456,7 +522,10 @@ export class EpochSystem {
         this.checkFeatures();
         this.checkWonders();
       }
-      if (now % 10 === 0) this.countHolders();
+      if (now % 10 === 0) {
+        this.countHolders();
+        this.fires = this.fires.filter((f) => f.until > now);
+      }
       for (const [smallID, e] of this.byPlayer) {
         if ((now + smallID) % 10 !== 0) continue;
         const player = this.game.playerBySmallID(smallID);
@@ -568,8 +637,9 @@ export class EpochSystem {
       if (w.owner !== player.smallID()) continue;
       e.wonders.push(id);
       if (w.by === w.owner) e.raised.push(id);
-      addMods(mods, wonderDef(id).mods);
     }
+    e.effects = this.errands.effects(player.smallID(), e.wonders);
+    for (const id of e.effects) addMods(mods, wonderDef(id).mods);
 
     e.taught = this.taught(player, e);
     let science =
@@ -604,15 +674,15 @@ export class EpochSystem {
     e.voyage = voyage;
   }
 
-  /** What others teach those with philosophers to ask. */
+  /** What others teach those who can print it. */
   private taught(player: Player, e: PlayerEpoch): PlayerEpoch["taught"] {
-    if (!e.known.has("philosophy")) return { allies: 0, trade: 0 };
+    if (!e.known.has("printing_press")) return { allies: 0, trade: 0 };
     const found = player
       .allies()
       .filter((ally) => ally.isAlive() && this.of(ally) !== undefined)
       .map((ally) => this.foundBy(ally));
     return {
-      allies: alliesTeach(found, e.wonders),
+      allies: alliesTeach(found, e.effects),
       trade: tradeTeaches(e.abroadRate),
     };
   }
@@ -864,6 +934,7 @@ export class EpochSystem {
     for (const [id, w] of this.built) {
       if (!w.unit.isActive()) {
         this.built.delete(id);
+        this.errands.lost(id);
         this.markChanged(w.owner);
         this.tell({
           kind: "wonder_fallen",
@@ -885,6 +956,7 @@ export class EpochSystem {
         tile: w.unit.tile(),
       });
       w.owner = owner;
+      this.errands.captured(id, owner);
     }
   }
 
@@ -985,9 +1057,14 @@ export class EpochSystem {
     }
     const scouts = this.scouting.news();
     if (scouts.length > 0) update.scouts = scouts;
-    const { guarded, down } = this.spying.news();
+    const { guarded, off, loans } = this.errands.news();
     if (guarded.length > 0) update.guarded = guarded;
-    if (down.length > 0) update.forts = down;
+    if (off.length > 0) update.off = off;
+    if (loans !== undefined) update.loans = loans;
+    if (this.newFires) {
+      this.newFires = false;
+      update.fires = this.fires.map((f) => ({ ...f }));
+    }
     if (this.pendingVictory !== null) {
       update.victory = this.pendingVictory;
       this.pendingVictory = null;
@@ -1019,7 +1096,8 @@ export class EpochSystem {
     for (const f of this.features) this.movedFeatures.add(f.id);
     for (const e of this.byPlayer.values()) e.changed = true;
     this.scouting.resync();
-    this.spying.resync();
+    this.errands.resync();
+    this.newFires = this.fires.length > 0;
   }
 
   private publicView(player: number, e: PlayerEpoch): EpochPublic {
@@ -1030,10 +1108,28 @@ export class EpochSystem {
       techs: e.known.size,
       turns: [...e.known].filter((t) => TURN_TECHS.has(t)),
       wonders: [...e.wonders],
+      effects: [...e.effects],
       mods: { ...e.mods },
       edict: e.edict === null ? null : { ...e.edict },
       science: Math.round(e.science),
       voyage: e.voyage,
+    };
+  }
+
+  /** The countries and wonders a visit pays for, this age. */
+  private visitsOf(player: Player, e: PlayerEpoch): EpochPrivate["visits"] {
+    const others = [...this.byPlayer.keys()].filter((id) => {
+      const p = this.game.playerBySmallID(id);
+      return p !== player && p.isPlayer() && p.isAlive();
+    });
+    const wonders = [...this.built]
+      .filter(
+        ([id, w]) => w.owner !== player.smallID() && !e.effects.includes(id),
+      )
+      .map(([id]) => id);
+    return {
+      countries: this.errands.unseen(player, others),
+      wonders: this.errands.unseen(player, wonders),
     };
   }
 
@@ -1074,6 +1170,7 @@ export class EpochSystem {
       learnNext:
         next === null ? null : { tech: next.id as TechId, at: e.learnBy! },
       scoutPrice: this.priceOfScout(player),
+      visits: this.visitsOf(player, e),
       resources: Object.fromEntries(e.resources),
       raised: [...e.raised],
       heritageAt: e.heritageAt,
@@ -1103,7 +1200,8 @@ export class EpochSystem {
       adjacencyAt: [...this.adjacencyAt],
       left: [...this.left],
       scouts: this.scouting.save(),
-      spying: this.spying.save(),
+      errands: this.errands.save(),
+      fires: this.fires.map((f) => ({ ...f })),
       players: [...this.byPlayer].map(([id, e]) => e.save(id)),
     };
   }
@@ -1132,7 +1230,8 @@ export class EpochSystem {
     system.holders = new Map(s.holders);
     system.adjacencyAt = new Map(s.adjacencyAt);
     system.left = new Map(s.left);
-    system.spying = system.spies(s.spying);
+    system.errands = system.errandsOf(s.errands);
+    system.fires = s.fires;
     system.scouting = system.scouts(s.scouts);
     return system;
   }

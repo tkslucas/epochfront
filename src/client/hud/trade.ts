@@ -1,6 +1,11 @@
+import { stageOf } from "@openfront/engine-api/epoch/Structures";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
-import { caravanGold, tradeShare } from "@openfront/engine-lib/epoch/Rules";
+import {
+  haulGold,
+  haulOf,
+  tradeShare,
+} from "@openfront/engine-lib/epoch/Rules";
 import { renderNumber } from "@openfront/engine-lib/Format";
 import type { GameView, PlayerView } from "../view";
 
@@ -47,7 +52,7 @@ export function shipGold(
   return total === 0 ? null : (gold / total) * share(game, me);
 }
 
-/** What one ship, caravan or train brings, for harbors and commerce. */
+/** What one ship, caravan, coach or train brings, for harbors and commerce. */
 export function tradeGains(
   game: GameView,
   me: PlayerView,
@@ -63,11 +68,9 @@ export function tradeGains(
       : [{ amount: `~${renderNumber(gold)}`, label: "gold per trade ship" }];
   }
   if (type !== UnitType.Factory) return [];
-  const rails = me.epoch()?.turns.includes("industrialization") ?? true;
-  const what = rails ? "train" : "caravan";
+  const what = haulOf(stageOf(type, me.epoch()?.turns ?? []));
   const stop = (whose: "self" | "other" | "ally"): string => {
-    const full = game.config().trainGold(whose, 0, me);
-    const gold = Number(rails ? full : caravanGold(full));
+    const gold = Number(haulGold(what, game.config().trainGold(whose, 0, me)));
     return renderNumber(gold * share(game, me));
   };
   return [

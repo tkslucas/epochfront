@@ -3,7 +3,6 @@ import { Beat, swing } from "../kit/Motion";
 import { P, type Paint, plain } from "../kit/Paint";
 import { folds, pad } from "../kit/Parts";
 import { wheel } from "../kit/Props";
-import { fortification } from "./Fortification";
 
 /** The arm of a trebuchet, wound down slowly and let go; what hangs from it turns back by as much. */
 const hurl = (at: V3, way = 1) =>
@@ -360,49 +359,6 @@ export function shellRow(
   });
 }
 
-/** A lorry with a box of rockets behind the cab. */
-function rocketLorry(m: Mesh): void {
-  m.at(
-    0,
-    0,
-    0,
-    0,
-    () => {
-      for (const q of [-1, 1])
-        for (const t of [-0.62, -0.2, 0.62])
-          wheel(m, q * 0.3, 0.18, t, 0.18, 0.12, P.black, 6);
-      m.box(0, 0.2, 0, 0.5, 0.14, 1.72, P.ironDark);
-      m.box(0, 0.34, 0.64, 0.56, 0.4, 0.42, P.olive, {
-        taper: [0.92, 0.74],
-        lean: [0, -0.05],
-      });
-      m.quad(
-        [-0.22, 0.48, 0.835],
-        [0.22, 0.48, 0.835],
-        [0.21, 0.7, 0.78],
-        [-0.21, 0.7, 0.78],
-        P.window,
-      );
-      m.cylinder(0, 0.34, -0.42, 0.24, 0.14, P.ironDark, { sides: 7 });
-      m.move(swing([0, 0, -0.5], [0, 1, 0], 0.6, 0.35, Beat.Rest), () => {
-        m.pose({ y: 0.62, z: -0.5, rx: -0.55, ry: 0.35 }, () => {
-          m.box(0, -0.16, 0.05, 0.62, 0.42, 1.14, P.owner, { bottom: true });
-          for (const a of [-0.2, 0, 0.2])
-            for (const b of [-0.06, 0.14])
-              m.quad(
-                [a - 0.08, b - 0.08, 0.63],
-                [a + 0.08, b - 0.08, 0.63],
-                [a + 0.08, b + 0.08, 0.63],
-                [a - 0.08, b + 0.08, 0.63],
-                P.black,
-              );
-        });
-      });
-    },
-    1.05,
-  );
-}
-
 /** A thin rib over a curved roof, in the plane z = 0. */
 export function archRib(
   m: Mesh,
@@ -507,23 +463,67 @@ export function container(
   m.box(x, y, z, 0.62, 0.55, 1.4, P.ownerSeams, { ry });
 }
 
-const ENGINES = [
-  (m: Mesh) => trebuchet(m, 0, 0, 0, 0, 1),
-  (m: Mesh) => bombard(m, 0, 0, 0, 0, 1),
-  (m: Mesh) => howitzer(m, 0, 0, 0, 0, 1),
-  rocketLorry,
+const ENGINES = [trebuchet, bombard, howitzer];
+/** Where they stand, by how many there are: x, z and which way they turn. */
+const STANDS: readonly (readonly [number, number, number][])[] = [
+  [[0, 0.2, 0]],
+  [
+    [-1.35, 0.3, 0.12],
+    [1.35, 0.3, -0.12],
+  ],
+  [
+    [0, 1.3, 0],
+    [-1.75, -0.7, 0.2],
+    [1.75, -0.7, -0.2],
+  ],
+  [
+    [-1.4, 1.3, 0.1],
+    [1.4, 1.3, -0.1],
+    [-2.1, -1.1, 0.2],
+    [2.1, -1.1, -0.2],
+  ],
 ];
-const SIZES = [0.72, 0.68, 0.72, 1.05];
-/** Every fort grows with its size, and the engine's place before it does too. */
-const SPREAD = [0.76, 0.84, 0.92, 1];
+const YARD = [2.5, 3.1, 3.6, 4.1];
 
-/** A fort with a siege engine before its walls, on ground of its own. */
-export function armed(m: Mesh, age: number, tier: number): void {
-  const k = SPREAD[tier];
-  m.at(0, 0, -0.9 * k, 0, () => fortification(m, age, tier), 0.84);
-  const engine = () => {
-    pad(m, 1.25, age === 4 ? P.concrete : P.dirt, { sides: 10, sz: 1.12 });
-    m.at(0, 0.05, 0, 0, () => ENGINES[age - 1](m), SIZES[age - 1]);
+/** A yard of catapults, cannons or howitzers, with what they throw beside them. */
+export function siegeYard(m: Mesh, kind: 0 | 1 | 2, tier: number): void {
+  const r = YARD[tier];
+  pad(m, r, P.dirt, { sides: 14 });
+  const size = [0.8, 0.86, 0.8][kind] * (tier === 0 ? 1.15 : 1 - tier * 0.07);
+  for (const [x, z, ry] of STANDS[tier]) {
+    m.at(x, 0.05, z, ry, () => ENGINES[kind](m, 0, 0, 0, 0, 1), size);
+  }
+  const heap = (x: number, z: number) => {
+    const ball = kind === 0 ? P.stone : P.ironDark;
+    const b = kind === 0 ? 0.24 : 0.17;
+    // Three below and one on top.
+    for (const [dx, dy, dz] of [
+      [-1, 0, -0.6],
+      [1, 0, -0.6],
+      [0, 0, 1],
+      [0, 1.5, 0],
+    ])
+      m.blob(x + dx * b, 0.06 + b + dy * b, z + dz * b, [b, b, b], ball, {
+        rough: kind === 0 ? 0.16 : 0,
+        detail: 0,
+      });
   };
-  m.at(1.7 * k, 0, 3.1 * k, 0.34, engine, 0.6 + 0.4 * k);
+  heap(-r * 0.62, r * 0.5);
+  if (tier > 0) heap(r * 0.66, r * 0.42);
+  // Their people's tent, and a banner over it.
+  const back = -r * 0.62;
+  m.lathe(
+    tier === 0 ? r * 0.45 : 0,
+    0.04,
+    back,
+    [
+      [0.62, 0],
+      [0.6, 0.36],
+      [0.7, 0.4, P.owner],
+      [0.08, 1.02, P.owner],
+      [0, 1.06],
+    ],
+    P.cloth,
+    { sides: 9 },
+  );
 }

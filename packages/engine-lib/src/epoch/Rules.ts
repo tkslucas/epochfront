@@ -1,9 +1,14 @@
 import type { FeatureKind } from "@openfront/engine-api/epoch/State";
-import { VOYAGE } from "@openfront/engine-api/epoch/Structures";
+import {
+  stageOf,
+  VOYAGE,
+  weaponOf,
+} from "@openfront/engine-api/epoch/Structures";
 import {
   EUREKA_SHARE,
   TECH_BASE_COST,
   type TechDef,
+  type TechId,
 } from "@openfront/engine-api/epoch/Techs";
 import {
   WONDER_COST,
@@ -37,15 +42,22 @@ export const TRADE_CEILING = [40_000, 60_000, 80_000, 120_000, 170_000];
 export const tradeShare = (rate: number, age: number): number =>
   Math.max(0.1, 1 - rate / TRADE_CEILING[age]);
 
-/** Savings beyond this earn nothing more. */
-export const INTEREST_ON = 5_000_000;
+/** What carries goods between towns: on dirt, on stone, then on rails. */
+export const HAULS = {
+  caravan: { cars: 1, spacing: 3, speed: 1, share: 30, reach: 140 },
+  coach: { cars: 2, spacing: 3, speed: 2, share: 60, reach: 280 },
+  train: { cars: 5, spacing: 2, speed: 3, share: 100, reach: Infinity },
+} as const;
+export type Haul = keyof typeof HAULS;
+/** By the stage of their commerce. */
+export const haulOf = (stage: number): Haul =>
+  (["caravan", "coach", "train"] as const)[stage];
+/** What it earns at a stop where a train would earn `gold`. */
+export const haulGold = (haul: Haul, gold: bigint): bigint =>
+  (gold * BigInt(HAULS[haul].share)) / 100n;
 
-/** Gold a second that a player's savings earn. */
-export const interestOf = (player: PlayerLike): number =>
-  (Math.min(INTEREST_ON, Number(player.gold())) * player.mod("interest")) / 60;
-
-/** What a caravan earns at a stop where a train would earn `gold`. */
-export const caravanGold = (gold: bigint): bigint => (gold * 3n) / 10n;
+/** Gold for something that throws, by stage: stones, balls, planes, missiles. */
+const LAUNCHER_GOLD = [150_000, 300_000, 600_000, 600_000];
 
 /** Each level costs more than the last, faster as they add up. */
 const grown = (base: number, n: number): number =>
@@ -55,7 +67,11 @@ const grown = (base: number, n: number): number =>
  * Price of the next structure or strike, before bonuses. `owned` counts
  * levels. Null: not priced here.
  */
-export function basePrice(type: UnitType, owned: number): number | null {
+export function basePrice(
+  type: UnitType,
+  owned: number,
+  known: { includes(tech: TechId): boolean },
+): number | null {
   switch (type) {
     case UnitType.City:
       return Math.min(3_000_000, grown(100_000, owned));
@@ -70,11 +86,11 @@ export function basePrice(type: UnitType, owned: number): number | null {
     case UnitType.SAMLauncher:
       return Math.min(2_400_000, (owned + 1) * 800_000);
     case UnitType.MissileSilo:
-      return Math.min(2_400_000, (owned + 1) * 600_000);
+      return LAUNCHER_GOLD[stageOf(type, known)] * Math.min(4, owned + 1);
     case UnitType.Spaceport:
       return VOYAGE[Math.min(owned, VOYAGE.length - 1)].cost;
     case UnitType.AtomBomb:
-      return 900_000;
+      return weaponOf(known).gold;
     case UnitType.HydrogenBomb:
       return 5_000_000;
     default:
@@ -273,13 +289,6 @@ export const wonderGround = (
 ): boolean =>
   game.isLand(tile) &&
   (wonderDef(id).coast !== true || nearShore(game, tile, 6));
-
-export const fortRange = (base: number, owner: PlayerLike): number =>
-  base + owner.mod("postRange");
-
-/** What the catapults of a fort leave of an enemy fort, and of a defense. */
-export const SIEGE_WALLS = 0.5;
-export const SIEGE_GUARD = 0.85;
 
 /**
  * How fast land changes hands between civilizations, by the attacker's age:

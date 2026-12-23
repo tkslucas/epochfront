@@ -65,7 +65,8 @@ export interface WorldContext {
   colorOf(smallID: number): { fill: Color; border: Color };
   ageOf(smallID: number): number;
   /** Whether their technology has made something else of a building. */
-  turned(smallID: number, type: UnitType): boolean;
+  /** How many of its turns this building of theirs has taken. */
+  stage(smallID: number, type: UnitType): number;
   localPlayer(): number;
   /** Screen pixels a tile covers at the center of the view. */
   tilePixels(): number;

@@ -18,6 +18,7 @@ import "./LinkStatus";
 import "./Minimap";
 import { OwnerGrid } from "./OwnerGrid";
 import "./RadialMenu";
+import "./Intruders";
 import "./ScoutAim";
 import "./SpawnPrompt";
 import type { Tooltip } from "./Tooltip";
@@ -95,6 +96,7 @@ export function mountHud(context: GameContext): {
   add(over, "ef-hover-card");
   add(over, "ef-ghost-card");
   add(over, "ef-scout-aim");
+  add(over, "ef-intruders");
   add(over, "ef-radial-menu", { backdrop } as object);
   for (const tag of ["ef-diplomacy", "ef-emoji-picker", "ef-game-menu"]) {
     add(over, tag);

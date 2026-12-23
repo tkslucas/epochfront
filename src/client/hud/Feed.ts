@@ -81,7 +81,7 @@ const BY_CATEGORY: Record<MessageCategory, readonly [string, Tone]> = {
 };
 const INCOMING: Partial<Record<UnitType, string>> = {
   [UnitType.TransportShip]: "Landing from",
-  [UnitType.AtomBomb]: "Atom bomb from",
+  [UnitType.AtomBomb]: "Firebombs from",
   [UnitType.HydrogenBomb]: "Hydrogen bomb from",
   [UnitType.MIRV]: "MIRV from",
 };

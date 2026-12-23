@@ -1,6 +1,8 @@
 import { LANDMARK_IDS } from "@openfront/engine-api/epoch/Landmarks";
 import { RESOURCE_IDS } from "@openfront/engine-api/epoch/Resources";
+import { buildingDef } from "@openfront/engine-api/epoch/Structures";
 import { WONDER_IDS } from "@openfront/engine-api/epoch/Wonders";
+import type { UnitType } from "@openfront/engine-api/game/GameTypes";
 import { describe, expect, it } from "vitest";
 import {
   STRUCTURE_TYPES,
@@ -15,6 +17,10 @@ import type { Joint } from "./Joints";
 import { Mesh } from "./Mesh";
 import { loose, spin } from "./Motion";
 import { P } from "./Paint";
+
+const stagesOf = (type: UnitType): number[] => [
+  ...Array((buildingDef(type)?.turns?.length ?? 0) + 1).keys(),
+];
 
 describe("what moves", () => {
   it("comes after what stands still, and what is small last", () => {
@@ -45,9 +51,7 @@ describe("what moves", () => {
       ...STRUCTURE_TYPES.flatMap((type) =>
         [0, 1, 2, 3, 4].flatMap((age) =>
           [0, 1, 2, 3].flatMap((tier) =>
-            [false, true].map((turned) =>
-              structureModel(type, age, tier, turned),
-            ),
+            stagesOf(type).map((stage) => structureModel(type, age, tier, stage)),
           ),
         ),
       ),

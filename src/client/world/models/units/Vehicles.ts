@@ -302,28 +302,14 @@ function fins(
     );
 }
 
-/** The atom bomb a plane drops: a fat egg with a boxed tail, nose toward +z. */
-export function bomb(m: Mesh): void {
-  along(m, 0.45, -1, () => {
-    m.lathe(
-      0,
-      0,
-      0,
-      [
-        [0.13, 0, P.ironDark],
-        [0.16, 0.42],
-        [0.36, 0.74, P.owner],
-        [0.45, 1.02, P.owner],
-        [0.46, 1.16],
-        [0.42, 1.48],
-        [0.28, 1.76, P.black],
-        [0, 1.92],
-      ],
-      P.shell,
-      { sides: 12 },
-    );
-    fins(m, 4, 0.12, 0, 0.5, 0.34, P.ironDark);
-  });
+/** What a catapult throws. */
+export function stone(m: Mesh): void {
+  m.blob(0, 0, 0, [0.5, 0.46, 0.52], P.stone, { rough: 0.2, detail: 1 });
+}
+
+/** What a cannon fires. */
+export function cannonball(m: Mesh): void {
+  m.blob(0, 0, 0, [0.4, 0.4, 0.4], P.ironDark, { detail: 1 });
 }
 
 /** The hydrogen bomb: thicker, with glowing bands. */

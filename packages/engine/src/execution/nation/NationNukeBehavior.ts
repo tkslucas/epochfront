@@ -207,7 +207,7 @@ export class NationNukeBehavior {
       // No bomb can launch yet
       this.game.isSpawnImmunityActive() ||
       config.isUnitDisabled(UnitType.MissileSilo) ||
-      this.game.epoch()?.allows(this.player, UnitType.AtomBomb) === false ||
+      this.game.epoch()?.allows(this.player, UnitType.HydrogenBomb) === false ||
       (config.isUnitDisabled(UnitType.AtomBomb) &&
         config.isUnitDisabled(UnitType.HydrogenBomb))
     ) {
@@ -348,6 +348,7 @@ export class NationNukeBehavior {
       (types.length === 0 ||
         difficulty === Difficulty.Hard ||
         difficulty === Difficulty.Impossible) &&
+      this.game.epoch() === null &&
       !config.isUnitDisabled(UnitType.AtomBomb) &&
       budget >= this.getPerceivedNukeCost(UnitType.AtomBomb)
     ) {
@@ -1221,7 +1222,10 @@ export class NationNukeBehavior {
     budget: Gold,
     fromFund: boolean,
   ): void {
-    if (this.game.config().isUnitDisabled(UnitType.AtomBomb)) {
+    if (
+      this.game.epoch() !== null ||
+      this.game.config().isUnitDisabled(UnitType.AtomBomb)
+    ) {
       return;
     }
 

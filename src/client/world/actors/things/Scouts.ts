@@ -1,8 +1,8 @@
-import type { Scout } from "@openfront/engine-api/epoch/State";
-import { BUILDINGS } from "@openfront/engine-api/epoch/Structures";
+import type { Scout, ScoutTask } from "@openfront/engine-api/epoch/State";
+import { WONDER_IDS } from "@openfront/engine-api/epoch/Wonders";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
-import { scoutAt, scoutSupplies, suppliesLeft } from "@openfront/engine-lib/epoch/Scouts";
-import { SPY_HIDES } from "@openfront/engine-lib/epoch/Spies";
+import { SCOUT_TICKS, scoutAt, scoutLeft } from "@openfront/engine-lib/epoch/Scouts";
+import { GUARD_REACH, SPY_AGE, SPY_HIDES } from "@openfront/engine-lib/epoch/Spies";
 import type { Color } from "three";
 import type { EpochView } from "../../../view/EpochView";
 import { unitModel } from "../../models";
@@ -12,10 +12,10 @@ import { iconCell } from "../overlay/Atlas";
 import { Progress, Shape } from "../overlay/Badges";
 import { type Kit, shapeOf } from "./Kit";
 import type { Orders } from "./Orders";
+import type { Structures } from "./Structures";
 
-const iconOf = (type: UnitType) => BUILDINGS.find((b) => b.type === type)!.icon;
-/** What a spy brings home, by the building it came from. */
-const LOOT = { gold: iconOf(UnitType.Factory), science: "erlenmeyer", fort: iconOf(UnitType.DefensePost) };
+/** What is written over someone who carries something, or stands guard. */
+const SIGN: Partial<Record<ScoutTask["job"], string>> = { gold: "two-coins", science: "erlenmeyer", guard: "shield" };
 
 const TAU = Math.PI * 2;
 
@@ -29,12 +29,19 @@ export class Scouts {
   private readonly told = new Map<number, number>();
   private readonly yaws = new Map<number, number>();
   private me: number | null = null;
+  private aiming = false;
+  /** Countries and wonders with something for a scout of ours to learn. */
+  private countries: readonly number[] = [];
+  private wonders: ReadonlySet<string> = new Set();
 
-  constructor(private readonly kit: Kit, private readonly orders: Orders) {}
+  constructor(private readonly kit: Kit, private readonly orders: Orders, private readonly structures: Structures) {}
 
   update(epoch: EpochView, me: number | null): void {
     this.scouts = epoch.scouts;
     this.me = me;
+    this.aiming = epoch.aiming;
+    this.countries = epoch.own?.visits.countries ?? [];
+    this.wonders = new Set(epoch.own?.visits.wonders);
     const { width } = this.kit.env.context;
     for (const s of this.scouts.values()) {
       const before = this.told.get(s.id);
@@ -64,13 +71,35 @@ export class Scouts {
     if (px > 3) shadows.cast(dx, dz, 0.35 * size, 0.3 * size, 0.3);
   }
 
+  /** A small spyglass over whatever a visit would pay for. */
+  private marks(): void {
+    const { env, badges } = this.kit;
+    const { context } = env;
+    const mark = (s: { x: number; y: number; z: number; height: number; owner: number }) => {
+      if (env.seenAt(s.x, s.z) < 0.5 || !env.visible(s.x, s.y, s.z, 6)) return;
+      const bob = Math.sin(env.time * 2.4 + s.x) * 1.5;
+      badges.badge(s.x, s.y + s.height, s.z, 30 + bob, this.aiming ? 22 : 16, Shape.Round, iconCell("spyglass"), context.colorOf(this.me ?? 0).fill, 1, 0, 0, -1, Progress.Building, 1);
+    };
+    for (const id of this.countries) {
+      const heart = this.structures.capital(id);
+      if (heart !== null) mark(heart);
+    }
+    if (!this.aiming) return;
+    for (const s of this.structures.sites.values()) {
+      const { variant } = s.state;
+      if (s.type !== UnitType.Wonder || s.building || variant === null || s.owner === this.me) continue;
+      if (this.wonders.has(WONDER_IDS[variant])) mark(s);
+    }
+  }
+
   frame(): void {
+    this.marks();
     const { env, models, shadows, badges, fx } = this.kit;
     const { context } = env;
     const { width } = context;
     for (const s of this.scouts.values()) {
       const now = env.ticksNow();
-      const { index, toward } = scoutAt(width, s.path, now - s.from);
+      const { index, toward } = scoutAt(width, s, now);
       const a = s.path[index];
       const b = s.path[Math.min(index + 1, s.path.length - 1)];
       const dx = (b % width) - (a % width);
@@ -88,25 +117,31 @@ export class Scouts {
       const y = wet ? 0 : Math.max(0, env.heightAt(x, z));
       const mine = s.player === this.me;
       const hides = s.task?.hides ?? null;
-      // Hidden from everyone but their own people.
-      if (hides !== null && !mine) continue;
+      const guards = s.task?.job === "guard" && hides !== null;
+      const works = hides !== null && !guards;
+      // Who would catch them, while one is being sent.
+      if (guards && this.aiming && env.seenAt(x, z) > 0.1 && env.visible(x, y, z, GUARD_REACH)) {
+        const tone: [number, number, number] = mine ? [0.45, 0.95, 0.42] : [1, 0.22, 0.12];
+        fx.rings.ring(x, z, GUARD_REACH, 0.3, ...tone, 0.85, 3, 0.8, 2);
+      }
       if (!env.visible(x, y + 1, z, 6)) continue;
       const seen = env.seenAt(x, z);
       if (seen <= 0) continue;
       const px = env.pixelsAt(x, y, z);
       const color = context.colorOf(s.player).fill;
-      const here = seen * clamp01(suppliesLeft(s, now) / 5);
+      const here = seen * clamp01(scoutLeft(s, now) / 5);
       const show = smooth(1.6, 2.6, px);
       let top = y;
       if (show > 0) {
         const age = context.ageOf(s.player);
-        const model = unitModel(wet ? "transport" : s.spy ? "spy" : "scout", age);
+        const spy = age >= SPY_AGE;
+        const model = unitModel(wet ? "transport" : spy ? "spy" : "scout", age);
         const { radius, height } = shapeOf(model);
         // Tall enough to be seen over the woods.
-        const size = Math.min(5, Math.max(age > 0 && !s.spy ? 1.8 : 2.2, 40 / (height * px))) * show * here;
+        const size = Math.min(5, Math.max(age > 0 && !spy ? 1.8 : 2.2, 40 / (height * px))) * show * here;
         top = y + (wet ? height * 0.5 : height) * size;
         const walks = !wet && index + 1 < s.path.length && hides === null;
-        const rides = !s.spy && age > 0;
+        const rides = !spy && age > 0;
         const pace = env.time * (rides ? 11 : 9) + (s.id % 7);
         const step = walks ? Math.abs(Math.sin(pace)) : 0;
         const d = models.at(x, wet ? 0.05 : y + step * (rides ? 0.09 : 0.05) * size, z, yaw, wet ? size * 0.5 : size, color);
@@ -116,17 +151,18 @@ export class Scouts {
           d.pitch = rides ? Math.sin(pace * 2) * 0.025 : 0.06;
         }
         models.push(model, px);
-        if (!wet && !s.spy && age === 0) this.dog(x, z, yaw, size, pace, walks, color, px);
+        if (!wet && age === 0) this.dog(x, z, yaw, size, pace, walks, color, px);
         if (px > 3) shadows.cast(x, z, radius * size * 0.9, height * size * 0.5, 0.36);
         if (!wet && px > 5 && Math.random() < env.dt * 3) fx.puffs.puff(x, y + 0.1, z, 0, 0.3, 0, 0.9, 0.08, 0.24, 0, DUST, 1);
       }
-      // What is left of the supplies, for its own people.
-      const left = !mine ? -1 : hides !== null ? clamp01(1 - (hides - now) / SPY_HIDES) : clamp01(suppliesLeft(s, now) / scoutSupplies(context.ageOf(s.player)));
-      const ring = hides === null ? Progress.Building : Progress.Loading;
-      const loot = mine && s.task !== null && s.task.loot !== null ? iconCell(LOOT[s.task.job]) : null;
-      if (show > 0.5 && loot !== null) badges.badge(x, top, z, 13, 21, Shape.Round, loot, color, here, 0, 0, -1, ring, here);
+      // The time they have left, for their own people; how far the job is, for all.
+      const left = works ? clamp01(1 - (hides - now) / SPY_HIDES) : mine ? clamp01(scoutLeft(s, now) / SCOUT_TICKS) : -1;
+      const ring = works ? Progress.Loading : Progress.Building;
+      const sign = s.task !== null && (guards || s.task.loot !== null) ? SIGN[s.task.job] : undefined;
+      const loot = sign === undefined ? null : iconCell(sign);
+      if (show > 0.5 && loot !== null) badges.badge(x, top, z, 13, 21, Shape.Round, loot, color, here, 0, 0, left, ring, here);
       else if (show > 0.5 && left >= 0) badges.badge(x, top, z, 11, 14, Shape.Round, 0, color, 0, 0, 0, left, ring, here);
-      if (show < 1) badges.badge(x, y, z, 0, 15, Shape.Round, loot ?? iconCell(s.spy ? "spy" : "spyglass"), color, (1 - show) * here, 0, 0, show > 0.5 ? -1 : left, ring, here);
+      if (show < 1) badges.badge(x, y, z, 0, 15, Shape.Round, loot ?? iconCell(context.ageOf(s.player) >= SPY_AGE ? "spy" : "spyglass"), color, (1 - show) * here, 0, 0, show > 0.5 ? -1 : left, ring, here);
     }
   }
 }

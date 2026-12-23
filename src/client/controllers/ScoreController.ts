@@ -121,8 +121,11 @@ export class ScoreController implements Controller {
       case "wonder_fallen":
         return "wonder_lost";
       case "spy_stole":
+      case "visit":
+      case "loan":
         return "village";
-      case "spy_fort":
+      case "hit":
+      case "spy_off":
       case "spy_caught":
       case "takeover":
       case "abandoned":

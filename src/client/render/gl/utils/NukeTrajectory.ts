@@ -353,6 +353,37 @@ export function computeTrajectoryThresholds(
   return { tUntargetableStart, tUntargetableEnd, tSamIntercept };
 }
 
+/** The straight way of a shot; only planes can be stopped on it. */
+export function buildShotTrajectory(
+  srcX: number,
+  srcY: number,
+  dstX: number,
+  dstY: number,
+  sams: readonly SAMInfo[],
+): NukeTrajectoryData {
+  const at = (k: number): [number, number] => [
+    srcX + (dstX - srcX) * k,
+    srcY + (dstY - srcY) * k,
+  ];
+  const [p1x, p1y] = at(1 / 3);
+  const [p2x, p2y] = at(2 / 3);
+  const cp = { p0x: srcX, p0y: srcY, p1x, p1y, p2x, p2y, p3x: dstX, p3y: dstY };
+  const { tSamIntercept } = computeTrajectoryThresholds(
+    cp,
+    srcX,
+    srcY,
+    Math.round(dstX),
+    Math.round(dstY),
+    sams,
+  );
+  return {
+    ...cp,
+    tUntargetableStart: -1,
+    tUntargetableEnd: -1,
+    tSamIntercept,
+  };
+}
+
 /**
  * Build complete NukeTrajectoryData from source/target positions.
  * Uses smooth render control points for continuous 60fps GPU mouse tracking,

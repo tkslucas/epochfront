@@ -1,6 +1,7 @@
+import { WEAPONS } from "@openfront/engine-api/epoch/Structures";
 import { WONDERS } from "@openfront/engine-api/epoch/Wonders";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
-import { fortRange } from "@openfront/engine-lib/epoch/Rules";
+import { lineOf } from "@openfront/engine-lib/epoch/Shots";
 import { type BufferGeometry, Color, type Group, type ShaderMaterial } from "three";
 import type { AttackRingInput, GhostPreviewData, NukeTelegraphData, NukeTrajectoryData } from "../../../render/types";
 import { GRAND, hasStructureModel, structureModel, unitModel, wonderModel } from "../../models";
@@ -82,7 +83,40 @@ export class Orders {
   }
 
   private aim(): void {
-    this.arc.set(this.way, this.ghost?.ghostType === UnitType.AtomBomb);
+    const g = this.ghost;
+    this.arc.set(this.way, g?.ghostType === UnitType.AtomBomb ? this.weaponOf(g.ownerID) : null);
+  }
+
+  private weaponOf(owner: number): number {
+    return this.kit.env.context.stage(owner, UnitType.AtomBomb);
+  }
+
+  /** What a stone, a ball or a row of bombs would hit, and how far each launcher reaches. */
+  private shot(owner: number, x: number, z: number, tone: Tone, px: number): void {
+    const { env, fx } = this.kit;
+    const { rings } = fx;
+    const def = WEAPONS[this.weaponOf(owner)];
+    for (const s of this.structures.sites.values()) {
+      if (s.type !== UnitType.MissileSilo || s.owner !== owner || s.building || s.fell !== Infinity) continue;
+      if (env.visible(s.x, 0, s.z, def.reach)) rings.ring(s.x, s.z, def.reach, 0.4, 1, 0.86, 0.5, 0.95, 9, 1.5, 2.4);
+    }
+    const way = this.way;
+    const from = way === null ? { x, y: z } : { x: way.p0x + 0.5, y: way.p0y + 0.5 };
+    if (def.line > 0 && way === null) return;
+    this.row(lineOf(def, from, { x, y: z }), def.radius, (cx, cz) => {
+      rings.disc(Disc.Hatch, cx, cz, def.radius, ...tone, 0.6, 0, Math.max(2.5, 9 / px), 0);
+      rings.disc(Disc.Reach, cx, cz, def.radius, ...tone, 0.45);
+      rings.ring(cx, cz, def.radius, 0.25, ...tone, 1, 0, 0, 2.6);
+    });
+  }
+
+  /** Each spot of a row of bombs; one for anything else. */
+  private row(l: { ax: number; ay: number; bx: number; by: number }, radius: number, each: (x: number, z: number) => void): void {
+    const n = Math.round(Math.hypot(l.bx - l.ax, l.by - l.ay) / (radius * 1.75));
+    for (let i = 0; i <= n; i++) {
+      const k = n === 0 ? 0 : i / n;
+      each(l.ax + (l.bx - l.ax) * k, l.ay + (l.by - l.ay) * k);
+    }
   }
 
   setTelegraphs(data: readonly NukeTelegraphData[]): void {
@@ -150,7 +184,7 @@ export class Orders {
     const intro = clamp01((env.time - this.shownAt) / 0.18);
 
     if (strike) {
-      const size = type === UnitType.MIRV ? null : config.nukeMagnitudes(type);
+      const size = type === UnitType.MIRV || type === UnitType.AtomBomb ? null : config.nukeMagnitudes(type);
       const warn: Tone = g.rangeWarning === "traitor" ? (Math.sin(env.time * 14) > 0 ? RED : AMBER) : g.rangeWarning === "breaksAlliance" ? AMBER : g.canBuild ? BLAST : RED;
       const far = g.rangeRadius > 0 ? g.rangeRadius : (size?.outer ?? 0);
       if (size !== null) {
@@ -159,6 +193,7 @@ export class Orders {
         rings.ring(x, z, size.inner, 0.3, ...warn, 1, 0, 0, 3.4);
         rings.ring(x, z, far, 0.2, ...warn, 1, 6, 4, 2.8);
       }
+      if (type === UnitType.AtomBomb) this.shot(g.ownerID, x, z, warn, px);
       const cross = Math.max(1.5, 12 / px);
       rings.disc(Disc.Chevrons, x, z, cross * 2.4, ...warn, 1, 0.45 + Math.sin(env.time * 5) * 0.1);
     } else {
@@ -177,7 +212,7 @@ export class Orders {
       rings.disc(Disc.Reach, x, z, foot, ...tone, 0.35);
       const owner = game.playerBySmallID(g.ownerID);
       const me = owner.isPlayer() ? owner : null;
-      const reach = g.rangeRadius > 0 ? g.rangeRadius : me === null ? 0 : type === UnitType.DefensePost ? fortRange(config.defensePostRange(), me) : 0;
+      const reach = g.rangeRadius > 0 ? g.rangeRadius : me === null ? 0 : type === UnitType.DefensePost ? config.defensePostRange() : 0;
       if (reach > 0) {
         rings.disc(Disc.Reach, x, z, reach, ...tone, 0.3);
         rings.ring(x, z, reach, 0.22, ...tone, 0.95, 0, 0, 2);
@@ -195,7 +230,7 @@ export class Orders {
     if (type === UnitType.Warship) return unitModel("warship", age);
     if (type === UnitType.Wonder) return wonderModel(g.wonder ?? WONDERS[0].id);
     if (fixed !== null) for (const s of this.structures.sites.values()) if (s.state.pos === fixed) return s.geometry;
-    return hasStructureModel(type) ? structureModel(type, age, 0, this.kit.env.context.turned(g.ownerID, type)) : unitModel("transport", age);
+    return hasStructureModel(type) ? structureModel(type, age, 0, this.kit.env.context.stage(g.ownerID, type)) : unitModel("transport", age);
   }
 
   private model(geometry: BufferGeometry, x: number, y: number, z: number, size: number, owner: number): void {
@@ -217,12 +252,20 @@ export class Orders {
     const { env, fx } = this.kit;
     const { rings } = fx;
     for (const t of this.telegraphs) {
-      if (!env.visible(t.x, 0, t.y, t.outerRadius)) continue;
+      if (!env.visible(t.x, 0, t.y, t.outerRadius + (t.line === undefined ? 0 : Math.hypot(t.line.bx - t.line.ax, t.line.by - t.line.ay)))) continue;
       const c = RELATION[t.relation] ?? RELATION[2];
       const px = env.pixelsAt(t.x, 0, t.y);
       const beat = 0.5 + 0.5 * Math.sin(env.time * 5);
       const x = t.x + 0.5;
       const z = t.y + 0.5;
+      if (t.line !== undefined) {
+        this.row(t.line, t.outerRadius, (tx, ty) => {
+          const [cx, cz] = [tx + 0.5, ty + 0.5];
+          rings.disc(Disc.Reach, cx, cz, t.outerRadius, ...c, 0.45 + beat * 0.3);
+          rings.ring(cx, cz, t.outerRadius, 0.3, ...c, 0.95, 5, 4, 2);
+        });
+        continue;
+      }
       rings.disc(Disc.Reach, x, z, t.innerRadius, ...c, 0.55 + beat * 0.3);
       rings.ring(x, z, t.innerRadius, 0.3, ...c, 0.95, 0, 0, 2.2);
       rings.ring(x, z, t.outerRadius, 0.3, ...c, 0.95, 7, 5, 2);

@@ -86,6 +86,8 @@ export interface UnitParamsMap {
   [UnitType.AtomBomb]: {
     targetTile?: number;
     trajectory: TileRef[];
+    /** Which of the WEAPONS it is, in games with ages. */
+    shot?: number;
   };
 
   [UnitType.HydrogenBomb]: {
@@ -315,6 +317,8 @@ export interface Unit extends UnitLike {
   setBuildTicks(ticks: number): void;
   /** Which wonder this is. */
   wonder(): WonderId | undefined;
+  /** Which of the WEAPONS threw it. */
+  shot(): number | undefined;
 
   // Upgradable Structures
   level(): number;

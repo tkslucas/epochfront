@@ -13,7 +13,8 @@ import {
 import { techDef } from "@openfront/engine-api/epoch/Techs";
 import { wonderDef, type WonderId } from "@openfront/engine-api/epoch/Wonders";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
-import { FORT_DOWN } from "@openfront/engine-lib/epoch/Spies";
+import type { UnitType } from "@openfront/engine-api/game/GameTypes";
+import { LOAN_TICKS, SWITCHED_OFF } from "@openfront/engine-lib/epoch/Spies";
 import { renderNumber, renderTroops } from "@openfront/engine-lib/Format";
 import type { PlayerView } from "../view";
 import { colorOf, landOf } from "./bits";
@@ -100,6 +101,14 @@ export interface Teller {
   atWar(smallID: number): boolean;
 }
 
+const GUARD_IT = "Send a scout there to guard it";
+/** By weapon. */
+const HITS = [
+  { by: "A stone", icon: "stone-pile" },
+  { by: "A cannonball", icon: "cannon-shot" },
+  { by: "Firebombs", icon: "fire-bomb" },
+];
+
 /** How a moment is told to the local player; null when it isn't. */
 export function tell(m: Moment, t: Teller): Story | null {
   const mine = m.player === t.me;
@@ -151,7 +160,12 @@ export function tell(m: Moment, t: Teller): Story | null {
       if (!mine) return null;
       const def = techDef(m.tech);
       const gives = unlocksOf(def, t.myAge)
-        .filter((u) => u.kind !== "effect")
+        .filter(
+          (u) =>
+            u.kind !== "effect" &&
+            !u.better &&
+            u.name.toLowerCase() !== def.name.toLowerCase(),
+        )
         .map((u) => (u.kind === "wonder" ? `${u.name} (wonder)` : u.name));
       const news = gives.length > 0 ? `, unlocks ${gives.join(", ")}` : "";
       return aside(def.icon, `${def.name} learned${news}`);
@@ -286,34 +300,66 @@ export function tell(m: Moment, t: Teller): Story | null {
       const look = { tile: m.tile };
       const verb = m.what === "gold" ? "stole" : "copied";
       if (m.victim === t.me)
-        return aside("spy", `A spy from ${land} ${verb} ${took}`, look);
+        return aside("spy", `${land} ${verb} ${took}. ${GUARD_IT}`, look);
       if (!mine) return null;
       const from = nameOf(m.victim);
-      return aside("spy", `Your spy ${verb} ${took} from ${from}`, look);
+      return aside("spy", `Your scout ${verb} ${took} from ${from}`, look);
     }
-    case "spy_fort": {
+    case "spy_off": {
       const look = { tile: m.tile };
-      const time = `${FORT_DOWN / 10} s`;
+      const victim = t.player(m.victim);
+      const what =
+        victim?.building(m.unit as UnitType).name.toLowerCase() ?? "building";
+      const time = `${SWITCHED_OFF / 10} s`;
       if (m.victim === t.me)
         return aside(
           "spy",
-          `A spy from ${land} stopped a fort for ${time}`,
+          `${land} switched off your ${what} for ${time}`,
           look,
         );
       if (!mine) return null;
-      const from = nameOf(m.victim);
-      return aside(
-        "spy",
-        `Your spy stopped a fort of ${from} for ${time}`,
-        look,
-      );
+      const text = `Your scout switched off a ${what} of ${nameOf(m.victim)} for ${time}`;
+      return aside("spy", text, look);
     }
     case "spy_caught": {
       const look = { tile: m.tile };
       if (m.by === t.me)
-        return aside("spy", `Your fort caught a spy from ${land}`, look);
+        return aside("shield", `Your guard caught a thief from ${land}`, look);
       if (!mine) return null;
-      return aside("spy", `A fort of ${nameOf(m.by)} caught your spy`, look);
+      return aside("spy", `A guard of ${nameOf(m.by)} caught your scout`, look);
+    }
+    case "visit": {
+      if (!mine) return null;
+      const text = `Your scout learned ${renderNumber(m.science)} science in ${nameOf(m.host)}`;
+      return aside("spyglass", text, { tile: m.tile });
+    }
+    case "loan": {
+      const { name, icon: sign } = wonderDef(m.wonder);
+      const look = { tile: m.tile };
+      const time = `${LOAN_TICKS / 600} minutes`;
+      if (mine)
+        return aside(sign, `What ${name} does is yours for ${time}`, look);
+      if (!m.taken || m.owner !== t.me) return null;
+      return aside(
+        "spy",
+        `${land} took what ${name} does for ${time}. ${GUARD_IT}`,
+        look,
+      );
+    }
+    case "hit": {
+      const look = { tile: m.tile };
+      const { by, icon: sign } = HITS[m.weapon];
+      const lost = `${m.buildings} ${m.buildings === 1 ? "building" : "buildings"}`;
+      if (m.victim === t.me)
+        return aside(
+          sign,
+          m.buildings === 0
+            ? `${by} from ${land} hit your troops`
+            : `${by} from ${land} hit ${lost} of yours`,
+          look,
+        );
+      if (!mine || m.buildings === 0) return null;
+      return aside(sign, `You hit ${lost} of ${nameOf(m.victim)}`, look);
     }
     case "voyage": {
       if (m.stage >= VOYAGE.length) return null; // The countdown says it.

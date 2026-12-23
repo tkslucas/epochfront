@@ -1,4 +1,4 @@
-import type { Feature, Moment } from "@openfront/engine-api/epoch/State";
+import type { Feature, Fire, Moment } from "@openfront/engine-api/epoch/State";
 import { RESOURCE_IDS } from "@openfront/engine-api/epoch/Resources";
 import { WONDER_IDS } from "@openfront/engine-api/epoch/Wonders";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
@@ -55,7 +55,7 @@ const uniforms = {
 const owners = new Uint16Array(W * H);
 const palette = ["#888888", "#c8372d", "#2f6fc4", "#e0a21c", "#7b3fa8", "#1f9a72", "#f2efe6", "#30343c", "#e88fb0"].map((c) => new THREE.Color(c));
 const ages = new Map<number, number>();
-const turned = { on: false };
+const stage = { at: 0 };
 const relations = new Uint8Array(16 * 16);
 const player = { isPlayer: () => true, mod: () => 0 };
 const config = {
@@ -68,7 +68,7 @@ const config = {
   deletionMarkDuration: () => 50,
   defensePostRange: () => 30,
 };
-const game = { myPlayer: () => null, ref: (x: number, z: number) => z * W + x, isLand: (t: number) => height((t % W) + 0.5, Math.floor(t / W) + 0.5) > 0, isWater: (t: number) => height((t % W) + 0.5, Math.floor(t / W) + 0.5) <= 0, playerBySmallID: () => player, motionPlans: () => new Map(), frameData: () => ({ relationMatrix: relations, relationSize: 16 }) };
+const game = { myPlayer: () => null, ownerID: (t: number) => owners[t], ref: (x: number, z: number) => z * W + x, isLand: (t: number) => height((t % W) + 0.5, Math.floor(t / W) + 0.5) > 0, isWater: (t: number) => height((t % W) + 0.5, Math.floor(t / W) + 0.5) <= 0, playerBySmallID: () => player, motionPlans: () => new Map(), frameData: () => ({ relationMatrix: relations, relationSize: 16 }) };
 let scale = 10;
 const context = {
   renderer, scene, camera, config, game, width: W, height: H, sun, uniforms,
@@ -76,7 +76,7 @@ const context = {
   seenAt: () => 1,
   colorOf: (id: number) => ({ fill: palette[id] ?? palette[0], border: palette[id] ?? palette[0] }),
   ageOf: (id: number) => ages.get(id) ?? 0,
-  turned: () => turned.on,
+  stage: () => stage.at,
   localPlayer: () => 1,
   tilePixels: () => scale,
   tilt: () => 0.6,
@@ -157,6 +157,7 @@ const every: ((tick: number) => void)[] = [];
 const features = new Map<number, Feature>();
 const scouts = new Map<number, unknown>();
 let moments: (Moment & { tick: number })[] = [];
+const epoch = { aiming: false, fires: [] as Fire[], visits: { countries: [] as number[], wonders: [] as string[] } };
 const dead: UnitState[] = [];
 
 function kill(u: UnitState, reachedTarget = false): void {
@@ -181,7 +182,7 @@ function doTick(): void {
   }
   actors.updateUnits(units, tick);
   actors.updateStructures(units);
-  actors.updateEpoch({ features, moments, scouts, redirected: new Map(), spies: new Map(), forts: new Map(), shows: (f: Feature) => !f.gone } as never, game as never);
+  actors.updateEpoch({ features, moments, scouts, redirected: new Map(), off: new Map(), aiming: epoch.aiming, fires: epoch.fires.filter((f) => f.until > tick), own: { visits: epoch.visits }, shows: (f: Feature) => !f.gone } as never, game as never);
   moments = [];
   if (dead.length > 0) actors.applyDeadUnits(dead.map((u) => ({ unitType: u.unitType, pos: u.pos, reachedTarget: u.reachedTarget, ownerSmallID: u.ownerID })));
   for (const u of dead) units.delete(u.id);
@@ -227,7 +228,7 @@ function run(seconds: number): void {
   draw();
 }
 
-const api = { models, lodOf, actors, units, add, move, kill, claim, look, run, frame, draw, every, features, scouts, ages, turned, WONDER_IDS, RESOURCE_IDS, owners, palette, paintGround, relations, height, ref, renderer, W, H, THREE, tell: (m: Moment) => moments.push({ ...m, tick }), tick: () => tick, doTick };
+const api = { models, lodOf, actors, units, add, move, kill, claim, look, run, frame, draw, every, features, scouts, ages, stage, epoch, WONDER_IDS, RESOURCE_IDS, owners, palette, paintGround, relations, height, ref, renderer, W, H, THREE, tell: (m: Moment) => moments.push({ ...m, tick }), tick: () => tick, doTick };
 declare global {
   interface Window {
     H: typeof api;

@@ -312,6 +312,9 @@ export class AttackExecution implements Execution {
     const borderSize = this.attack.borderSize() + this.random.nextInt(0, 5);
     // Each tile consumes a fraction of the tick; conquer until it is spent.
     let tickBudget = 1;
+    const epoch = this.mg.epoch();
+    /** What burns is tried again a second later. */
+    const burning: TileRef[] = [];
 
     while (tickBudget > 0) {
       if (troopCount < 1) {
@@ -321,12 +324,17 @@ export class AttackExecution implements Execution {
       }
 
       if (this.toConquer.size() === 0) {
+        if (burning.length > 0) break;
         this.refreshToConquer();
         this.retreat();
         return;
       }
 
       const tileToConquer = this.toConquer.dequeue();
+      if (epoch?.burning(tileToConquer) === true) {
+        burning.push(tileToConquer);
+        continue;
+      }
       this.attack.removeBorderTile(tileToConquer);
 
       let onBorder = false;
@@ -360,6 +368,9 @@ export class AttackExecution implements Execution {
       }
       this._owner.conquer(tileToConquer);
       this.handleDeadDefender();
+    }
+    for (const tile of burning) {
+      this.toConquer.enqueue(tile, this.mg.ticks() + 10);
     }
   }
 

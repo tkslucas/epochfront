@@ -35,14 +35,17 @@ export const PlayerEpochSchema = z.object({
     conquests: zInt(),
     nations: zInt(),
     landmarks: zInt(),
+    hits: zInt(),
     attacked: z.boolean(),
     bombed: z.boolean(),
   }),
+  robbedAt: zInt().nullable(),
   heritageAt: zInt().nullable(),
   voyageAt: zInt().nullable(),
   mods: z.partialRecord(z.enum(MOD_KEYS), zFinite()),
   resources: z.tuple([z.enum(RESOURCE_IDS), zInt()]).array(),
   wonders: z.enum(WONDER_IDS).array(),
+  effects: z.enum(WONDER_IDS).array(),
   raised: z.enum(WONDER_IDS).array(),
   adjacency: z.tuple([zInt(), zFinite()]).array(),
   science: zFinite(),
@@ -91,16 +94,15 @@ export const EpochStateSchema = z.object({
       player: zInt(),
       path: zInt().array(),
       from: zInt(),
+      pace: zInt(),
       until: zInt(),
-      left: zInt(),
-      away: zInt().nullable(),
-      spy: z.boolean(),
+      ends: zInt(),
       task: z
         .object({
           unit: zInt(),
-          job: z.enum(["gold", "science", "fort"]),
           tile: zInt(),
           owner: zInt(),
+          job: z.enum(["gold", "science", "off", "wonder", "guard", "visit"]),
           hides: zInt().nullable(),
           loot: zInt().nullable(),
         })
@@ -108,10 +110,22 @@ export const EpochStateSchema = z.object({
       trail: zInt().array(),
     })
     .array(),
-  spying: z.object({
+  errands: z.object({
     guarded: z.tuple([zInt(), zInt()]).array(),
-    down: z.tuple([zInt(), zInt()]).array(),
+    off: z.tuple([zInt(), zInt()]).array(),
+    loans: z
+      .object({
+        wonder: z.enum(WONDER_IDS),
+        player: zInt(),
+        until: zInt(),
+        taken: z.boolean(),
+      })
+      .array(),
+    visits: z.tuple([zInt(), z.string(), zInt()]).array(),
   }),
+  fires: z
+    .object({ a: zInt(), b: zInt(), radius: zFinite(), until: zInt() })
+    .array(),
   players: PlayerEpochSchema.array(),
 });
 export type EpochState = z.infer<typeof EpochStateSchema>;

@@ -1,11 +1,9 @@
-import { buildingDef, buildingLook } from "@openfront/engine-api/epoch/Structures";
+import { buildingDef, stageIcon } from "@openfront/engine-api/epoch/Structures";
 import { WONDERS } from "@openfront/engine-api/epoch/Wonders";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
-import { fortRange } from "@openfront/engine-lib/epoch/Rules";
-import { FORT_DOWN, SPY_CAUGHT } from "@openfront/engine-lib/epoch/Spies";
+import { SWITCHED_OFF } from "@openfront/engine-lib/epoch/Spies";
 import { type BufferGeometry, Color } from "three";
 import { STRUCTURE_TYPES, type UnitState } from "../../../render/types";
-import type { PlayerView } from "../../../view";
 import type { EpochView } from "../../../view/EpochView";
 import { GRAND, hasStructureModel, modelsOf, structureModel, tierOf, wonderModel } from "../../models";
 import { clamp01, hash, lerp, rand, smooth } from "../core/Env";
@@ -50,7 +48,8 @@ export interface Site {
   icon: number;
   wonder: string | null;
   /** Its owner's technology has made something else of it. */
-  turned: boolean;
+  /** How many of its turns it has taken. */
+  stage: number;
   color: Color;
   /** Effect clocks: when it was placed, took this shape, changed hands, fell. */
   born: number;
@@ -138,7 +137,7 @@ export class Structures {
     const x = (u.pos % width) + 0.5;
     const z = Math.floor(u.pos / width) + 0.5;
     const age = env.context.ageOf(u.ownerID);
-    const turned = env.context.turned(u.ownerID, type);
+    const stage = env.context.stage(u.ownerID, type);
     const site: Site = {
       id: u.id,
       type,
@@ -154,8 +153,8 @@ export class Structures {
       geometry: null!,
       radius: 1,
       height: 1,
-      icon: iconCell(wonder?.icon ?? buildingLook(type, age, turned).icon),
-      turned,
+      icon: iconCell(wonder?.icon ?? stageIcon(type, stage)),
+      stage,
       wonder: wonder?.name ?? null,
       color: env.context.colorOf(u.ownerID).fill.clone(),
       born: this.started ? env.time : -10,
@@ -181,16 +180,16 @@ export class Structures {
   }
 
   private shape(site: Site): void {
-    site.geometry = site.wonder !== null ? wonderModel(WONDERS[site.state.variant ?? 0].id) : structureModel(site.type, site.age, site.tier, site.turned);
+    site.geometry = site.wonder !== null ? wonderModel(WONDERS[site.state.variant ?? 0].id) : structureModel(site.type, site.age, site.tier, site.stage);
     const s = shapeOf(site.geometry);
     site.radius = s.radius;
     site.height = s.height;
     if (site.wonder !== null) return;
-    const { type, age, tier, turned } = site;
-    const next = (a: number, t: number, now: boolean) => this.foresee(`${type}/${a}/${t}/${now}`, () => [() => structureModel(type, a, t, now)]);
-    next(age + 1, tier, turned);
-    next(age, tier + 1, turned);
-    if (!turned && buildingDef(type)?.turn !== undefined) next(age, tier, true);
+    const { type, age, tier, stage } = site;
+    const next = (a: number, t: number, now: number) => this.foresee(`${type}/${a}/${t}/${now}`, () => [() => structureModel(type, a, t, now)]);
+    next(age + 1, tier, stage);
+    next(age, tier + 1, stage);
+    if (stage < (buildingDef(type)?.turns?.length ?? 0)) next(age, tier, stage + 1);
   }
 
   /** Has models made while there is time, or a new age would hold up the frames it begins in. */
@@ -280,7 +279,7 @@ export class Structures {
       site.taken = env.time;
       changed = true;
       const age = env.context.ageOf(u.ownerID);
-      if (age !== site.age || env.context.turned(u.ownerID, site.type) !== site.turned) {
+      if (age !== site.age || env.context.stage(u.ownerID, site.type) !== site.stage) {
         site.nextAge = age;
         site.nextAt = env.time + 0.6;
       }
@@ -374,7 +373,7 @@ export class Structures {
   syncAges(): void {
     const { env } = this.kit;
     const { context } = env;
-    const late = (s: Site, age: number) => s.age !== age || s.turned !== context.turned(s.owner, s.type);
+    const late = (s: Site, age: number) => s.age !== age || s.stage !== context.stage(s.owner, s.type);
     for (const s of this.sites.values()) {
       const age = env.context.ageOf(s.owner);
       if (this.ages.get(s.owner) === age && !late(s, age)) continue;
@@ -396,8 +395,8 @@ export class Structures {
     site.age = site.nextAge;
     site.nextAt = Infinity;
     if (site.wonder !== null) return;
-    site.turned = env.context.turned(site.owner, site.type);
-    site.icon = iconCell(buildingLook(site.type, site.age, site.turned).icon);
+    site.stage = env.context.stage(site.owner, site.type);
+    site.icon = iconCell(stageIcon(site.type, site.stage));
     if (!quiet) site.was = site.geometry;
     this.shape(site);
     this.settle(site);
@@ -452,10 +451,10 @@ export class Structures {
       out.value = clamp01(ready / Math.max(1, u.level));
       if (out.value >= 0.999) out.value = -1;
     } else {
-      const until = this.epoch?.forts.get(site.id);
+      const until = this.epoch?.off.get(site.id);
       if (until !== undefined && until > now) {
         out.kind = Progress.Leaving;
-        out.value = clamp01((until - now) / FORT_DOWN);
+        out.value = clamp01((until - now) / SWITCHED_OFF);
       }
     }
     return out;
@@ -594,26 +593,8 @@ export class Structures {
     fx.puffs.puff(s.x + (lx * c + lz * n) * size, s.y + ly * size, s.z + (-lx * n + lz * c) * size, 0.12, rand(0.9, 1.3), 0.05, rand(2.4, 3.6), 0.1 * size, rand(0.34, 0.55) * size, 0, tone, 0.35);
   }
 
-  /** Where rival forts would catch a spy, while one is being sent. */
-  private watches(): void {
-    const { epoch } = this;
-    if (epoch === null || !epoch.aimingSpy) return;
-    const { env, fx } = this.kit;
-    const { game } = env.context;
-    const me = game.playerBySmallID(env.context.localPlayer() ?? 0);
-    if (!me.isPlayer()) return;
-    for (const s of this.sorted) {
-      if (s.type !== UnitType.DefensePost || s.fell !== Infinity || s.building || epoch.forts.has(s.id)) continue;
-      const owner = game.playerBySmallID(s.owner);
-      if (!owner.isPlayer() || owner === me || (me as PlayerView).isFriendly(owner as PlayerView)) continue;
-      if (!env.visible(s.x, s.y, s.z, SPY_CAUGHT) || env.seenAt(s.x, s.z) < 0.1) continue;
-      fx.rings.ring(s.x, s.z, SPY_CAUGHT, 0.3, 1, 0.22, 0.12, 0.85, 3, 0.8, 2);
-    }
-  }
-
-  /** Reach of fortifications and siege workshops, while asked for. */
+  /** Reach of fortifications, while asked for. */
   ranges(): void {
-    this.watches();
     if (this.highlight === null) return;
     const { env, fx } = this.kit;
     const forts = this.highlight.has(UnitType.DefensePost);
@@ -625,7 +606,7 @@ export class Structures {
       if (s.type !== UnitType.DefensePost) continue;
       const owner = game.playerBySmallID(s.owner);
       if (!owner.isPlayer()) continue;
-      const r = fortRange(config.defensePostRange(), owner);
+      const r = config.defensePostRange();
       if (!env.visible(s.x, s.y, s.z, r) || env.seenAt(s.x, s.z) < 0.1) continue;
       const mine = s.owner === me;
       fx.rings.ring(s.x, s.z, r, 0.3, mine ? 0.45 : 1, mine ? 0.95 : 0.22, mine ? 0.42 : 0.12, 0.85, 0, 1.5, 2);

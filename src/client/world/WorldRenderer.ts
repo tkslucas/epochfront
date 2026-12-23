@@ -1,6 +1,6 @@
 import "@fontsource/im-fell-english/400.css";
 import "@fontsource/im-fell-english/400-italic.css";
-import { buildingDef } from "@openfront/engine-api/epoch/Structures";
+import { stageOf } from "@openfront/engine-api/epoch/Structures";
 import { PlayerType, UnitType } from "@openfront/engine-api/game/GameTypes";
 import type { Config } from "@openfront/engine-lib/configuration/Config";
 import {
@@ -20,11 +20,9 @@ import {
   WebGLRenderer,
 } from "three";
 import type { MapView } from "../Painter";
-import { isDark } from "../utilities/DarkMode";
-import { prefersReducedMotion } from "../utilities/ReducedMotion";
 import type { SpawnCenter } from "../render/gl";
-import type { AttackTroopLabel } from "../render/gl/passes/WorldTextPass";
 import type { RenderSettings } from "../render/gl";
+import type { AttackTroopLabel } from "../render/gl/passes/WorldTextPass";
 import {
   STRUCTURE_TYPES,
   type AttackRingInput,
@@ -43,17 +41,19 @@ import {
   type UnitState,
 } from "../render/types";
 import type { UserSettings } from "../UserSettings";
+import { isDark } from "../utilities/DarkMode";
+import { prefersReducedMotion } from "../utilities/ReducedMotion";
 import type { GameView } from "../view";
 import type { EpochView } from "../view/EpochView";
 import type { ActorsView, BedModel, WorldContext } from "./context";
 import { type Exploration, FOG_CELL } from "./fog/Exploration";
-import { chartFrame } from "./fog/Frame";
 import { type FlagAt, Flags } from "./fog/Flags";
+import { chartFrame } from "./fog/Frame";
 import { Ornaments } from "./fog/Ornaments";
+import { grade } from "./Grade";
 import { Glyphs, ROMAN } from "./labels/Glyphs";
 import { Lettering } from "./labels/Lettering";
 import { Names } from "./labels/Names";
-import { grade } from "./Grade";
 import { padOf } from "./models";
 import { footprintOf } from "./models/kit/Footprint";
 import { Quality } from "./Quality";
@@ -69,8 +69,8 @@ import type { WorldTransform } from "./WorldTransform";
 
 const OWNER = 0xfff;
 /** Light from above and all around: the sun's, and the moon's. */
-const DAY = [new Color(1.62, 1.36, 0.98), new Color(0.50, 0.62, 0.76)];
-const NIGHT = [new Color(0.54, 0.62, 0.80), new Color(0.26, 0.33, 0.46)];
+const DAY = [new Color(1.62, 1.36, 0.98), new Color(0.5, 0.62, 0.76)];
+const NIGHT = [new Color(0.54, 0.62, 0.8), new Color(0.26, 0.33, 0.46)];
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -155,7 +155,10 @@ export class WorldRenderer implements MapView, WorldContext {
       stencil: false,
       powerPreference: "high-performance",
     });
-    if (this.renderer.capabilities.maxTextureSize < Math.max(this.width, this.height)) {
+    if (
+      this.renderer.capabilities.maxTextureSize <
+      Math.max(this.width, this.height)
+    ) {
       this.renderer.dispose();
       throw new Error("This device can't hold the map in one texture");
     }
@@ -170,7 +173,8 @@ export class WorldRenderer implements MapView, WorldContext {
     for (let i = 0; i < terrain.length; i++) terrain[i] = game.terrainByte(i);
     this.field = new Field(this.width, this.height, terrain);
     let seed = this.width * 31 + this.height;
-    for (let i = 0; i < terrain.length; i += 977) seed = (seed * 33 + terrain[i]) | 0;
+    for (let i = 0; i < terrain.length; i += 977)
+      seed = (seed * 33 + terrain[i]) | 0;
     this.climate = new Climate(this.width, this.height, seed);
     this.soil = new Soil(this.field, this.climate);
     this.territory = new Territory(this.renderer, this.field);
@@ -210,7 +214,10 @@ export class WorldRenderer implements MapView, WorldContext {
       uShadowMatrix: { value: new Matrix4() },
       uShadowOn: { value: 0 },
       uFogSize: {
-        value: new Vector2(exploration.cols * FOG_CELL, exploration.rows * FOG_CELL),
+        value: new Vector2(
+          exploration.cols * FOG_CELL,
+          exploration.rows * FOG_CELL,
+        ),
       },
       uField: { value: this.field.texture as Texture },
       uNoise: { value: noiseTexture() as Texture },
@@ -239,9 +246,19 @@ export class WorldRenderer implements MapView, WorldContext {
       uLocal: { value: 0 },
     } satisfies ShaderMaterial["uniforms"];
     this.groundUniforms = groundUniforms;
-    this.ground = new Ground(groundUniforms, this.width, this.height, (x, z, size) => this.soil.pavedIn(x, z, size));
+    this.ground = new Ground(
+      groundUniforms,
+      this.width,
+      this.height,
+      (x, z, size) => this.soil.pavedIn(x, z, size),
+    );
     this.scene.add(this.ground.group);
-    this.forest = new Forest(groundUniforms, this.field, this.climate, this.soil);
+    this.forest = new Forest(
+      groundUniforms,
+      this.field,
+      this.climate,
+      this.soil,
+    );
     this.scene.add(this.forest.group);
     const frame = chartFrame(this.uniforms, this.width, this.height);
     this.scene.add(frame);
@@ -253,7 +270,10 @@ export class WorldRenderer implements MapView, WorldContext {
     this.scene.add(this.ornaments.mesh, this.flags.mesh, this.lettering.mesh);
 
     for (let i = 0; i < MAX_PLAYERS; i++) {
-      this.colors.push({ fill: new Color(0.5, 0.5, 0.5), border: new Color(0.3, 0.3, 0.3) });
+      this.colors.push({
+        fill: new Color(0.5, 0.5, 0.5),
+        border: new Color(0.3, 0.3, 0.3),
+      });
     }
     transform.heightAt = (x, z) => this.heightAt(x, z);
     this.relight.draw();
@@ -311,14 +331,22 @@ export class WorldRenderer implements MapView, WorldContext {
     return this.ages[smallID] ?? 0;
   }
 
-  turned(smallID: number, type: UnitType): boolean {
-    const tech = buildingDef(type)?.turn?.tech;
-    return tech !== undefined && this.turns[smallID]?.includes(tech) === true;
+  stage(smallID: number, type: UnitType): number {
+    return stageOf(type, this.turns[smallID] ?? []);
   }
 
   bed(id: number, model: BedModel | null): void {
     if (model === null) this.soil.lift(id);
-    else this.soil.imprint(id, model.x, model.z, model.yaw, model.scale, footprintOf(model.geometry), model.wild);
+    else
+      this.soil.imprint(
+        id,
+        model.x,
+        model.z,
+        model.yaw,
+        model.scale,
+        footprintOf(model.geometry),
+        model.wild,
+      );
   }
 
   localPlayer(): number {
@@ -345,7 +373,9 @@ export class WorldRenderer implements MapView, WorldContext {
   /** Shakes the view for something big at a place. */
   shake(strength: number, x: number, z: number): void {
     if (prefersReducedMotion()) return;
-    const away = Math.hypot(x - this.transform.x, z - this.transform.z) * this.transform.scale;
+    const away =
+      Math.hypot(x - this.transform.x, z - this.transform.z) *
+      this.transform.scale;
     this.shaking = Math.max(this.shaking, strength * Math.exp(-away / 900));
   }
 
@@ -364,11 +394,18 @@ export class WorldRenderer implements MapView, WorldContext {
   /** Draws the world as the camera sees it. `dt` in seconds. */
   draw(dt: number, now: number): void {
     if (this.lost) return;
-    const { renderer, uniforms: u, groundUniforms: g, transform, quality } = this;
+    const {
+      renderer,
+      uniforms: u,
+      groundUniforms: g,
+      transform,
+      quality,
+    } = this;
     const rect = transform.boundingRect();
     const changed = quality.frame(dt * 1000);
     renderer.getSize(this.size);
-    if (changed || this.size.x !== rect.width || this.size.y !== rect.height) this.resize();
+    if (changed || this.size.x !== rect.width || this.size.y !== rect.height)
+      this.resize();
 
     this.time += dt;
     this.exploration.frame(dt);
@@ -386,11 +423,17 @@ export class WorldRenderer implements MapView, WorldContext {
     const fit = transform.fit();
     g.uClock.value = 1 + ((this.time * STAMPS) % 65534);
     g.uPolitical.value =
-      1 - smooth(Math.log(fit * 1.5), Math.log(Math.max(6, fit * 4.2)), Math.log(scale));
+      1 -
+      smooth(
+        Math.log(fit * 1.5),
+        Math.log(Math.max(6, fit * 4.2)),
+        Math.log(scale),
+      );
     g.uStain.value = Math.pow(g.uPolitical.value, 0.6);
     const k = 1 - Math.exp(-dt / 0.06);
     g.uAlt.value = this.alt += (this.altGoal - this.alt) * k;
-    g.uGrid.value = this.grid += (Math.max(this.gridGoal, this.altGoal) - this.grid) * k;
+    g.uGrid.value = this.grid +=
+      (Math.max(this.gridGoal, this.altGoal) - this.grid) * k;
     this.glowOwner(k);
     this.light(dt);
 
@@ -402,7 +445,13 @@ export class WorldRenderer implements MapView, WorldContext {
     this.actors.frame(dt, now);
     this.flags.frame(dt);
     this.names.hide(this.altGoal === 1);
-    this.names.frame(dt, scale, transform.leaning(), quality.pixelRatio, u.uNight.value);
+    this.names.frame(
+      dt,
+      scale,
+      transform.leaning(),
+      quality.pixelRatio,
+      u.uNight.value,
+    );
     this.ornaments.mesh.visible = !this.exploration.complete;
     renderer.info.reset();
     renderer.render(this.scene, this.camera);
@@ -454,7 +503,11 @@ export class WorldRenderer implements MapView, WorldContext {
   uploadLiveDelta(tileState: Uint16Array, changed: readonly number[]): void {
     this.tileState = tileState;
     for (const tile of changed) {
-      this.territory.change(tile, tileState[tile], (tileState[tile] & OWNER) === 0 ? 0 : this.time);
+      this.territory.change(
+        tile,
+        tileState[tile],
+        (tileState[tile] & OWNER) === 0 ? 0 : this.time,
+      );
     }
     this.actors.onTiles(changed, tileState);
   }
@@ -500,17 +553,26 @@ export class WorldRenderer implements MapView, WorldContext {
     if (p.type() === PlayerType.Bot) {
       // Tribes keep to the colors of hide and clay, behind the nations'.
       const v = tileHash(id, 7, 1);
-      own.fill.setHSL(0.05 + 0.08 * v, 0.16 + 0.14 * v, 0.42 + 0.14 * tileHash(id, 3, 2), SRGBColorSpace);
+      own.fill.setHSL(
+        0.05 + 0.08 * v,
+        0.16 + 0.14 * v,
+        0.42 + 0.14 * tileHash(id, 3, 2),
+        SRGBColorSpace,
+      );
     } else {
       // Dyes, not pastels: they have to show on grass and sand alike.
       const { r, g, b } = p.territoryColor().toRgb();
-      const hsl = own.fill.setRGB(r / 255, g / 255, b / 255, SRGBColorSpace).getHSL(this.hsl, SRGBColorSpace);
+      const hsl = own.fill
+        .setRGB(r / 255, g / 255, b / 255, SRGBColorSpace)
+        .getHSL(this.hsl, SRGBColorSpace);
       // Ivory and slate stay so: with more color they would pass for another's.
       const gray = hsl.s < 0.3;
       own.fill.setHSL(
         hsl.h,
         gray ? hsl.s : Math.max(0.52, hsl.s * 0.9),
-        gray ? Math.min(0.7, Math.max(0.36, hsl.l * 0.82)) : Math.min(0.52, Math.max(0.34, hsl.l * 0.74)),
+        gray
+          ? Math.min(0.7, Math.max(0.36, hsl.l * 0.82))
+          : Math.min(0.52, Math.max(0.34, hsl.l * 0.74)),
         SRGBColorSpace,
       );
     }
@@ -555,7 +617,9 @@ export class WorldRenderer implements MapView, WorldContext {
       this.turns[p.player] = p.turns;
       this.territory.setAge(p.player, p.age);
     }
-    for (const f of epoch.changedFeatures.length > 0 || this.unnamed ? epoch.features.values() : []) {
+    for (const f of epoch.changedFeatures.length > 0 || this.unnamed
+      ? epoch.features.values()
+      : []) {
       this.unnamed = false;
       const pad = f.kind === "landmark" ? 7.8 : 2.8;
       if (f.gone) {
@@ -563,10 +627,16 @@ export class WorldRenderer implements MapView, WorldContext {
         if (!this.built.has(f.tile)) this.moved(this.field.release(f.tile));
       } else {
         this.forest.clear(f.tile, pad);
-        if (!this.built.has(f.tile)) this.moved(this.field.level(f.tile, pad, true));
+        if (!this.built.has(f.tile))
+          this.moved(this.field.level(f.tile, pad, true));
       }
       if (f.kind === "landmark") {
-        this.names.setWonder(f.id, f.name, game.x(f.tile) + 0.5, game.y(f.tile) + 0.5);
+        this.names.setWonder(
+          f.id,
+          f.name,
+          game.x(f.tile) + 0.5,
+          game.y(f.tile) + 0.5,
+        );
       }
     }
     this.dug();
@@ -584,7 +654,12 @@ export class WorldRenderer implements MapView, WorldContext {
     this.offered = true;
     const flags: FlagAt[] = [];
     for (const c of centers) {
-      flags.push({ x: c.x, z: c.y, color: [c.r, c.g, c.b], kind: c.isSelf ? 2 : 1 });
+      flags.push({
+        x: c.x,
+        z: c.y,
+        color: [c.r, c.g, c.b],
+        kind: c.isSelf ? 2 : 1,
+      });
     }
     this.flags.set(true, flags, (x, z) => this.heightAt(x, z));
   }
@@ -619,8 +694,14 @@ export class WorldRenderer implements MapView, WorldContext {
       before.delete(u.pos);
       const pad = padOf(u.unitType, u.level);
       this.forest.clear(u.pos, pad + 1.2);
-      if (u.unitType !== UnitType.Port) this.moved(this.field.level(u.pos, pad, true));
-      this.soil.settle(u.pos, pad - 1.5, u.ownerID, u.unitType === UnitType.City ? 6 + Math.min(5, u.level * 0.5) : 0);
+      if (u.unitType !== UnitType.Port)
+        this.moved(this.field.level(u.pos, pad, true));
+      this.soil.settle(
+        u.pos,
+        pad - 1.5,
+        u.ownerID,
+        u.unitType === UnitType.City ? 6 + Math.min(5, u.level * 0.5) : 0,
+      );
     }
     for (const tile of before) {
       this.forest.release(tile);
@@ -648,24 +729,37 @@ export class WorldRenderer implements MapView, WorldContext {
 
   // ---- For the actors ----
 
-  updateUnits = (units: Map<number, UnitState>, tick: number): void => this.actors.updateUnits(units, tick);
+  updateUnits = (units: Map<number, UnitState>, tick: number): void =>
+    this.actors.updateUnits(units, tick);
   updateStructures = (units: Map<number, UnitState>): void => {
     this.clearSites(units);
     this.actors.updateStructures(units);
   };
-  applyDeadUnits = (dead: DeadUnitFx[]): void => this.actors.applyDeadUnits(dead);
-  applyConquestEvents = (e: ConquestFx[]): void => this.actors.applyConquestEvents(e);
+  applyDeadUnits = (dead: DeadUnitFx[]): void =>
+    this.actors.applyDeadUnits(dead);
+  applyConquestEvents = (e: ConquestFx[]): void =>
+    this.actors.applyConquestEvents(e);
   applyBonusEvents = (e: BonusEvent[]): void => this.actors.applyBonusEvents(e);
-  updateAttackRings = (r: AttackRingInput[]): void => this.actors.updateAttackRings(r);
-  updateNukeTelegraphs = (d: NukeTelegraphData[]): void => this.actors.updateNukeTelegraphs(d);
-  updateGhostPreview = (d: GhostPreviewData | null): void => this.actors.updateGhostPreview(d);
-  updateNukeTrajectory = (d: NukeTrajectoryData | null): void => this.actors.updateNukeTrajectory(d);
-  setSelectedUnits = (ids: readonly number[]): void => this.actors.setSelectedUnits(ids);
-  showMoveIndicator = (x: number, y: number, owner: number): void => this.actors.showMoveIndicator(x, y, owner);
-  triggerBlockedFlash = (x: number, y: number): void => this.actors.triggerBlockedFlash(x, y);
-  setSAMAllianceClusters = (c: Map<number, number>): void => this.actors.setSAMAllianceClusters(c);
-  setHighlightStructureTypes = (t: string[] | null): void => this.actors.setHighlightStructureTypes(t);
-  uploadRailroadState = (d: Uint8Array): void => this.actors.uploadRailroadState(d);
+  updateAttackRings = (r: AttackRingInput[]): void =>
+    this.actors.updateAttackRings(r);
+  updateNukeTelegraphs = (d: NukeTelegraphData[]): void =>
+    this.actors.updateNukeTelegraphs(d);
+  updateGhostPreview = (d: GhostPreviewData | null): void =>
+    this.actors.updateGhostPreview(d);
+  updateNukeTrajectory = (d: NukeTrajectoryData | null): void =>
+    this.actors.updateNukeTrajectory(d);
+  setSelectedUnits = (ids: readonly number[]): void =>
+    this.actors.setSelectedUnits(ids);
+  showMoveIndicator = (x: number, y: number, owner: number): void =>
+    this.actors.showMoveIndicator(x, y, owner);
+  triggerBlockedFlash = (x: number, y: number): void =>
+    this.actors.triggerBlockedFlash(x, y);
+  setSAMAllianceClusters = (c: Map<number, number>): void =>
+    this.actors.setSAMAllianceClusters(c);
+  setHighlightStructureTypes = (t: string[] | null): void =>
+    this.actors.setHighlightStructureTypes(t);
+  uploadRailroadState = (d: Uint8Array): void =>
+    this.actors.uploadRailroadState(d);
   applyRailroadDust = (t: number[]): void => this.actors.applyRailroadDust(t);
 
   // ---- What only the strategic view has ----

@@ -2,7 +2,7 @@ import { type CivId, civDef } from "@openfront/engine-api/epoch/Civs";
 import type { EdictId } from "@openfront/engine-api/epoch/GoldenAges";
 import type { ModKey, Mods } from "@openfront/engine-api/epoch/Mods";
 import type { PathId } from "@openfront/engine-api/epoch/Paths";
-import { turnedBy } from "@openfront/engine-api/epoch/Structures";
+import { turnedBy, weaponOf } from "@openfront/engine-api/epoch/Structures";
 import {
   TECHS,
   type TechDef,
@@ -17,7 +17,8 @@ import {
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
 import { wonderGround } from "@openfront/engine-lib/epoch/Rules";
-import { SPY_TARGETS, SPY_TECH } from "@openfront/engine-lib/epoch/Spies";
+import { inStrip, stripOf } from "@openfront/engine-lib/epoch/Shots";
+import { SCOUT_TARGETS, SPY_AGE } from "@openfront/engine-lib/epoch/Spies";
 import type { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import { simpleHash } from "@openfront/engine-lib/Util";
 import { ConstructionExecution } from "../execution/ConstructionExecution";
@@ -60,14 +61,11 @@ const LEANS: Partial<Record<ModKey, keyof Temper>> = {
   expand: "land",
   troopCap: "land",
   troopGrowth: "land",
-  cityTroops: "land",
-  postRange: "land",
+  lookout: "science",
   gold: "gold",
   trade: "gold",
   train: "gold",
   buildCost: "gold",
-  interest: "gold",
-  buildSpeed: "gold",
   science: "science",
   eureka: "science",
   adjacency: "gold",
@@ -84,6 +82,8 @@ function worth(mods: Mods | undefined, temper: Temper): number {
   }
   return total;
 }
+
+const DISTRICTS = [UnitType.City, UnitType.Factory, UnitType.Port] as const;
 
 /** What each unlock is worth to a nation, before its temper. */
 function unlockWorth(type: UnitType, temper: Temper, coastal: boolean): number {
@@ -133,7 +133,8 @@ export class NationEpoch {
       epoch.callEdict(this.player, this.pickEdict());
     }
     if (e.scoutsSent === 0) this.scout(epoch);
-    else if (e.known.has(SPY_TECH)) this.spy(epoch);
+    else this.errand(epoch, e);
+    this.fire(e);
     if (this.threatened()) {
       return false;
     }
@@ -156,9 +157,9 @@ export class NationEpoch {
         value += unlockWorth(u, this.temper, coastal);
       }
       // Everything later waits for it.
-      if (tech.id === "currency") value += 6;
-      if (tech.id === "philosophy") value += 3 * this.temper.science;
-      const turns = turnedBy(tech.id);
+      if (tech.id === "commerce") value += 6;
+      if (tech.id === "printing_press") value += 3 * this.temper.science;
+      const turns = turnedBy(id);
       if (turns !== undefined) {
         value +=
           1.8 * this.temper[turns.group === "district" ? "gold" : "attack"];
@@ -179,8 +180,7 @@ export class NationEpoch {
   private scout(epoch: EpochSystem): void {
     const home = this.player.spawnTile();
     if (home === undefined || !this.random.chance(6)) return;
-    const price = BigInt(epoch.priceOfScout(this.player));
-    if (this.player.gold() < price * 2n) return;
+    if (!this.affords(epoch, 2)) return;
     let best: TileRef | null = null;
     let least = Infinity;
     for (const f of epoch.allFeatures()) {
@@ -193,32 +193,91 @@ export class NationEpoch {
     if (best !== null) epoch.sendScout(this.player, best);
   }
 
-  /** Now and then, a spy to a neighbor's building no fort looks after. */
-  private spy(epoch: EpochSystem): void {
+  private affords(epoch: EpochSystem, times: number): boolean {
+    const price = epoch.priceOfScout(this.player);
+    return Number(this.player.gold()) >= price * times;
+  }
+
+  /** Now and then, a scout to a neighbor: to rob a rival, or look around a friend's. */
+  private errand(epoch: EpochSystem, e: PlayerEpoch): void {
     const { difficulty } = this.game.config().gameConfig();
-    if (difficulty === Difficulty.Easy || !this.random.chance(15)) return;
-    if (epoch.scoutsOf(this.player) > 0) return;
-    const price = BigInt(epoch.priceOfScout(this.player));
-    if (this.player.gold() < price * 3n) return;
-    const { spying } = epoch;
+    if (difficulty === Difficulty.Easy || epoch.scoutsOf(this.player) > 1) {
+      return;
+    }
+    if (e.robbedAt !== null && this.random.chance(4)) {
+      e.robbedAt = null;
+      if (this.affords(epoch, 3)) this.guard(epoch);
+      return;
+    }
+    if (!this.random.chance(e.age < SPY_AGE ? 25 : 15)) return;
+    if (epoch.scoutsOf(this.player) > 0 || !this.affords(epoch, 3)) return;
+    const { errands } = epoch;
     const fighting = this.player.outgoingAttacks().map((a) => a.target());
-    const rivals = this.player
+    const units = this.player
       .nearby()
-      .filter((p): p is Player => p.isPlayer() && !this.player.isFriendly(p));
-    const targets = rivals.flatMap((p) =>
-      SPY_TARGETS.flatMap((type) => [...p.units(type)]).filter((unit) => {
-        const fort = unit.type() === UnitType.DefensePost;
-        // A fort is only worth it with an army at the border.
-        if (fort && !fighting.includes(p)) return false;
-        const but = fort ? unit.id() : undefined;
-        return (
-          spying.open(this.player, unit) &&
-          spying.watched(this.player, unit.tile(), but) === null
-        );
-      }),
-    );
+      .filter((p): p is Player => p.isPlayer())
+      .flatMap((p) => p.units(SCOUT_TARGETS));
+    const targets = units.filter((unit) => {
+      const job = errands.theft(this.player, unit);
+      // Only worth switching off with an army at the border.
+      if (job === "off") return fighting.includes(unit.owner());
+      return job !== null || errands.pays(this.player, unit);
+    });
     if (targets.length === 0) return;
     epoch.sendScout(this.player, this.random.randElement(targets).tile());
+  }
+
+  /** Someone was robbed here: whoever comes next should meet a guard. */
+  private guard(epoch: EpochSystem): void {
+    const own = this.player.units([UnitType.Factory, UnitType.City]);
+    if (own.length === 0) return;
+    epoch.sendScout(this.player, this.random.randElement(own).tile());
+  }
+
+  /** A shot at a rival at war with it, where most stands to be hit. */
+  private fire(e: PlayerEpoch): void {
+    if (!this.random.chance(3)) return;
+    const launchers = this.player.units(UnitType.MissileSilo);
+    if (launchers.length === 0) return;
+    const { difficulty } = this.game.config().gameConfig();
+    const spare = difficulty === Difficulty.Easy ? 6n : 3n;
+    const cost = this.game
+      .unitInfo(UnitType.AtomBomb)
+      .cost(this.game, this.player);
+    if (this.player.gold() < cost * spare) return;
+    const foe = this.foe();
+    if (foe === null) return;
+    const def = weaponOf(e.knows);
+    const reach = def.line + def.radius;
+    const types = def.wrecks
+      ? [UnitType.DefensePost, ...DISTRICTS, UnitType.MissileSilo]
+      : [UnitType.DefensePost];
+    const worthOf = (from: TileRef, tile: TileRef): number => {
+      const strip = stripOf(this.game, def, from, tile);
+      return this.game
+        .nearbyUnits(tile, reach, types)
+        .filter(({ unit }) => inStrip(this.game, strip, unit.tile()))
+        .reduce((n, { unit }) => n + (unit.owner() === foe ? 1 : -9), 0);
+    };
+    const best = foe
+      .units(types)
+      .flatMap((unit) => {
+        const tile = unit.tile();
+        const from = this.player.canBuild(UnitType.AtomBomb, tile);
+        return from === false ? [] : [{ tile, value: worthOf(from, tile) }];
+      })
+      .sort((a, b) => b.value - a.value || a.tile - b.tile)[0];
+    if (best === undefined || best.value <= 0) return;
+    this.game.addExecution(
+      new ConstructionExecution(
+        this.player,
+        UnitType.AtomBomb,
+        best.tile,
+        undefined,
+        1,
+        false,
+      ),
+    );
   }
 
   private pickEdict(): EdictId {

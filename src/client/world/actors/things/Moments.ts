@@ -1,4 +1,4 @@
-import { FORT_DOWN } from "@openfront/engine-lib/epoch/Spies";
+import { SWITCHED_OFF } from "@openfront/engine-lib/epoch/Spies";
 import { type BufferGeometry, Color } from "three";
 import type { BonusEvent, ConquestFx } from "../../../render/types";
 import type { EpochView, TimedMoment } from "../../../view/EpochView";
@@ -123,11 +123,20 @@ export class Moments {
         env.shake(0.3, p.x, p.z);
         break;
       }
-      case "spy_fort": {
+      case "spy_off": {
         const p = this.at(m.tile);
         fx.dust(p.x, p.z, 3, 18);
         rings.wave(p.x, p.z, 0.6, 12, 1.4, 1, 1, 0.45, 0.2, 1, 0.4);
-        fx.smokeColumn(p.x, p.z, 1.8, FORT_DOWN / 10);
+        fx.smokeColumn(p.x, p.z, 1.8, SWITCHED_OFF / 10);
+        break;
+      }
+      case "visit":
+      case "loan": {
+        const p = this.at(m.tile);
+        const gives: [number, number, number] = m.kind === "visit" ? [0.4, 0.8, 1] : [1, 0.82, 0.4];
+        rings.wave(p.x, p.z, 0.6, 10, 1.2, 1, ...gives, 0.9, 0.4);
+        fx.glint(p.x, p.y + 2, p.z, 10, 3, { r: gives[0], g: gives[1], b: gives[2] });
+        if (m.kind === "visit" && m.player === env.context.localPlayer()) labels.rise(`+${formatGold(m.science)} science`, p.x, p.z, ...gives, 20, 2.6);
         break;
       }
       case "spy_caught": {

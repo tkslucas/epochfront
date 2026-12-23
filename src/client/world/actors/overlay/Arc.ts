@@ -3,7 +3,7 @@ import type { NukeTrajectoryData } from "../../../render/types";
 import { glass } from "../core/Blend";
 import type { Env } from "../core/Env";
 import { GLASS, GROUND } from "../core/Glsl";
-import { dropAt, flightHeight, planeHeight } from "../things/Flight";
+import { flightHeight, planeHeight, PLANES, shotHeight } from "../things/Flight";
 import type { Rings } from "./Rings";
 
 const POINTS = 97;
@@ -106,24 +106,24 @@ export class Arc {
     }
   }
 
-  /** `plane`: level, then the fall of what it drops; else a missile's arc. */
-  set(data: NukeTrajectoryData | null, plane = false): void {
+  /** `weapon`: what flies there, if not a missile. */
+  set(data: NukeTrajectoryData | null, weapon: number | null = null): void {
     this.data = data;
     this.arc.visible = this.track.visible = data !== null;
     if (data === null) return;
     const far = Math.hypot(data.p3x - data.p0x, data.p3y - data.p0y);
-    this.height = flightHeight(far);
+    this.height = weapon === null ? flightHeight(far) : shotHeight(weapon, far);
+    const plane = weapon === PLANES;
     this.zones.set(data.tUntargetableStart, data.tUntargetableEnd, data.tSamIntercept, 0);
     const y0 = this.env.heightAt(data.p0x + 0.5, data.p0y + 0.5);
     const y1 = this.env.heightAt(data.p3x + 0.5, data.p3y + 0.5);
-    const fall = 1 - dropAt(far) / Math.max(1, far);
     let along = 0;
     const { at, way } = this;
     for (let i = 0; i < POINTS; i++) {
       const t = i / (POINTS - 1);
       const o = i * 8;
       at[o] = bezier(data.p0x, data.p1x, data.p2x, data.p3x, t) + 0.5;
-      at[o + 1] = y0 + (y1 - y0) * t + (plane ? planeHeight(t * far) * (1 - Math.max(0, (t - fall) / (1 - fall)) ** 2) : this.height * 4 * t * (1 - t));
+      at[o + 1] = y0 + (y1 - y0) * t + (plane ? planeHeight(t * far) : this.height * 4 * t * (1 - t));
       at[o + 2] = bezier(data.p0y, data.p1y, data.p2y, data.p3y, t) + 0.5;
       if (i > 0) along += Math.hypot(at[o] - at[o - 8], at[o + 1] - at[o - 7], at[o + 2] - at[o - 6]);
       at[o + 3] = along;

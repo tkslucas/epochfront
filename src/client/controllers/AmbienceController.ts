@@ -114,7 +114,7 @@ export class AmbienceController implements Controller {
       if (closest === null || nearby.distSquared < closest.distSquared) {
         const { unit } = nearby;
         const industry =
-          unit.owner().epoch()?.turns.includes("industrialization") === true;
+          unit.owner().epoch()?.turns.includes("industry") === true;
         closest = {
           // Commerce has no machines yet: it sounds like the town it is in.
           type:

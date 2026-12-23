@@ -1,12 +1,11 @@
 import { UnitType } from "../game/GameTypes";
-import { AGES } from "./Ages";
+import type { TechId } from "./Techs";
 
 /** What a technology makes of a building. */
 interface Turn {
-  tech: "castles" | "industrialization" | "nuclear_fission";
+  tech: TechId;
   icon?: string;
-  /** As in BuildingDef, from the technology's age on. */
-  names: readonly string[];
+  name: string;
   does: string;
 }
 
@@ -20,7 +19,8 @@ export interface BuildingDef {
   /** What it does, in one line. */
   does: string;
   group: "district" | "unit" | "space" | "military" | "strike";
-  turn?: Turn;
+  /** In the order they come; the last one known counts. */
+  turns?: readonly Turn[];
   /** Stays off the build bar until it is known. */
   late?: true;
 }
@@ -42,12 +42,19 @@ export const BUILDINGS: readonly BuildingDef[] = [
     names: ["Commerce"],
     does: "Gold, and caravans that trade with nearby cities and ports",
     group: "district",
-    turn: {
-      tech: "industrialization",
-      icon: "factory",
-      names: ["Industry", "Industry"],
-      does: "Gold, and railways: trains carry far more than caravans, twice as fast",
-    },
+    turns: [
+      {
+        tech: "roads",
+        name: "Commerce",
+        does: "Gold, and coaches on stone roads: twice what caravans carry, faster and farther",
+      },
+      {
+        tech: "industry",
+        icon: "factory",
+        name: "Industry",
+        does: "Gold, and railways: trains carry the most, fastest, any distance",
+      },
+    ],
   },
   {
     type: UnitType.Port,
@@ -64,16 +71,6 @@ export const BUILDINGS: readonly BuildingDef[] = [
     names: ["Palisade", "Castle", "Star fort", "Bunker", "Hardened bunker"],
     does: "Attackers nearby lose far more and move slowly",
     group: "district",
-    turn: {
-      tech: "castles",
-      names: [
-        "Trebuchet castle",
-        "Bombard fort",
-        "Howitzer bunker",
-        "Rocket bunker",
-      ],
-      does: "Attackers nearby lose far more. Your own attacks nearby hit harder, and enemy forts there count half",
-    },
   },
   {
     type: UnitType.Warship,
@@ -94,17 +91,31 @@ export const BUILDINGS: readonly BuildingDef[] = [
   },
   {
     type: UnitType.MissileSilo,
-    icon: "commercial-airplane",
-    from: 3,
-    names: ["Airfield", "Air base"],
-    does: "Sends planes with atom bombs",
+    icon: "catapult",
+    from: 1,
+    names: ["Catapult"],
+    does: "Throws stones at a place you pick nearby: forts and troops",
     group: "military",
-    turn: {
-      tech: "nuclear_fission",
-      icon: "falling-bomb",
-      names: ["Missile silo"],
-      does: "Launches hydrogen bombs and MIRVs, and atom bombs still",
-    },
+    turns: [
+      {
+        tech: "cannon",
+        icon: "cannon",
+        name: "Cannon",
+        does: "Fires at a place you pick, farther off: buildings lose a level too",
+      },
+      {
+        tech: "firebomb",
+        icon: "commercial-airplane",
+        name: "Airfield",
+        does: "Sends planes that drop a line of fire far away",
+      },
+      {
+        tech: "hydrogen_bomb",
+        icon: "falling-bomb",
+        name: "Missile silo",
+        does: "Launches hydrogen bombs and MIRVs, and firebombs still",
+      },
+    ],
   },
   {
     type: UnitType.SAMLauncher,
@@ -116,11 +127,25 @@ export const BUILDINGS: readonly BuildingDef[] = [
   },
   {
     type: UnitType.AtomBomb,
-    icon: "nuclear-bomb",
-    from: 3,
-    names: ["Atom bomb"],
-    does: "A plane drops it. Destroys everything in a wide area",
+    icon: "stone-pile",
+    from: 1,
+    names: ["Fire catapult"],
+    does: "Destroys forts and kills troops where it lands",
     group: "strike",
+    turns: [
+      {
+        tech: "cannon",
+        icon: "cannon-shot",
+        name: "Fire cannon",
+        does: "Destroys forts, kills troops, and buildings lose a level",
+      },
+      {
+        tech: "firebomb",
+        icon: "fire-bomb",
+        name: "Firebomb",
+        does: "Planes drop a line of fire. Buildings in it lose a level, troops die, and nobody crosses until it is out",
+      },
+    ],
   },
   {
     type: UnitType.HydrogenBomb,
@@ -146,13 +171,16 @@ const BY_TYPE = new Map(BUILDINGS.map((b) => [b.type, b]));
 export const buildingDef = (type: UnitType): BuildingDef | undefined =>
   BY_TYPE.get(type);
 
-const TURNS = new Map(
-  BUILDINGS.flatMap((b) => (b.turn === undefined ? [] : [[b.turn.tech, b]])),
-);
+const TURNS = new Map<TechId, BuildingDef>();
+for (const b of BUILDINGS) {
+  for (const { tech } of b.turns ?? []) {
+    if (!TURNS.has(tech)) TURNS.set(tech, b);
+  }
+}
 /** Technologies that make something else of a building. */
 export const TURN_TECHS: ReadonlySet<string> = new Set(TURNS.keys());
-export const turnedBy = (tech: string): BuildingDef | undefined =>
-  TURNS.get(tech as Turn["tech"]);
+export const turnedBy = (tech: TechId): BuildingDef | undefined =>
+  TURNS.get(tech);
 
 export interface BuildingLook {
   name: string;
@@ -160,47 +188,105 @@ export interface BuildingLook {
   does: string;
 }
 
-/** A building as it is in this age, before or after its technology. */
-export function buildingLook(
+interface Known {
+  includes(tech: TechId): boolean;
+}
+
+/** How many of its turns a building has taken, for who knows these. */
+export const stageOf = (type: UnitType, known: Known): number =>
+  (BY_TYPE.get(type)?.turns ?? []).findLastIndex((t) =>
+    known.includes(t.tech),
+  ) + 1;
+
+/** A building in this age, for whoever knows these technologies. */
+export function lookOf(
   type: UnitType,
   age: number,
-  turned: boolean,
+  known: Known,
 ): BuildingLook {
   const def = BY_TYPE.get(type);
   if (def === undefined) return { name: type, icon: "help", does: "" };
-  const { turn } = def;
-  const now = turned && turn !== undefined ? turn : def;
-  // The turned names end with the last age.
-  const from = now === turn ? AGES.length - now.names.length : def.from;
-  const i = Math.min(Math.max(0, age - from), now.names.length - 1);
-  return { name: now.names[i], icon: now.icon ?? def.icon, does: now.does };
+  const turn = def.turns?.[stageOf(type, known) - 1];
+  if (turn !== undefined) return { ...turn, icon: turn.icon ?? def.icon };
+  const i = Math.min(Math.max(0, age - def.from), def.names.length - 1);
+  return { name: def.names[i], icon: def.icon, does: def.does };
 }
 
-/** The same, for whoever knows these technologies. */
-export const lookOf = (
-  type: UnitType,
-  age: number,
-  known: { includes(tech: string): boolean },
-): BuildingLook => {
-  const turn = BY_TYPE.get(type)?.turn;
-  return buildingLook(
-    type,
-    age,
-    turn !== undefined && known.includes(turn.tech),
-  );
+/** Its sign on the map after so many turns. */
+export const stageIcon = (type: UnitType, stage: number): string => {
+  const def = BY_TYPE.get(type);
+  return def?.turns?.[stage - 1]?.icon ?? def?.icon ?? "help";
 };
+
+/** What a catapult, a cannon and planes do, by the stage of the launcher. */
+export interface WeaponDef {
+  /** Tiles between the launcher and the target. */
+  reach: number;
+  /** Tiles around where it lands, or to each side of the line. */
+  radius: number;
+  /** Tiles from end to end of a line of bombs; 0 for one spot. */
+  line: number;
+  /** Share of the troops on a tile that die, and the most of all of them. */
+  kills: number;
+  most: number;
+  /** Buildings other than forts lose a level. */
+  wrecks: boolean;
+  /** Ticks it burns. */
+  burns: number;
+  /** Tiles a tick. */
+  speed: number;
+  gold: number;
+}
+export const WEAPONS: readonly WeaponDef[] = [
+  {
+    reach: 80,
+    radius: 8,
+    line: 0,
+    kills: 4,
+    most: 0.05,
+    wrecks: false,
+    burns: 0,
+    speed: 3,
+    gold: 40_000,
+  },
+  {
+    reach: 150,
+    radius: 12,
+    line: 0,
+    kills: 4,
+    most: 0.08,
+    wrecks: true,
+    burns: 0,
+    speed: 6,
+    gold: 150_000,
+  },
+  {
+    reach: 400,
+    radius: 8,
+    line: 84,
+    kills: 4,
+    most: 0.12,
+    wrecks: true,
+    burns: 100,
+    speed: 7,
+    gold: 600_000,
+  },
+];
+/** Silos keep the planes. */
+export const weaponOf = (known: Known): WeaponDef =>
+  WEAPONS[stageOf(UnitType.AtomBomb, known)];
 
 /** Voyage stages: spaceport level needed, tech that allows it, cost, seconds. */
 export const VOYAGE = [
   {
     name: "First orbit",
-    tech: "rocketry",
+    tech: "rockets",
     cost: 4_000_000,
     seconds: 30,
   },
   {
     name: "Moon landing",
-    tech: "rocketry",
+    tech: "rockets",
     cost: 7_000_000,
     seconds: 45,
   },

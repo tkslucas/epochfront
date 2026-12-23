@@ -8,7 +8,7 @@ export const PATHS = [
     icon: "crossed-swords",
     color: "#d0564a",
     mods: { attack: 0.08, attackSpeed: 0.1 },
-    tech: "bronze_working",
+    tech: "forts",
   },
   {
     id: "gold",
@@ -16,7 +16,7 @@ export const PATHS = [
     icon: "coins",
     color: "#d9ab45",
     mods: { gold: 0.2, trade: 0.15, buildCost: 0.1 },
-    tech: "currency",
+    tech: "commerce",
   },
   {
     id: "science",
@@ -24,7 +24,7 @@ export const PATHS = [
     icon: "erlenmeyer",
     color: "#4f9ad0",
     mods: { science: 0.15 },
-    tech: "sailing",
+    tech: "boats",
   },
 ] as const satisfies readonly PathDef[];
 

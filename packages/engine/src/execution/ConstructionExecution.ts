@@ -29,6 +29,7 @@ import { NoOpExecution } from "./NoOpExecution";
 import { NukeExecution } from "./NukeExecution";
 import { PortExecution } from "./PortExecution";
 import { SAMLauncherExecution } from "./SAMLauncherExecution";
+import { ShotExecution } from "./ShotExecution";
 import { WarshipExecution } from "./WarshipExecution";
 
 /**
@@ -117,9 +118,7 @@ export class ConstructionExecution implements Execution {
         spawnTile,
         {},
       );
-      const duration = Math.floor(
-        (info.constructionDuration ?? 0) / (1 + this.player.mod("buildSpeed")),
-      );
+      const duration = info.constructionDuration ?? 0;
       if (duration > 0) {
         this.structure.setBuildTicks(duration);
         this.structure.setUnderConstruction(true);
@@ -189,6 +188,17 @@ export class ConstructionExecution implements Execution {
       case UnitType.AtomBomb:
       case UnitType.HydrogenBomb: {
         const count = this.amount ?? 1;
+        if (
+          this.constructionType === UnitType.AtomBomb &&
+          this.mg.epoch() !== null
+        ) {
+          for (let i = 0; i < count; i++) {
+            this.mg.addExecution(
+              new ShotExecution(player, this.tile, this.allowBetrayal),
+            );
+          }
+          break;
+        }
         if (
           count > 1 &&
           this.allowBetrayal === false &&

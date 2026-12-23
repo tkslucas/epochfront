@@ -322,6 +322,8 @@ export interface NukeTelegraphData {
   y: number;
   innerRadius: number;
   outerRadius: number;
+  /** The two ends of bombs in a row. */
+  line?: { ax: number; ay: number; bx: number; by: number };
   /** Launcher vs local player: 0 = self, 1 = ally/teammate, 2 = enemy. */
   relation: number;
 }

@@ -185,15 +185,15 @@ export class Diplomacy extends HudElement {
     </section>`;
   }
 
-  /** What an ally of so many cities passes on; Philosophy makes it stick. */
+  /** What an ally of so many cities passes on; the printing press makes it stick. */
   private teaches(
     me: PlayerView,
     other: PlayerView,
     words: string,
   ): TemplateResult {
-    if (!this.game.epoch.knows("philosophy")) {
+    if (!this.game.epoch.knows("printing_press")) {
       return html`<p class="mt-1.5 text-sm text-paper-dim">
-        With Philosophy, allies teach you science
+        With the printing press, allies teach you science
       </p>`;
     }
     const found =

@@ -16,7 +16,6 @@ import { NukeType } from "@openfront/engine-api/StatsSchemas";
 import { Config } from "@openfront/engine-lib/configuration/Config";
 import { exp, log, pow2 } from "@openfront/engine-lib/DetMath";
 import {
-  interestOf,
   ageEdge,
   basePrice,
   cornered,
@@ -24,9 +23,6 @@ import {
   discountOf,
   HOME_GROUND,
   SETTLING_PACE,
-  fortRange,
-  SIEGE_GUARD,
-  SIEGE_WALLS,
   TRIBAL_PACE,
   WAR_PACE,
 } from "@openfront/engine-lib/epoch/Rules";
@@ -62,7 +58,6 @@ export interface EpochCombat {
   /** Conquest speed is multiplied by this. */
   speed: number;
   /** Share of an enemy fort's effect that remains; all of it by default. */
-  walls?: number;
 }
 
 export interface AttackLogicResult {
@@ -438,13 +433,19 @@ export class EngineConfig extends Config {
         0,
       );
       if (game.epoch() !== null)
-        return this.epochCost(player, types[0], numUnits + extraUnits);
+        return this.epochCost(game, player, types[0], numUnits + extraUnits);
       return BigInt(costFn(numUnits + extraUnits));
     };
   }
 
-  private epochCost(player: Player, type: UnitType, owned: number): bigint {
-    const price = basePrice(type, owned) ?? 0;
+  private epochCost(
+    game: Game,
+    player: Player,
+    type: UnitType,
+    owned: number,
+  ): bigint {
+    const e = game.epoch()?.of(player);
+    const price = basePrice(type, owned, e?.knows ?? []) ?? 0;
     const off = discountOf(type);
     return BigInt(discounted(price, off === null ? 0 : player.mod(off)));
   }
@@ -476,29 +477,24 @@ export class EngineConfig extends Config {
         pace = WAR_PACE[mine.age];
       }
     }
-    const siege =
-      mine?.known.has("castles") === true &&
-      this.fortCovers(game, attacker, tile);
-    if (siege) guard *= SIEGE_GUARD;
     return {
-      walls: siege ? SIEGE_WALLS : 1,
       strength: (1 + attacker.mod("attack")) / guard,
       speed: (1 + attacker.mod("attackSpeed")) * pace,
     };
   }
 
-  /** Whether a fort of the player's that no spy has stopped reaches the tile. */
+  /** Whether a fort of the player's that no scout switched off reaches the tile. */
   fortCovers(game: Game, player: Player, tile: number): boolean {
-    const range = fortRange(this.defensePostRange(), player);
-    const spying = game.epoch()?.spying;
-    if (spying?.anyFortDown() !== true) {
+    const range = this.defensePostRange();
+    const errands = game.epoch()?.errands;
+    if (errands?.anyOff() !== true) {
       return game.hasUnitNearby(tile, range, UnitType.DefensePost, player.id());
     }
     return game.anyUnitNearby(
       tile,
       range,
       [UnitType.DefensePost],
-      (fort) => !spying.fortDown(fort.id()),
+      (fort) => !errands.isOff(fort.id()),
       player.id(),
     );
   }
@@ -576,9 +572,8 @@ export class EngineConfig extends Config {
     }
 
     if (defender !== null && input.defenderHasDefensePost) {
-      const walls = input.epoch?.walls ?? 1;
-      mag *= 1 + (this.defensePostDefenseBonus() - 1) * walls;
-      tileCost *= 1 + (this.defensePostSpeedBonus() - 1) * walls;
+      mag *= this.defensePostDefenseBonus();
+      tileCost *= this.defensePostSpeedBonus();
     }
     if (input.falloutRatio !== null) {
       const fallout = this.falloutDefenseModifier(input.falloutRatio);
@@ -716,12 +711,11 @@ export class EngineConfig extends Config {
     } else {
       baseRate = 100n;
     }
-    // goldFlat is per second: markets and resources.
+    // goldFlat is per second: commerce and resources.
     const flat = player.mod("goldFlat") / 10;
     return BigInt(
       Math.floor(
-        (Number(baseRate) * (1 + player.mod("gold")) + flat) * multiplier +
-          interestOf(player) / 10,
+        (Number(baseRate) * (1 + player.mod("gold")) + flat) * multiplier,
       ),
     );
   }

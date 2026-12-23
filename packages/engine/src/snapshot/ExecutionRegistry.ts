@@ -1,4 +1,12 @@
 // Every entry is `<ClassName>Snapshot`, exported next to its class.
+import {
+  AbandonExecutionSnapshot,
+  EpochExecutionSnapshot,
+  EpochOrderExecutionSnapshot,
+  TakeoverExecutionSnapshot,
+  VoyageExecutionSnapshot,
+  WonderExecutionSnapshot,
+} from "../epoch/EpochExecutions";
 import { AllianceExtensionExecutionSnapshot } from "../execution/alliance/AllianceExtensionExecution";
 import { AllianceRejectExecutionSnapshot } from "../execution/alliance/AllianceRejectExecution";
 import { AllianceRequestExecutionSnapshot } from "../execution/alliance/AllianceRequestExecution";
@@ -33,6 +41,7 @@ import { RetreatExecutionSnapshot } from "../execution/RetreatExecution";
 import { SAMLauncherExecutionSnapshot } from "../execution/SAMLauncherExecution";
 import { SAMMissileExecutionSnapshot } from "../execution/SAMMissileExecution";
 import { ShellExecutionSnapshot } from "../execution/ShellExecution";
+import { ShotExecutionSnapshot } from "../execution/ShotExecution";
 import { SpawnExecutionSnapshot } from "../execution/SpawnExecution";
 import { SpawnTimerExecutionSnapshot } from "../execution/SpawnTimerExecution";
 import { TargetPlayerExecutionSnapshot } from "../execution/TargetPlayerExecution";
@@ -44,14 +53,6 @@ import { TribeExecutionSnapshot } from "../execution/TribeExecution";
 import { UpgradeStructureExecutionSnapshot } from "../execution/UpgradeStructureExecution";
 import { WarshipExecutionSnapshot } from "../execution/WarshipExecution";
 import { WinCheckExecutionSnapshot } from "../execution/WinCheckExecution";
-import {
-  AbandonExecutionSnapshot,
-  EpochExecutionSnapshot,
-  EpochOrderExecutionSnapshot,
-  TakeoverExecutionSnapshot,
-  VoyageExecutionSnapshot,
-  WonderExecutionSnapshot,
-} from "../epoch/EpochExecutions";
 import type { ExecutionSnapshotType } from "./ExecutionSnapshot";
 
 /**
@@ -93,6 +94,7 @@ export const EXECUTION_SNAPSHOT_TYPES = [
   NationExecutionSnapshot,
   NoOpExecutionSnapshot,
   NukeExecutionSnapshot,
+  ShotExecutionSnapshot,
   PauseExecutionSnapshot,
   PlayerExecutionSnapshot,
   PortExecutionSnapshot,

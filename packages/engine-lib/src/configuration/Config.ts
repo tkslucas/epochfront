@@ -363,7 +363,7 @@ export class Config {
           .map((city) => city.level())
           .reduce((a, b) => a + b, 0) *
         this.cityTroopIncrease() *
-        (1 + player.mod("cityTroops"))
+        1
       : 0;
     const maxTroops =
       player.type() === PlayerType.Human && this.hasInfiniteTroopsFor(player)

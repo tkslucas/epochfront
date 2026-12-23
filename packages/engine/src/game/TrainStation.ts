@@ -1,7 +1,6 @@
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
-import { caravanGold } from "@openfront/engine-lib/epoch/Rules";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import {
   snapshotType,
@@ -39,7 +38,7 @@ class TradeStationStopHandler implements TrainStopHandler {
         trainExecution.tradeStopsVisited(),
         trainOwner,
       );
-    const gold = trainExecution.isCaravan() ? caravanGold(full) : full;
+    const gold = trainExecution.earns(full);
     // Share revenue with the station owner if it's not the current player
     if (trainOwner !== stationOwner) {
       stationOwner.addGold(gold, station.tile());
@@ -131,6 +130,11 @@ export class TrainStation {
       }
     }
     return neighbors;
+  }
+
+  /** Tiles to another, as the crow flies. */
+  distance(to: TrainStation): number {
+    return Math.sqrt(this.mg.euclideanDistSquared(this.tile(), to.tile()));
   }
 
   tile(): TileRef {
@@ -262,12 +266,17 @@ export class Cluster {
   randomTradeDestination(
     player: Player,
     random: PseudoRandom,
+    /** Only stops this close to where it starts. */
+    near?: { from: TrainStation; reach: number },
   ): TrainStation | null {
     let selected: TrainStation | null = null;
     let eligibleSeen = 0;
 
     for (const station of this.tradeStations) {
       if (!station.tradeAvailable(player)) continue;
+      if (near !== undefined && station.distance(near.from) > near.reach) {
+        continue;
+      }
       eligibleSeen++;
 
       // Reservoir sampling: keep each eligible station with probability 1/eligibleSeen.

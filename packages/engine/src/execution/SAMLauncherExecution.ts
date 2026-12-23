@@ -1,3 +1,4 @@
+import { WEAPONS } from "@openfront/engine-api/epoch/Structures";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import { GameType, UnitType } from "@openfront/engine-api/game/GameTypes";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
@@ -210,6 +211,9 @@ class SAMTargetingSystem {
     ) {
       return false;
     }
+    // Nothing stops a stone or a cannonball in the air.
+    const shot = unit.shot();
+    if (shot !== undefined && WEAPONS[shot].burns === 0) return false;
     const samOwner = this.sam.owner();
     const nukeOwner = unit.owner();
     if (samOwner.isFriendly(nukeOwner)) {
@@ -268,11 +272,7 @@ class SAMTargetingSystem {
     const nukes = this.mg.nearbyUnits(
       samTile,
       detectionRange,
-      [
-        UnitType.AtomBomb,
-        UnitType.HydrogenBomb,
-        UnitType.MIRVWarhead,
-      ],
+      [UnitType.AtomBomb, UnitType.HydrogenBomb, UnitType.MIRVWarhead],
       this.isTargetableNearbyUnit,
     );
 
@@ -382,7 +382,7 @@ export class SAMLauncherExecution implements Execution {
       }
       this.sam.reloadMissile();
     }
-    if (this.sam.isInCooldown()) {
+    if (this.sam.isInCooldown() || this.mg.epoch()?.isOff(this.sam) === true) {
       return;
     }
 

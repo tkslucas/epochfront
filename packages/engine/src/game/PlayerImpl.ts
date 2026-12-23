@@ -1,5 +1,6 @@
 import { LAST_AGE } from "@openfront/engine-api/epoch/Ages";
 import type { ModKey } from "@openfront/engine-api/epoch/Mods";
+import { weaponOf } from "@openfront/engine-api/epoch/Structures";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   AllianceInfo,
@@ -1763,11 +1764,19 @@ export class PlayerImpl implements Player {
     // leaves at once, so only its distance counts.
     const waitsForSilo = nukeType !== UnitType.MIRV;
     const candidates: (LaunchCandidate & { silo: Unit })[] = [];
+    const epoch = mg.epoch();
+    const e = epoch?.of(this);
+    const reach =
+      nukeType === UnitType.AtomBomb && e !== undefined
+        ? weaponOf(e.knows).reach
+        : Infinity;
     for (const silo of this.units(UnitType.MissileSilo)) {
       if (
         silo.isActive() &&
         !silo.isInCooldown() &&
-        !silo.isUnderConstruction()
+        !silo.isUnderConstruction() &&
+        mg.euclideanDistSquared(silo.tile(), tile) <= reach * reach &&
+        epoch?.isOff(silo) !== true
       ) {
         candidates.push({
           silo,

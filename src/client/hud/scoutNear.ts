@@ -9,7 +9,7 @@ export function placeOf(
   s: Scout,
 ): { x: number; y: number } {
   const width = game.width();
-  const { index, toward } = scoutAt(width, s.path, game.ticks() - s.from);
+  const { index, toward } = scoutAt(width, s, game.ticks());
   const a = s.path[index];
   const b = s.path[Math.min(index + 1, s.path.length - 1)];
   return {

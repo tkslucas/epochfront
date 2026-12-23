@@ -6,6 +6,8 @@ import type {
   EpochPrivate,
   EpochPublic,
   Feature,
+  Fire,
+  Loan,
   Moment,
   Scout,
   VictoryKind,
@@ -14,7 +16,7 @@ import type { TechId } from "@openfront/engine-api/epoch/Techs";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import type { Tick } from "@openfront/engine-api/game/GameTypes";
 import type { EpochGameUpdate } from "@openfront/engine-api/game/GameUpdates";
-import { suppliesLeft } from "@openfront/engine-lib/epoch/Scouts";
+import { scoutLeft } from "@openfront/engine-lib/epoch/Scouts";
 
 export type TimedMoment = Moment & { tick: Tick };
 
@@ -28,12 +30,16 @@ export class EpochView {
   readonly scouts = new Map<number, Scout>();
   /** Our scouts sent elsewhere, and when, until their new way is known. */
   readonly redirected = new Map<number, Tick>();
-  /** Forts a spy knocked out, and until when. */
-  readonly forts = new Map<number, Tick>();
-  /** Buildings no spy can visit, and until when. */
+  /** Buildings a scout switched off, and until when. */
+  readonly off = new Map<number, Tick>();
+  /** Buildings nobody can rob, and until when. */
   readonly guarded = new Map<number, Tick>();
-  /** The player is choosing where a spy goes. */
-  aimingSpy = false;
+  /** Effects of wonders in others' hands. */
+  loans: readonly Loan[] = [];
+  /** Lines of fire on the ground. */
+  fires: readonly Fire[] = [];
+  /** The player is choosing where a scout goes. */
+  aiming = false;
   /** Everything told so far, oldest first. */
   readonly chronicle: TimedMoment[] = [];
   /** What this tick brought. */
@@ -60,7 +66,9 @@ export class EpochView {
         this.changedFeatures.push(f);
       }
       for (const s of u.scouts ?? []) this.scouts.set(s.id, s);
-      for (const [unit, until] of u.forts ?? []) this.forts.set(unit, until);
+      for (const [unit, until] of u.off ?? []) this.off.set(unit, until);
+      if (u.loans !== undefined) this.loans = u.loans;
+      if (u.fires !== undefined) this.fires = u.fires;
       for (const [unit, until] of u.guarded ?? []) {
         this.guarded.set(unit, until);
       }
@@ -72,10 +80,13 @@ export class EpochView {
       this.moments.push(...(u.moments ?? []));
     }
     for (const s of this.scouts.values()) {
-      if (suppliesLeft(s, now) <= 0) this.scouts.delete(s.id);
+      if (scoutLeft(s, now) <= 0) this.scouts.delete(s.id);
     }
-    for (const list of [this.forts, this.guarded]) {
+    for (const list of [this.off, this.guarded]) {
       for (const [unit, until] of list) if (until <= now) list.delete(unit);
+    }
+    if (this.fires.some((f) => f.until <= now)) {
+      this.fires = this.fires.filter((f) => f.until > now);
     }
     this.chronicle.push(...this.moments);
   }

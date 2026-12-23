@@ -2,7 +2,7 @@ import { pathIndex } from "@openfront/engine-api/epoch/Paths";
 import {
   BUILDINGS,
   type BuildingDef,
-  buildingLook,
+  lookOf,
   VOYAGE,
 } from "@openfront/engine-api/epoch/Structures";
 import {
@@ -30,12 +30,12 @@ import {
 import { PlayCueEvent } from "../sound/Sounds";
 import { icon } from "../ui/Icon";
 import type { GameView, PlayerView } from "../view";
+import { spies } from "./errand";
 import { wait, withArticle } from "./format";
 import { gainRows } from "./gainRows";
 import { HudElement } from "./HudElement";
 import { BUILD_ACTION, keyFor } from "./keys";
 import { priceWords, scoutState } from "./ScoutAim";
-import { hasSpies } from "./spyTarget";
 import { tip, tipCard } from "./Tooltip";
 import { tradeGains } from "./trade";
 import { buildGains } from "./upgrades";
@@ -300,8 +300,7 @@ export class BuildBar extends HudElement {
     const { out, price, why } = scoutState(this.game, me);
     const key = keyFor(this.context.settings, "sendScout");
     const aiming = this.context.uiState.aiming === "new";
-    const spies = hasSpies(this.game);
-    const name = spies ? "Spy" : "Scout";
+    const name = "Scout";
     return html`<button
       class="hud-slot ${aiming ? "on" : ""} ${
         this.glints("scout", first) ? "hud-new" : ""
@@ -318,11 +317,13 @@ export class BuildBar extends HudElement {
         tipCard(
           name,
           [
-            spies
-              ? "Send one to a rival's building. In commerce or industry they steal gold, in a city they copy science, and a fort they stop for 20 s. What they take counts once they are back on your land or an ally's. Forts catch spies who come close"
-              : "Goes where you send them, then wanders until supplies run out. Your land and your allies' use none. Villages and natural wonders restock them. Click a scout to send it elsewhere",
+            "Explores for two minutes and learns from every country it visits. Click one to send it elsewhere",
+            "Send it to a wonder to borrow what that does, or to a building of yours to stand guard",
+            spies(me)
+              ? "From rivals it can also steal gold in commerce and harbors, copy science in cities, take what a wonder does, and switch off forts and launchers"
+              : "",
             html`<span class="text-gold"
-              >${price === 0 ? "Free" : `${renderNumber(price)} gold${out > 0 ? ", less once one is back or gone" : ", more while others are out"}`}</span
+              >${price === 0 ? "Free" : `${renderNumber(price)} gold${out > 0 ? "" : ", more while others are out"}`}</span
             >`,
             why,
           ],
@@ -332,7 +333,7 @@ export class BuildBar extends HudElement {
     >
       ${key === "" ? nothing : html`<span class="hud-key">${key}</span>`}
       ${out > 0 ? html`<span class="hud-count">${out}</span>` : nothing}
-      ${icon(spies ? "spy" : "spyglass", "size-7")}
+      ${icon(spies(me) ? "spy" : "spyglass", "size-7")}
       <span class="hud-cost">${priceWords(price)}</span>
     </button>`;
   }
@@ -359,11 +360,7 @@ export class BuildBar extends HudElement {
 
   private locked(def: BuildingDef, next: boolean): TemplateResult {
     const { name, age } = techDef(techFor(def.type)!);
-    const { name: title, does } = buildingLook(
-      def.type,
-      Math.max(def.from, age),
-      false,
-    );
+    const { name: title, does } = lookOf(def.type, Math.max(def.from, age), []);
     return html`<button
       class="hud-slot hud-locked ${next ? "hud-next" : ""}"
       aria-label="${title}, comes with ${name}"

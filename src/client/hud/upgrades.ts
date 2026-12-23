@@ -1,5 +1,6 @@
+import { stageOf } from "@openfront/engine-api/epoch/Structures";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
-import { districtYield } from "@openfront/engine-lib/epoch/Rules";
+import { districtYield, haulOf } from "@openfront/engine-lib/epoch/Rules";
 import { renderNumber, renderTroops } from "@openfront/engine-lib/Format";
 import type { GameView, PlayerView, UnitView } from "../view";
 import { small } from "./format";
@@ -19,15 +20,15 @@ export function income(
   };
 }
 
+const PLURAL = { caravan: "caravans", coach: "coaches", train: "trains" };
+
 const levels = (owner: PlayerView, type: UnitType): number =>
   owner
     .units(type)
     .reduce((sum, u) => sum + (u.isUnderConstruction() ? 0 : u.level()), 0);
 
 const cityTroops = (game: GameView, owner: PlayerView): number =>
-  game.config().cityTroopIncrease() *
-  (1 + owner.mod("cityTroops")) *
-  (1 + owner.mod("troopCap"));
+  game.config().cityTroopIncrease() * (1 + owner.mod("troopCap"));
 
 /** What a new building adds wherever it stands. */
 export function buildGains(
@@ -83,7 +84,7 @@ export function upgradeGains(
       traffic("trade ships");
       break;
     case UnitType.MissileSilo:
-      lines.push(`${now + more} strikes ready at once, up from ${now}`);
+      lines.push(`${now + more} shots ready at once, up from ${now}`);
       break;
     case UnitType.SAMLauncher: {
       const reach = config.samRange(now + more) / config.samRange(now) - 1;
@@ -102,8 +103,7 @@ export function upgradeGains(
   }
   const turns = owner.epoch()?.turns ?? [];
   if (type === UnitType.Factory) {
-    const rails = turns.includes("industrialization");
-    traffic(rails ? "trains" : "caravans", (n) => 1 / (n + 20));
+    traffic(PLURAL[haulOf(stageOf(type, turns))], (n) => 1 / (n + 20));
   }
   return lines;
 }

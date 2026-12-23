@@ -625,6 +625,35 @@ ef-feed {
   font-weight: 700;
   pointer-events: none !important;
 }
+/* Someone in our land who may be up to something, at the edge toward them. */
+.hud-intruder {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  margin: -1.05rem;
+  border: 2px solid var(--who);
+  border-radius: 50%;
+  color: var(--color-paper);
+  background: color-mix(in srgb, var(--who) 45%, #17120c);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
+}
+.hud-intruder::before {
+  content: "";
+  position: absolute;
+  inset: -0.62rem;
+  background: linear-gradient(var(--who), var(--who)) right center / 0.4rem
+    0.55rem no-repeat;
+  clip-path: polygon(
+    100% 50%,
+    calc(100% - 0.4rem) calc(50% - 0.3rem),
+    calc(100% - 0.4rem) calc(50% + 0.3rem)
+  );
+  transform: rotate(var(--turn));
+}
 .hud-aim-touch {
   top: 38%;
   left: 50%;

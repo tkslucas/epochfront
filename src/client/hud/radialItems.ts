@@ -25,10 +25,10 @@ import {
 } from "../Transport";
 import type { PlayerView, UnitView } from "../view";
 import { isOffered } from "./BuildBar";
+import { errandWords, spies } from "./errand";
 import { OpenDiplomacyEvent, PickEmojiEvent } from "./events";
 import { isTribe, nameOf } from "./format";
 import { priceWords, scoutState } from "./ScoutAim";
-import { hasSpies, spyWords } from "./spyTarget";
 import { tradeGains } from "./trade";
 import { buildGains, upgradeGains } from "./upgrades";
 
@@ -194,15 +194,14 @@ export function rootItems(t: RadialTarget): RadialItem[] {
       run: new SendBoatAttackIntentEvent(tile, sending(t)),
     });
   }
-  const does = spyWords(context.game, me, tile);
-  // Exploring is for land that is nobody's; in a rival's, a spy needs something to do.
+  const does = errandWords(context.game, me, tile);
+  // Exploring is for land that is nobody's; elsewhere there has to be something to do.
   if (owner === null || does !== "") {
     const scout = scoutState(context.game, me);
-    const spies = hasSpies(context.game);
     items.push({
       id: "scout",
-      label: spies ? "Spy" : "Scout",
-      icon: spies ? "spy" : "spyglass",
+      label: "Scout",
+      icon: spies(me) ? "spy" : "spyglass",
       detail:
         scout.why === ""
           ? `${does || "Explore here"}: ${priceWords(scout.price)}`
@@ -215,7 +214,7 @@ export function rootItems(t: RadialTarget): RadialItem[] {
     items.push({
       id: "strike",
       label: "Strike",
-      icon: "nuclear-bomb",
+      icon: me.building(UnitType.AtomBomb).icon,
       tone: "bad",
       open: "strike",
     });

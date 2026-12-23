@@ -23,6 +23,8 @@ export interface Deeds {
   conquests: number;
   nations: number;
   landmarks: number;
+  /** Shots that hit a rival. */
+  hits: number;
   attacked: boolean;
   bombed: boolean;
 }
@@ -34,6 +36,8 @@ export class PlayerEpoch {
   eurekas = new Set<TechId>();
   progress = new Map<TechId, number>();
   queue: TechId[] = [];
+  /** What the shared rules ask of someone's technologies. */
+  readonly knows = { includes: (id: TechId): boolean => this.known.has(id) };
   /** Science earned with nothing to research. */
   banked = 0;
 
@@ -51,10 +55,13 @@ export class PlayerEpoch {
     conquests: 0,
     nations: 0,
     landmarks: 0,
+    hits: 0,
     attacked: false,
     bombed: false,
   };
 
+  /** When a scout last robbed them, until they do something about it. */
+  robbedAt: Tick | null = null;
   heritageAt: Tick | null = null;
   voyageAt: Tick | null = null;
 
@@ -62,11 +69,13 @@ export class PlayerEpoch {
   mods: Mods = {};
   resources = new Map<ResourceId, number>();
   wonders: WonderId[] = [];
-  /** Those of them they built themselves. */
+  /** Those whose effect is theirs: held and not taken, or borrowed. */
+  effects: WonderId[] = [];
+  /** Those they built themselves. */
   raised: WonderId[] = [];
   adjacency = new Map<number, number>();
   science = 0;
-  /** From markets, resources and interest, per second. */
+  /** From commerce and resources, per second. */
   goldFlat = 0;
   /** From ships, trains and piracy, per second over the last half minute. */
   tradeRate = 0;
@@ -104,11 +113,13 @@ export class PlayerEpoch {
       scoutsSent: this.scoutsSent,
       edict: this.edict === null ? null : { ...this.edict },
       deeds: { ...this.deeds },
+      robbedAt: this.robbedAt,
       heritageAt: this.heritageAt,
       voyageAt: this.voyageAt,
       mods: { ...this.mods },
       resources: [...this.resources],
       wonders: [...this.wonders],
+      effects: [...this.effects],
       raised: [...this.raised],
       adjacency: [...this.adjacency],
       science: this.science,
@@ -137,11 +148,13 @@ export class PlayerEpoch {
     e.scoutsSent = s.scoutsSent;
     e.edict = s.edict;
     e.deeds = s.deeds;
+    e.robbedAt = s.robbedAt;
     e.heritageAt = s.heritageAt;
     e.voyageAt = s.voyageAt;
     e.mods = s.mods;
     e.resources = new Map(s.resources);
     e.wonders = s.wonders;
+    e.effects = s.effects;
     e.raised = s.raised;
     e.adjacency = new Map(s.adjacency);
     e.science = s.science;
