@@ -18,6 +18,7 @@ const PrivateRoomSchema = z.object({
 const MAX_BODY_BYTES = 4096;
 
 const ROOM_PATH = /^\/(api\/rooms|ws)\/([A-Za-z0-9]{8,10})$/;
+const NEXT_PATH = /^\/api\/rooms\/([A-Za-z0-9]{8,10})\/next$/;
 const SERVER_PATH = /^\/(api|ws)(\/|$)/;
 
 export default {
@@ -28,6 +29,13 @@ export default {
         if (request.method === "GET") return json(await directory(env).rooms());
         if (request.method === "POST") return await makeRoom(request, env);
         return fail(405, "GET or POST only");
+      }
+      const [, before] = NEXT_PATH.exec(pathname) ?? [];
+      if (before !== undefined) {
+        if (request.method !== "POST") return fail(405, "POST only");
+        if (await isBusy(env.NEW_ROOMS, request)) return fail(429, "Slow down");
+        const next = await env.ROOMS.getByName(before).next();
+        return next === null ? fail(404, "No such room") : json({ id: next });
       }
       const [, area, id] = ROOM_PATH.exec(pathname) ?? [];
       if (area === undefined) {

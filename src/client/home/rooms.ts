@@ -41,6 +41,16 @@ export async function createRoom(
   }
 }
 
+/** The room everyone in this one goes on to when they play again. */
+export async function nextRoom(id: string): Promise<string | null> {
+  try {
+    const res = await fetch(`/api/rooms/${id}/next`, { method: "POST" });
+    return res.ok ? ((await res.json()) as { id: string }).id : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A room's code, from the code itself or a link to it. */
 export function readCode(text: string): string | null {
   const [, id] = /(?:^|\/r\/)([A-Za-z0-9]{8,10})\/?$/.exec(text.trim()) ?? [];

@@ -1,7 +1,7 @@
 import { RoomClose, type RoomInfo } from "@openfront/shared/Protocol";
 import { DurableObject } from "cloudflare:workers";
 import { directory } from "./DirectoryObject";
-import { newID } from "./Ids";
+import { newID, newSeed } from "./Ids";
 import { KEEP_MS, type Link, Room, type RoomIO } from "./Room";
 import { type NewRoom, newRoomState } from "./RoomState";
 import { RoomStore } from "./RoomStore";
@@ -9,6 +9,7 @@ import { RoomStore } from "./RoomStore";
 /** Says which build the Worker in front runs; clients can't set it. */
 export const WORKER_BUILD = "x-worker-build";
 const RESTARTED_FOR = "restarted for";
+const NEXT = "next";
 
 /** Runs one `Room`: its sockets, storage, timer and alarm. */
 export class RoomObject extends DurableObject<Env> {
@@ -21,6 +22,7 @@ export class RoomObject extends DurableObject<Env> {
   private reported = 0;
   /** Reports go one at a time: a late one must not undo a newer one. */
   private reporting: Promise<void> = Promise.resolve();
+  private following: Promise<string> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -51,6 +53,15 @@ export class RoomObject extends DurableObject<Env> {
 
   info(): RoomInfo | null {
     return this.room?.info() ?? null;
+  }
+
+  /** Where its players go to play again: the same room for all of them. */
+  async next(): Promise<string | null> {
+    if (this.room === null) return null;
+    this.following ??= this.follow(this.room.info()).finally(() => {
+      this.following = null;
+    });
+    return this.following;
   }
 
   /** A client's socket on its way in. */
@@ -92,6 +103,22 @@ export class RoomObject extends DurableObject<Env> {
     this.run((room) => room.wake());
     // Failing here has the alarm tried again.
     if (this.room === null || this.room.ended) await this.forget();
+  }
+
+  private async follow({ name, settings }: RoomInfo): Promise<string> {
+    const { kv } = this.ctx.storage;
+    const rooms = this.env.ROOMS;
+    const made = kv.get<string>(NEXT);
+    if (made !== undefined && (await rooms.getByName(made).info()) !== null) {
+      return made;
+    }
+    const id = newID();
+    const world = { ...settings.world, seed: newSeed() };
+    await rooms
+      .getByName(id)
+      .create({ id, open: false, name, settings: { ...settings, world } });
+    kv.put(NEXT, id);
+    return id;
   }
 
   private async restore(): Promise<void> {
