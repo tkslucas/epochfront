@@ -12,6 +12,11 @@ const FEATHER = 18;
 /** How far past the land of someone we have met. */
 const MET_SIGHT = 10;
 const BOAT_SIGHT = 22;
+/** Over water the eye goes this much farther, as far as other shores. */
+const SEA = 2.2;
+const SEA_MOST = 70;
+/** Cells from the water that still count as shore. */
+const SHORE = 4;
 const VILLAGE_SIGHT = 110;
 /** Tiles a second a new sight spreads at. */
 const SPREAD = 34;
@@ -60,6 +65,8 @@ export class Exploration {
   /** Cells one of us has seen, not only as part of someone's land. */
   private readonly ours: Uint8Array;
   private fresher: number[] = [];
+  /** Cells of water and shore; found on the first update. */
+  private sea: Uint8Array | null = null;
   private readonly waves: Wave[] = [];
   private everything = false;
   private readonly fog: boolean;
@@ -100,6 +107,7 @@ export class Exploration {
       this.revealAll();
       return;
     }
+    this.sea ??= this.findSea(game);
     this.watch(game, me);
     for (const ally of me.allies()) this.watch(game, ally);
 
@@ -121,14 +129,14 @@ export class Exploration {
       for (const unit of game.unitsOwnedBy(id)) {
         if (!boats.includes(unit.type() as (typeof boats)[number])) continue;
         const tile = unit.tile();
-        this.stamp(game.x(tile), game.y(tile), BOAT_SIGHT);
+        this.look(game.x(tile), game.y(tile), BOAT_SIGHT);
       }
     }
     for (const s of game.epoch.scouts.values()) {
       if (!this.watchers.has(s.player)) continue;
       const { index } = scoutAt(this.width, s.path, game.ticks() - s.from);
       const tile = s.path[index];
-      this.stamp(game.x(tile), game.y(tile), SCOUT_SIGHT);
+      this.look(game.x(tile), game.y(tile), SCOUT_SIGHT);
     }
     for (const m of game.epoch.moments) {
       if (m.kind !== "village" || m.reward !== "map") continue;
@@ -252,12 +260,53 @@ export class Exploration {
   }
 
   private stampCell(cell: number, radius: number, ours: boolean): void {
-    const x = (cell % this.cols) + 0.5;
-    const y = Math.floor(cell / this.cols) + 0.5;
-    this.stamp(x * FOG_CELL, y * FOG_CELL, radius, ours);
+    const i = cell % this.cols;
+    const j = Math.floor(cell / this.cols);
+    const x = (i + 0.5) * FOG_CELL;
+    const y = (j + 0.5) * FOG_CELL;
+    this.stamp(x, y, radius, ours);
+    // A long coast sees as far from every other cell, for a quarter the work.
+    if (ours && i % 2 === 0 && j % 2 === 0) this.lookOut(x, y, radius);
   }
 
-  private stamp(x: number, z: number, radius: number, ours = true): void {
+  /** What someone sees from here, out at sea too. */
+  private look(x: number, z: number, radius: number): void {
+    this.stamp(x, z, radius);
+    this.lookOut(x, z, radius);
+  }
+
+  /** From the shore or a boat: water and other shores, far away. */
+  private lookOut(x: number, z: number, radius: number): void {
+    const { sea } = this;
+    if (sea === null || sea[this.cellOf(x, z)] === 0) return;
+    this.stamp(x, z, Math.min(radius * SEA, radius + SEA_MOST), true, sea);
+  }
+
+  private findSea(game: GameView): Uint8Array {
+    const { cols, rows } = this;
+    const sea = new Uint8Array(cols * rows);
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const x = Math.min(this.width - 1, i * FOG_CELL + FOG_CELL / 2);
+        const y = Math.min(this.height - 1, j * FOG_CELL + FOG_CELL / 2);
+        if (game.isLand(game.ref(x, y))) continue;
+        const i1 = Math.min(cols - 1, i + SHORE);
+        const j1 = Math.min(rows - 1, j + SHORE);
+        for (let b = Math.max(0, j - SHORE); b <= j1; b++) {
+          sea.fill(1, b * cols + Math.max(0, i - SHORE), b * cols + i1 + 1);
+        }
+      }
+    }
+    return sea;
+  }
+
+  private stamp(
+    x: number,
+    z: number,
+    radius: number,
+    ours = true,
+    only: Uint8Array | null = null,
+  ): void {
     const { cols, rows, goal } = this;
     const reach = radius + FEATHER / 2;
     const x0 = Math.max(0, Math.floor((x - reach) / FOG_CELL));
@@ -269,6 +318,7 @@ export class Exploration {
       for (let i = x0, c = j * cols + x0; i <= x1; i++, c++) {
         const known = !ours || this.ours[c] === 1;
         if (known && goal[c] >= 1) continue;
+        if (only !== null && only[c] === 0) continue;
         const dx = (i + 0.5) * FOG_CELL - x;
         const v = (reach - Math.sqrt(dx * dx + dz * dz)) / FEATHER;
         if (!known && v > 0.5) {

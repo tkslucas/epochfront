@@ -5,7 +5,10 @@ const W = 400;
 const H = 100;
 
 /** A strip of land: us, then others side by side, each touching the next. */
-function strip(lands: Record<number, [from: number, to: number]>) {
+function strip(
+  lands: Record<number, [from: number, to: number]>,
+  isLand: (x: number) => boolean = () => true,
+) {
   const state = new Uint16Array(W * H);
   let changed: number[] = [];
   const own = (id: number, from: number, to: number) => {
@@ -32,6 +35,7 @@ function strip(lands: Record<number, [from: number, to: number]>) {
     tileStateBuffer: () => state,
     isValidCoord: (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H,
     ref: (x: number, y: number) => y * W + x,
+    isLand: (t: number) => isLand(t % W),
     x: (t: number) => t % W,
     y: (t: number) => Math.floor(t / W),
     unitsOwnedBy: () => [],
@@ -68,5 +72,17 @@ describe("exploration", () => {
     own(2, 200, 300);
     pass();
     expect(fog.at(290, 50)).toBe(1);
+  });
+
+  it("sees farther over water, up to other shores but not inland", () => {
+    // A strait from 40 to 90, with land on both sides.
+    const { fog, pass } = strip({ 1: [0, 40] }, (x) => x < 40 || x >= 90);
+    pass();
+    expect(fog.at(80, 50)).toBe(1);
+    expect(fog.at(94, 50)).toBeGreaterThan(0.5);
+    expect(fog.at(120, 50)).toBe(0);
+    const inland = strip({ 1: [0, 40] });
+    inland.pass();
+    expect(inland.fog.at(80, 50)).toBeLessThan(0.5);
   });
 });
