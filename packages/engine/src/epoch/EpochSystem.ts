@@ -31,7 +31,6 @@ import type {
   Feature,
   FeatureKind,
   Moment,
-  Scout,
   VictoryKind,
   VillageReward,
 } from "@openfront/engine-api/epoch/State";
@@ -75,15 +74,7 @@ import {
   techCost,
   wonderPrice,
 } from "@openfront/engine-lib/epoch/Rules";
-import {
-  MAX_SCOUTS,
-  pathTicks,
-  SCOUT_REACH,
-  scoutAt,
-  scoutPath,
-  scoutPrice,
-  scoutTicks,
-} from "@openfront/engine-lib/epoch/Scouts";
+import { scoutPrice } from "@openfront/engine-lib/epoch/Scouts";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import type { Game, Player, Unit } from "../game/Game";
 import type {
@@ -93,6 +84,7 @@ import type {
 import type { EpochState, PlayerEpochState } from "./EpochState";
 import { eurekaProgress } from "./Eurekas";
 import { PlayerEpoch } from "./PlayerEpoch";
+import { Scouting, type ScoutingWorld, type Walker } from "./Scouting";
 
 /** A feature as the world generator places it. */
 export interface PlacedFeature {
@@ -127,9 +119,7 @@ export class EpochSystem {
   private adjacencyAt = new Map<number, Tick>();
   /** Which nation each player who left had, in case they return. */
   private left = new Map<ClientID, number>();
-  private scouts: Scout[] = [];
-  /** Scouts the clients haven't heard of. */
-  private newScouts = new Set<number>();
+  private scouting: Scouting;
   private announced = false;
   private started = false;
 
@@ -146,6 +136,7 @@ export class EpochSystem {
     private readonly speed: GameSpeed,
     restored?: readonly PlayerEpochState[],
   ) {
+    this.scouting = this.scouts();
     if (restored !== undefined) {
       // Restoring: the game's players may still be empty shells.
       this.byPlayer = new Map(restored.map((p) => [p.id, PlayerEpoch.load(p)]));
@@ -275,73 +266,40 @@ export class EpochSystem {
   }
 
   scoutsOf(player: Player): number {
-    return this.scouts.filter((s) => s.player === player.smallID()).length;
+    return this.scouting.of(player.smallID());
   }
 
-  /** Sets out from the player's border, where it is nearest. */
-  sendScout(player: Player, to: TileRef): void {
+  /** From the player's border, where it is nearest, or turns one already out. */
+  sendScout(player: Player, to: TileRef, out?: number): void {
     const e = this.of(player);
-    const { game } = this;
-    if (e === undefined || !game.isValidRef(to)) return;
-    if (this.scoutsOf(player) >= MAX_SCOUTS) return;
-    const price = this.priceOfScout(player);
-    const from = this.scoutHome(player, to);
-    if (from === null || player.gold() < BigInt(price)) return;
-    const path = scoutPath(
-      game.map(),
-      from,
-      to,
-      scoutTicks(e.age),
-      e.known.has("sailing"),
-    );
-    if (path.length < 2) return;
-    player.removeGold(BigInt(price));
-    const now = game.ticks();
-    const id = ++e.scoutsSent * 1000 + player.smallID();
-    this.newScouts.add(id);
-    this.scouts.push({
-      id,
-      player: player.smallID(),
-      path,
-      from: now,
-      until: now + pathTicks(game.width(), path),
-    });
+    if (e === undefined || !this.game.isValidRef(to)) return;
+    if (out !== undefined) return this.scouting.turn(player, to, out);
+    const price = BigInt(this.priceOfScout(player));
+    if (player.gold() < price) return;
+    const id = (e.scoutsSent + 1) * 1000 + player.smallID();
+    if (!this.scouting.send(player, to, id)) return;
+    e.scoutsSent++;
+    player.removeGold(price);
   }
 
-  private scoutHome(player: Player, to: TileRef): TileRef | null {
-    const { game } = this;
-    let best: TileRef | null = null;
-    let least = Infinity;
-    for (const tile of player.borderTiles()) {
-      if (!game.isLand(tile)) continue;
-      const d = game.euclideanDistSquared(tile, to);
-      if (d > least || (d === least && tile > (best ?? -1))) continue;
-      least = d;
-      best = tile;
-    }
-    return best;
-  }
-
-  private walkScouts(now: Tick): void {
-    const map = this.game.map();
-    const gone = (s: Scout) => {
-      const player = this.game.playerBySmallID(s.player);
-      return now > s.until || !player.isPlayer() || !player.isAlive();
+  private scouts(walkers?: Walker[]): Scouting {
+    const world: ScoutingWorld = {
+      game: this.game,
+      random: () => this.random,
+      features: () => this.features,
+      wants: (f, player) =>
+        f.kind === "village"
+          ? !f.gone && f.owner === 0
+          : f.kind === "landmark" && this.found.get(f.id)?.has(player) !== true,
+      collect: (f, player) =>
+        f.kind === "village"
+          ? this.reachVillage(f, player)
+          : this.discover(f, player),
+      ageOf: (player) => this.byPlayer.get(player)?.age ?? 0,
+      sails: (player) =>
+        this.byPlayer.get(player)?.known.has("sailing") ?? false,
     };
-    for (const s of this.scouts) {
-      if (gone(s)) continue;
-      const at = s.path[scoutAt(map.width(), s.path, now - s.from).index];
-      for (const f of this.features) {
-        if (f.gone || f.kind === "resource") continue;
-        const d = map.euclideanDistSquared(at, f.tile);
-        if (d > SCOUT_REACH * SCOUT_REACH) continue;
-        if (f.kind === "village") this.reachVillage(f, s.player);
-        else this.discover(f, s.player);
-      }
-    }
-    if (this.scouts.some(gone)) {
-      this.scouts = this.scouts.filter((s) => !gone(s));
-    }
+    return new Scouting(world, walkers);
   }
 
   // ---- What the rest of the engine reports ----
@@ -463,7 +421,7 @@ export class EpochSystem {
     if (first) this.start();
     if (!this.game.inSpawnPhase()) {
       if (now % 5 === 0) {
-        this.walkScouts(now);
+        this.scouting.walk(now);
         this.checkFeatures();
         this.checkWonders();
       }
@@ -950,10 +908,8 @@ export class EpochSystem {
       update.moments = this.moments;
       this.moments = [];
     }
-    if (this.newScouts.size > 0) {
-      update.scouts = this.scouts.filter((s) => this.newScouts.has(s.id));
-      this.newScouts.clear();
-    }
+    const scouts = this.scouting.news();
+    if (scouts.length > 0) update.scouts = scouts;
     if (this.pendingVictory !== null) {
       update.victory = this.pendingVictory;
       this.pendingVictory = null;
@@ -984,7 +940,7 @@ export class EpochSystem {
   resync(): void {
     for (const f of this.features) this.movedFeatures.add(f.id);
     for (const e of this.byPlayer.values()) e.changed = true;
-    for (const s of this.scouts) this.newScouts.add(s.id);
+    this.scouting.resync();
   }
 
   private publicView(player: number, e: PlayerEpoch): EpochPublic {
@@ -1053,7 +1009,7 @@ export class EpochSystem {
       holders: [...this.holders],
       adjacencyAt: [...this.adjacencyAt],
       left: [...this.left],
-      scouts: this.scouts.map((s) => ({ ...s, path: [...s.path] })),
+      scouts: this.scouting.save(),
       players: [...this.byPlayer].map(([id, e]) => e.save(id)),
     };
   }
@@ -1079,7 +1035,7 @@ export class EpochSystem {
     system.holders = new Map(s.holders);
     system.adjacencyAt = new Map(s.adjacencyAt);
     system.left = new Map(s.left);
-    system.scouts = s.scouts;
+    system.scouting = system.scouts(s.scouts);
     return system;
   }
 

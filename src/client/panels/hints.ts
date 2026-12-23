@@ -166,7 +166,7 @@ export const HINTS: readonly HintRule[] = [
     when: (hub) =>
       hub.own?.scoutPrice === 0
         ? {
-            text: `Send a scout into the unknown${key(hub, "sendScout")}. They collect what villages on their way give, and the first is free.`,
+            text: `Send a scout into the unknown${key(hub, "sendScout")}. They go there, then wander, and villages they find keep them going. The first is free.`,
           }
         : null,
   },

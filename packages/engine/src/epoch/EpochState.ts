@@ -87,6 +87,8 @@ export const EpochStateSchema = z.object({
       path: zInt().array(),
       from: zInt(),
       until: zInt(),
+      ends: zInt(),
+      trail: zInt().array(),
     })
     .array(),
   players: PlayerEpochSchema.array(),

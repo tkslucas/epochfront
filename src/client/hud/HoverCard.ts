@@ -151,7 +151,13 @@ export class HoverCard extends HudElement {
   private find(): Under | null {
     const { pointer, game } = this;
     const { uiState } = this.context;
-    if (pointer === null || uiState.aiming || uiState.ghostStructure !== null) {
+    const scout = pointer && uiState.scoutAt?.(pointer.x, pointer.y, 20);
+    if (
+      pointer === null ||
+      uiState.aiming ||
+      typeof scout === "number" ||
+      uiState.ghostStructure !== null
+    ) {
       return null;
     }
     const { transform } = this.context.stage;

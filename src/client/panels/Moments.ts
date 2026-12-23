@@ -1,9 +1,4 @@
 import { AGES } from "@openfront/engine-api/epoch/Ages";
-import {
-  BUILDINGS,
-  buildingName,
-} from "@openfront/engine-api/epoch/Structures";
-import { techFor } from "@openfront/engine-api/epoch/Techs";
 import { WONDER_IDS } from "@openfront/engine-api/epoch/Wonders";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
@@ -33,7 +28,6 @@ const MAX_TOASTS = 3;
 /** News this old is no longer worth stopping for. */
 const STALE_MS = 18_000;
 const LEAVE_MS = 260;
-const percent = (x: number): string => `${Math.round(x * 100)}%`;
 
 type Shown<T> = T & { id: number; at: number; until: number };
 
@@ -204,10 +198,22 @@ export class Moments extends PanelElement {
           ? repeat(
               [stage],
               (c) => c.id,
-              (c) => this.ceremony(hub, c),
+              (c) => this.ceremony(c),
             )
           : nothing
       }`;
+  }
+
+  private picking(): boolean {
+    return (this.hub?.own?.chooseBy ?? null) !== null;
+  }
+
+  /** A golden age to pick stands under the strip, however tall that is. */
+  updated(): void {
+    const strip = this.querySelector<HTMLElement>(".ef-ceremony-body");
+    if (strip === null) return;
+    const { style } = document.documentElement;
+    style.setProperty("--strip", `${strip.offsetHeight}px`);
   }
 
   /** The news goes under a golden age to pick, and a phone's cards. */
@@ -306,20 +312,10 @@ export class Moments extends PanelElement {
   }
 
   /** A new age of our own: a strip under the news, so the world stays in view. */
-  private ceremony(hub: PanelHub, c: Shown<Ceremony>): TemplateResult {
+  private ceremony(c: Shown<Ceremony>): TemplateResult {
     const age = AGES[c.age];
-    const known = hub.context.game.epoch;
-    const renamed = BUILDINGS.filter((b) => {
-      const tech = techFor(b.type);
-      return (
-        b.group !== "strike" &&
-        c.age > b.from &&
-        c.age - b.from < b.names.length &&
-        (tech === null || known.knows(tech))
-      );
-    }).slice(0, 5);
     return html`<div
-      class="ef-ceremony"
+      class="ef-ceremony ${this.picking() ? "ef-ceremony-top" : ""}"
       style="--c:${age.accent};${this.below()}"
       role="status"
     >
@@ -332,26 +328,10 @@ export class Moments extends PanelElement {
           <h2>${age.name}</h2>
           ${
             c.first
-              ? html`<p class="ef-ceremony-first">First in the world</p>`
+              ? html`<p class="ef-ceremony-first">First in the world!</p>`
               : nothing
           }
         </div>
-        <ul>
-          ${renamed.map(
-            (b) =>
-              html`<li>
-                ${icon(b.icon, "size-4")}${buildingName(b.type, c.age)}
-              </li>`,
-          )}
-          <li>
-            ${icon("world", "size-4")}Hold up to
-            ${percent(hub.reachShare(c.age))} of the world (was
-            ${percent(hub.reachShare(c.age - 1))})
-          </li>
-          <li class="text-gold">
-            ${icon("sun-radiations", "size-4")}Golden age
-          </li>
-        </ul>
       </div>
     </div>`;
   }

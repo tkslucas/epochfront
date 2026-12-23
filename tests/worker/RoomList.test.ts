@@ -4,6 +4,7 @@ import {
   openGame,
   openSettings,
   type RoomInfo,
+  type RoomSettings,
   RoomSettingsSchema,
 } from "@openfront/shared/Protocol";
 import { RoomList, STALE_MS } from "src/worker/RoomList";
@@ -57,7 +58,8 @@ describe("RoomList", () => {
   });
 
   it("forgets rooms of a build before this one", () => {
-    const { twists: _, ...old } = defaultRoomSettings(1);
+    const old: Partial<RoomSettings> = defaultRoomSettings(1);
+    delete old.twists;
     const settings = { ...old, fog: true } as unknown as RoomInfo["settings"];
     const stale = room("staleold", 0, { phase: "lobby", settings });
     const fresh = room("freshnew", 0, { phase: "lobby" });

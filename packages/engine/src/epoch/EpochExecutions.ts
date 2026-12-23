@@ -76,7 +76,7 @@ export const EpochExecutionSnapshot = execSnapshotType({
 type Order =
   | { do: "research"; tech: TechId; place: QueuePlace }
   | { do: "edict"; edict: EdictId }
-  | { do: "scout"; tile: TileRef };
+  | { do: "scout"; tile: TileRef; scout?: number };
 
 /** A player's order to their own civilization. Carried out at once. */
 export class EpochOrderExecution implements Execution {
@@ -93,7 +93,7 @@ export class EpochOrderExecution implements Execution {
       case "edict":
         return epoch.callEdict(this.player, this.order.edict);
       case "scout":
-        return epoch.sendScout(this.player, this.order.tile);
+        return epoch.sendScout(this.player, this.order.tile, this.order.scout);
     }
   }
   tick(): void {}
@@ -124,7 +124,11 @@ const OrderSchema = z.object({
     }),
     z.object({ do: z.literal("edict"), edict: z.enum(EDICT_IDS) }),
     // Straight from a client, so any number.
-    z.object({ do: z.literal("scout"), tile: zNum() }),
+    z.object({
+      do: z.literal("scout"),
+      tile: zNum(),
+      scout: zNum().optional(),
+    }),
   ]),
 });
 export const EpochOrderExecutionSnapshot = execSnapshotType({

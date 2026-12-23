@@ -1,4 +1,5 @@
 import type { CivId } from "@openfront/engine-api/epoch/Civs";
+import { GOLDEN_CHOICE_TICKS } from "@openfront/engine-api/epoch/GoldenAges";
 import type { Moment } from "@openfront/engine-api/epoch/State";
 import { TECHS, type TechId } from "@openfront/engine-api/epoch/Techs";
 import {
@@ -170,7 +171,7 @@ describe("research", () => {
     w.run(20);
     expect(e.chooseBy).not.toBeNull();
     expect(e.edict).toBeNull();
-    w.run(150);
+    w.run(GOLDEN_CHOICE_TICKS);
     expect(e.edict?.id).toBe("fortune");
     expect(e.chooseBy).toBeNull();
     expect(e.goldenAges).toBe(1);
@@ -267,12 +268,48 @@ describe("scouts", () => {
     w.epoch.sendScout(w.a, w.game.ref(130, 50));
     expect(w.epoch.scoutsOf(w.a)).toBe(1);
     expect(w.a.gold()).toBe(gold);
-    w.run(240);
+    w.run(100);
+    expect(w.epoch.allFeatures()[0].gone).toBe(true);
+    w.run(500);
     expect(w.epoch.scoutsOf(w.a)).toBe(0);
-    const [near, far] = w.epoch.allFeatures();
-    expect([near.gone, far.gone]).toEqual([true, false]);
     expect(w.epoch.of(w.a)!.deeds).toMatchObject({ villages: 1, landmarks: 1 });
     expect(w.epoch.of(w.b)!.deeds).toMatchObject({ villages: 0, landmarks: 0 });
+  });
+
+  test("once there it wanders to what is in sight, which keeps it going", async () => {
+    const out = async (placed: (game: Game) => PlacedFeature[]) => {
+      const w = await world(["rome", "greece"], placed);
+      w.epoch.sendScout(w.a, w.game.ref(90, 50));
+      let ticks = 0;
+      while (w.epoch.scoutsOf(w.a) > 0 && ticks < 2000) {
+        w.run(5);
+        ticks += 5;
+      }
+      return { ticks, villages: w.epoch.of(w.a)!.deeds.villages };
+    };
+    const bare = await out(() => []);
+    const rich = await out((game) => [village(game, 115, 70)]);
+    expect(bare.villages).toBe(0);
+    expect(rich.villages).toBe(1);
+    // About 20 seconds, and the walk out of sight; finds add to it.
+    expect(bare.ticks).toBeGreaterThan(200);
+    expect(bare.ticks).toBeLessThan(300);
+    expect(rich.ticks).toBeGreaterThan(bare.ticks);
+  });
+
+  test("one already out can be sent elsewhere, by its own people", async () => {
+    const w = await world(["rome", "greece"], (game) => [
+      village(game, 80, 130),
+    ]);
+    w.epoch.sendScout(w.a, w.game.ref(150, 50));
+    w.run(43);
+    const id = 1000 + w.a.smallID();
+    w.epoch.sendScout(w.b, w.game.ref(80, 130), id);
+    w.epoch.sendScout(w.a, w.game.ref(80, 130), id);
+    expect(w.epoch.scoutsOf(w.a)).toBe(1);
+    expect(w.epoch.of(w.a)!.scoutsSent).toBe(1);
+    w.run(150);
+    expect(w.epoch.of(w.a)!.deeds.villages).toBe(1);
   });
 
   test("a game saved while one is out goes on the same", async () => {
@@ -302,7 +339,7 @@ describe("scouts", () => {
     w.a.removeGold(w.a.gold());
     w.epoch.sendScout(w.a, w.game.ref(50, 120));
     expect(w.epoch.scoutsOf(w.a)).toBe(1);
-    w.a.addGold(100_000n);
+    w.a.addGold(90_000n);
     w.epoch.sendScout(w.a, w.game.ref(50, 120));
     expect(w.epoch.scoutsOf(w.a)).toBe(2);
     expect(w.a.gold()).toBe(70_000n);

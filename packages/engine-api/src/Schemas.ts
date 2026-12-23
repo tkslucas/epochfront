@@ -756,6 +756,8 @@ export const CallEdictIntentSchema = z.object({
 export const ScoutIntentSchema = z.object({
   type: z.literal("scout"),
   tile: zb.uint(),
+  /** One already out, to turn; else a new one. */
+  scout: zb.uint().optional(),
 });
 
 // Server only: a late joiner takes command of an AI nation.

@@ -59,7 +59,7 @@ export class EpochView {
       this.moments.push(...(u.moments ?? []));
     }
     for (const s of this.scouts.values()) {
-      if (now > s.until) this.scouts.delete(s.id);
+      if (now >= s.ends) this.scouts.delete(s.id);
     }
     this.chronicle.push(...this.moments);
   }

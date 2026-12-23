@@ -183,8 +183,10 @@ export class TouchGhostPlacementDragStartEvent implements GameEvent {
   ) {}
 }
 
-/** Starts or stops choosing where a scout goes. */
-export class AimScoutEvent implements GameEvent {}
+/** Starts or stops choosing where a new scout goes, or one already out. */
+export class AimScoutEvent implements GameEvent {
+  constructor(public readonly scout?: number) {}
+}
 
 /** A click on the map while `uiState.aiming`; no other kind of click then. */
 export class AimedEvent implements GameEvent {
@@ -1462,8 +1464,11 @@ export class InputHandler {
           event.preventDefault();
           return;
         }
+        const scout = this.uiState.scoutAt?.(event.x, event.y, 30) ?? null;
         if (this.uiState.aiming) {
           this.eventBus.emit(new AimedEvent(event.x, event.y, true));
+        } else if (scout !== null) {
+          this.eventBus.emit(new AimScoutEvent(scout));
         } else if (this.uiState.ghostStructure !== null) {
           this.eventBus.emit(new TouchGhostPlacementEvent(event.x, event.y));
         } else {
@@ -1473,10 +1478,13 @@ export class InputHandler {
         return;
       }
 
+      const scout = this.uiState.scoutAt?.(event.x, event.y, 20) ?? null;
       this.eventBus.emit(
         this.uiState.aiming
           ? new AimedEvent(event.x, event.y, false)
-          : new MouseUpEvent(event.x, event.y),
+          : scout !== null
+            ? new AimScoutEvent(scout)
+            : new MouseUpEvent(event.x, event.y),
       );
       return;
     }
@@ -1699,7 +1707,7 @@ export class InputHandler {
     source: "increase" | "decrease" | "GUIclick" | "hotkey" = "hotkey",
   ) {
     const previousGhostStructure = this.uiState.ghostStructure;
-    if (ghostStructure !== null) this.uiState.aiming = false;
+    if (ghostStructure !== null) this.uiState.aiming = null;
     if (source === "GUIclick" && previousGhostStructure !== ghostStructure) {
       this.eventBus.emit(new CloseViewEvent());
     }

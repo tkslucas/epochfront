@@ -165,7 +165,11 @@ export class CallEdictEvent implements GameEvent {
 }
 
 export class SendScoutEvent implements GameEvent {
-  constructor(public readonly tile: TileRef) {}
+  constructor(
+    public readonly tile: TileRef,
+    /** One already out, to turn. */
+    public readonly scout?: number,
+  ) {}
 }
 
 /** Where a game comes from: this page, or a room. */
@@ -461,7 +465,7 @@ export class Transport {
       this.intent({ type: "call_edict", edict: e.edict }),
     );
     this.on(SendScoutEvent, (e) =>
-      this.intent({ type: "scout", tile: e.tile }),
+      this.intent({ type: "scout", tile: e.tile, scout: e.scout }),
     );
     this.on(SendHashEvent, (e) =>
       this.send({ type: "hash", turn: e.tick, hash: e.hash }),

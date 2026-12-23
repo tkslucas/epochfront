@@ -47,6 +47,6 @@ export const edictOf = (path: PathId): EdictId =>
   EDICTS.find((e) => e.path === path)!.id;
 
 /** How long the player has to pick. */
-export const GOLDEN_CHOICE_TICKS = 15 * 10;
+export const GOLDEN_CHOICE_TICKS = 30 * 10;
 /** A golden age's length before bonuses. */
 export const GOLDEN_AGE_TICKS = 75 * 10;

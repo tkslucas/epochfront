@@ -2,8 +2,9 @@ import type { GameMap, TileRef } from "@openfront/engine-api/game/GameMap";
 
 /** Scouts one civilization can have out at once. */
 export const MAX_SCOUTS = 2;
-/** How near a village or natural wonder must be for a scout to reach it. */
+/** How near a scout must come to a village, and to a natural wonder, which only has to be seen. */
 export const SCOUT_REACH = 14;
+export const SCOUT_SPOTS = 34;
 
 /** Tiles between two places a scout steps to. */
 const STEP = 4;
@@ -21,12 +22,16 @@ const WAYS = [
   [1, -1],
 ] as const;
 
-/** Free the first time; then dearer with every age, as villages give more. */
+/** Free the first time; then dearer with every age. */
 export const scoutPrice = (sent: number, age: number): number =>
-  sent === 0 ? 0 : 30_000 + 21_000 * age;
+  sent === 0 ? 0 : 20_000 + 10_000 * age;
 
-/** How long a scout walks before the trail ends. */
-export const scoutTicks = (age: number): number => 450 + 60 * age;
+/** How far they see, and a civilization from its border. */
+export const SCOUT_SIGHT = 45;
+export const HOME_SIGHT = 30;
+
+/** Ticks a scout lasts out of sight of home, without finding anything. */
+export const scoutSupplies = (age: number): number => 200 + 20 * age;
 
 const middle = (map: GameMap, x: number, y: number): TileRef | null => {
   const tx = x * STEP + STEP / 2;

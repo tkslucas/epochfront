@@ -75,7 +75,10 @@ export interface Scout {
   player: number;
   path: TileRef[];
   from: Tick;
+  /** When they reach the end of the path, to choose another. */
   until: Tick;
+  /** When their supplies run out. */
+  ends: Tick;
 }
 
 /** Things worth telling: feed, banners, sounds, and the final chronicle. */

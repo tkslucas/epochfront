@@ -140,6 +140,7 @@ export class Executor {
         return new EpochOrderExecution(player, {
           do: "scout",
           tile: intent.tile,
+          scout: intent.scout,
         });
       case "abandon":
         return new AbandonExecution(player, this.gameID_);

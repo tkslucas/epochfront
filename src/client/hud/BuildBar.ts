@@ -272,13 +272,13 @@ export class BuildBar extends HudElement {
   private scout(me: PlayerView, first: boolean): TemplateResult {
     const { out, price, why } = scoutState(this.game, me);
     const key = keyFor(this.context.settings, "sendScout");
-    const { aiming } = this.context.uiState;
+    const aiming = this.context.uiState.aiming === "new";
     return html`<button
       class="hud-slot ${aiming ? "on" : ""} ${
         this.glints("scout", first) ? "hud-new" : ""
       }"
       aria-disabled=${why !== "" && !aiming}
-      aria-pressed=${!!aiming}
+      aria-pressed=${aiming}
       aria-label="Scout, ${priceWords(price)}"
       @click=${() => {
         this.emit(new AimScoutEvent());
@@ -289,7 +289,7 @@ export class BuildBar extends HudElement {
         tipCard(
           "Scout",
           [
-            "Explores where you send them and collects what villages give",
+            "Goes where you send them, then wanders until supplies run out. Villages and natural wonders restock them. Click a scout to send it elsewhere",
             html`<span class="text-gold"
               >${price === 0 ? "The first is free" : `${renderNumber(price)} gold`}</span
             >`,

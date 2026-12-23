@@ -8,8 +8,10 @@ export interface UIState {
   ghostStructure: PlayerBuildableUnitType | null;
   /** Which wonder, when ghostStructure is Wonder. */
   ghostWonder: WonderId | null;
-  /** The next click on the map sends a scout there. */
-  aiming?: boolean;
+  /** The next click on the map is for a new scout, or for the one with this id. */
+  aiming?: "new" | number | null;
+  /** The player's scout at a point of the screen, if any. */
+  scoutAt?: (x: number, y: number, reach: number) => number | null;
   rocketDirectionUp: boolean;
   upgradeMultiplier: number;
 }

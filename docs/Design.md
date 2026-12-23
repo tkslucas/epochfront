@@ -8,8 +8,8 @@ A real-time territory game built on OpenFront's engine, with Civilization's arc:
 
 1. You pick a start on a parchment map: only coastlines are drawn.
 2. The ground around your land turns from paper into a 3D world as you grow. Villages, resources and natural wonders appear.
-3. Every technology adds one or two things to the build bar, which starts nearly empty. Strategic resources show up when you learn to use them, sometimes on someone else's land. Scouts (the first is free, two at most) lift the paper where you send them and collect what villages on their way give.
-4. Two of an age's three technologies carry you into the next. Your cities, ships and armies change with it, and it brings a golden age: pick which within 15 seconds, or your path picks.
+3. Every technology adds one or two things to the build bar, which starts nearly empty. Strategic resources show up when you learn to use them, sometimes on someone else's land. Scouts (the first is free, two at most) go where you send them, then wander toward villages and natural wonders in sight until their supplies run out; every find restocks them, and a click turns them elsewhere (`engine/src/epoch/Scouting.ts`).
+4. Two of an age's three technologies carry you into the next. Your cities, ships and armies change with it, and it brings a golden age: pick which within 30 seconds, or your path picks.
 5. You win by land (65%), by the star voyage (spaceport, three stages, a countdown everyone sees), or by heritage (hold 8 wonders for 3 minutes).
 
 ## Three paths
