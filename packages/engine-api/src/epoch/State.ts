@@ -48,6 +48,8 @@ export interface EpochPrivate {
   resources: Partial<Record<ResourceId, number>>;
   /** Heritage victory: tick it lands at, while enough wonders are held. */
   heritageAt: Tick | null;
+  /** Unit id of each district, and its adjacency bonus. */
+  adjacency: Record<number, number>;
 }
 
 export type FeatureKind = "village" | "resource" | "landmark";
@@ -130,4 +132,6 @@ export interface EpochUpdate {
   features?: Feature[];
   moments?: (Moment & { tick: Tick })[];
   victory?: { player: number; how: VictoryKind };
+  /** Good places to start, sent once at the beginning. */
+  starts?: TileRef[];
 }

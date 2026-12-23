@@ -1,0 +1,1027 @@
+import { AGES, LAST_AGE, TECHS_TO_ADVANCE } from "@openfront/engine-api/epoch/Ages";
+import { type CivId, civDef } from "@openfront/engine-api/epoch/Civs";
+import {
+  canAdopt,
+  doctrineCost,
+  type DoctrineId,
+  type EdictId,
+  GOLDEN_AGE_TICKS,
+} from "@openfront/engine-api/epoch/Doctrines";
+import {
+  landmarkDef,
+  type LandmarkId,
+} from "@openfront/engine-api/epoch/Landmarks";
+import { addMods, type ModKey, type Mods } from "@openfront/engine-api/epoch/Mods";
+import {
+  resourceDef,
+  type ResourceId,
+  resourceStack,
+} from "@openfront/engine-api/epoch/Resources";
+import type {
+  EpochPrivate,
+  EpochPublic,
+  EpochUpdate,
+  Feature,
+  FeatureKind,
+  Moment,
+  VictoryKind,
+  VillageReward,
+} from "@openfront/engine-api/epoch/State";
+import {
+  buildingDef,
+  HERITAGE_SECONDS,
+  HERITAGE_WONDERS,
+  VOYAGE,
+  VOYAGE_COUNTDOWN_SECONDS,
+} from "@openfront/engine-api/epoch/Structures";
+import {
+  researchPath,
+  type TechDef,
+  techDef,
+  techFor,
+  type TechId,
+  TECHS,
+} from "@openfront/engine-api/epoch/Techs";
+import {
+  WONDER_IDS,
+  wonderDef,
+  type WonderId,
+} from "@openfront/engine-api/epoch/Wonders";
+import type { TileRef } from "@openfront/engine-api/game/GameMap";
+import {
+  PlayerID,
+  PlayerType,
+  Tick,
+  UnitType,
+} from "@openfront/engine-api/game/GameTypes";
+import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
+import type { ClientID, GameSpeed } from "@openfront/engine-api/Schemas";
+import {
+  ADJACENT,
+  adjacency,
+  districtYield,
+  eurekaShare,
+  SPEED_COST,
+  techCost,
+  wonderPrice,
+} from "@openfront/engine-lib/epoch/Rules";
+import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
+import type { Game, Player, Unit } from "../game/Game";
+import type { SnapshotReader, SnapshotWriter } from "../snapshot/SnapshotContext";
+import type { EpochState, PlayerEpochState } from "./EpochState";
+import { eurekaProgress } from "./Eurekas";
+import { PlayerEpoch } from "./PlayerEpoch";
+
+/** A feature as the world generator places it. */
+export interface PlacedFeature {
+  kind: FeatureKind;
+  what: ResourceId | LandmarkId | "";
+  name: string;
+  tile: TileRef;
+}
+
+const ALL_TECHS = TECHS as readonly TechDef[];
+const DISTRICTS = [UnitType.City, ...ADJACENT] as const;
+
+const BASE_SCIENCE = 1.3;
+const BASE_CULTURE = 0.5;
+/** Seconds of science kept while nothing is being researched. */
+const BANK_SECONDS = 90;
+const LANDMARK_SIGHT = 14;
+/** Ticks an adjacency bonus is trusted before it is worked out again. */
+const ADJACENCY_TICKS = 50;
+
+/** Ages, research, culture, wonders and map features. */
+export class EpochSystem {
+  private byPlayer = new Map<number, PlayerEpoch>();
+  private features: Feature[] = [];
+  /** Landmark feature id to the smallIDs that have found it. */
+  private found = new Map<number, Set<number>>();
+  private built = new Map<WonderId, { unit: Unit; owner: number }>();
+  /** How many living civilizations know each tech. */
+  private holders = new Map<TechId, number>();
+  /** Unit id to when its adjacency was last worked out. */
+  private adjacencyAt = new Map<number, Tick>();
+  /** Which nation each player who left had, in case they return. */
+  private left = new Map<ClientID, number>();
+  private announced = false;
+  private started = false;
+
+  private moments: (Moment & { tick: Tick })[] = [];
+  private movedFeatures = new Set<number>();
+  private pendingVictory: { player: number; how: VictoryKind } | null = null;
+
+  constructor(
+    private readonly game: Game,
+    public readonly civs: ReadonlyMap<PlayerID, CivId>,
+    placed: readonly PlacedFeature[],
+    public readonly starts: readonly TileRef[],
+    private random: PseudoRandom,
+    private readonly speed: GameSpeed,
+    restored?: readonly PlayerEpochState[],
+  ) {
+    if (restored !== undefined) {
+      // Restoring: the game's players may still be empty shells.
+      this.byPlayer = new Map(
+        restored.map((p) => [p.id, PlayerEpoch.load(p)]),
+      );
+      return;
+    }
+    this.features = placed.map((f, id) => ({
+      id,
+      kind: f.kind,
+      what: f.what,
+      name: f.name,
+      tile: f.tile,
+      owner: 0,
+      gone: false,
+    }));
+    for (const p of game.allPlayers()) {
+      const civ = civs.get(p.id());
+      if (civ !== undefined) this.byPlayer.set(p.smallID(), new PlayerEpoch(civ));
+    }
+  }
+
+  // ---- Queries ----
+
+  of(player: { smallID(): number }): PlayerEpoch | undefined {
+    return this.byPlayer.get(player.smallID());
+  }
+
+  mod(player: Player, key: ModKey): number {
+    return this.byPlayer.get(player.smallID())?.mod(key) ?? 0;
+  }
+
+  allFeatures(): readonly Feature[] {
+    return this.features;
+  }
+
+  leaderAge(): number {
+    let age = 0;
+    for (const e of this.byPlayer.values()) age = Math.max(age, e.age);
+    return age;
+  }
+
+  /** Whether the player's technology lets them build or launch this. */
+  allows(player: Player, type: UnitType): boolean {
+    const e = this.of(player);
+    // Tribes have no technology and are never asked to build.
+    if (e === undefined) return true;
+    if (type === UnitType.Wonder) return e.known.size > 0;
+    if (type === UnitType.Spaceport) {
+      const level = player.unitsOwned(UnitType.Spaceport);
+      if (level >= VOYAGE.length) return false;
+      return e.known.has(VOYAGE[level].tech);
+    }
+    const tech = techFor(type);
+    return tech === null || e.known.has(tech);
+  }
+
+  costOf(player: Player, tech: TechDef): number {
+    const e = this.of(player);
+    const id = tech.id as TechId;
+    const others = (this.holders.get(id) ?? 0) - (e?.known.has(id) ? 1 : 0);
+    return techCost(tech, this.speed, Math.max(0, others));
+  }
+
+  doctrinePrice(e: PlayerEpoch): number {
+    return Math.round(doctrineCost(e.pointsBought) * SPEED_COST[this.speed]);
+  }
+
+  wonderOwner(id: WonderId): number | null {
+    return this.built.get(id)?.owner ?? null;
+  }
+
+  /** Wonders this player could begin now, ignoring gold. */
+  openWonders(player: Player): WonderId[] {
+    const e = this.of(player);
+    if (e === undefined) return [];
+    if (this.siteOf(player) !== null) return [];
+    return WONDER_IDS.filter(
+      (id) => !this.built.has(id) && e.known.has(wonderDef(id).tech as TechId),
+    );
+  }
+
+  /** The wonder the player is building. */
+  siteOf(player: Player): Unit | null {
+    return (
+      player
+        .units(UnitType.Wonder)
+        .find((u) => u.isActive() && u.isUnderConstruction()) ?? null
+    );
+  }
+
+  // ---- Orders ----
+
+  research(player: Player, goal: TechId, append: boolean): void {
+    const e = this.of(player);
+    if (e === undefined || e.known.has(goal)) return;
+    const path = researchPath(goal, e.known);
+    const rest = e.queue.filter((id) => !path.includes(id));
+    e.queue = append ? [...rest, ...path] : [...path, ...rest];
+    if (e.banked > 0) {
+      const banked = e.banked;
+      e.banked = 0;
+      this.addScience(player, e, banked);
+    }
+  }
+
+  adopt(player: Player, doctrine: DoctrineId): void {
+    const e = this.of(player);
+    if (e === undefined || e.doctrinePoints < 1) return;
+    if (!canAdopt(doctrine, e.doctrines)) return;
+    e.doctrinePoints--;
+    e.doctrines.add(doctrine);
+    e.forgetFixedMods();
+    this.tell({ kind: "doctrine", player: player.smallID(), doctrine });
+    this.refresh(player, e);
+  }
+
+  callEdict(player: Player, edict: EdictId): void {
+    const e = this.of(player);
+    if (e === undefined || e.goldenAges < 1 || e.edict !== null) return;
+    e.goldenAges--;
+    const ticks = Math.floor(GOLDEN_AGE_TICKS * (1 + e.mod("golden")));
+    e.edict = { id: edict, until: this.game.ticks() + ticks };
+    e.changed = true;
+    if (civDef(e.civ).flag === "carnival") {
+      this.addCulture(e, this.doctrinePrice(e) * 0.5);
+    }
+    this.tell({ kind: "edict", player: player.smallID(), edict });
+    this.refresh(player, e);
+  }
+
+  // ---- What the rest of the engine reports ----
+
+  conquered(conqueror: Player, loser: Player): void {
+    const e = this.of(conqueror);
+    if (e === undefined) return;
+    e.deeds.conquests++;
+    if (loser.type() === PlayerType.Bot) return;
+    e.deeds.nations++;
+    this.tell({
+      kind: "conquest",
+      player: conqueror.smallID(),
+      loser: loser.smallID(),
+    });
+    const theirs = this.of(loser);
+    if (theirs === undefined || !e.hasFlag("spoils")) return;
+    const stolen = ALL_TECHS.find(
+      (t) => theirs.known.has(t.id as TechId) && e.canResearch(t),
+    );
+    if (stolen !== undefined) this.learn(conqueror, e, stolen);
+  }
+
+  bombed(player: Player): void {
+    const e = this.of(player);
+    if (e !== undefined) e.deeds.bombed = true;
+  }
+
+  wonderStarted(player: Player, id: WonderId, tile: TileRef): void {
+    this.tell({
+      kind: "wonder_started",
+      player: player.smallID(),
+      wonder: id,
+      tile,
+    });
+  }
+
+  wonderBuilt(unit: Unit, id: WonderId): void {
+    const player = unit.owner();
+    const e = this.of(player);
+    this.built.set(id, { unit, owner: player.smallID() });
+    this.tell({
+      kind: "wonder_built",
+      player: player.smallID(),
+      wonder: id,
+      tile: unit.tile(),
+    });
+    if (e === undefined) return;
+    switch (id) {
+      case "stonehenge":
+      case "forbidden_city":
+        e.doctrinePoints++;
+        break;
+      case "taj_mahal":
+        e.goldenAges++;
+        break;
+      case "great_library": {
+        const waiting = ALL_TECHS.filter(
+          (t) =>
+            t.age <= e.age + 1 &&
+            !e.known.has(t.id as TechId) &&
+            !e.eurekas.has(t.id as TechId),
+        );
+        for (const t of waiting.slice(0, 3)) this.eureka(player, e, t);
+        break;
+      }
+    }
+    this.refresh(player, e);
+  }
+
+  /** Someone else finished it first. */
+  wonderLost(player: Player, id: WonderId, refund: number): void {
+    player.addGold(BigInt(refund));
+    this.tell({
+      kind: "wonder_lost",
+      player: player.smallID(),
+      wonder: id,
+      refund,
+    });
+  }
+
+  voyageStage(port: Unit): void {
+    const player = port.owner();
+    const stage = port.level();
+    this.tell({
+      kind: "voyage",
+      player: player.smallID(),
+      stage,
+      tile: port.tile(),
+    });
+    const e = this.of(player);
+    if (e === undefined) return;
+    e.changed = true;
+    if (stage >= VOYAGE.length && e.voyageAt === null) {
+      e.voyageAt = this.game.ticks() + VOYAGE_COUNTDOWN_SECONDS * 10;
+      this.tell({
+        kind: "voyage_countdown",
+        player: player.smallID(),
+        at: e.voyageAt,
+        tile: port.tile(),
+      });
+    }
+  }
+
+  /** The nation this client left behind, by smallID. */
+  leftBy(clientID: ClientID): number | undefined {
+    return this.left.get(clientID);
+  }
+
+  tookOver(player: Player, clientID: ClientID, name: string): void {
+    const e = this.of(player);
+    if (e !== undefined) e.changed = true;
+    this.left.delete(clientID);
+    this.tell({ kind: "takeover", player: player.smallID(), name });
+  }
+
+  abandoned(player: Player, clientID: ClientID | null, name: string): void {
+    if (clientID !== null) this.left.set(clientID, player.smallID());
+    this.tell({ kind: "abandoned", player: player.smallID(), name });
+  }
+
+  // ---- Every tick ----
+
+  tick(): void {
+    const now = this.game.ticks();
+    if (!this.started) this.start();
+    if (!this.game.inSpawnPhase()) {
+      if (now % 5 === 0) {
+        this.checkFeatures();
+        this.checkWonders();
+      }
+      if (now % 10 === 0) this.countHolders();
+      for (const [smallID, e] of this.byPlayer) {
+        if ((now + smallID) % 10 !== 0) continue;
+        const player = this.game.playerBySmallID(smallID);
+        if (player.isPlayer() && player.isAlive()) this.second(player, e);
+      }
+      if (now % 10 === 0) this.checkVictories(now);
+    }
+    this.flush(now);
+  }
+
+  /** The first update carries everything, so clients can draw the map. */
+  private start(): void {
+    this.started = true;
+    for (const f of this.features) this.movedFeatures.add(f.id);
+    this.game.addUpdate({
+      type: GameUpdateType.Epoch,
+      starts: [...this.starts],
+    });
+  }
+
+  private second(player: Player, e: PlayerEpoch): void {
+    const now = this.game.ticks();
+    if (e.edict !== null && now >= e.edict.until) {
+      e.edict = null;
+      e.changed = true;
+    }
+    if (!e.deeds.attacked && player.incomingAttacks().length > 0) {
+      e.deeds.attacked = true;
+    }
+    this.refresh(player, e);
+    this.addScience(player, e, e.science);
+    this.addCulture(e, e.culture);
+    this.checkEurekas(player, e);
+  }
+
+  /** Works out bonuses and income from what the player holds now. */
+  private refresh(player: Player, e: PlayerEpoch): void {
+    const mods = e.fixedMods();
+    addMods(mods, e.edictMods());
+
+    e.resources.clear();
+    const carnival = civDef(e.civ).flag === "carnival";
+    for (const f of this.features) {
+      if (f.owner !== player.smallID() || f.gone) continue;
+      if (f.kind === "landmark") {
+        addMods(mods, landmarkDef(f.what as LandmarkId).mods);
+      } else if (f.kind === "resource") {
+        const id = f.what as ResourceId;
+        const def = resourceDef(id);
+        if (
+          def.revealedBy !== undefined &&
+          !e.known.has(def.revealedBy as TechId)
+        ) {
+          continue;
+        }
+        const n = e.resources.get(id) ?? 0;
+        e.resources.set(id, n + 1);
+        const double = carnival && def.kind === "luxury" ? 2 : 1;
+        addMods(mods, def.mods, resourceStack(n) * double);
+      }
+    }
+
+    e.wonders = [];
+    for (const [id, w] of this.built) {
+      if (w.owner !== player.smallID()) continue;
+      e.wonders.push(id);
+      addMods(mods, wonderDef(id).mods);
+    }
+    if (e.hasFlag("heritage")) {
+      const each = 0.04 * e.wonders.length;
+      addMods(mods, { gold: each, science: each, culture: each });
+    }
+
+    let science = BASE_SCIENCE + (mods.scienceFlat ?? 0);
+    let culture = BASE_CULTURE + (mods.cultureFlat ?? 0);
+    let gold = mods.goldFlat ?? 0;
+    const previous = e.mods;
+    e.mods = mods;
+    for (const unit of player.units(DISTRICTS)) {
+      if (unit.isUnderConstruction()) continue;
+      const y = districtYield(
+        unit.type(),
+        unit.level(),
+        this.adjacencyOf(player, e, unit),
+      );
+      science += y.science;
+      culture += y.culture;
+      gold += y.gold;
+    }
+    if (e.hasFlag("treasury")) {
+      gold += Math.min(6000, Number(player.gold()) * 0.001);
+    }
+    e.science = science * (1 + (mods.science ?? 0));
+    e.culture = culture * (1 + (mods.culture ?? 0));
+    e.goldFlat = Math.round(gold * (1 + (mods.gold ?? 0)));
+    mods.goldFlat = e.goldFlat;
+
+    const port = player.units(UnitType.Spaceport)[0];
+    const voyage =
+      port === undefined || (port.isUnderConstruction() && port.level() === 1)
+        ? 0
+        : port.level();
+    const score = this.scoreOf(player, e);
+    if (
+      voyage !== e.voyage ||
+      score !== e.score ||
+      !sameMods(previous, mods)
+    ) {
+      e.changed = true;
+    }
+    e.voyage = voyage;
+    e.score = score;
+  }
+
+  private adjacencyOf(player: Player, e: PlayerEpoch, unit: Unit): number {
+    if (unit.type() === UnitType.City) return 0;
+    const now = this.game.ticks();
+    const at = this.adjacencyAt.get(unit.id());
+    const known = e.adjacency.get(unit.id());
+    if (at !== undefined && known !== undefined && now - at < ADJACENCY_TICKS) {
+      return known;
+    }
+    const { total } = adjacency(
+      this.game,
+      this.features,
+      player,
+      unit.type(),
+      unit.tile(),
+    );
+    this.adjacencyAt.set(unit.id(), now);
+    e.adjacency.set(unit.id(), total);
+    return total;
+  }
+
+  private scoreOf(player: Player, e: PlayerEpoch): number {
+    const land = this.game.numLandTiles();
+    return Math.round(
+      (player.numTilesOwned() / Math.max(1, land)) * 500 +
+        e.known.size * 4 +
+        e.doctrines.size * 5 +
+        e.wonders.length * 25 +
+        e.age * 15 +
+        player.unitsOwned(UnitType.City) * 3 +
+        e.voyage * 40,
+    );
+  }
+
+  // ---- Research ----
+
+  private addScience(player: Player, e: PlayerEpoch, amount: number): void {
+    let left = amount;
+    const costOf = (t: TechDef) => this.costOf(player, t);
+    // Bounded: each pass finishes a tech or spends what is left.
+    for (let i = 0; i < 8 && left > 0; i++) {
+      const tech = e.current(costOf);
+      if (tech === null) {
+        e.banked = Math.min(e.science * BANK_SECONDS, e.banked + left);
+        return;
+      }
+      const id = tech.id as TechId;
+      const cost = costOf(tech);
+      const have = (e.progress.get(id) ?? 0) + left;
+      if (have < cost) {
+        e.progress.set(id, have);
+        return;
+      }
+      left = have - cost;
+      this.learn(player, e, tech);
+    }
+  }
+
+  private learn(player: Player, e: PlayerEpoch, tech: TechDef): void {
+    const id = tech.id as TechId;
+    if (e.known.has(id)) return;
+    e.known.add(id);
+    e.progress.delete(id);
+    e.queue = e.queue.filter((q) => q !== id);
+    e.forgetFixedMods();
+    this.tell({ kind: "tech", player: player.smallID(), tech: id });
+    if (id === "philosophy") e.doctrinePoints++;
+    this.maybeAdvance(player, e);
+  }
+
+  private maybeAdvance(player: Player, e: PlayerEpoch): void {
+    if (e.age >= LAST_AGE || e.techsOfAge(e.age) < TECHS_TO_ADVANCE) return;
+    const first = this.leaderAge() <= e.age;
+    e.age++;
+    e.goldenAges++;
+    e.changed = true;
+    this.tell({ kind: "age", player: player.smallID(), age: e.age, first });
+    // The first in the world to reach an age is halfway to a doctrine.
+    if (first) this.addCulture(e, this.doctrinePrice(e) * 0.5);
+    if (e.hasFlag("enlightenment")) {
+      const gift = ALL_TECHS.find((t) => t.age === e.age && e.canResearch(t));
+      if (gift !== undefined) this.learn(player, e, gift);
+    }
+  }
+
+  private addCulture(e: PlayerEpoch, amount: number): void {
+    e.cultureStored += amount;
+    let price = this.doctrinePrice(e);
+    while (e.cultureStored >= price) {
+      e.cultureStored -= price;
+      e.pointsBought++;
+      e.doctrinePoints++;
+      price = this.doctrinePrice(e);
+    }
+  }
+
+  private checkEurekas(player: Player, e: PlayerEpoch): void {
+    for (const tech of ALL_TECHS) {
+      if (tech.age > e.age + 1) break;
+      const id = tech.id as TechId;
+      if (e.known.has(id) || e.eurekas.has(id)) continue;
+      const [done, of] = eurekaProgress(tech.eureka.rule, player, e, this.game);
+      if (done >= of) this.eureka(player, e, tech);
+    }
+  }
+
+  private eureka(player: Player, e: PlayerEpoch, tech: TechDef): void {
+    const id = tech.id as TechId;
+    e.eurekas.add(id);
+    const cost = this.costOf(player, tech);
+    e.progress.set(id, (e.progress.get(id) ?? 0) + cost * eurekaShare(player));
+    this.tell({ kind: "eureka", player: player.smallID(), tech: id });
+    if (civDef(e.civ).flag === "sages") {
+      this.addCulture(e, this.doctrinePrice(e) * 0.12);
+    }
+    if ((e.progress.get(id) ?? 0) >= cost && e.canResearch(tech)) {
+      this.learn(player, e, tech);
+    }
+  }
+
+  private countHolders(): void {
+    this.holders.clear();
+    for (const [smallID, e] of this.byPlayer) {
+      const player = this.game.playerBySmallID(smallID);
+      if (!player.isPlayer() || !player.isAlive()) continue;
+      for (const id of e.known) {
+        this.holders.set(id, (this.holders.get(id) ?? 0) + 1);
+      }
+    }
+  }
+
+  // ---- The map ----
+
+  private checkFeatures(): void {
+    for (const f of this.features) {
+      if (f.gone) continue;
+      const owner = this.game.ownerID(f.tile);
+      if (owner !== f.owner) {
+        f.owner = owner;
+        this.movedFeatures.add(f.id);
+      }
+      if (f.kind === "village" && owner !== 0) this.reachVillage(f, owner);
+      else if (f.kind === "landmark") this.findLandmark(f);
+    }
+  }
+
+  private reachVillage(f: Feature, owner: number): void {
+    const e = this.byPlayer.get(owner);
+    if (e === undefined) return;
+    const player = this.game.playerBySmallID(owner) as Player;
+    f.gone = true;
+    this.movedFeatures.add(f.id);
+    e.deeds.villages++;
+    const scale =
+      (1 + 0.7 * e.age) * (civDef(e.civ).flag === "raiders" ? 2 : 1);
+    const reward = this.drawReward(e);
+    let amount = 0;
+    let tech: TechId | undefined;
+    switch (reward) {
+      case "gold":
+        amount = Math.round(this.random.nextInt(35, 60) * scale) * 1000;
+        player.addGold(BigInt(amount), f.tile);
+        break;
+      case "troops": {
+        const max = this.game.config().maxTroops(player);
+        amount = Math.floor(max * 0.06 * Math.min(2, scale));
+        player.addTroops(amount);
+        break;
+      }
+      case "science": {
+        const current = e.current((t) => this.costOf(player, t));
+        amount = Math.round(
+          (current === null ? 20 : this.costOf(player, current) * 0.45) *
+            (scale > 1.9 && e.age === 0 ? 2 : 1),
+        );
+        this.addScience(player, e, amount);
+        break;
+      }
+      case "culture":
+        amount = Math.round(this.doctrinePrice(e) * 0.4);
+        this.addCulture(e, amount);
+        break;
+      case "eureka": {
+        const def = ALL_TECHS.find(
+          (t) =>
+            t.age <= e.age &&
+            !e.known.has(t.id as TechId) &&
+            !e.eurekas.has(t.id as TechId),
+        );
+        if (def !== undefined) {
+          tech = def.id as TechId;
+          this.eureka(player, e, def);
+        }
+        break;
+      }
+      case "map":
+        // Only the client keeps the unexplored parts of the map.
+        break;
+    }
+    this.tell({
+      kind: "village",
+      player: owner,
+      tile: f.tile,
+      reward,
+      amount,
+      ...(tech === undefined ? {} : { tech }),
+    });
+  }
+
+  private drawReward(e: PlayerEpoch): VillageReward {
+    const roll = this.random.nextInt(0, 100);
+    if (roll < 32) return "gold";
+    if (roll < 52) return "troops";
+    if (roll < 68) return "science";
+    if (roll < 82) return "culture";
+    if (roll < 93) {
+      const left = ALL_TECHS.some(
+        (t) =>
+          t.age <= e.age &&
+          !e.known.has(t.id as TechId) &&
+          !e.eurekas.has(t.id as TechId),
+      );
+      return left ? "eureka" : "gold";
+    }
+    return "map";
+  }
+
+  private findLandmark(f: Feature): void {
+    let found = this.found.get(f.id);
+    if (found === undefined) this.found.set(f.id, (found = new Set()));
+    const map = this.game.map();
+    const cx = map.x(f.tile);
+    const cy = map.y(f.tile);
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const x = cx + (dx * LANDMARK_SIGHT) / 2;
+        const y = cy + (dy * LANDMARK_SIGHT) / 2;
+        if (!map.isValidCoord(x, y)) continue;
+        const owner = map.ownerID(map.ref(x, y));
+        if (owner === 0 || found.has(owner)) continue;
+        const e = this.byPlayer.get(owner);
+        if (e === undefined) continue;
+        const first = found.size === 0;
+        found.add(owner);
+        e.deeds.landmarks++;
+        this.addCulture(e, this.doctrinePrice(e) * (first ? 0.6 : 0.3));
+        this.tell({
+          kind: "landmark",
+          player: owner,
+          tile: f.tile,
+          landmark: f.what as LandmarkId,
+          name: f.name,
+        });
+      }
+    }
+  }
+
+  private checkWonders(): void {
+    for (const [id, w] of this.built) {
+      if (!w.unit.isActive()) {
+        this.built.delete(id);
+        this.markChanged(w.owner);
+        this.tell({
+          kind: "wonder_fallen",
+          player: w.owner,
+          wonder: id,
+          tile: w.unit.tile(),
+        });
+        continue;
+      }
+      const owner = w.unit.owner().smallID();
+      if (owner === w.owner) continue;
+      this.markChanged(w.owner);
+      this.markChanged(owner);
+      this.tell({
+        kind: "wonder_taken",
+        player: owner,
+        from: w.owner,
+        wonder: id,
+        tile: w.unit.tile(),
+      });
+      w.owner = owner;
+    }
+  }
+
+  private markChanged(smallID: number): void {
+    const e = this.byPlayer.get(smallID);
+    if (e !== undefined) e.changed = true;
+  }
+
+  // ---- Winning ----
+
+  private checkVictories(now: Tick): void {
+    const over = this.game.getWinner() !== null;
+    if (over && !this.announced) {
+      this.announced = true;
+      const winner = this.game.getWinner();
+      if (winner !== null && typeof winner !== "string") {
+        this.pendingVictory ??= { player: winner.smallID(), how: "conquest" };
+      }
+    }
+    for (const [smallID, e] of this.byPlayer) {
+      const player = this.game.playerBySmallID(smallID);
+      if (!player.isPlayer()) continue;
+      this.checkVoyage(player, e, now, over);
+      this.checkHeritage(player, e, now, over);
+    }
+  }
+
+  private checkVoyage(
+    player: Player,
+    e: PlayerEpoch,
+    now: Tick,
+    over: boolean,
+  ): void {
+    const ports = player
+      .units(UnitType.Spaceport)
+      .filter((u) => u.isActive() && u.level() >= VOYAGE.length);
+    if (e.voyageAt === null) {
+      // A captured spaceport has to build its last stage again.
+      for (const port of ports) port.decreaseLevel();
+      return;
+    }
+    const safe = ports.length > 0;
+    if (!safe) {
+      e.voyageAt = null;
+      e.changed = true;
+      this.tell({ kind: "voyage_failed", player: player.smallID() });
+    } else if (now >= e.voyageAt && !over) {
+      this.win(player, "voyage");
+    }
+  }
+
+  private checkHeritage(
+    player: Player,
+    e: PlayerEpoch,
+    now: Tick,
+    over: boolean,
+  ): void {
+    const enough = player.isAlive() && e.wonders.length >= HERITAGE_WONDERS;
+    if (enough && e.heritageAt === null) {
+      e.heritageAt = now + HERITAGE_SECONDS * 10;
+      this.tell({
+        kind: "heritage_countdown",
+        player: player.smallID(),
+        at: e.heritageAt,
+      });
+    } else if (!enough && e.heritageAt !== null) {
+      e.heritageAt = null;
+      this.tell({ kind: "heritage_failed", player: player.smallID() });
+    } else if (enough && !over && now >= e.heritageAt!) {
+      this.win(player, "heritage");
+    }
+  }
+
+  private win(player: Player, how: VictoryKind): void {
+    this.pendingVictory = { player: player.smallID(), how };
+    this.announced = true;
+    this.game.setWinner(player, this.game.stats().stats());
+  }
+
+  // ---- Telling the client ----
+
+  private tell(moment: Moment): void {
+    this.moments.push({ ...moment, tick: this.game.ticks() });
+  }
+
+  private flush(now: Tick): void {
+    const update: EpochUpdate = {};
+    if (this.movedFeatures.size > 0) {
+      update.features = [];
+      for (const id of this.movedFeatures) {
+        update.features.push({ ...this.features[id] });
+      }
+      this.movedFeatures.clear();
+    }
+    if (this.moments.length > 0) {
+      update.moments = this.moments;
+      this.moments = [];
+    }
+    if (this.pendingVictory !== null) {
+      update.victory = this.pendingVictory;
+      this.pendingVictory = null;
+    }
+    if (now % 5 === 0 || update.moments !== undefined) {
+      const players: EpochPublic[] = [];
+      for (const [smallID, e] of this.byPlayer) {
+        if (!e.changed) continue;
+        e.changed = false;
+        players.push(this.publicView(smallID, e));
+      }
+      if (players.length > 0) update.players = players;
+      const own: EpochPrivate[] = [];
+      for (const [smallID, e] of this.byPlayer) {
+        const player = this.game.playerBySmallID(smallID);
+        if (!player.isPlayer() || player.type() !== PlayerType.Human) continue;
+        own.push(this.privateView(player, e));
+      }
+      if (own.length > 0) update.own = own;
+    }
+    for (const _ in update) {
+      this.game.addUpdate({ type: GameUpdateType.Epoch, ...update });
+      break;
+    }
+  }
+
+  /** Resends everything, for a client whose view starts now. */
+  resync(): void {
+    for (const f of this.features) this.movedFeatures.add(f.id);
+    for (const e of this.byPlayer.values()) e.changed = true;
+  }
+
+  private publicView(player: number, e: PlayerEpoch): EpochPublic {
+    return {
+      player,
+      civ: e.civ,
+      age: e.age,
+      score: e.score,
+      techs: e.known.size,
+      wonders: [...e.wonders],
+      mods: { ...e.mods },
+      edict: e.edict === null ? null : { ...e.edict },
+      voyage: e.voyage,
+    };
+  }
+
+  private privateView(player: Player, e: PlayerEpoch): EpochPrivate {
+    const costs: EpochPrivate["costs"] = {};
+    const eurekas: EpochPrivate["eurekaProgress"] = {};
+    for (const tech of ALL_TECHS) {
+      const id = tech.id as TechId;
+      if (e.known.has(id)) continue;
+      costs[id] = this.costOf(player, tech);
+      if (tech.age <= e.age + 1 && !e.eurekas.has(id)) {
+        eurekas[id] = eurekaProgress(tech.eureka.rule, player, e, this.game);
+      }
+    }
+    const current = e.current((t) => this.costOf(player, t));
+    const queue =
+      current === null || e.queue[0] === current.id
+        ? [...e.queue]
+        : [
+            current.id as TechId,
+            ...e.queue.filter((id) => id !== current.id),
+          ];
+    const perTick = Number(this.game.config().goldAdditionRate(player));
+    return {
+      player: player.smallID(),
+      known: [...e.known],
+      eurekas: [...e.eurekas],
+      queue,
+      progress: Object.fromEntries(e.progress),
+      costs,
+      eurekaProgress: eurekas,
+      science: e.science,
+      culture: e.culture,
+      goldRate: perTick * 10,
+      cultureStored: e.cultureStored,
+      cultureNext: this.doctrinePrice(e),
+      doctrines: [...e.doctrines],
+      doctrinePoints: e.doctrinePoints,
+      goldenAges: e.goldenAges,
+      resources: Object.fromEntries(e.resources),
+      heritageAt: e.heritageAt,
+      adjacency: Object.fromEntries(e.adjacency),
+    };
+  }
+
+  // ---- Snapshots ----
+
+  save(w: SnapshotWriter): EpochState {
+    return {
+      started: this.started,
+      announced: this.announced,
+      speed: this.speed,
+      random: w.random(this.random),
+      starts: [...this.starts],
+      features: this.features.map((f) => ({ ...f })),
+      moved: [...this.movedFeatures],
+      found: [...this.found].map(([id, who]) => [id, [...who]]),
+      built: [...this.built].map(([id, b]) => [id, w.unit(b.unit), b.owner]),
+      holders: [...this.holders],
+      adjacencyAt: [...this.adjacencyAt],
+      left: [...this.left],
+      players: [...this.byPlayer].map(([id, e]) => e.save(id)),
+    };
+  }
+
+  static load(s: EpochState, r: SnapshotReader): EpochSystem {
+    const system = new EpochSystem(
+      r.game,
+      new Map(),
+      [],
+      s.starts,
+      r.random(s.random),
+      s.speed,
+      s.players,
+    );
+    system.started = s.started;
+    system.announced = s.announced;
+    system.features = s.features;
+    system.movedFeatures = new Set(s.moved);
+    system.found = new Map(s.found.map(([id, who]) => [id, new Set(who)]));
+    system.built = new Map(
+      s.built.map(([id, unit, owner]) => [id, { unit: r.unit(unit), owner }]),
+    );
+    system.holders = new Map(s.holders);
+    system.adjacencyAt = new Map(s.adjacencyAt);
+    system.left = new Map(s.left);
+    return system;
+  }
+
+  /** The gold a wonder would cost this player now. */
+  wonderCost(player: Player, id: WonderId): number {
+    return wonderPrice(player, id);
+  }
+
+  buildingAge(type: UnitType): number {
+    return buildingDef(type)?.from ?? 0;
+  }
+
+  ageName(player: Player): string {
+    return AGES[this.of(player)?.age ?? 0].name;
+  }
+}
+
+function sameMods(a: Mods, b: Mods): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<ModKey>;
+  for (const k of keys) if ((a[k] ?? 0) !== (b[k] ?? 0)) return false;
+  return true;
+}

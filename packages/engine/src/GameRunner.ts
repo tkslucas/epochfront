@@ -6,6 +6,7 @@ import { GameMap, TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   AllPlayers,
   BuildableUnit,
+  Cell,
   ColoredTeams,
   CustomGameMap,
   GameMapSize,
@@ -41,7 +42,11 @@ import { packUnitUpdates } from "@openfront/engine-lib/game/PackedUnitUpdates";
 import { loadTerrainMap } from "@openfront/engine-lib/game/TerrainMapLoader";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import { simpleHash } from "@openfront/engine-lib/Util";
+import { placeFeatures } from "@openfront/engine-lib/worldgen/index";
 import { EngineConfig } from "./configuration/EngineConfig";
+import { EpochExecution } from "./epoch/EpochExecutions";
+import { EpochSystem } from "./epoch/EpochSystem";
+import { assignCivs, worldNations } from "./epoch/Setup";
 import { applyEditorCommand } from "./editor/EditorCommands";
 import { structureExecution } from "./execution/ConstructionExecution";
 import { DoomsdayClockExecution } from "./execution/DoomsdayClockExecution";
@@ -88,13 +93,20 @@ export async function createGameRunner(
     );
   });
 
-  const nations = createNationsForGame(
-    gameStart,
-    gameMap.nations,
-    gameMap.additionalNations,
-    humans.length,
-    random,
-  );
+  const { epoch, world } = gameStart.config;
+  const drawn =
+    world === undefined
+      ? null
+      : worldNations(gameStart, gameMap.nations, humans, random);
+  const nations =
+    drawn?.nations ??
+    createNationsForGame(
+      gameStart,
+      gameMap.nations,
+      gameMap.additionalNations,
+      humans.length,
+      random,
+    );
 
   const game: Game = createGame(
     humans,
@@ -104,6 +116,36 @@ export async function createGameRunner(
     config,
     gameMap.teamGameSpawnAreas,
   );
+
+  if (epoch !== undefined && !editor) {
+    const taken = new Set(nations.map((n) => n.spawnCell?.toString()));
+    const starts = (
+      drawn?.starts ??
+      gameMap.nations
+        .filter((n) => n.coordinates !== undefined)
+        .map((n) => new Cell(n.coordinates![0], n.coordinates![1]))
+        .filter((c) => !taken.has(c.toString()))
+    )
+      .filter((c) => game.isValidCoord(c.x, c.y))
+      .map((c) => game.ref(c.x, c.y));
+    const seed = world?.seed ?? simpleHash(gameStart.gameID);
+    const homes = [
+      ...starts,
+      ...nations
+        .filter((n) => n.spawnCell !== undefined)
+        .map((n) => game.ref(n.spawnCell!.x, n.spawnCell!.y)),
+    ];
+    game.setEpoch(
+      new EpochSystem(
+        game,
+        drawn?.civs ?? assignCivs(gameStart, humans, nations, random),
+        placeFeatures(game.map(), seed, homes),
+        starts,
+        new PseudoRandom(simpleHash(gameStart.gameID) + 77),
+        epoch.speed ?? "standard",
+      ),
+    );
+  }
 
   const gr = new GameRunner(
     game,
@@ -290,6 +332,8 @@ export class GameRunner {
 
   /** What every running game has, however it started. */
   private addRunningGameExecutions(): void {
+    const epoch = this.game.epoch();
+    if (epoch !== null) this.game.addExecution(new EpochExecution(epoch));
     this.game.addExecution(new WinCheckExecution());
     if (this.game.config().doomsdayClockConfig().enabled) {
       this.game.addExecution(new DoomsdayClockExecution());

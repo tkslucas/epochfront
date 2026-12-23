@@ -282,7 +282,7 @@ export const TECHS = [
     row: 5,
     icon: "compass",
     requires: ["shipbuilding"],
-    mods: { vision: 30, trade: 0.1, boatSpeed: 0.2 },
+    mods: { vision: 30, trade: 0.15 },
     eureka: {
       text: "Earn 400K from trade",
       rule: { kind: "tradeGold", n: 400_000 },
@@ -444,7 +444,7 @@ export const TECHS = [
     row: 5,
     icon: "steam-locomotive",
     requires: ["navigation", "banking"],
-    mods: { train: 0.25, boatSpeed: 0.3, naval: 0.2 },
+    mods: { train: 0.25, boatSpeed: 0.5, naval: 0.2 },
     eureka: { text: "Hold coal", rule: { kind: "resource", id: "coal" } },
     line: "The wind was thanked, and let go.",
   },

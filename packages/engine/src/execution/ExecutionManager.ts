@@ -6,6 +6,13 @@ import {
 } from "@openfront/engine-api/Schemas";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import { simpleHash } from "@openfront/engine-lib/Util";
+import { UnitType } from "@openfront/engine-api/game/GameTypes";
+import {
+  AbandonExecution,
+  EpochOrderExecution,
+  TakeoverExecution,
+  WonderExecution,
+} from "../epoch/EpochExecutions";
 import { Execution, Game } from "../game/Game";
 import { AllianceExtensionExecution } from "./alliance/AllianceExtensionExecution";
 import { AllianceRejectExecution } from "./alliance/AllianceRejectExecution";
@@ -59,6 +66,10 @@ export class Executor {
   }
 
   createExec(intent: StampedIntent): Execution {
+    // The one intent from someone who isn't a player yet.
+    if (intent.type === "takeover") {
+      return new TakeoverExecution(intent.clientID, intent.username);
+    }
     const player = this.mg.playerByClientID(intent.clientID);
     if (!player) {
       console.warn(`player with clientID ${intent.clientID} not found`);
@@ -114,7 +125,30 @@ export class Executor {
         return new EmbargoExecution(player, intent.targetID, intent.action);
       case "embargo_all":
         return new EmbargoAllExecution(player, intent.action);
+      case "research":
+        return new EpochOrderExecution(player, {
+          do: "research",
+          tech: intent.tech,
+          append: intent.append ?? false,
+        });
+      case "adopt_doctrine":
+        return new EpochOrderExecution(player, {
+          do: "adopt",
+          doctrine: intent.doctrine,
+        });
+      case "call_edict":
+        return new EpochOrderExecution(player, {
+          do: "edict",
+          edict: intent.edict,
+        });
+      case "abandon":
+        return new AbandonExecution(player, this.gameID_);
       case "build_unit":
+        if (intent.unit === UnitType.Wonder) {
+          return intent.wonder === undefined
+            ? new NoOpExecution()
+            : new WonderExecution(player, intent.wonder, intent.tile);
+        }
         return new ConstructionExecution(
           player,
           intent.unit,

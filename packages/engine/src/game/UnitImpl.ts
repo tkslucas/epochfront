@@ -1,3 +1,8 @@
+import {
+  WONDER_IDS,
+  type WonderId,
+  wonderIndex,
+} from "@openfront/engine-api/epoch/Wonders";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   MessageType,
@@ -37,6 +42,13 @@ import { AllUnitParams, EngineUnitInfo, Player, Unit } from "./Game";
 import { GameImpl } from "./GameImpl";
 import { PlayerImpl } from "./PlayerImpl";
 
+/** Structures whose levels are launch tubes. */
+const LAUNCHERS: readonly UnitType[] = [
+  UnitType.MissileSilo,
+  UnitType.SAMLauncher,
+  UnitType.Airfield,
+];
+
 export class UnitImpl implements Unit {
   private _active = true;
   private _targetTile: TileRef | undefined;
@@ -64,6 +76,8 @@ export class UnitImpl implements Unit {
   private _targetable: boolean = true;
   private _loaded: boolean | undefined;
   private _trainType: TrainType | undefined;
+  private _wonder: WonderId | undefined;
+  private _buildTicks: number | undefined;
   // Nuke only
   private _deletionAt: number | null = null;
   private _samLauncherState: SamLauncherState | undefined;
@@ -119,6 +133,10 @@ export class UnitImpl implements Unit {
     this._loaded =
       "loaded" in params ? (params.loaded ?? undefined) : undefined;
     this._trainType = "trainType" in params ? params.trainType : undefined;
+    if ("wonder" in params) {
+      this._wonder = params.wonder as WonderId;
+      this._buildTicks = params.buildTicks as number;
+    }
 
     switch (this._type) {
       case UnitType.Warship:
@@ -128,6 +146,13 @@ export class UnitImpl implements Unit {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
+      case UnitType.Campus:
+      case UnitType.Monument:
+      case UnitType.Market:
+      case UnitType.SiegeWorkshop:
+      case UnitType.Airfield:
+      case UnitType.Spaceport:
+      case UnitType.Wonder:
         this.mg.stats().unitBuild(_owner, this._type);
     }
   }
@@ -205,6 +230,8 @@ export class UnitImpl implements Unit {
       hasTrainStation: this._hasTrainStation,
       trainType: this._trainType,
       loaded: this._loaded,
+      variant: this._wonder === undefined ? undefined : wonderIndex(this._wonder),
+      buildTicks: this._underConstruction ? this._buildTicks : undefined,
     };
     return update;
   }
@@ -264,6 +291,13 @@ export class UnitImpl implements Unit {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
+      case UnitType.Campus:
+      case UnitType.Monument:
+      case UnitType.Market:
+      case UnitType.SiegeWorkshop:
+      case UnitType.Airfield:
+      case UnitType.Spaceport:
+      case UnitType.Wonder:
         this.mg.stats().unitCapture(newOwner, this._type);
         this.mg.stats().unitLose(this._owner, this._type);
         break;
@@ -289,7 +323,9 @@ export class UnitImpl implements Unit {
   }
 
   maxHealth(): number {
-    const base = this.info().maxHealth ?? 1;
+    const base = Math.floor(
+      (this.info().maxHealth ?? 1) * (1 + this._owner.mod("naval")),
+    );
     // veterancy() is 0 for non-warships, so this returns base for them.
     return maxHealthWithVeterancy(
       base,
@@ -549,6 +585,14 @@ export class UnitImpl implements Unit {
     return this._underConstruction;
   }
 
+  setBuildTicks(ticks: number): void {
+    this._buildTicks = ticks;
+  }
+
+  wonder(): WonderId | undefined {
+    return this._wonder;
+  }
+
   setUnderConstruction(underConstruction: boolean): void {
     if (this._underConstruction !== underConstruction) {
       this._underConstruction = underConstruction;
@@ -777,7 +821,7 @@ export class UnitImpl implements Unit {
     // unitCount()/unitsOwned() are level-weighted and memoised on these versions
     this.mg.bumpUnitsVersion();
     this._owner._myUnitsVersion++;
-    if ([UnitType.MissileSilo, UnitType.SAMLauncher].includes(this.type())) {
+    if (LAUNCHERS.includes(this.type())) {
       this._missileTimerQueue.push(this.mg.ticks());
       this.bookSiloDeparture();
     }
@@ -800,7 +844,7 @@ export class UnitImpl implements Unit {
 
   decreaseLevel(destroyer?: Player): void {
     this._level--;
-    if ([UnitType.MissileSilo, UnitType.SAMLauncher].includes(this.type())) {
+    if (LAUNCHERS.includes(this.type())) {
       this._missileTimerQueue.pop();
     }
     if (this._type === UnitType.SAMLauncher) {
@@ -888,6 +932,8 @@ export class UnitImpl implements Unit {
       loaded: this._loaded ?? null,
       trainType: this._trainType ?? null,
       deletionAt: this._deletionAt,
+      wonder: this._wonder ?? null,
+      buildTicks: this._buildTicks ?? null,
       samLauncherState: this._samLauncherState
         ? {
             upgradeStartTick: this._samLauncherState.upgradeStartTick,
@@ -941,6 +987,8 @@ export class UnitImpl implements Unit {
     this._loaded = s.loaded ?? undefined;
     this._trainType = s.trainType ?? undefined;
     this._deletionAt = s.deletionAt;
+    this._wonder = s.wonder ?? undefined;
+    this._buildTicks = s.buildTicks ?? undefined;
     this._samLauncherState = s.samLauncherState
       ? { ...s.samLauncherState }
       : undefined;
@@ -949,8 +997,9 @@ export class UnitImpl implements Unit {
 
 export const UnitSnapshot = snapshotType({
   name: "Unit",
-  version: 2,
+  version: 3,
   migrations: {
+    2: (d) => ({ ...d, wonder: null, buildTicks: null }),
     // v1 rebuilt a silo's departure schedule from its cooldown queue at each
     // launch; rebuild it once from the saved queue the same way.
     1: (d) => ({
@@ -968,6 +1017,8 @@ export const UnitSnapshot = snapshotType({
     tile: zTile(),
     lastTile: zTile(),
     active: z.boolean(),
+    wonder: z.enum(WONDER_IDS).nullable(),
+    buildTicks: zInt().nullable(),
     targetTile: zTile().nullable(),
     targetPlayer: zPlayerRef().nullable(),
     targetUnit: zRef().nullable(),

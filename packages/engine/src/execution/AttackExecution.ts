@@ -9,6 +9,7 @@ import {
   TerraNullius,
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
+import { fortRange } from "@openfront/engine-lib/epoch/Rules";
 import { renderTroops } from "@openfront/engine-lib/Format";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import {
@@ -374,14 +375,16 @@ export class AttackExecution implements Execution {
     // (active, not under construction, within range), without building a
     // result array per conquered tile — this runs for every tile of every
     // attack on the map.
+    const config = this.mg.config();
     const defenderHasDefensePost =
       defender !== null &&
       this.mg.hasUnitNearby(
         tile,
-        this.mg.config().defensePostRange(),
+        fortRange(config.defensePostRange(), defender),
         UnitType.DefensePost,
         defender.id(),
-      );
+      ) &&
+      !config.siegeCovers(this.mg, this._owner, tile);
     return {
       terrain: this.map.terrainType(tile),
       attackTroops,
@@ -405,6 +408,7 @@ export class AttackExecution implements Execution {
         ? this.mg.numTilesWithFallout() / this.mg.numLandTiles()
         : null,
       borderSize,
+      epoch: config.epochCombat(this.mg, this._owner, defender, tile),
     };
   }
 

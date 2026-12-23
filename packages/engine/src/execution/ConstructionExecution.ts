@@ -25,6 +25,7 @@ import { DefensePostExecution } from "./DefensePostExecution";
 import { FactoryExecution } from "./FactoryExecution";
 import { MirvExecution } from "./MIRVExecution";
 import { MissileSiloExecution } from "./MissileSiloExecution";
+import { NoOpExecution } from "./NoOpExecution";
 import { NukeExecution } from "./NukeExecution";
 import { PortExecution } from "./PortExecution";
 import { SAMLauncherExecution } from "./SAMLauncherExecution";
@@ -40,6 +41,7 @@ export function structureExecution(structure: Unit): Execution {
     case UnitType.Port:
       return new PortExecution(structure);
     case UnitType.MissileSilo:
+    case UnitType.Airfield:
       return new MissileSiloExecution(structure);
     case UnitType.DefensePost:
       return new DefensePostExecution(structure);
@@ -49,6 +51,14 @@ export function structureExecution(structure: Unit): Execution {
       return new CityExecution(structure);
     case UnitType.Factory:
       return new FactoryExecution(structure);
+    case UnitType.Campus:
+    case UnitType.Monument:
+    case UnitType.Market:
+    case UnitType.SiegeWorkshop:
+    case UnitType.Spaceport:
+    case UnitType.Wonder:
+      // The epoch system and combat read these; nothing to run.
+      return new NoOpExecution();
     default:
       throw new Error(`${structure.type()} is not a structure`);
   }
@@ -112,8 +122,11 @@ export class ConstructionExecution implements Execution {
         spawnTile,
         {},
       );
-      const duration = info.constructionDuration ?? 0;
+      const duration = Math.floor(
+        (info.constructionDuration ?? 0) / (1 + this.player.mod("buildSpeed")),
+      );
       if (duration > 0) {
+        this.structure.setBuildTicks(duration);
         this.structure.setUnderConstruction(true);
         this.ticksUntilComplete = duration;
         return;
@@ -143,7 +156,7 @@ export class ConstructionExecution implements Execution {
   }
 
   private isBulkNukeBetrayalBlocked(
-    nukeType: UnitType.AtomBomb | UnitType.HydrogenBomb,
+    nukeType: UnitType.AtomBomb | UnitType.HydrogenBomb | UnitType.Bomber,
   ): boolean {
     if (this.player.canBuild(nukeType, this.tile) === false) {
       return false;
@@ -178,6 +191,7 @@ export class ConstructionExecution implements Execution {
     }
     const player = this.player;
     switch (this.constructionType) {
+      case UnitType.Bomber:
       case UnitType.AtomBomb:
       case UnitType.HydrogenBomb: {
         const count = this.amount ?? 1;
@@ -222,7 +236,15 @@ export class ConstructionExecution implements Execution {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
+      case UnitType.Campus:
+      case UnitType.Monument:
+      case UnitType.Market:
+      case UnitType.SiegeWorkshop:
+      case UnitType.Airfield:
         this.mg.addExecution(structureExecution(this.structure!));
+        break;
+      case UnitType.Spaceport:
+        this.mg.epoch()?.voyageStage(this.structure!);
         break;
       default:
         console.warn(
@@ -240,6 +262,12 @@ export class ConstructionExecution implements Execution {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
+      case UnitType.Campus:
+      case UnitType.Monument:
+      case UnitType.Market:
+      case UnitType.SiegeWorkshop:
+      case UnitType.Airfield:
+      case UnitType.Spaceport:
         return true;
       default:
         return false;

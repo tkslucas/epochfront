@@ -1,0 +1,86 @@
+import { CIV_IDS } from "@openfront/engine-api/epoch/Civs";
+import { DOCTRINE_IDS, EDICT_IDS } from "@openfront/engine-api/epoch/Doctrines";
+import { LANDMARK_IDS } from "@openfront/engine-api/epoch/Landmarks";
+import { MOD_KEYS } from "@openfront/engine-api/epoch/Mods";
+import { RESOURCE_IDS } from "@openfront/engine-api/epoch/Resources";
+import { TECH_IDS } from "@openfront/engine-api/epoch/Techs";
+import { WONDER_IDS } from "@openfront/engine-api/epoch/Wonders";
+import { GAME_SPEEDS } from "@openfront/engine-api/Schemas";
+import {
+  zFinite,
+  zInt,
+  zRandom,
+  zRef,
+} from "@openfront/engine-lib/snapshot/SnapshotType";
+import { z } from "zod";
+
+const Tech = z.enum(TECH_IDS);
+
+export const PlayerEpochSchema = z.object({
+  id: zInt(),
+  civ: z.enum(CIV_IDS),
+  age: zInt(),
+  known: Tech.array(),
+  eurekas: Tech.array(),
+  progress: z.tuple([Tech, zFinite()]).array(),
+  queue: Tech.array(),
+  banked: zFinite(),
+  cultureStored: zFinite(),
+  pointsBought: zInt(),
+  doctrinePoints: zInt(),
+  doctrines: z.enum(DOCTRINE_IDS).array(),
+  goldenAges: zInt(),
+  edict: z.object({ id: z.enum(EDICT_IDS), until: zInt() }).nullable(),
+  deeds: z.object({
+    villages: zInt(),
+    conquests: zInt(),
+    nations: zInt(),
+    landmarks: zInt(),
+    attacked: z.boolean(),
+    bombed: z.boolean(),
+  }),
+  heritageAt: zInt().nullable(),
+  voyageAt: zInt().nullable(),
+  mods: z.partialRecord(z.enum(MOD_KEYS), zFinite()),
+  resources: z.tuple([z.enum(RESOURCE_IDS), zInt()]).array(),
+  wonders: z.enum(WONDER_IDS).array(),
+  adjacency: z.tuple([zInt(), zFinite()]).array(),
+  science: zFinite(),
+  culture: zFinite(),
+  goldFlat: zFinite(),
+  score: zInt(),
+  voyage: zInt(),
+  changed: z.boolean(),
+});
+export type PlayerEpochState = z.infer<typeof PlayerEpochSchema>;
+
+export const EpochStateSchema = z.object({
+  started: z.boolean(),
+  announced: z.boolean(),
+  speed: z.enum(GAME_SPEEDS),
+  random: zRandom(),
+  starts: zInt().array(),
+  features: z
+    .object({
+      id: zInt(),
+      kind: z.enum(["village", "resource", "landmark"]),
+      what: z.union([
+        z.enum(RESOURCE_IDS),
+        z.enum(LANDMARK_IDS),
+        z.literal(""),
+      ]),
+      name: z.string(),
+      tile: zInt(),
+      owner: zInt(),
+      gone: z.boolean(),
+    })
+    .array(),
+  moved: zInt().array(),
+  found: z.tuple([zInt(), zInt().array()]).array(),
+  built: z.tuple([z.enum(WONDER_IDS), zRef(), zInt()]).array(),
+  holders: z.tuple([Tech, zInt()]).array(),
+  adjacencyAt: z.tuple([zInt(), zInt()]).array(),
+  left: z.tuple([z.string(), zInt()]).array(),
+  players: PlayerEpochSchema.array(),
+});
+export type EpochState = z.infer<typeof EpochStateSchema>;

@@ -1,0 +1,303 @@
+import {
+  EUREKA_SHARE,
+  TECH_BASE_COST,
+  type TechDef,
+} from "@openfront/engine-api/epoch/Techs";
+import {
+  WONDER_COST,
+  WONDER_SECONDS,
+  type WonderDef,
+  type WonderId,
+  wonderDef,
+} from "@openfront/engine-api/epoch/Wonders";
+import type { FeatureKind } from "@openfront/engine-api/epoch/State";
+import { VOYAGE } from "@openfront/engine-api/epoch/Structures";
+import type { TileRef } from "@openfront/engine-api/game/GameMap";
+import { TerrainType, UnitType } from "@openfront/engine-api/game/GameTypes";
+import type { GameLike, PlayerLike } from "@openfront/engine-api/game/ReadViews";
+import type { GameSpeed } from "@openfront/engine-api/Schemas";
+
+/** Science and culture prices by game speed. */
+export const SPEED_COST: Record<GameSpeed, number> = {
+  blitz: 0.6,
+  standard: 1,
+  epic: 1.6,
+};
+
+/** `base × factor^n`, capped. Multiplied out so every client agrees. */
+function grown(base: number, factor: number, n: number, cap: number): number {
+  let cost = base;
+  for (let i = 0; i < n && cost < cap; i++) cost *= factor;
+  return Math.min(cap, cost);
+}
+
+/**
+ * Price of the next structure or strike, before bonuses. `owned` counts
+ * levels; ports and factories share a count. Null: not priced here.
+ */
+export function basePrice(type: UnitType, owned: number): number | null {
+  switch (type) {
+    case UnitType.City:
+      return grown(100_000, 1.9, owned, 1_000_000);
+    case UnitType.Campus:
+      return grown(80_000, 1.6, owned, 1_000_000);
+    case UnitType.Monument:
+      return grown(70_000, 1.6, owned, 900_000);
+    case UnitType.Market:
+      return grown(100_000, 1.6, owned, 1_000_000);
+    case UnitType.Port:
+    case UnitType.Factory:
+      return grown(125_000, 1.8, owned, 1_000_000);
+    case UnitType.DefensePost:
+      return Math.min(250_000, (owned + 1) * 50_000);
+    case UnitType.SiegeWorkshop:
+      return Math.min(600_000, (owned + 1) * 120_000);
+    case UnitType.Warship:
+      return Math.min(1_000_000, (owned + 1) * 250_000);
+    case UnitType.Airfield:
+      return Math.min(2_400_000, (owned + 1) * 600_000);
+    case UnitType.SAMLauncher:
+      return Math.min(2_400_000, (owned + 1) * 800_000);
+    case UnitType.MissileSilo:
+      return 1_000_000;
+    case UnitType.Spaceport:
+      return VOYAGE[Math.min(owned, VOYAGE.length - 1)].cost;
+    case UnitType.Bomber:
+      return 200_000;
+    case UnitType.AtomBomb:
+      return 900_000;
+    case UnitType.HydrogenBomb:
+      return 5_000_000;
+    default:
+      return null;
+  }
+}
+
+/** The bonus that discounts a purchase. */
+export function discountOf(type: UnitType): "buildCost" | "strikeCost" | null {
+  switch (type) {
+    case UnitType.Bomber:
+    case UnitType.AtomBomb:
+    case UnitType.HydrogenBomb:
+    case UnitType.MIRV:
+      return "strikeCost";
+    case UnitType.Warship:
+    case UnitType.Spaceport:
+    case UnitType.Wonder:
+      return null;
+    default:
+      return "buildCost";
+  }
+}
+
+/** A discount never takes off more than 60%. */
+export const discounted = (price: number, off: number): number =>
+  Math.floor(price * (1 - Math.min(0.6, Math.max(0, off))));
+
+export function wonderPrice(player: PlayerLike, id: WonderId): number {
+  const { age } = wonderDef(id);
+  return discounted(WONDER_COST[age], player.mod("wonderCost"));
+}
+
+export function wonderTicks(player: PlayerLike, id: WonderId): number {
+  const seconds = WONDER_SECONDS[wonderDef(id).age];
+  return Math.floor((seconds * 10) / (1 + player.mod("wonderSpeed")));
+}
+
+/** What a tech costs one player; others knowing it makes it cheaper. */
+export function techCost(
+  tech: TechDef,
+  speed: GameSpeed,
+  knownBy: number,
+): number {
+  const diffusion = 1 - Math.min(0.3, knownBy * 0.05);
+  return Math.round(
+    TECH_BASE_COST[tech.age] *
+      (tech.cost ?? 1) *
+      SPEED_COST[speed] *
+      diffusion,
+  );
+}
+
+export const eurekaShare = (player: PlayerLike): number =>
+  Math.min(0.9, EUREKA_SHARE + player.mod("eureka"));
+
+/** A map feature, as far as districts care. */
+export interface FeatureSite {
+  kind: FeatureKind;
+  what: string;
+  tile: TileRef;
+}
+
+export interface Adjacency {
+  total: number;
+  parts: { label: string; value: number }[];
+}
+
+const NO_ADJACENCY: Adjacency = { total: 0, parts: [] };
+
+/** Districts with an adjacency bonus. */
+export const ADJACENT = [
+  UnitType.Campus,
+  UnitType.Monument,
+  UnitType.Market,
+] as const;
+
+const LUXURIES = new Set(["gems", "silk", "spices", "wine", "incense", "coffee"]);
+const half = (x: number): number => Math.round(x * 2) / 2;
+
+/** Bonus a district would get on this tile, with its reasons. */
+export function adjacency(
+  game: GameLike,
+  features: Iterable<FeatureSite>,
+  player: PlayerLike,
+  type: UnitType,
+  tile: TileRef,
+): Adjacency {
+  const parts: Adjacency["parts"] = [];
+  const add = (label: string, value: number): void => {
+    if (value > 0) parts.push({ label, value });
+  };
+  const own = (types: readonly UnitType[], range: number): number =>
+    game.nearbyUnits(
+      tile,
+      range,
+      types,
+      ({ unit }) =>
+        unit.owner().smallID() === player.smallID() &&
+        !unit.isUnderConstruction() &&
+        unit.tile() !== tile,
+    ).length;
+  const near = (test: (f: FeatureSite) => boolean, range: number): number => {
+    let n = 0;
+    for (const f of features) {
+      if (test(f) && game.euclideanDistSquared(f.tile, tile) <= range * range)
+        n++;
+    }
+    return n;
+  };
+
+  switch (type) {
+    case UnitType.Campus: {
+      add("High ground", Math.min(3, half(highGround(game, tile) * 5)));
+      add("Natural wonder", near((f) => f.kind === "landmark", 28) * 2);
+      add(
+        "Campuses and monuments",
+        Math.min(1, own([UnitType.Campus, UnitType.Monument], 32) * 0.5),
+      );
+      break;
+    }
+    case UnitType.Monument: {
+      add("Wonders", Math.min(3, own([UnitType.Wonder], 36) * 1.5));
+      add("Natural wonder", near((f) => f.kind === "landmark", 28) * 1.5);
+      add("Cities", Math.min(1.5, own([UnitType.City], 32) * 0.5));
+      add("Coast", nearShore(game, tile, 8) ? 0.5 : 0);
+      break;
+    }
+    case UnitType.Market: {
+      add(
+        "Luxuries",
+        Math.min(
+          3,
+          near((f) => f.kind === "resource" && LUXURIES.has(f.what), 32),
+        ),
+      );
+      add("Cities", Math.min(1.5, own([UnitType.City], 32) * 0.5));
+      add("Ports", Math.min(1, own([UnitType.Port], 36) * 1));
+      add("Coast", nearShore(game, tile, 12) ? 1 : 0);
+      break;
+    }
+    default:
+      return NO_ADJACENCY;
+  }
+  const total = parts.reduce((sum, p) => sum + p.value, 0);
+  return { total: total * (1 + player.mod("adjacency")), parts };
+}
+
+/** Share of hills and mountains within 12 tiles, sampled every 3. */
+function highGround(game: GameLike, tile: TileRef): number {
+  const cx = game.x(tile);
+  const cy = game.y(tile);
+  let high = 0;
+  let land = 0;
+  for (let dy = -12; dy <= 12; dy += 3) {
+    for (let dx = -12; dx <= 12; dx += 3) {
+      if (dx * dx + dy * dy > 144) continue;
+      if (!game.isValidCoord(cx + dx, cy + dy)) continue;
+      const t = game.ref(cx + dx, cy + dy);
+      if (!game.isLand(t)) continue;
+      land++;
+      const terrain = game.terrainType(t);
+      if (terrain === TerrainType.Highland) high += 0.7;
+      else if (terrain === TerrainType.Mountain) high += 1;
+    }
+  }
+  return land === 0 ? 0 : high / land;
+}
+
+function nearShore(game: GameLike, tile: TileRef, range: number): boolean {
+  const cx = game.x(tile);
+  const cy = game.y(tile);
+  for (let dy = -range; dy <= range; dy += 2) {
+    for (let dx = -range; dx <= range; dx += 2) {
+      if (dx * dx + dy * dy > range * range) continue;
+      if (!game.isValidCoord(cx + dx, cy + dy)) continue;
+      if (game.isOcean(game.ref(cx + dx, cy + dy))) return true;
+    }
+  }
+  return false;
+}
+
+/** Per second, before the owner's percentage bonuses. */
+export function districtYield(
+  type: UnitType,
+  level: number,
+  adjacent: number,
+): { science: number; culture: number; gold: number } {
+  switch (type) {
+    case UnitType.City:
+      return { science: 0.45 * level, culture: 0.12 * level, gold: 0 };
+    case UnitType.Campus:
+      return { science: level * (1.7 + 0.6 * adjacent), culture: 0, gold: 0 };
+    case UnitType.Monument:
+      return { science: 0, culture: level * (1 + 0.5 * adjacent), gold: 0 };
+    case UnitType.Market:
+      return { science: 0, culture: 0, gold: level * (220 + 80 * adjacent) };
+    default:
+      return { science: 0, culture: 0, gold: 0 };
+  }
+}
+
+/** Whether the ground suits a wonder; spacing is the engine's to check. */
+export function wonderGround(
+  game: GameLike,
+  wonder: WonderDef,
+  tile: TileRef,
+): boolean {
+  if (!game.isLand(tile)) return false;
+  switch (wonder.ground) {
+    case "any":
+      return true;
+    case "plains":
+      return game.terrainType(tile) === TerrainType.Plains;
+    case "hills":
+      return game.terrainType(tile) !== TerrainType.Plains;
+    case "coast":
+      return nearShore(game, tile, 6);
+  }
+}
+
+export const fortRange = (base: number, owner: PlayerLike): number =>
+  base + owner.mod("postRange");
+
+/** Tiles a siege workshop reaches. */
+export const siegeRange = (owner: PlayerLike, level: number): number =>
+  Math.round(
+    (42 + Math.min(4, level - 1) * 5) * (1 + 0.5 * owner.mod("siege")),
+  );
+
+/** Attackers lose this much less, per age they are ahead, up to 3 ages. */
+export function ageEdge(attacker: number, defender: number): number {
+  const gap = Math.max(-3, Math.min(3, attacker - defender));
+  return gap >= 0 ? 1 / (1 + 0.1 * gap) : 1 + 0.08 * -gap;
+}

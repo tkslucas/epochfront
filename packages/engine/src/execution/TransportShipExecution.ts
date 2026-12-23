@@ -81,14 +81,14 @@ export class TransportShipExecution implements Execution {
 
     if (
       this.attacker.unitCount(UnitType.TransportShip) >=
-      mg.config().boatMaxNumber()
+      mg.config().boatMaxNumber(this.attacker)
     ) {
       mg.displayMessage(
         "events_display.no_boats_available",
         MessageType.ATTACK_FAILED,
         this.attacker.id(),
         undefined,
-        { max: mg.config().boatMaxNumber() },
+        { max: mg.config().boatMaxNumber(this.attacker) },
       );
       this.active = false;
       return;
@@ -153,6 +153,11 @@ export class TransportShipExecution implements Execution {
     const fullPath = this.pathFinder.findPath(this.src, this.dst) ?? [this.src];
     if (fullPath.length === 0 || fullPath[0] !== this.src) {
       fullPath.unshift(this.src);
+    }
+
+    // Boats under sail are slow; steam, or a longship, doubles their pace.
+    if (mg.epoch() !== null && this.attacker.mod("boatSpeed") < 0.4) {
+      this.ticksPerMove = 2;
     }
 
     const motionPlan: MotionPlanRecord = {

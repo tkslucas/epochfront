@@ -24,6 +24,7 @@ import type {
   SnapshotReader,
   SnapshotWriter,
 } from "../../snapshot/SnapshotContext";
+import { nextBuilding } from "../../epoch/NationEpoch";
 import { ConstructionExecution } from "../ConstructionExecution";
 import { UpgradeStructureExecution } from "../UpgradeStructureExecution";
 import { isMirvWorthSavingFor } from "./NationMIRVBehavior";
@@ -516,7 +517,8 @@ export class NationStructureBehavior implements NukeFund {
     // are never built as the very first structure.
     if (
       this.placementsCount > 0 &&
-      !this.game.config().isUnitDisabled(UnitType.DefensePost)
+      !this.game.config().isUnitDisabled(UnitType.DefensePost) &&
+      this.game.epoch()?.allows(this.player, UnitType.DefensePost) !== false
     ) {
       if (this.tryBuildDefensePost()) {
         return true;
@@ -606,6 +608,11 @@ export class NationStructureBehavior implements NukeFund {
       PROACTIVE_DEFENSE_POST_HOSTILE_TROOP_RATIO[difficulty];
     if (hostileTroopRatio === undefined) return false;
     if (config.isUnitDisabled(UnitType.DefensePost)) return false;
+    if (
+      this.game.epoch()?.allows(this.player, UnitType.DefensePost) === false
+    ) {
+      return false;
+    }
     const cityCount = this.cityCount();
     if (cityCount < PROACTIVE_DEFENSE_POST_MIN_CITIES) return false;
 
@@ -844,6 +851,14 @@ export class NationStructureBehavior implements NukeFund {
 
   private doHandleStructures(): boolean {
     this.placement.startRound();
+    if (this.game.epoch() !== null) {
+      const want = nextBuilding(
+        this.game,
+        this.player,
+        this.placement.hasCoastalTiles(),
+      );
+      return this.maybeBuildProactiveDefensePost() || this.maybeSpawnStructure(want);
+    }
     const config = this.game.config();
     const citiesDisabled = config.isUnitDisabled(UnitType.City);
     const cityCount = this.cityCount();
@@ -1108,6 +1123,7 @@ export class NationStructureBehavior implements NukeFund {
    */
   private getPerceivedCost(type: UnitType): Gold {
     const realCost = this.cost(type);
+    if (this.game.epoch() !== null) return realCost;
 
     // Like humans, nations don't save up before their first few cities stand
     const { difficulty, gameMode } = this.game.config().gameConfig();

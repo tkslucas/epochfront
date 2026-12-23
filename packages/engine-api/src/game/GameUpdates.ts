@@ -229,6 +229,8 @@ export interface UnitUpdate {
   samUpgrade?: SamLauncherState;
   /** Wonders: index into WONDERS. */
   variant?: number;
+  /** Ticks its construction takes in all, while under construction. */
+  buildTicks?: number;
 }
 
 export interface AttackUpdate {

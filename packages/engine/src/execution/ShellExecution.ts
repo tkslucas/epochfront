@@ -111,7 +111,8 @@ export class ShellExecution implements Execution {
       );
     }
 
-    return Math.round((baseDamage / 250) * damageMultiplier);
+    const naval = 1 + this.ownerUnit.owner().mod("naval");
+    return Math.round((baseDamage / 250) * damageMultiplier * naval);
   }
 
   public getEffectOnTargetForTesting(): number {

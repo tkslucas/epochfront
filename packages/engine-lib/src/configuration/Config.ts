@@ -7,6 +7,7 @@ import {
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
 import { PlayerLike } from "@openfront/engine-api/game/ReadViews";
+import { VOYAGE } from "@openfront/engine-api/epoch/Structures";
 import { GameConfig } from "@openfront/engine-api/Schemas";
 import { pow } from "../DetMath";
 import { DoomsdayClockSpeed } from "../game/DoomsdayClock";
@@ -247,6 +248,39 @@ export class Config {
           upgradable: true,
         };
         break;
+      case UnitType.Campus:
+      case UnitType.Monument:
+      case UnitType.Market:
+        info = {
+          constructionDuration: this.instantBuild() ? 0 : 4 * 10,
+          upgradable: true,
+        };
+        break;
+      case UnitType.SiegeWorkshop:
+        info = {
+          constructionDuration: this.instantBuild() ? 0 : 7 * 10,
+          upgradable: true,
+        };
+        break;
+      case UnitType.Airfield:
+        info = {
+          constructionDuration: this.instantBuild() ? 0 : 10 * 10,
+          upgradable: true,
+        };
+        break;
+      case UnitType.Spaceport:
+        info = {
+          constructionDuration: this.instantBuild()
+            ? 0
+            : VOYAGE[0].seconds * 10,
+          upgradable: true,
+        };
+        break;
+      case UnitType.Wonder:
+        // Each wonder has its own time (epoch/Rules wonderTicks).
+        info = { constructionDuration: 0 };
+        break;
+      case UnitType.Bomber:
       case UnitType.TransportShip:
       case UnitType.SAMMissile:
       case UnitType.AtomBomb:
@@ -347,12 +381,15 @@ export class Config {
           .units(UnitType.City)
           .filter((u) => !u.isUnderConstruction())
           .map((city) => city.level())
-          .reduce((a, b) => a + b, 0) * this.cityTroopIncrease()
+          .reduce((a, b) => a + b, 0) *
+        this.cityTroopIncrease() *
+        (1 + player.mod("cityTroops"))
       : 0;
     const maxTroops =
       player.type() === PlayerType.Human && this.hasInfiniteTroopsFor(player)
         ? 1_000_000_000
-        : 2 * (pow(player.numTilesOwned(), 0.6) * 1000 + 50000) + cityTroops;
+        : (2 * (pow(player.numTilesOwned(), 0.6) * 1000 + 50000) + cityTroops) *
+          (1 + player.mod("troopCap"));
 
     // The tutorial's nation and tribe never spend troops on attacks: at their
     // usual cap they'd bank more than a new player could beat.
@@ -385,7 +422,8 @@ export class Config {
   troopIncreaseRate(player: PlayerLike): number {
     const max = this.maxTroops(player);
 
-    let toAdd = 10 + pow(player.troops(), 0.73) / 4;
+    let toAdd =
+      (10 + pow(player.troops(), 0.73) / 4) * (1 + player.mod("troopGrowth"));
 
     const ratio = 1 - player.troops() / max;
     toAdd *= ratio;
@@ -427,12 +465,16 @@ export class Config {
         return { inner: 12, outer: 30 };
       case UnitType.HydrogenBomb:
         return { inner: 80, outer: 100 };
+      case UnitType.Bomber:
+        return { inner: 6, outer: 12 };
     }
     throw new Error(`Unknown nuke type: ${unitType}`);
   }
 
   nukeSpeed(unitType: UnitType): number {
     switch (unitType) {
+      case UnitType.Bomber:
+        return 5;
       case UnitType.AtomBomb:
       case UnitType.HydrogenBomb:
         return 10;
@@ -447,6 +489,7 @@ export class Config {
   // Weighted tiles of a player's territory (inner circle 1, outer ring 0.5)
   // a nuke must cover before it breaks the alliance.
   nukeAllianceBreakThreshold(unitType: UnitType): number {
+    if (unitType === UnitType.Bomber) return 40;
     return unitType === UnitType.HydrogenBomb ? 1000 : 150;
   }
 

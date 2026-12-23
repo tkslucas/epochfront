@@ -1,0 +1,355 @@
+import type { CivId } from "@openfront/engine-api/epoch/Civs";
+import type { Moment } from "@openfront/engine-api/epoch/State";
+import { TECHS, type TechId } from "@openfront/engine-api/epoch/Techs";
+import {
+  Difficulty,
+  type PlayerID,
+  PlayerInfo,
+  PlayerType,
+  UnitType,
+} from "@openfront/engine-api/game/GameTypes";
+import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
+import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
+import {
+  EpochExecution,
+  WonderExecution,
+} from "@openfront/engine/epoch/EpochExecutions";
+import {
+  EpochSystem,
+  type PlacedFeature,
+} from "@openfront/engine/epoch/EpochSystem";
+import { EngineConfig } from "@openfront/engine/configuration/EngineConfig";
+import { AttackExecution } from "@openfront/engine/execution/AttackExecution";
+import { ConstructionExecution } from "@openfront/engine/execution/ConstructionExecution";
+import { SpawnExecution } from "@openfront/engine/execution/SpawnExecution";
+import { UpgradeStructureExecution } from "@openfront/engine/execution/UpgradeStructureExecution";
+import type { Game, Player } from "@openfront/engine/game/Game";
+import { setup } from "../util/Setup";
+
+const info = (id: string, type = PlayerType.Human) =>
+  new PlayerInfo(id, type, type === PlayerType.Human ? id : null, id);
+
+interface World {
+  game: Game;
+  epoch: EpochSystem;
+  a: Player;
+  b: Player;
+  moments: Moment[];
+  run(ticks: number): void;
+}
+
+async function world(
+  civs: [CivId, CivId] = ["rome", "greece"],
+  placed: (game: Game) => PlacedFeature[] = () => [],
+): Promise<World> {
+  const infos = [info("alpha"), info("bravo")];
+  const game = await setup(
+    "big_plains",
+    { epoch: { speed: "standard" }, difficulty: Difficulty.Medium },
+    infos,
+    undefined,
+    // The real rules: the default test config stubs combat.
+    EngineConfig,
+  );
+  const epoch = new EpochSystem(
+    game,
+    new Map<PlayerID, CivId>([
+      ["alpha", civs[0]],
+      ["bravo", civs[1]],
+    ]),
+    placed(game),
+    [],
+    new PseudoRandom(1),
+    "standard",
+  );
+  game.setEpoch(epoch);
+  game.addExecution(
+    new EpochExecution(epoch),
+    new SpawnExecution("game_id", infos[0], game.ref(50, 50)),
+    new SpawnExecution("game_id", infos[1], game.ref(140, 140)),
+  );
+  const moments: Moment[] = [];
+  const run = (ticks: number) => {
+    for (let i = 0; i < ticks; i++) {
+      const u = game.executeNextTick();
+      for (const e of u[GameUpdateType.Epoch]) moments.push(...(e.moments ?? []));
+    }
+  };
+  run(3);
+  const a = game.player("alpha");
+  const b = game.player("bravo");
+  return { game, epoch, a, b, moments, run };
+}
+
+/** Gives a player a block of land around their start. */
+function grant(game: Game, p: Player, x0: number, y0: number, size: number) {
+  for (let x = x0; x < x0 + size; x++) {
+    for (let y = y0; y < y0 + size; y++) {
+      const t = game.ref(x, y);
+      if (game.isLand(t) && !game.hasOwner(t)) p.conquer(t);
+    }
+  }
+}
+
+function teach(w: World, p: Player, ...techs: TechId[]) {
+  const e = w.epoch.of(p)!;
+  for (const id of techs) e.known.add(id);
+  e.forgetFixedMods();
+}
+
+describe("research", () => {
+  test("a goal pulls in what it needs, in order", async () => {
+    const w = await world();
+    w.epoch.research(w.a, "engineering", false);
+    expect(w.epoch.of(w.a)!.queue).toEqual(["masonry", "engineering"]);
+  });
+
+  test("science finishes techs, which unlock buildings", async () => {
+    const w = await world();
+    w.a.addGold(1_000_000n);
+    grant(w.game, w.a, 40, 40, 30);
+    const at = w.game.ref(55, 55);
+    expect(w.a.canBuild(UnitType.Campus, at)).toBe(false);
+    w.epoch.research(w.a, "writing", false);
+    w.run(500);
+    expect(w.epoch.of(w.a)!.known.has("writing")).toBe(true);
+    expect(w.a.canBuild(UnitType.Campus, at)).not.toBe(false);
+    expect(w.moments).toContainEqual(
+      expect.objectContaining({ kind: "tech", tech: "writing" }),
+    );
+  });
+
+  test("four techs of an age lead to the next, with a golden age", async () => {
+    const w = await world();
+    const e = w.epoch.of(w.a)!;
+    for (const id of [
+      "writing",
+      "masonry",
+      "mysticism",
+      "sailing",
+    ] as const) {
+      w.epoch.research(w.a, id, true);
+    }
+    w.run(2500);
+    expect(e.age).toBe(1);
+    expect(e.goldenAges).toBe(1);
+    w.epoch.callEdict(w.a, "invention");
+    expect(e.goldenAges).toBe(0);
+    expect(e.mod("science")).toBeGreaterThanOrEqual(0.75);
+    w.run(760);
+    expect(e.edict).toBeNull();
+  });
+
+  test("a tech is out of reach until its age", async () => {
+    const w = await world();
+    const e = w.epoch.of(w.a)!;
+    teach(w, w.a, "masonry");
+    const engineering = TECHS.find((t) => t.id === "engineering")!;
+    expect(e.canResearch(engineering)).toBe(false);
+    e.age = 1;
+    expect(e.canResearch(engineering)).toBe(true);
+  });
+
+  test("eurekas pay part of a tech", async () => {
+    const w = await world();
+    w.run(20);
+    w.epoch.conquered(w.a, w.b);
+    w.run(20);
+    const e = w.epoch.of(w.a)!;
+    expect(e.eurekas.has("bronze_working")).toBe(true);
+    expect(e.progress.get("bronze_working")).toBeGreaterThan(10);
+  });
+});
+
+describe("culture", () => {
+  test("fills into points, spent on doctrines in branch order", async () => {
+    const w = await world();
+    const e = w.epoch.of(w.a)!;
+    e.cultureStored = 39.9;
+    w.run(12);
+    expect(e.doctrinePoints).toBe(1);
+    w.epoch.adopt(w.a, "veterans");
+    expect(e.doctrines.size).toBe(0);
+    w.epoch.adopt(w.a, "warrior_code");
+    expect([...e.doctrines]).toEqual(["warrior_code"]);
+    expect(w.a.mod("attack")).toBeCloseTo(0.07);
+  });
+});
+
+describe("the map", () => {
+  const near = (game: Game): PlacedFeature[] => [
+    { kind: "village", what: "", name: "Oakford", tile: game.ref(60, 50) },
+    { kind: "resource", what: "iron", name: "Iron", tile: game.ref(62, 52) },
+    { kind: "resource", what: "gems", name: "Gems", tile: game.ref(64, 52) },
+    {
+      kind: "landmark",
+      what: "volcano",
+      name: "Mount Ember",
+      tile: game.ref(66, 54),
+    },
+  ];
+
+  test("villages pay once, landmarks are found, luxuries count", async () => {
+    const w = await world(undefined, near);
+    grant(w.game, w.a, 50, 45, 20);
+    w.run(20);
+    const e = w.epoch.of(w.a)!;
+    expect(e.deeds.villages).toBe(1);
+    expect(e.deeds.landmarks).toBe(1);
+    expect(w.a.mod("troopCap")).toBeCloseTo(0.03);
+    expect(w.a.mod("defense")).toBeCloseTo(0.05);
+    w.run(50);
+    expect(e.deeds.villages).toBe(1);
+  });
+
+  test("strategic resources do nothing until their tech", async () => {
+    const w = await world(undefined, near);
+    grant(w.game, w.a, 50, 45, 20);
+    w.run(20);
+    expect(w.a.mod("attack")).toBe(0);
+    teach(w, w.a, "bronze_working");
+    w.run(20);
+    expect(w.a.mod("attack")).toBeCloseTo(0.08 + 0.06);
+  });
+});
+
+describe("wonders", () => {
+  test("only the first to finish keeps it; the other is refunded", async () => {
+    const w = await world();
+    grant(w.game, w.a, 40, 40, 30);
+    grant(w.game, w.b, 130, 130, 30);
+    for (const p of [w.a, w.b]) {
+      teach(w, p, "masonry");
+      p.addGold(500_000n);
+    }
+    w.game.addExecution(
+      new WonderExecution(w.a, "great_pyramid", w.game.ref(55, 55)),
+    );
+    w.run(30);
+    w.game.addExecution(
+      new WonderExecution(w.b, "great_pyramid", w.game.ref(145, 145)),
+    );
+    w.run(30);
+    const before = w.b.gold();
+    expect(w.epoch.siteOf(w.b)).not.toBeNull();
+    w.run(400);
+    expect(w.epoch.of(w.a)!.wonders).toEqual(["great_pyramid"]);
+    expect(w.b.units(UnitType.Wonder)).toHaveLength(0);
+    expect(w.b.gold() - before).toBeGreaterThanOrEqual(220_000n);
+    expect(w.a.mod("buildSpeed")).toBeCloseTo(0.5 + 0.15);
+  });
+
+  test("six held for three minutes win the game", async () => {
+    const w = await world();
+    grant(w.game, w.a, 20, 20, 110);
+    teach(w, w.a, ...TECHS.map((t) => t.id));
+    const ids = [
+      "stonehenge",
+      "great_pyramid",
+      "great_library",
+      "colosseum",
+      "great_wall",
+      "angkor_wat",
+    ] as const;
+    for (const [i, id] of ids.entries()) {
+      w.a.addGold(5_000_000n);
+      w.game.addExecution(
+        new WonderExecution(w.a, id, w.game.ref(30 + i * 17, 40)),
+      );
+      w.run(620);
+    }
+    expect(w.epoch.of(w.a)!.wonders).toHaveLength(6);
+    expect(w.game.getWinner()).toBeNull();
+    w.run(1850);
+    expect(w.game.getWinner()).toBe(w.a);
+  });
+});
+
+describe("the star voyage", () => {
+  test("three stages and a countdown win; losing the port stops it", async () => {
+    const w = await world();
+    grant(w.game, w.a, 40, 40, 40);
+    teach(w, w.a, "rocketry", "satellites", "starflight");
+    w.a.addGold(60_000_000n);
+    w.game.addExecution(
+      new ConstructionExecution(w.a, UnitType.Spaceport, w.game.ref(60, 60)),
+    );
+    w.run(320);
+    const [port] = w.a.units(UnitType.Spaceport);
+    expect(port.level()).toBe(1);
+    for (let level = 2; level <= 3; level++) {
+      w.game.addExecution(new UpgradeStructureExecution(w.a, port.id()));
+      w.run(620);
+      expect(port.level()).toBe(level);
+    }
+    expect(w.epoch.of(w.a)!.voyageAt).not.toBeNull();
+    expect(w.a.canUpgradeUnit(port)).toBe(false);
+    // Buildings go with the ground they stand on. A lone tile would be
+    // swallowed again at once, so take the whole eastern half.
+    for (const t of [...w.a.tiles()]) if (w.game.x(t) >= 56) w.b.conquer(t);
+    w.run(20);
+    expect(w.epoch.of(w.a)!.voyageAt).toBeNull();
+    expect(port.level()).toBe(2);
+    for (const t of [...w.b.tiles()]) if (w.game.x(t) < 100) w.a.conquer(t);
+    w.run(5);
+    w.game.addExecution(new UpgradeStructureExecution(w.a, port.id()));
+    w.run(1600);
+    expect(w.game.getWinner()).toBe(w.a);
+  });
+});
+
+describe("combat", () => {
+  test("strength, speed and the age gap decide what an attack costs", async () => {
+    const w = await world(["aztecs", "japan"]);
+    w.run(15);
+    const combat = () =>
+      w.game.config().epochCombat(w.game, w.a, w.b, w.game.ref(100, 100))!;
+    const even = combat().strength;
+    expect(even).toBeCloseTo(1.07 / 1.14);
+    w.epoch.of(w.a)!.age = 2;
+    expect(combat().strength).toBeGreaterThan(even * 1.15);
+    w.epoch.of(w.a)!.age = 0;
+    w.epoch.of(w.b)!.age = 2;
+    expect(combat().strength).toBeLessThan(even);
+  });
+
+  test("an attack with better arms loses fewer troops", async () => {
+    const losses = async (strong: boolean) => {
+      const w = await world();
+      grant(w.game, w.a, 40, 40, 50);
+      grant(w.game, w.b, 90, 40, 50);
+      if (strong) teach(w, w.a, "bronze_working", "iron_working", "gunpowder");
+      // Past the immunity every game opens with.
+      w.run(80);
+      w.a.setTroops(400_000);
+      w.b.setTroops(150_000);
+      const land = w.a.numTilesOwned();
+      w.game.addExecution(new AttackExecution(200_000, w.a, w.b.id()));
+      w.run(12);
+      const taken = w.a.numTilesOwned() - land;
+      const left = w.a.outgoingAttacks()[0]?.troops() ?? 0;
+      return (200_000 - left) / Math.max(1, taken);
+    };
+    expect(await losses(true)).toBeLessThan((await losses(false)) * 0.9);
+  });
+
+  test("a siege workshop silences fortifications in reach", async () => {
+    const w = await world();
+    grant(w.game, w.a, 40, 40, 50);
+    teach(w, w.a, "engineering", "masonry");
+    w.a.addGold(1_000_000n);
+    const far = w.game.ref(180, 180);
+    const close = w.game.ref(95, 60);
+    expect(w.game.config().siegeCovers(w.game, w.a, close)).toBe(false);
+    w.game.addExecution(
+      new ConstructionExecution(
+        w.a,
+        UnitType.SiegeWorkshop,
+        w.game.ref(80, 60),
+      ),
+    );
+    w.run(90);
+    expect(w.game.config().siegeCovers(w.game, w.a, close)).toBe(true);
+    expect(w.game.config().siegeCovers(w.game, w.a, far)).toBe(false);
+  });
+});

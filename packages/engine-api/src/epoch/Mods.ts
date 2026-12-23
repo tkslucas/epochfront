@@ -24,7 +24,7 @@ export const MOD_KEYS = [
   "buildSpeed", // build time ÷ (1 + x)
   "wonderCost",
   "wonderSpeed",
-  "boatSpeed",
+  "boatSpeed", // 0.4 and up doubles the pace of boats
   "boatCount", // extra boats at sea
   "naval", // warship health and damage
   "strikeCost", // bombers and missiles: cost × (1 - x)
@@ -65,7 +65,6 @@ const PERCENT_LABELS: Partial<Record<ModKey, string>> = {
   adjacency: "district adjacency",
   buildSpeed: "building speed",
   wonderSpeed: "wonder building speed",
-  boatSpeed: "ship speed",
   naval: "warship strength",
   golden: "golden age length",
 };
@@ -107,6 +106,9 @@ export function describeMods(mods: Mods): string[] {
         break;
       case "strikeResist":
         out.push(`${percent(-x)} troops lost to strikes`);
+        break;
+      case "boatSpeed":
+        out.push("Boats sail twice as fast");
         break;
       case "boatCount":
         out.push(`+${x} ${x === 1 ? "boat" : "boats"} at sea`);

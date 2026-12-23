@@ -20,6 +20,7 @@ import {
 } from "@openfront/engine-lib/snapshot/SnapshotType";
 import { assertNever, simpleHash } from "@openfront/engine-lib/Util";
 import { z } from "zod";
+import { NationEpoch } from "../epoch/NationEpoch";
 import { Execution, Game, Player } from "../game/Game";
 import {
   NationSchema,
@@ -50,6 +51,7 @@ export class NationExecution implements Execution {
   private behaviorsInitialized = false;
   private spawnExecAdded = false;
   private emojiBehavior!: NationEmojiBehavior;
+  private epochBehavior!: NationEpoch;
   private mirvBehavior!: NationMIRVBehavior;
   private attackBehavior!: NationAttackBehavior;
   private allianceBehavior!: NationAllianceBehavior;
@@ -252,7 +254,9 @@ export class NationExecution implements Execution {
           (this.attackTick + Math.floor((this.attackRate * 2) / 3)) %
           this.attackRate;
         if (offset === oneThird || offset === twoThirds) {
-          this.structureBehavior.handleStructures();
+          if (!this.epochBehavior.think()) {
+            this.structureBehavior.handleStructures();
+          }
         }
       }
       return;
@@ -263,7 +267,7 @@ export class NationExecution implements Execution {
     this.allianceBehavior.handleAllianceRequests();
     this.allianceBehavior.handleAllianceExtensionRequests();
     this.mirvBehavior.considerMIRV();
-    this.structureBehavior.handleStructures();
+    if (!this.epochBehavior.think()) this.structureBehavior.handleStructures();
     this.warshipBehavior.maybeSpawnWarship();
     this.handleEmbargoesToHostileNations();
     this.attackBehavior.maybeAttack();
@@ -284,6 +288,7 @@ export class NationExecution implements Execution {
       this.mg,
       this.player,
     );
+    this.epochBehavior = new NationEpoch(this.random, this.mg, this.player);
     this.mirvBehavior = new NationMIRVBehavior(
       this.random,
       this.mg,
@@ -527,6 +532,7 @@ export class NationExecution implements Execution {
     this.attackBehavior = attack;
     this.nukeBehavior = nuke;
     this.structureBehavior = structure;
+    this.epochBehavior = new NationEpoch(random, r.game, player);
   }
 }
 

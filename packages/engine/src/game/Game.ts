@@ -1,4 +1,5 @@
 import { GameMap, TileRef } from "@openfront/engine-api/game/GameMap";
+import type { WonderId } from "@openfront/engine-api/epoch/Wonders";
 import {
   AllianceInfo,
   AllPlayers,
@@ -50,6 +51,7 @@ import type { EngineConfig } from "../configuration/EngineConfig";
 import { AbstractGraph } from "../pathfinding/algorithms/AbstractGraph";
 import { PathFinder } from "../pathfinding/types";
 import type { ExecRecord, SnapshotWriter } from "../snapshot/SnapshotContext";
+import type { EpochSystem } from "../epoch/EpochSystem";
 import { RailNetwork } from "./RailNetwork";
 import { Stats } from "./Stats";
 
@@ -121,6 +123,23 @@ export interface UnitParamsMap {
   [UnitType.SAMLauncher]: Record<string, never>;
 
   [UnitType.City]: Record<string, never>;
+
+  [UnitType.Campus]: Record<string, never>;
+  [UnitType.Monument]: Record<string, never>;
+  [UnitType.Market]: Record<string, never>;
+  [UnitType.SiegeWorkshop]: Record<string, never>;
+  [UnitType.Airfield]: Record<string, never>;
+  [UnitType.Spaceport]: Record<string, never>;
+
+  [UnitType.Wonder]: {
+    wonder: WonderId;
+    buildTicks: number;
+  };
+
+  [UnitType.Bomber]: {
+    targetTile?: number;
+    trajectory: TileRef[];
+  };
 }
 
 // Type helper to get params type for a specific unit type
@@ -302,6 +321,10 @@ export interface Unit extends UnitLike {
   // Construction phase on structures
   isUnderConstruction(): boolean;
   setUnderConstruction(underConstruction: boolean): void;
+  /** How long the construction takes, for progress bars. */
+  setBuildTicks(ticks: number): void;
+  /** Which wonder this is. */
+  wonder(): WonderId | undefined;
 
   // Upgradable Structures
   level(): number;
@@ -703,6 +726,9 @@ export interface Game extends GameLike {
   rebuildWaterGraph(): void;
 
   numTilesWithFallout(): number;
+  /** Ages, research and wonders; null when the game is played without. */
+  epoch(): EpochSystem | null;
+  setEpoch(epoch: EpochSystem): void;
   stats(): Stats;
 
   addUpdate(update: GameUpdate): void;

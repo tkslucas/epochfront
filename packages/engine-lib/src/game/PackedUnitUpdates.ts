@@ -4,7 +4,7 @@ import {
   UnitUpdate,
 } from "@openfront/engine-api/game/GameUpdates";
 
-export const UNIT_UPDATE_STRIDE = 22;
+export const UNIT_UPDATE_STRIDE = 24;
 
 export const OFFSET_ID = 0;
 export const OFFSET_POS = 1;
@@ -28,6 +28,8 @@ export const OFFSET_PACKED_A = 18;
 export const OFFSET_PACKED_B = 19;
 export const OFFSET_LEVEL = 20;
 export const OFFSET_SILO_LAST_DEPARTURE = 21;
+export const OFFSET_VARIANT = 22;
+export const OFFSET_BUILD_TICKS = 23;
 
 // unitType mapping
 export const PACKED_UNIT_TYPES: readonly UnitType[] = [
@@ -47,6 +49,14 @@ export const PACKED_UNIT_TYPES: readonly UnitType[] = [
   UnitType.MIRVWarhead, // 14
   UnitType.Train, // 15
   UnitType.Factory, // 16
+  UnitType.Campus, // 17
+  UnitType.Monument, // 18
+  UnitType.Market, // 19
+  UnitType.SiegeWorkshop, // 20
+  UnitType.Airfield, // 21
+  UnitType.Spaceport, // 22
+  UnitType.Wonder, // 23
+  UnitType.Bomber, // 24
 ] as const;
 
 const UNIT_TYPE_TO_INT = new Map<UnitType, number>(
@@ -349,6 +359,16 @@ export class PackedUnitUpdateDecoder {
     return this.buffer[this.offset + OFFSET_SAM_UPGRADE_TARGET_LEVEL];
   }
 
+  get buildTicks(): number | undefined {
+    const v = this.buffer[this.offset + OFFSET_BUILD_TICKS];
+    return Number.isNaN(v) ? undefined : v;
+  }
+
+  get variant(): number | undefined {
+    const v = this.buffer[this.offset + OFFSET_VARIANT];
+    return Number.isNaN(v) ? undefined : v;
+  }
+
   get lastDeparture(): number | undefined {
     const v = this.buffer[this.offset + OFFSET_SILO_LAST_DEPARTURE];
     return Number.isNaN(v) ? undefined : v;
@@ -421,6 +441,8 @@ export class PackedUnitUpdateDecoder {
       samUpgrade,
       missileTimerQueue: [],
       lastDeparture: this.lastDeparture,
+      variant: this.variant,
+      buildTicks: this.buildTicks,
     };
   }
 }
@@ -503,6 +525,8 @@ export function packUnitUpdates(units: UnitUpdate[]): {
     packedUnitUpdates[offset + OFFSET_LEVEL] = update.level;
     packedUnitUpdates[offset + OFFSET_SILO_LAST_DEPARTURE] =
       update.lastDeparture ?? NaN;
+    packedUnitUpdates[offset + OFFSET_VARIANT] = update.variant ?? NaN;
+    packedUnitUpdates[offset + OFFSET_BUILD_TICKS] = update.buildTicks ?? NaN;
 
     if (update.missileTimerQueue && update.missileTimerQueue.length > 0) {
       packedMissileTimers[timerOffset++] = update.id;

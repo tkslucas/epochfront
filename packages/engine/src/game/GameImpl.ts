@@ -97,6 +97,7 @@ import {
   PlayerIdentity,
   Unit,
 } from "./Game";
+import type { EpochSystem } from "../epoch/EpochSystem";
 import { PlayerImpl } from "./PlayerImpl";
 import { RailNetwork } from "./RailNetwork";
 import {
@@ -173,6 +174,7 @@ export class GameImpl implements Game {
   private shipStaggers = { tradeShip: 0, transportShip: 0 };
   private _nationMirvTargets = new Map<PlayerID, Tick>();
 
+  private _epoch: EpochSystem | null = null;
   private _isPaused: boolean = false;
   private _winner: Player | Team | null = null;
   private _waterManager: WaterManager;
@@ -261,6 +263,14 @@ export class GameImpl implements Game {
       }
       this.addPlayer(playerInfo, team);
     }
+  }
+
+  epoch(): EpochSystem | null {
+    return this._epoch;
+  }
+
+  setEpoch(epoch: EpochSystem): void {
+    this._epoch = epoch;
   }
 
   isOnEdgeOfMap(ref: TileRef): boolean {
@@ -2075,6 +2085,8 @@ export class GameImpl implements Game {
       // Record stats
       this.stats().goldWar(conqueror, conquered, goldCaptured);
     }
+
+    this._epoch?.conquered(conqueror, conquered);
 
     // OFM: per-kill log for standings (humans-only filtered in recordKill).
     this.stats().recordKill(conqueror, conquered, this.ticks());

@@ -1,3 +1,5 @@
+import { civDef } from "@openfront/engine-api/epoch/Civs";
+import { VOYAGE } from "@openfront/engine-api/epoch/Structures";
 import {
   Difficulty,
   GameType,
@@ -14,6 +16,13 @@ import { TeamCountConfig } from "@openfront/engine-api/Schemas";
 import { NukeType } from "@openfront/engine-api/StatsSchemas";
 import { Config } from "@openfront/engine-lib/configuration/Config";
 import { exp, log, pow2 } from "@openfront/engine-lib/DetMath";
+import {
+  ageEdge,
+  basePrice,
+  discounted,
+  discountOf,
+  siegeRange,
+} from "@openfront/engine-lib/epoch/Rules";
 import {
   assertNever,
   sigmoid,
@@ -41,6 +50,17 @@ export interface AttackLogicInput {
   falloutRatio: number | null;
   /** Tiles on the attack front this tick (plus jitter); fixed for the tick. */
   borderSize: number;
+  /** Bonuses on both sides; absent when the game has no ages. */
+  epoch?: EpochCombat;
+}
+
+export interface EpochCombat {
+  /** Attacker's losses are divided by this. */
+  strength: number;
+  /** Conquest speed is multiplied by this. */
+  speed: number;
+  /** Hills and mountains cost the attacker no more than plains. */
+  highlander: boolean;
 }
 
 export interface AttackLogicResult {
@@ -266,7 +286,9 @@ export class EngineConfig extends Config {
     }
     const distPenalty = citiesVisited * 5_000;
     const gold = Math.max(5000, baseGold - distPenalty);
-    return toInt(gold * this.goldMultiplierFor(player));
+    return toInt(
+      gold * this.goldMultiplierFor(player) * (1 + player.mod("train")),
+    );
   }
 
   trainStationMinRange(): number {
@@ -280,7 +302,11 @@ export class EngineConfig extends Config {
     // Sigmoid: concave start, sharp S-curve middle, linear end - heavily punishes trades under range debuff.
     const debuff = this.tradeShipShortRangeDebuff();
     const baseGold = 75_000 / (1 + exp(-0.03 * (dist - debuff))) + 50 * dist;
-    return BigInt(Math.floor(baseGold * this.goldMultiplierFor(player)));
+    return BigInt(
+      Math.floor(
+        baseGold * this.goldMultiplierFor(player) * (1 + player.mod("trade")),
+      ),
+    );
   }
 
   /**
@@ -372,7 +398,11 @@ export class EngineConfig extends Config {
           ) {
             return 0n;
           }
-          return MIRV_BASE_COST + BigInt(game.mirvsLaunched()) * 15_000_000n;
+          const price =
+            MIRV_BASE_COST + BigInt(game.mirvsLaunched()) * 15_000_000n;
+          return BigInt(
+            discounted(Number(price), player.mod("strikeCost")),
+          );
         };
       case UnitType.MissileSilo:
         return this.costWrapper(() => 1_000_000, UnitType.MissileSilo);
@@ -397,6 +427,20 @@ export class EngineConfig extends Config {
           UnitType.Factory,
           UnitType.Port,
         );
+      case UnitType.Campus:
+      case UnitType.Monument:
+      case UnitType.Market:
+      case UnitType.SiegeWorkshop:
+      case UnitType.Airfield:
+      case UnitType.Bomber:
+        return this.costWrapper((n) => basePrice(type, n) ?? 0, type);
+      case UnitType.Spaceport:
+        return this.costWrapper(
+          (n) => VOYAGE[Math.min(n, VOYAGE.length - 1)].cost,
+          type,
+        );
+      // WonderExecution charges for these: each has its own price.
+      case UnitType.Wonder:
       case UnitType.TransportShip:
       case UnitType.Shell:
       case UnitType.SAMMissile:
@@ -463,8 +507,62 @@ export class EngineConfig extends Config {
           Math.min(player.unitsOwned(type), player.unitsConstructed(type)),
         0,
       );
+      if (game.epoch() !== null) return this.epochCost(player, types[0], numUnits + extraUnits);
       return BigInt(costFn(numUnits + extraUnits));
     };
+  }
+
+  private epochCost(player: Player, type: UnitType, owned: number): bigint {
+    const price = basePrice(type, owned) ?? 0;
+    const off = discountOf(type);
+    return BigInt(discounted(price, off === null ? 0 : player.mod(off)));
+  }
+
+  /** Bonuses for an attack on a tile, or undefined without ages. */
+  epochCombat(
+    game: Game,
+    attacker: Player,
+    defender: Player | null,
+    tile: number,
+  ): EpochCombat | undefined {
+    const epoch = game.epoch();
+    if (epoch === null) return undefined;
+    const mine = epoch.of(attacker);
+    const highlander =
+      mine !== undefined && civDef(mine.civ).flag === "highlanders";
+    if (defender === null) {
+      const expand = 1 + attacker.mod("expand");
+      return { strength: expand, speed: expand, highlander };
+    }
+    let guard = 1 + defender.mod("defense");
+    const theirs = epoch.of(defender);
+    if (theirs !== undefined) {
+      if (
+        theirs.hasFlag("underdog") &&
+        attacker.numTilesOwned() > defender.numTilesOwned()
+      ) {
+        guard += 0.25;
+      }
+      if (mine !== undefined) guard *= ageEdge(mine.age, theirs.age);
+    }
+    if (this.siegeCovers(game, attacker, tile)) guard *= 0.85;
+    return {
+      strength: (1 + attacker.mod("attack")) / guard,
+      speed: 1 + attacker.mod("attackSpeed"),
+      highlander,
+    };
+  }
+
+  /** A siege workshop of the player's reaches the tile. */
+  siegeCovers(game: Game, player: Player, tile: number): boolean {
+    for (const w of player.units(UnitType.SiegeWorkshop)) {
+      if (w.isUnderConstruction()) continue;
+      const range = siegeRange(player, w.level());
+      if (game.euclideanDistSquared(w.tile(), tile) <= range * range) {
+        return true;
+      }
+    }
+    return false;
   }
 
   defaultDonationAmount(sender: PlayerLike): number {
@@ -508,11 +606,11 @@ export class EngineConfig extends Config {
   minDistanceBetweenPlayers(): number {
     return 30;
   }
-  boatMaxNumber(): number {
+  boatMaxNumber(player?: PlayerLike): number {
     if (this.isUnitDisabled(UnitType.TransportShip)) {
       return 0;
     }
-    return 3;
+    return 3 + (player?.mod("boatCount") ?? 0);
   }
   numBots(): number {
     return this.bots();
@@ -533,7 +631,15 @@ export class EngineConfig extends Config {
    */
   attackLogic(input: AttackLogicInput): AttackLogicResult {
     const { attackTroops, attacker, defender } = input;
-    let { mag, tileCost } = terrainAttackBase(input.terrain);
+    let { mag, tileCost } = terrainAttackBase(
+      input.epoch?.highlander === true && input.terrain !== TerrainType.Impassable
+        ? TerrainType.Plains
+        : input.terrain,
+    );
+    if (input.epoch !== undefined) {
+      mag /= input.epoch.strength;
+      tileCost /= input.epoch.speed;
+    }
 
     if (defender !== null && input.defenderHasDefensePost) {
       mag *= this.defensePostDefenseBonus();
@@ -683,7 +789,13 @@ export class EngineConfig extends Config {
     } else {
       baseRate = 100n;
     }
-    return BigInt(Math.floor(Number(baseRate) * multiplier));
+    // goldFlat is per second: markets, resources and interest.
+    const flat = player.mod("goldFlat") / 10;
+    return BigInt(
+      Math.floor(
+        (Number(baseRate) * (1 + player.mod("gold")) + flat) * multiplier,
+      ),
+    );
   }
 
   mirvNormalizeTargetTicks(): number {

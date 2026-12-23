@@ -1,3 +1,5 @@
+import { LAST_AGE } from "@openfront/engine-api/epoch/Ages";
+import type { ModKey } from "@openfront/engine-api/epoch/Mods";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   AllianceInfo,
@@ -427,6 +429,16 @@ export class PlayerImpl implements Player {
       isLobbyCreator: this.isLobbyCreator(),
       playable: this._playable,
     };
+  }
+
+  mod(key: ModKey): number {
+    return this.mg.epoch()?.mod(this, key) ?? 0;
+  }
+
+  age(): number {
+    const epoch = this.mg.epoch();
+    if (epoch === null) return LAST_AGE;
+    return epoch.of(this)?.age ?? 0;
   }
 
   smallID(): number {
@@ -1496,6 +1508,9 @@ export class PlayerImpl implements Player {
     if (this.mg.config().isUnitDisabled(unitType)) {
       return false;
     }
+    if (this.mg.epoch()?.allows(this, unitType) === false) {
+      return false;
+    }
     const cost = knownCost ?? this.mg.unitInfo(unitType).cost(this.mg, this);
     if (this._gold < cost) {
       return false;
@@ -1641,6 +1656,7 @@ export class PlayerImpl implements Player {
           return false;
         }
         return this.nukeSpawn(targetTile, unitType);
+      case UnitType.Bomber:
       case UnitType.AtomBomb:
       case UnitType.HydrogenBomb:
         return this.nukeSpawn(targetTile, unitType);
@@ -1664,7 +1680,18 @@ export class PlayerImpl implements Player {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
+      case UnitType.Campus:
+      case UnitType.Monument:
+      case UnitType.Market:
+      case UnitType.SiegeWorkshop:
+      case UnitType.Airfield:
+      case UnitType.Wonder:
         return this.landBasedStructureSpawn(targetTile, validTiles);
+      case UnitType.Spaceport:
+        // One each: later stages are built at the one that stands.
+        return this.unitsOwned(UnitType.Spaceport) > 0
+          ? false
+          : this.landBasedStructureSpawn(targetTile, validTiles);
       default:
         assertNever(unitType);
     }
@@ -1715,7 +1742,9 @@ export class PlayerImpl implements Player {
     // leaves at once, so only its distance counts.
     const waitsForSilo = nukeType !== UnitType.MIRV;
     const candidates: (LaunchCandidate & { silo: Unit })[] = [];
-    for (const silo of this.units(UnitType.MissileSilo)) {
+    const base =
+      nukeType === UnitType.Bomber ? UnitType.Airfield : UnitType.MissileSilo;
+    for (const silo of this.units(base)) {
       if (
         silo.isActive() &&
         !silo.isInCooldown() &&
@@ -1902,6 +1931,7 @@ export class PlayerImpl implements Player {
   hash(): number {
     return (
       simpleHash(this.id()) * (this.troops() + this.numTilesOwned()) +
+      (this.mg.epoch()?.of(this)?.hash() ?? 0) +
       this._units.reduce((acc, unit) => acc + unit.hash(), 0)
     );
   }

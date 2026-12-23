@@ -124,7 +124,7 @@ export const CIVS = [
     icon: "drakkar",
     color: "#4a6a8a",
     trait: "Longships",
-    mods: { boatSpeed: 0.4, boatCount: 1 },
+    mods: { boatSpeed: 0.5, boatCount: 1 },
     tech: "sailing",
   },
   {

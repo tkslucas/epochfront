@@ -1,4 +1,7 @@
-import { MAX_UPGRADE_AMOUNT } from "@openfront/engine-api/game/GameTypes";
+import {
+  MAX_UPGRADE_AMOUNT,
+  UnitType,
+} from "@openfront/engine-api/game/GameTypes";
 import {
   zInt,
   zNum,
@@ -6,6 +9,7 @@ import {
   zRef,
 } from "@openfront/engine-lib/snapshot/SnapshotType";
 import { z } from "zod";
+import { VoyageExecution } from "../epoch/EpochExecutions";
 import { Execution, Game, Player, Unit } from "../game/Game";
 import { execSnapshotType } from "../snapshot/ExecutionSnapshot";
 import type {
@@ -35,6 +39,10 @@ export class UpgradeStructureExecution implements Execution {
 
     if (this.structure === undefined) {
       console.warn(`structure is undefined`);
+      return;
+    }
+    if (this.structure.type() === UnitType.Spaceport) {
+      mg.addExecution(new VoyageExecution(this.player, this.structure));
       return;
     }
 
