@@ -2,6 +2,14 @@
 
 Take one people from the first fire to the stars. A real-time territory game in the browser: click to expand, trade, ally and fight, while eight ages pass and the map turns from parchment into a living 3D world.
 
+![Choosing where to settle on a parchment map of an unexplored world](docs/pictures/start.jpg)
+
+![Renaissance cities, an academy and a coast in the 3D world](docs/pictures/land.jpg)
+
+Every game ends with its story: the map replayed from the first year to the last.
+
+![The end of a game: the map replayed, who held what, and the standings](docs/pictures/story.jpg)
+
 Epochfront is a fork of [OpenFront](https://github.com/openfrontio/OpenFrontIO) and is not affiliated with it. OpenFront's engine, multiplayer model and fast land rush are the core; ages, the technology tree, doctrines, districts, wonders, natural wonders, generated worlds, the 3D renderer, the interface, the soundtrack and the server are new.
 
 ## Play
