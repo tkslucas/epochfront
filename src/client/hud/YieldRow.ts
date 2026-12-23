@@ -1,5 +1,9 @@
 import { TECHS } from "@openfront/engine-api/epoch/Techs";
-import { techCost, tradeShare } from "@openfront/engine-lib/epoch/Rules";
+import {
+  interestOf,
+  techCost,
+  tradeShare,
+} from "@openfront/engine-lib/epoch/Rules";
 import { renderNumber, renderTroops } from "@openfront/engine-lib/Format";
 import { html, nothing, type TemplateResult } from "lit";
 import { customElement } from "lit/decorators.js";
@@ -40,6 +44,7 @@ export class Yields extends HudElement {
         const districts = own === null ? [] : districtParts(me, own, "gold");
         const earned = me.tradeGold() + me.trainGold() + me.piracyGold();
         const share = tradeShare(trade, me.age());
+        const interest = interestOf(me);
         return tipCard("Gold", [
           tipRow("Every second", `+${renderNumber(rate)}`),
           ...(trade > 0
@@ -48,6 +53,9 @@ export class Yields extends HudElement {
           ...districts.map((p) =>
             tipRow(p.label, `+${renderNumber(p.perSecond)}`),
           ),
+          interest >= 1
+            ? tipRow("Interest on savings", `+${renderNumber(interest)}`)
+            : nothing,
           ...(own === null
             ? []
             : [list(resourcesFor(own, "goldFlat", "gold"))]),

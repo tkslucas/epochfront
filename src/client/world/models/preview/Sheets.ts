@@ -172,7 +172,7 @@ const parts: Item[] = [
 
 export const SHEETS: Record<string, () => Sheet> = {
   city: () => byAge(UnitType.City, 0, [0, 1, 2, 3]),
-  market: () => byAge(UnitType.Factory, 1, [1, 3]),
+  market: () => byAge(UnitType.Factory, 0, [1, 3]),
   port: () => byAge(UnitType.Port, 1, [1, 3]),
   factory: () => byAge(UnitType.Factory, 3, [1, 3], 12, true),
   defense: () => byAge(UnitType.DefensePost, 0, [1, 3]),

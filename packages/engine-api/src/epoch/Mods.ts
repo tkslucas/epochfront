@@ -12,6 +12,7 @@ export const MOD_KEYS = [
   "cityTroops", // troops each city level adds × (1 + x)
   "gold", // worker and market income
   "goldFlat", // gold per second
+  "interest", // share of the gold saved, a minute
   "trade",
   "train",
   "science",
@@ -83,6 +84,9 @@ export function describeMods(mods: Mods): string[] {
     switch (k) {
       case "goldFlat":
         out.push(`+${Math.round(x)} gold per second`);
+        break;
+      case "interest":
+        out.push(`Saved gold earns ${Math.round(x * 100)}% a minute`);
         break;
       case "scienceFlat":
         out.push(`+${x} science per second`);

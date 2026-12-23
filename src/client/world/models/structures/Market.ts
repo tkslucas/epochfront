@@ -6,6 +6,7 @@ import {
   Plots,
   band,
   banner,
+  colonnade,
   doorway,
   flag,
   folds,
@@ -16,6 +17,7 @@ import {
   street,
 } from "../kit/Parts";
 import {
+  amphora,
   barrel,
   car,
   cart,
@@ -375,6 +377,85 @@ function croft(
       0,
     );
   });
+}
+
+/** A long open hall, columns toward +z and a wall at its back. */
+function stoa(m: Mesh, x: number, z: number, ry: number, len: number): void {
+  m.at(x, 0.05, z, ry, () => {
+    steps(m, 0, 0, 0, len, 0.95, 0.14, 2, P.marble, 0.08);
+    m.box(0, 0.14, -0.38, len - 0.06, 0.78, 0.16, P.plaster, { top: false });
+    for (const s of [-1, 1])
+      m.box(s * (len / 2 - 0.09), 0.14, -0.1, 0.12, 0.78, 0.6, P.plaster, {
+        top: false,
+      });
+    // The wall behind the columns is painted in the owner's color.
+    m.box(0, 0.14, -0.29, len - 0.3, 0.3, 0.03, P.owner, { top: false });
+    const n = Math.round(len / 0.42);
+    colonnade(m, 0, 0.14, 0.36, len - 0.2, 0, n, 1, 0.065, 0.78, P.marble, 5);
+    m.box(0, 0.92, 0, len + 0.04, 0.1, 0.96, P.marble, { bottom: true });
+    m.roof(0, 1.02, 0, len, 0.34, 0.92, P.owner, { gable: P.marble });
+  });
+}
+
+/** Colonnades around an open square of awnings, oil and wine. */
+function agora(m: Mesh, tier: number): void {
+  const S = SIDE[tier];
+  ground(m, S, P.paving);
+  const plots = new Plots(m, S * 2);
+  stoa(m, 0, -0.62 * S, 0, 1.5 * S);
+  plots.blockLine(-0.75 * S, -0.62 * S, 0.75 * S, -0.62 * S, 0.62);
+  const wings: [number, number][] = [
+    [-0.72, Math.PI / 2],
+    [0.72, -Math.PI / 2],
+  ];
+  for (const [i, [x, ry]] of wings.entries()) {
+    plots.blockLine(x * S, -0.1 * S, x * S, 0.5 * S, 0.6);
+    if (tier > i) stoa(m, x * S, 0.17 * S, ry, 0.86 * S);
+    else {
+      for (const z of [-0.1, 0.22]) cypress(m, x * S, 0.05, z * S, 0.95);
+      bush(m, x * S, 0.05, 0.42 * S, 0.24);
+    }
+  }
+  const stalls: [number, number, number, Paint, Paint][] = [
+    [-0.26, 0.08, 0.15, P.owner, P.cloth],
+    [0.28, 0.14, -0.2, P.owner, P.owner],
+    [-0.2, 0.62, -0.1, P.cloth, P.owner],
+    [0.3, 0.68, 0.2, P.owner, P.cloth],
+    [0.02, -0.18, 0, P.owner, P.owner],
+  ];
+  for (const [x, z, ry, a, b] of stalls.slice(0, 2 + tier)) {
+    booth(m, x * S, z * S, ry, a, b);
+    plots.block(x * S, z * S, 0.52);
+  }
+  m.box(0, 0.05, 0.38 * S, 0.34, 0.16, 0.34, P.marble);
+  m.lathe(
+    0,
+    0.21,
+    0.38 * S,
+    [
+      [0.09, 0],
+      [0.075, 0.72],
+      [0.14, 0.8],
+    ],
+    P.marble,
+    {
+      sides: 6,
+    },
+  );
+  coin(m, 0, 1.2, 0.38 * S, 0.22);
+  plots.block(0, 0.38 * S, 0.34);
+  for (const [x, z] of [
+    [-0.5, 0.78],
+    [-0.44, 0.86],
+    [-0.56, 0.87],
+    [0.54, -0.3],
+    [0.47, -0.27],
+  ].slice(0, tier >= 2 ? 5 : 3))
+    amphora(m, x * S, 0.05, z * S, 0.34);
+  plots.block(-0.5 * S, 0.83 * S, 0.35).block(0.5 * S, -0.28 * S, 0.3);
+  if (tier >= 1) cart(m, 0.66 * S, 0.05, 0.84 * S, -0.5, P.thatch);
+  plots.block(0.66 * S, 0.84 * S, 0.45);
+  crowd(m, plots, S, 5 + tier);
 }
 
 function guildhall(m: Mesh, tier: number): void {
@@ -1341,8 +1422,8 @@ function tradeTower(m: Mesh, tier: number): void {
   crowd(m, plots, S, 5 + tier, 0.56);
 }
 
-const BUILD = [guildhall, exchange, stockExchange, tradeTower];
+const BUILD = [agora, guildhall, exchange, stockExchange, tradeTower];
 
 export function market(m: Mesh, age: number, tier: number): void {
-  BUILD[age - 1](m, tier);
+  BUILD[age](m, tier);
 }

@@ -47,7 +47,7 @@ const STRUCTURES = {
   [UnitType.City]: [0, city],
   [UnitType.Port]: [1, port],
   [UnitType.Factory]: [
-    1,
+    0,
     (m, age, tier, turned) =>
       turned ? factory(m, Math.max(3, age), tier) : market(m, age, tier),
   ],

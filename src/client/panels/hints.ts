@@ -144,7 +144,7 @@ export const HINTS: readonly HintRule[] = [
       const cap = context.game.config().maxTroops(me);
       return me.troops() > cap * 0.86
         ? {
-            text: `Your army is nearly full and has almost stopped growing. Spend some, or ${techFor(UnitType.City) !== null && !context.game.epoch.knows(techFor(UnitType.City)!) ? "learn Agriculture to raise towns" : `raise a town or city${key(hub, "buildCity")}`} to make room.`,
+            text: `Your army is nearly full and has almost stopped growing. Spend some, or raise a town or city${key(hub, "buildCity")} to make room.`,
           }
         : null;
     },

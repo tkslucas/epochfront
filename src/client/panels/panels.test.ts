@@ -42,14 +42,14 @@ describe("research", () => {
     const states = techStates(
       own({
         known: ["bronze_working"],
-        queue: ["agriculture", "philosophy"],
-        costs: { agriculture: 100 } as EpochPrivate["costs"],
-        progress: { agriculture: 40 },
+        queue: ["currency", "philosophy"],
+        costs: { currency: 100 } as EpochPrivate["costs"],
+        progress: { currency: 40 },
       }),
       0,
     );
     expect(states.get("bronze_working")!.status).toBe("known");
-    expect(states.get("agriculture")).toMatchObject({
+    expect(states.get("currency")).toMatchObject({
       status: "researching",
       seconds: 30,
     });
@@ -67,7 +67,7 @@ describe("research", () => {
       ["bronze_working", "sailing"].map((id) => [id, 100]),
     );
     const states = techStates(
-      own({ known: ["agriculture"], costs, eurekas: ["bronze_working"] }),
+      own({ known: ["currency"], costs, eurekas: ["bronze_working"] }),
       0,
     );
     const [first] = suggestTechs(states, 0);
@@ -76,7 +76,7 @@ describe("research", () => {
   });
 
   it("counts what is left before the next age", () => {
-    const known: TechId[] = ["agriculture", "currency"];
+    const known: TechId[] = ["currency", "navigation"];
     expect(techsToAdvance(known, 0)).toBe(1);
     expect(techsToAdvance([], 7)).toBe(0);
   });
@@ -102,7 +102,7 @@ describe("story", () => {
 
   it("keeps rivals' small steps quiet", () => {
     expect(
-      tell({ kind: "tech", player: 2, tech: "agriculture" }, teller),
+      tell({ kind: "tech", player: 2, tech: "sailing" }, teller),
     ).toBeNull();
     expect(
       tell({ kind: "age", player: 2, age: 1, first: false }, teller),
@@ -133,7 +133,7 @@ describe("story", () => {
       tell({ kind: "conquest", player, loser: 3 }, teller)!.kind;
     expect(beats(2)).toBe("aside");
     expect(beats(1)).toBe("banner");
-    const eureka = { kind: "eureka", tech: "agriculture" } as const;
+    const eureka = { kind: "eureka", tech: "sailing" } as const;
     expect(tell({ ...eureka, player: 1 }, teller)!.kind).toBe("aside");
     expect(tell({ ...eureka, player: 2 }, teller)).toBeNull();
   });
@@ -148,8 +148,8 @@ describe("the tech tree", () => {
     }
   });
 
-  it("has everyone learn Currency before the Renaissance", () => {
-    for (const t of TECHS.filter((t) => t.age === 2)) {
+  it("has everyone learn Currency before anything medieval", () => {
+    for (const t of TECHS.filter((t) => t.age === 1)) {
       expect(researchPath(t.id, new Set())).toContain("currency");
     }
   });

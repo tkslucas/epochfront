@@ -66,6 +66,7 @@ const LEANS: Partial<Record<ModKey, keyof Temper>> = {
   trade: "gold",
   train: "gold",
   buildCost: "gold",
+  interest: "gold",
   buildSpeed: "gold",
   science: "science",
   eureka: "science",
@@ -88,8 +89,6 @@ function worth(mods: Mods | undefined, temper: Temper): number {
 /** What each unlock is worth to a nation, before its temper. */
 function unlockWorth(type: UnitType, temper: Temper, coastal: boolean): number {
   switch (type) {
-    case UnitType.City:
-      return 8;
     case UnitType.DefensePost:
       return 1.6 * temper.land;
     case UnitType.TransportShip:
@@ -157,6 +156,8 @@ export class NationEpoch {
       for (const u of tech.unlocks ?? []) {
         value += unlockWorth(u, this.temper, coastal);
       }
+      // Everything later waits for it.
+      if (tech.id === "currency") value += 6;
       if (tech.id === "philosophy") value += 3 * this.temper.science;
       const turns = turnedBy(tech.id);
       if (turns !== undefined) {

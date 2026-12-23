@@ -38,6 +38,13 @@ export const TRADE_CEILING = [40_000, 60_000, 80_000, 120_000, 170_000];
 export const tradeShare = (rate: number, age: number): number =>
   Math.max(0.1, 1 - rate / TRADE_CEILING[age]);
 
+/** Savings beyond this earn nothing more. */
+export const INTEREST_ON = 5_000_000;
+
+/** Gold a second that a player's savings earn. */
+export const interestOf = (player: PlayerLike): number =>
+  (Math.min(INTEREST_ON, Number(player.gold())) * player.mod("interest")) / 60;
+
 /** What a caravan earns at a stop where a train would earn `gold`. */
 export const caravanGold = (gold: bigint): bigint => (gold * 3n) / 10n;
 

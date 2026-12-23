@@ -38,7 +38,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
   {
     type: UnitType.Factory,
     icon: "two-coins",
-    from: 1,
+    from: 0,
     names: ["Commerce"],
     does: "Gold, and caravans that trade with nearby cities and ports",
     group: "district",
@@ -78,8 +78,8 @@ export const BUILDINGS: readonly BuildingDef[] = [
   {
     type: UnitType.Warship,
     icon: "galleon",
-    from: 2,
-    names: ["Frigate", "Destroyer", "Missile cruiser"],
+    from: 1,
+    names: ["Longship", "Frigate", "Destroyer", "Missile cruiser"],
     does: "Patrols, sinks boats and captures trade. Click one to send it elsewhere",
     group: "unit",
   },

@@ -46,7 +46,7 @@ export interface TechDef {
 export const LEARN_CHOICE_TICKS = 30 * 10;
 
 /** Science a tech of each age costs, before speed and eurekas. */
-export const TECH_BASE_COST = [140, 950, 6000, 17_000, 36_000];
+export const TECH_BASE_COST = [140, 680, 6000, 17_000, 36_000];
 
 /** Share of a tech's cost its eureka pays. */
 export const EUREKA_SHARE = 0.4;
@@ -66,30 +66,30 @@ export const TECHS = [
     line: "Two soft metals make one hard argument.",
   },
   {
+    id: "currency",
+    name: "Currency",
+    age: 0,
+    path: "gold",
+    icon: "two-coins",
+    requires: [],
+    // Everything after it needs it, whichever path one is on.
+    cost: 0.5,
+    mods: { gold: 0.08, trade: 0.1 },
+    unlocks: [UnitType.Factory],
+    eureka: { text: "Reach a village", rule: { kind: "villages", n: 1 } },
+    line: "Trust, stamped and carried in a purse.",
+  },
+  {
     id: "sailing",
     name: "Sailing",
     age: 0,
-    path: "gold",
+    path: "science",
     icon: "trireme",
     requires: [],
-    mods: { gold: 0.06 },
+    mods: { science: 0.1 },
     unlocks: [UnitType.TransportShip],
     eureka: { text: "Hold 60 coastal tiles", rule: { kind: "shore", n: 60 } },
     line: "The sea was a wall until someone called it a road.",
-  },
-  {
-    id: "agriculture",
-    name: "Agriculture",
-    age: 0,
-    path: "science",
-    icon: "sickle",
-    requires: [],
-    // Everyone wants towns early, whichever path they are on.
-    cost: 0.5,
-    mods: { science: 0.1 },
-    unlocks: [UnitType.City],
-    eureka: { text: "Hold 1.5K tiles", rule: { kind: "land", n: 1500 } },
-    line: "We tamed the wheat, and it made us stay.",
   },
   // Medieval
   {
@@ -98,7 +98,7 @@ export const TECHS = [
     age: 1,
     path: "attack",
     icon: "castle",
-    requires: ["bronze_working"],
+    requires: ["bronze_working", "currency"],
     mods: {
       attack: 0.1,
       attackSpeed: 0.08,
@@ -113,16 +113,16 @@ export const TECHS = [
     line: "Built to outlast the quarrel, and it did.",
   },
   {
-    id: "currency",
-    name: "Currency",
+    id: "navigation",
+    name: "Navigation",
     age: 1,
     path: "gold",
-    icon: "two-coins",
-    requires: ["sailing", "agriculture"],
-    mods: { gold: 0.2, trade: 0.15, buildCost: 0.1 },
-    unlocks: [UnitType.Factory, UnitType.Port],
-    eureka: { text: "Reach 2 villages", rule: { kind: "villages", n: 2 } },
-    line: "Trust, stamped and carried in a purse.",
+    icon: "astrolabe",
+    requires: ["currency", "sailing"],
+    mods: { gold: 0.18, trade: 0.15, boatCount: 1, vision: 40 },
+    unlocks: [UnitType.Port, UnitType.Warship],
+    eureka: { text: "Send 2 boats", rule: { kind: "boats", n: 2 } },
+    line: "They sailed off the map and drew a new one.",
   },
   {
     id: "philosophy",
@@ -130,7 +130,7 @@ export const TECHS = [
     age: 1,
     path: "science",
     icon: "classical-knowledge",
-    requires: ["agriculture"],
+    requires: ["sailing", "currency"],
     mods: { science: 0.28, eureka: 0.05, vision: 30 },
     effect: "Allies and trade teach science",
     eureka: { text: "Discover a natural wonder", rule: { kind: "landmark" } },
@@ -143,7 +143,7 @@ export const TECHS = [
     age: 2,
     path: "attack",
     icon: "musket",
-    requires: ["castles", "currency"],
+    requires: ["castles"],
     mods: { attack: 0.16, troopGrowth: 0.14 },
     eureka: {
       text: "Raise 5 fortifications",
@@ -152,19 +152,15 @@ export const TECHS = [
     line: "Courage was suddenly less of an advantage.",
   },
   {
-    id: "navigation",
-    name: "Navigation",
+    id: "banking",
+    name: "Banking",
     age: 2,
     path: "gold",
-    icon: "astrolabe",
-    requires: ["currency", "philosophy"],
-    mods: { gold: 0.1, trade: 0.2, boatCount: 1, vision: 40 },
-    unlocks: [UnitType.Warship],
-    eureka: {
-      text: "Own 2 port levels",
-      rule: { kind: "levels", type: UnitType.Port, n: 2 },
-    },
-    line: "They sailed off the map and drew a new one.",
+    icon: "bank",
+    requires: ["navigation"],
+    mods: { gold: 0.1, trade: 0.1, buildCost: 0.1, interest: 0.05 },
+    eureka: { text: "Save up 500K gold", rule: { kind: "gold", n: 500_000 } },
+    line: "Money learned to work while its owner slept.",
   },
   {
     id: "printing_press",
@@ -172,7 +168,7 @@ export const TECHS = [
     age: 2,
     path: "science",
     icon: "bookshelf",
-    requires: ["philosophy", "currency"],
+    requires: ["philosophy"],
     effect: "Your scouts become spies",
     mods: { science: 0.16, buildSpeed: 0.2 },
     eureka: {
@@ -209,7 +205,7 @@ export const TECHS = [
     age: 3,
     path: "gold",
     icon: "factory",
-    requires: ["navigation"],
+    requires: ["banking"],
     mods: {
       gold: 0.25,
       train: 0.4,

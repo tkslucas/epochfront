@@ -205,7 +205,7 @@ export function suggestTechs(
     if (def.age === age) score += 1;
     if (def.mods?.science !== undefined) score += 1;
     if (building !== undefined) score += 1.5;
-    if (def.id === "agriculture") score += 2.5;
+    if (def.id === "currency") score += 2.5;
     if (state.eureka) {
       score += 2;
       why = "Eureka met";

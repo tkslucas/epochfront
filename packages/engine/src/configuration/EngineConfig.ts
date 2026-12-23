@@ -16,6 +16,7 @@ import { NukeType } from "@openfront/engine-api/StatsSchemas";
 import { Config } from "@openfront/engine-lib/configuration/Config";
 import { exp, log, pow2 } from "@openfront/engine-lib/DetMath";
 import {
+  interestOf,
   ageEdge,
   basePrice,
   cornered,
@@ -715,11 +716,12 @@ export class EngineConfig extends Config {
     } else {
       baseRate = 100n;
     }
-    // goldFlat is per second: markets, resources and interest.
+    // goldFlat is per second: markets and resources.
     const flat = player.mod("goldFlat") / 10;
     return BigInt(
       Math.floor(
-        (Number(baseRate) * (1 + player.mod("gold")) + flat) * multiplier,
+        (Number(baseRate) * (1 + player.mod("gold")) + flat) * multiplier +
+          interestOf(player) / 10,
       ),
     );
   }

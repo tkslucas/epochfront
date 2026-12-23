@@ -15,6 +15,8 @@ import {
 } from "@openfront/engine-api/game/GameTypes";
 import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
 import {
+  INTEREST_ON,
+  interestOf,
   alliesTeach,
   ALLY_SCIENCE,
   BASE_SCIENCE,
@@ -127,19 +129,22 @@ describe("research", () => {
   test("a goal pulls in what it needs, in order", async () => {
     const w = await world();
     w.epoch.research(w.a, "philosophy", "first");
-    expect(w.epoch.of(w.a)!.queue).toEqual(["agriculture", "philosophy"]);
+    expect(w.epoch.of(w.a)!.queue).toEqual([
+      "sailing",
+      "currency",
+      "philosophy",
+    ]);
   });
 
   test("a tech leaves the queue with what needs it", async () => {
     const w = await world();
     const e = w.epoch.of(w.a)!;
     w.epoch.research(w.a, "philosophy", "first");
-    w.epoch.research(w.a, "sailing", "last");
-    w.epoch.research(w.a, "agriculture", "out");
-    expect(e.queue).toEqual(["sailing"]);
+    w.epoch.research(w.a, "sailing", "out");
+    expect(e.queue).toEqual(["currency"]);
     w.epoch.research(w.a, "philosophy", "last");
     w.epoch.research(w.a, "philosophy", "out");
-    expect(e.queue).toEqual(["sailing", "agriculture"]);
+    expect(e.queue).toEqual(["sailing", "currency"]);
   });
 
   test("science finishes techs, which unlock buildings", async () => {
@@ -147,8 +152,7 @@ describe("research", () => {
     w.a.addGold(1_000_000n);
     grant(w.game, w.a, 40, 40, 30);
     const at = w.game.ref(55, 55);
-    teach(w, w.a, "agriculture", "sailing");
-    w.epoch.of(w.a)!.age = 1;
+    expect(w.a.canBuild(UnitType.City, at)).not.toBe(false);
     expect(w.a.canBuild(UnitType.Factory, at)).toBe(false);
     w.epoch.research(w.a, "currency", "first");
     nearly(w, w.a, "currency");
@@ -237,10 +241,10 @@ describe("research", () => {
     expect(e.learnBy).not.toBeNull();
     expect(e.queue).toEqual([]);
     // Choosing stops the clock, and emptying the queue starts it again.
-    w.epoch.research(w.a, "agriculture", "first");
+    w.epoch.research(w.a, "sailing", "first");
     w.run(10);
     expect(e.learnBy).toBeNull();
-    w.epoch.research(w.a, "agriculture", "out");
+    w.epoch.research(w.a, "sailing", "out");
     w.run(LEARN_CHOICE_TICKS - 20);
     expect(e.queue).toEqual([]);
     w.run(40);
@@ -248,19 +252,37 @@ describe("research", () => {
     // Later ages start with the path's own.
     e.queue = [];
     e.age = 1;
-    teach(w, w.a, "bronze_working", "agriculture");
+    teach(w, w.a, "bronze_working", "sailing");
     w.run(LEARN_CHOICE_TICKS + 20);
     const [id] = e.queue;
-    expect(id).toBe("currency");
+    expect(id).toBe("navigation");
   });
 
   test("a tech is out of reach until its age", async () => {
     const w = await world();
     const e = w.epoch.of(w.a)!;
     const castles = TECHS.find((t) => t.id === "castles")!;
+    teach(w, w.a, "currency");
     expect(e.canResearch(castles)).toBe(false);
     e.age = 1;
     expect(e.canResearch(castles)).toBe(true);
+  });
+
+  test("bankers earn interest on what is saved, up to a point", async () => {
+    const w = await world();
+    const config = w.game.config();
+    w.a.addGold(1_200_000n - w.a.gold());
+    expect(interestOf(w.a)).toBe(0);
+    const before = config.goldAdditionRate(w.a);
+    teach(w, w.a, "banking");
+    w.run(20);
+    // A twentieth of 1.2M a minute, and none of it for a second fortune.
+    expect(interestOf(w.a)).toBeGreaterThan(999);
+    expect(config.goldAdditionRate(w.a)).toBeGreaterThan(before + 99n);
+    w.a.addGold(BigInt(INTEREST_ON));
+    const most = interestOf(w.a);
+    w.a.addGold(BigInt(INTEREST_ON));
+    expect(interestOf(w.a)).toBe(most);
   });
 
   test("eurekas pay part of a tech", async () => {
@@ -493,7 +515,7 @@ describe("spies", () => {
 
   test("science from a city goes to what is being learned", async () => {
     const { w, a, b, spy, told } = await rivals([UnitType.City, 110, 50]);
-    w.epoch.research(a, "agriculture", "first");
+    w.epoch.research(a, "sailing", "first");
     w.epoch.of(b)!.science = 5;
     spy(110, 50);
     w.run(400);
@@ -595,7 +617,7 @@ describe("wonders", () => {
     grant(w.game, w.a, 40, 40, 30);
     grant(w.game, w.b, 130, 130, 30);
     for (const p of [w.a, w.b]) {
-      teach(w, p, "bronze_working");
+      teach(w, p, "currency");
       p.addGold(500_000n);
     }
     w.game.addExecution(
@@ -773,7 +795,7 @@ describe("buildings that become something else", () => {
   test("commerce sends caravans, and trains once its owner knows industry", async () => {
     const w = await world();
     grant(w.game, w.a, 40, 40, 60);
-    teach(w, w.a, "agriculture", "currency");
+    teach(w, w.a, "currency");
     w.a.addGold(5_000_000n);
     const build = (type: UnitType, x: number) =>
       w.game.addExecution(
