@@ -34,12 +34,16 @@ async function until<T>(
   ask: () => Promise<T | null | false>,
 ): Promise<T> {
   const end = Date.now() + seconds * 1000;
+  let trouble = "";
   while (Date.now() < end) {
-    const answer = await ask().catch(() => null);
+    const answer = await ask().catch((e: Error) => {
+      trouble = `, ${e.message.slice(0, 200)}`;
+      return null;
+    });
     if (answer) return answer;
     await wait(200);
   }
-  throw new Error(`waited ${seconds} s for ${what}`);
+  throw new Error(`waited ${seconds} s for ${what}${trouble}`);
 }
 
 const browser = await chromium.launch({
@@ -58,7 +62,9 @@ async function join(room: string): Promise<Player[]> {
   // The first one in is the host.
   const a = await open("Ada", room);
   await a.page.getByRole("button", { name: "Start now" }).waitFor();
-  return [a, await open("Boris", room)];
+  const b = await open("Boris", room);
+  await a.page.getByText("Boris", { exact: true }).waitFor();
+  return [a, b];
 }
 
 async function open(name: string, path = "/"): Promise<Player> {
@@ -71,6 +77,8 @@ async function open(name: string, path = "/"): Promise<Player> {
     if (m.type() === "error") note(`${name}: ${m.text().slice(0, 300)}`);
   });
   page.on("pageerror", (e) => note(`${name}: ${e.message.slice(0, 300)}`));
+  // tsx names functions with a helper that pages don't have.
+  await page.addInitScript("globalThis.__name = (f) => f");
   await page.addInitScript(
     ([who, solo]) => {
       // The flat view: runners draw without a graphics card.
@@ -158,7 +166,7 @@ const checks: Record<string, () => Promise<void>> = {
     await press(b, "Play");
     await b.page.waitForURL(/\/r\//);
     if (a.page.url() !== b.page.url()) throw new Error("two rooms");
-    await wait(1500);
+    await a.page.getByText("Boris", { exact: true }).waitFor();
     await picture(a, "lobby");
     await press(a, "Start now");
     await Promise.all([inGame(a), inGame(b)]);
@@ -176,12 +184,18 @@ const checks: Record<string, () => Promise<void>> = {
     await settle(a, 0);
     await settle(b, 1);
     await a.context.setOffline(true);
-    await wait(8000);
+    // Being offline only keeps new connections from opening.
+    await a.page.evaluate(() =>
+      (window as any).session.transport.socket.close(),
+    );
+    await wait(3000);
     const { tick } = (await world(a))!;
+    await wait(4000);
     await picture(a, "offline");
+    if ((await world(a))!.tick > tick) throw new Error("it was never cut off");
     await a.context.setOffline(false);
     const from = Date.now();
-    await tickOver(a, tick + 10, 40);
+    await tickOver(a, tick + 50, 40);
     say("back after", Date.now() - from, "ms");
     await agree(a, b);
   },
