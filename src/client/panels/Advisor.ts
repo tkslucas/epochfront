@@ -36,8 +36,8 @@ export class Advisor extends PanelElement {
       if ((still === null && past > LEAST_MS) || past > MOST_MS) this.hush();
       return;
     }
-    if (now < this.quietUntil || hub.open !== null || game.isCatchingUp())
-      return;
+    if (now < this.quietUntil || hub.open !== null) return;
+    if (game.isCatchingUp() || game.inSpawnPhase()) return;
     for (const rule of HINTS) {
       if (settings.seen(`hint.${rule.id}`)) continue;
       const hint = rule.when(hub, this.recorder);

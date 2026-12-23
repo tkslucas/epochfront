@@ -7,6 +7,8 @@ import {
 import { techFor } from "@openfront/engine-api/epoch/Techs";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import { PlayerType, UnitType } from "@openfront/engine-api/game/GameTypes";
+import { Platform } from "../Platform";
+import { sendTo, spreadTo } from "../ui/gestures";
 import { landOf } from "./bits";
 import type { Recorder } from "./chronicle/Recorder";
 import type { PanelHub, PanelId } from "./PanelHub";
@@ -39,8 +41,7 @@ const BUILD_ACTIONS: Partial<Record<UnitType, string>> = {
 
 /** " (2)" for an action on Digit2; nothing when it has no key. */
 function key(hub: PanelHub, action: string | undefined): string {
-  if (action === undefined || matchMedia("(pointer: coarse)").matches)
-    return "";
+  if (action === undefined || Platform.isTouch) return "";
   const code = hub.context.settings.keybinds(false)[action];
   if (code === undefined) return "";
   const name = code.replace(/Digit|Key/, "").replace("Shift+", "Shift ");
@@ -65,21 +66,31 @@ function villageNear(hub: PanelHub): TileRef | null {
   return null;
 }
 
+/** Whether boats can leave from our land. Any stretch of coast has a 7th tile. */
+function onCoast({ context: { game }, me }: PanelHub): boolean {
+  const mine = me?.smallID();
+  const end = game.width() * game.height();
+  for (let tile = 0; tile < end; tile += 7) {
+    if (game.ownerID(tile) === mine && game.isShore(tile)) return true;
+  }
+  return false;
+}
+
 /** First come, first told. Each is shown once in a player's life. */
 export const HINTS: readonly HintRule[] = [
   {
     id: "expand",
-    when: ({ context: { game }, me }) =>
-      !game.inSpawnPhase() && me !== null && me.numTilesOwned() < 400
+    when: ({ me }) =>
+      me !== null && me.numTilesOwned() < 400
         ? {
-            text: "Click the land beside yours to send troops into it. Empty land costs little, and land raises your maximum troops.",
+            text: `${spreadTo("the land beside yours")} to send troops into it. Empty land costs little, and land raises your maximum troops.`,
           }
         : null,
   },
   {
     id: "research",
-    when: ({ own, context: { game } }) =>
-      !game.inSpawnPhase() && own !== null && own.queue.length === 0
+    when: ({ own }) =>
+      own !== null && own.queue.length === 0
         ? {
             text: "Choose something to learn. Technologies open buildings, and four of them open the next age.",
             open: "research",
@@ -148,10 +159,10 @@ export const HINTS: readonly HintRule[] = [
   },
   {
     id: "boats",
-    when: ({ context: { game } }) =>
-      game.epoch.knows("sailing")
+    when: (hub) =>
+      hub.context.game.epoch.knows("sailing") && onCoast(hub)
         ? {
-            text: "Your people can sail. Click a shore across the water to land troops there.",
+            text: `Your people can sail. ${sendTo("a shore across the water")} to land troops there.`,
           }
         : null,
   },

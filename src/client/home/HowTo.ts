@@ -1,5 +1,8 @@
+import { HERITAGE_WONDERS } from "@openfront/engine-api/epoch/Structures";
 import { html, svg, type SVGTemplateResult, type TemplateResult } from "lit";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
+import { Platform } from "../Platform";
+import { spreadTo } from "../ui/gestures";
 import { SETTLEMENTS } from "./backdrop/glyphs";
 import { coast } from "./coast";
 import { ICONS } from "./icons.gen";
@@ -47,7 +50,7 @@ const STEPS: readonly {
 }[] = [
   {
     title: "Claim the land around you",
-    text: "Click the map and your people spread toward it. The more land you hold, the more troops you can raise.",
+    text: `${spreadTo("the land beside yours")} and your people spread into it. The more land you hold, the more troops you can raise.`,
     art: svg`${land()}
       <path d=${coast(78, 54, 35, 23, 2.6, 0.8)} fill=${RED} fill-opacity=".45" stroke=${RED} stroke-width="2.2" stroke-linejoin="round"/>
       ${town(0, 78, 66, 26, RED)}
@@ -61,20 +64,19 @@ const STEPS: readonly {
   },
   {
     title: "Choose your neighbors",
-    text: "Ally, trade or attack. The slider sets how much of your army each click sends.",
+    text: "Ally, trade or attack. The slider sets how much of your army goes.",
     art: svg`${land()}${half(true, RED)}${half(false, BLUE)}
       ${town(2, 52, 68, 28, RED)}${town(2, 148, 68, 28, BLUE)}
       ${emblem("shaking-hands", 100, 52, 14, "#5b4a37")}`,
   },
   {
     title: "Win one of three ways",
-    text: "Hold 65% of the land, finish the star voyage, or keep six wonders for three minutes.",
+    text: `Hold 65% of the land, finish the star voyage, or keep ${HERITAGE_WONDERS} wonders for three minutes.`,
     art: svg`${emblem("crown", 42, 52, 23, "#9a6b2f")}${emblem("ringed-planet", 100, 48, 27, "#4a3f8a")}${emblem("laurels", 158, 52, 23, "#4b7747")}`,
   },
 ];
 
 export function howTo(close: () => void): TemplateResult {
-  const touch = matchMedia("(pointer: coarse)").matches;
   return sheet({
     title: "How to play",
     width: "max-w-3xl",
@@ -93,7 +95,7 @@ export function howTo(close: () => void): TemplateResult {
       </ol>
       <p class="mt-5 text-paper-dim">
         ${
-          touch
+          Platform.isTouch
             ? "Drag to look around, pinch to zoom."
             : html`Drag to look around, scroll to zoom,
                 <span class="keycap">Space</span> to switch between the world

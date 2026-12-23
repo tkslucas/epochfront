@@ -2,7 +2,7 @@ import { TECHS_TO_ADVANCE } from "@openfront/engine-api/epoch/Ages";
 import { HERITAGE_WONDERS } from "@openfront/engine-api/epoch/Structures";
 import { html, LitElement } from "lit";
 import { customElement } from "lit/decorators.js";
-import { Platform } from "../Platform";
+import { openMenu, spreadTo } from "../ui/gestures";
 import { icon } from "../ui/Icon";
 
 const PAGE: readonly (readonly [icon: string, title: string, text: string])[] =
@@ -47,11 +47,7 @@ export class HowToPlay extends LitElement {
   }
 
   render() {
-    const touch = Platform.isTouch;
-    const menu = touch ? "Tap" : "Right-click";
-    const take = touch
-      ? "Tap land beside yours, then the middle button, to take it."
-      : "Click land beside yours to take it.";
+    const take = `${spreadTo("land beside yours")} to take it.`;
     return html`<div class="grid gap-x-8 gap-y-4 sm:grid-cols-2">
       ${PAGE.map(
         ([glyph, title, text]) =>
@@ -62,7 +58,7 @@ export class HowToPlay extends LitElement {
             <div>
               <h3 class="font-title text-xl leading-tight">${title}</h3>
               <p class="mt-0.5 leading-snug text-paper-dim">
-                ${text.replace("{menu}", menu).replace("{take}", take)}
+                ${text.replace("{menu}", openMenu()).replace("{take}", take)}
               </p>
             </div>
           </div>`,
