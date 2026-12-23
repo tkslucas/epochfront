@@ -81,7 +81,7 @@ export function describeMods(mods: Mods): string[] {
       case "adjacency":
         out.push(
           x === 1
-            ? "Commerce gets twice as much from what is around it"
+            ? "Commerce earns double from its surroundings"
             : `${percent(x)} commerce from its surroundings`,
         );
         break;

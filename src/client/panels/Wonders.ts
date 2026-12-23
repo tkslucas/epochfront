@@ -17,6 +17,7 @@ import { closeButton, colorOf, landOf } from "./bits";
 import { PanelElement } from "./PanelElement";
 import type { PanelHub } from "./PanelHub";
 import { clock } from "./research";
+import { artOf } from "./WonderCard";
 import { type WonderState, wonderStates } from "./wonderStates";
 
 /** Every wonder in the world, by age. */
@@ -39,21 +40,17 @@ export class Wonders extends PanelElement {
     >
       <header class="flex items-center gap-4 px-4 py-2.5">
         <h2 class="panel-title">Wonders</h2>
-        <span class="hidden flex-none text-paper-dim sm:block"
+        ${this.heritage(hub)}
+        <span class="ml-auto hidden flex-none text-paper-dim md:block"
           >Each takes a minute</span
         >
-        ${this.heritage(hub)}
-        <span class="ml-auto">${closeButton(() => hub.close())}</span>
+        ${closeButton(() => hub.close())}
       </header>
       <div class="hairline"></div>
       <div class="ef-window-scroll scroll-thin px-4 pb-4">
         ${AGES.map(
           (age, i) =>
-            html`<div
-              class="ef-wonder-age"
-              data-age=${i}
-              style="opacity:${i > hub.age + 1 ? 0.7 : 1}"
-            >
+            html`<div class="ef-wonder-age" data-age=${i}>
               <h3>${icon(age.icon, "size-6")}${ageTitle(i)}</h3>
               <div class="ef-wonder-row">
                 ${states
@@ -99,117 +96,90 @@ export class Wonders extends PanelElement {
 
   private card(hub: PanelHub, s: WonderState, busy: boolean): TemplateResult {
     const { def } = s;
-    const gold = Number(hub.me?.gold() ?? 0n);
-    const missing = s.price - gold;
-    const can = s.status === "open" && !busy && missing <= 0;
     return html`<article
       class="ef-wonder ef-wonder-${s.status}"
       style="--c:${pathDef(def.path).color}"
     >
-      <span class="ef-wonder-seal">${icon(def.icon, "size-9")}</span>
-      <div class="min-w-0 flex-1">
-        <div class="flex items-baseline justify-between gap-2">
-          <h4 class="truncate font-title text-lg leading-6">${def.name}</h4>
-        </div>
-        <p class="leading-snug">
-          ${[def.effect, ...describeMods(def.mods)].filter(Boolean).join(", ")}
-        </p>
-        ${this.standing(hub, s, busy, can, missing)}
-      </div>
+      <img
+        src=${artOf(def.id)}
+        alt=""
+        width="520"
+        height="320"
+        loading="lazy"
+        decoding="async"
+      />
+      <h4>${def.name}</h4>
+      <p>${def.effect ?? describeMods(def.mods)[0]}</p>
+      <div class="ef-wonder-foot">${this.foot(hub, s, busy)}</div>
     </article>`;
   }
 
-  private standing(
-    hub: PanelHub,
-    s: WonderState,
-    busy: boolean,
-    can: boolean,
-    missing: number,
-  ): TemplateResult {
-    const { def } = s;
-    const mine = hub.me?.smallID();
+  /** The one thing to know about it now: whose, how far, how much, or what it needs. */
+  private foot(hub: PanelHub, s: WonderState, busy: boolean): TemplateResult {
+    const { def, site } = s;
     if (s.owner !== null) {
+      if (s.owner === hub.me?.smallID()) {
+        const built = hub.own!.raised.includes(def.id);
+        return html`<b class="text-gold"
+          >${icon("check-mark", "size-3.5")}${
+            built ? "You built it" : "Captured"
+          }</b
+        >`;
+      }
       const owner = hub.player(s.owner);
-      return html`<p class="mt-1.5 flex items-center gap-1.5 text-sm">
-        ${
-          s.owner === mine
-            ? html`<span class="text-gold"
-                  >${icon("check-mark", "size-3.5")}</span
-                ><b class="text-gold"
-                  >${
-                    hub.own!.raised.includes(def.id)
-                      ? "You built it"
-                      : "Captured"
-                  }</b
-                >`
-            : owner === null
-              ? nothing
-              : html`<i
-                    class="size-2.5 rounded-full"
-                    style="background:${colorOf(owner)}"
-                  ></i
-                  ><span>Held by ${landOf(owner)}</span>`
-        }
-      </p>`;
+      if (owner === null) return html`Taken`;
+      return html`<i
+          class="size-2.5 flex-none rounded-full"
+          style="background:${colorOf(owner)}"
+        ></i
+        ><span class="truncate">Held by ${landOf(owner)}</span>`;
     }
-    const { site } = s;
-    const ours =
-      site === null
-        ? nothing
-        : html`<button
-            class="ef-race"
-            title="Show on the map"
-            @click=${() => {
-              hub.close();
-              hub.look({ tile: site.tile });
-            }}
-          >
-            <span class="truncate">You are building it</span>
-            <span class="ef-race-bar"
-              ><i style="transform:scaleX(${site.progress})"></i
-            ></span>
-            <span>${clock(site.secondsLeft)}</span>
-          </button>`;
-    const facts = html`<span
-        class="flex items-center gap-1 ${
-          s.status === "open" && missing > 0 ? "text-bad" : ""
-        }"
-        >${icon("coins", "size-3.5")}${renderNumber(s.price)}</span
-      >${def.coast === true ? html`<span>By the coast</span>` : nothing}`;
-    return html`<div
-        class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-paper-dim"
+    if (site !== null) {
+      return html`<button
+        class="ef-race"
+        title="Show on the map"
+        aria-label="You are building it. Show on the map"
+        @click=${() => {
+          hub.close();
+          hub.look({ tile: site.tile });
+        }}
       >
-        ${facts}
-      </div>
-      ${ours}
-      ${
-        s.status === "locked"
-          ? html`<button
-              class="ef-need"
-              @click=${() => {
-                hub.research(def.tech as TechId);
-                hub.show("research");
-              }}
-            >
-              ${icon("padlock", "size-3.5")}Needs
-              ${techDef(def.tech as TechId).name}
-            </button>`
-          : s.status === "open"
-            ? html`<button
-                class="btn ${can ? "btn-main" : ""} mt-2 min-h-8 text-sm"
-                ?disabled=${!can}
-                @click=${() => this.begin(hub, def.id)}
-              >
-                ${
-                  busy
-                    ? "One wonder at a time"
-                    : missing > 0
-                      ? `${renderNumber(missing)} gold short`
-                      : "Choose a place"
-                }
-              </button>`
-            : nothing
-      }`;
+        <span class="ef-race-bar"
+          ><i style="transform:scaleX(${site.progress})"></i
+        ></span>
+        <span class="tabular-nums">${clock(site.secondsLeft)}</span>
+      </button>`;
+    }
+    if (s.status === "locked") {
+      const tech = def.tech as TechId;
+      return html`<button
+        class="ef-need"
+        @click=${() => {
+          hub.research(tech);
+          hub.show("research");
+        }}
+      >
+        ${icon("padlock", "size-3.5")}Needs ${techDef(tech).name}
+      </button>`;
+    }
+    const missing = s.price - Number(hub.me?.gold() ?? 0n);
+    const price = html`${icon("coins", "size-4")}${renderNumber(s.price)}`;
+    if (busy || missing > 0) {
+      return html`<span
+        class="ef-wonder-price"
+        title=${
+          busy ? "One wonder at a time" : `${renderNumber(missing)} gold short`
+        }
+        >${price}</span
+      >`;
+    }
+    return html`<button
+      class="btn btn-main"
+      title=${def.coast === true ? "Needs the coast" : "Choose a place"}
+      @click=${() => this.begin(hub, def.id)}
+    >
+      Build ${price}
+    </button>`;
   }
 
   /** The same placement the build bar starts. */
