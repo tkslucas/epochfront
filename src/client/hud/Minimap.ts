@@ -2,11 +2,13 @@ import { html } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { GoToPositionEvent } from "../TransformHandler";
 import { icon } from "../ui/Icon";
+import { isDark } from "../utilities/DarkMode";
 import { HudElement } from "./HudElement";
 import type { OwnerGrid } from "./OwnerGrid";
 
 type Rgb = readonly [number, number, number];
 const PARCHMENT: Rgb = [230, 213, 174];
+const NIGHT_SHEET: Rgb = [27, 36, 48];
 const WATER: Rgb = [33, 78, 98];
 const LAND: Rgb = [146, 150, 104];
 
@@ -62,6 +64,7 @@ export class Minimap extends HudElement {
       return c;
     };
     const { stage } = this.context;
+    const unseen = isDark() ? NIGHT_SHEET : PARCHMENT;
     for (let y = 0, i = 0; y < height; y++) {
       for (let x = 0; x < width; x++, i++) {
         const isLand = grid.land[i] === 1;
@@ -72,7 +75,7 @@ export class Minimap extends HudElement {
         let light = 1;
         if (seen < 0.5) {
           // One tone for land and sea: a coast would give the world away.
-          color = PARCHMENT;
+          color = unseen;
         } else if (!isLand) {
           color = WATER;
         } else if (owners[i] === 0) {

@@ -1,6 +1,7 @@
 import { AGES } from "@openfront/engine-api/epoch/Ages";
 import { CIV_IDS, type CivId, civDef } from "@openfront/engine-api/epoch/Civs";
 import { all, type Cleanup, on } from "../../Lifecycle";
+import { isDark, onDarkChange } from "../../utilities/DarkMode";
 import {
   onReducedMotionChange,
   prefersReducedMotion,
@@ -80,6 +81,10 @@ export class Backdrop {
       () => observer.disconnect(),
       on(document, "visibilitychange", () => this.run()),
       onReducedMotionChange(() => this.run()),
+      onDarkChange(() => {
+        drawInk(this.ink, this.placement, this.quiet);
+        if (this.scene !== null) this.draw();
+      }),
       on(this.layers[0], "webglcontextlost", () =>
         cancelAnimationFrame(this.raf),
       ),
@@ -269,6 +274,7 @@ export class Backdrop {
     gl.uniform1f(u.uScale, p.scale);
     gl.uniform1f(u.uFront, shareAt(scene.time));
     gl.uniform1f(u.uWash, 1 - scene.fade);
+    gl.uniform1f(u.uNight, isDark() ? 1 : 0);
     const n = Number.parseInt(
       (WASHES[scene.civ.id] ?? scene.civ.color).slice(1),
       16,

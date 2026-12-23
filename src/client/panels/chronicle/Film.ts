@@ -1,6 +1,7 @@
 import type { Tick } from "@openfront/engine-api/game/GameTypes";
 import { TerrainType } from "@openfront/engine-api/game/GameTypes";
 import { ICONS } from "../../ui/icons.gen";
+import { isDark } from "../../utilities/DarkMode";
 import type { GameView, PlayerView } from "../../view";
 import { landOf } from "../bits";
 import type { Recorder } from "./Recorder";
@@ -8,6 +9,9 @@ import type { Recorder } from "./Recorder";
 const LAND = [232, 217, 180] as const;
 const SEA = [201, 186, 145] as const;
 const INK = "#4a3423";
+/** The same sheet by lamplight. */
+const dimmed = (c: readonly number[]) =>
+  isDark() ? c.map((v) => v * 0.62) : c;
 
 /** Something that happened somewhere, drawn on the map from then on. */
 export interface Landmark {
@@ -125,12 +129,13 @@ export class Film {
         relax(i, i + w - 1, 1.41);
       }
     }
+    const [seaTone, landTone] = [dimmed(SEA), dimmed(LAND)];
     for (let i = 0; i < away.length; i++) {
       const grain = (((i * 2654435761) >>> 24) / 255 - 0.5) * 5;
       let ink = 0;
-      let color: readonly number[] = SEA;
+      let color: readonly number[] = seaTone;
       if (isLand[i] === 1) {
-        color = LAND;
+        color = landTone;
         const slope = high[i] - (high[i + w + 1] ?? 0);
         ink = high[i] * 0.045 + (slope > 0 ? 0.3 : slope < 0 ? -0.12 : 0);
       } else {

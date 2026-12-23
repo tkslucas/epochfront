@@ -1,12 +1,10 @@
 import { AGES } from "@openfront/engine-api/epoch/Ages";
 import type { CivDef } from "@openfront/engine-api/epoch/Civs";
-import { inkOn } from "../color";
+import { inkOn, pens } from "../color";
 import { ICONS } from "../icons.gen";
 import { PLANE, SAIL, SETTLEMENTS, STEAMER } from "./glyphs";
 import { type Placement, place, within } from "./Ink";
 import { type Point, ROUTES } from "./places";
-
-const INK = "#3b2919";
 
 interface Shape {
   body: Path2D;
@@ -88,12 +86,12 @@ function settlement(
   ctx.scale(size / 24, size / 24);
   ctx.lineJoin = "round";
   ctx.lineWidth = 4.2;
-  ctx.strokeStyle = "rgb(240 228 198 / 0.8)";
+  ctx.strokeStyle = pens().halo;
   ctx.stroke(shape.body);
   ctx.stroke(shape.roof);
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = INK;
-  ctx.fillStyle = "#f3e8cb";
+  ctx.strokeStyle = pens().ink;
+  ctx.fillStyle = pens().sheet;
   ctx.fill(shape.body);
   ctx.stroke(shape.body);
   ctx.fillStyle = color;
@@ -142,7 +140,7 @@ function ships(ctx: CanvasRenderingContext2D, p: Placement, s: Scene): void {
     ctx.save();
     ctx.globalAlpha *= Math.max(0, shown) * 0.9;
     // A dotted wake, as routes were drawn.
-    ctx.fillStyle = INK;
+    ctx.fillStyle = pens().ink;
     for (let k = 1; k < 9; k++) {
       const back = t - k * 0.013;
       if (back <= 0) break;
@@ -158,11 +156,11 @@ function ships(ctx: CanvasRenderingContext2D, p: Placement, s: Scene): void {
     ctx.translate(-12, -14);
     ctx.lineWidth = 1.4;
     ctx.lineJoin = "round";
-    ctx.strokeStyle = INK;
-    ctx.fillStyle = "#f3e8cb";
+    ctx.strokeStyle = pens().ink;
+    ctx.fillStyle = pens().sheet;
     ctx.fill(boat.sail);
     ctx.stroke(boat.sail);
-    ctx.fillStyle = INK;
+    ctx.fillStyle = pens().ink;
     ctx.fill(boat.hull);
     ctx.restore();
   }
@@ -183,7 +181,7 @@ function planes(ctx: CanvasRenderingContext2D, p: Placement, s: Scene): void {
     ctx.globalAlpha *= Math.min(1, s.age - 5) * 0.85;
     ctx.translate(x, y);
     ctx.rotate(angle);
-    ctx.fillStyle = INK;
+    ctx.fillStyle = pens().ink;
     ctx.globalAlpha *= 0.35;
     for (let k = 0; k < 12; k++) ctx.fillRect(-0.6, 14 + k * 7, 1.2, 3.5);
     ctx.globalAlpha /= 0.35;

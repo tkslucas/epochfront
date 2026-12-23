@@ -1,3 +1,4 @@
+import { pens } from "../color";
 import { ATLAS_H, ATLAS_W } from "./atlasFormat";
 import { COMPASS, type Point, RANGES, SEAS } from "./places";
 
@@ -10,7 +11,6 @@ export interface Placement {
   scale: number;
 }
 
-const INK = "#4a3423";
 /** Of the ruled frame around the page. */
 export const FRAME_INSET = 10;
 
@@ -32,8 +32,8 @@ export function drawInk(
   quiet: readonly DOMRect[],
 ): void {
   ctx.clearRect(0, 0, p.width, p.height);
-  ctx.strokeStyle = INK;
-  ctx.fillStyle = INK;
+  ctx.strokeStyle = pens().ink;
+  ctx.fillStyle = pens().ink;
   rhumbs(ctx, p);
   for (const range of RANGES) peaks(ctx, p, range, quiet);
   for (const { name, at, size } of SEAS) {
@@ -127,13 +127,13 @@ function peaks(
     ctx.lineTo(x - size * 0.1, y - h);
     ctx.lineTo(x + size, y);
     ctx.globalAlpha = 0.9;
-    ctx.fillStyle = "#e9dab4";
+    ctx.fillStyle = pens().sheet;
     ctx.fill();
     ctx.globalAlpha = 0.72;
     ctx.lineWidth = 0.9;
     ctx.stroke();
     // Shaded away from the sun, which is north-west.
-    ctx.fillStyle = INK;
+    ctx.fillStyle = pens().ink;
     ctx.globalAlpha = 0.42;
     ctx.beginPath();
     ctx.moveTo(x - size * 0.1, y - h);
@@ -171,14 +171,14 @@ function compass(
         ctx.lineTo(side * r * 0.13, -r * 0.13);
         ctx.lineTo(0, 0);
         ctx.closePath();
-        ctx.fillStyle = side === 1 ? INK : "#ecdfbd";
+        ctx.fillStyle = side === 1 ? pens().ink : pens().sheet;
         ctx.fill();
         ctx.stroke();
       }
       ctx.restore();
     }
   }
-  ctx.fillStyle = INK;
+  ctx.fillStyle = pens().ink;
   ctx.font = `${r * 0.42}px "IM Fell English", serif`;
   ctx.textAlign = "center";
   ctx.fillText("N", 0, -r * 1.1);

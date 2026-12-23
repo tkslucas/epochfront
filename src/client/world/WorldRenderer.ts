@@ -20,6 +20,7 @@ import {
   WebGLRenderer,
 } from "three";
 import type { MapView } from "../Painter";
+import { isDark } from "../utilities/DarkMode";
 import { prefersReducedMotion } from "../utilities/ReducedMotion";
 import type { SpawnCenter } from "../render/gl";
 import type { AttackTroopLabel } from "../render/gl/passes/WorldTextPass";
@@ -63,6 +64,9 @@ import { MAX_PLAYERS, STAMPS, Territory } from "./territory/Territory";
 import type { WorldTransform } from "./WorldTransform";
 
 const OWNER = 0xfff;
+/** Light from above and all around: the sun's, and the moon's. */
+const DAY = [new Color(1.62, 1.36, 0.98), new Color(0.50, 0.62, 0.76)];
+const NIGHT = [new Color(0.54, 0.62, 0.80), new Color(0.26, 0.33, 0.46)];
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -118,6 +122,8 @@ export class WorldRenderer implements MapView, WorldContext {
   private altGoal = 0;
   private grid = 0;
   private gridGoal = 0;
+  /** 0 by day, 1 by night; null before the first frame. */
+  private night: number | null = null;
   private fogVersion = 0;
   private groundVersion = 0;
   private time = 0;
@@ -184,8 +190,9 @@ export class WorldRenderer implements MapView, WorldContext {
     this.uniforms = {
       uTime: { value: 0 },
       uSun: { value: this.sun },
-      uSunColor: { value: new Color(1.62, 1.36, 0.98) },
-      uSkyColor: { value: new Color(0.50, 0.62, 0.76) },
+      uSunColor: { value: DAY[0].clone() },
+      uSkyColor: { value: DAY[1].clone() },
+      uNight: { value: 0 },
       uFogMap: { value: this.fogTexture as Texture },
       uMapSize: { value: new Vector2(this.width, this.height) },
       uHeightMap: { value: this.field.texture as Texture },
@@ -353,6 +360,7 @@ export class WorldRenderer implements MapView, WorldContext {
     g.uAlt.value = this.alt += (this.altGoal - this.alt) * k;
     g.uGrid.value = this.grid += (Math.max(this.gridGoal, this.altGoal) - this.grid) * k;
     this.glowOwner(k);
+    this.light(dt);
 
     this.territory.flush();
     if (this.shaking > 0.01) this.quake(dt);
@@ -361,12 +369,25 @@ export class WorldRenderer implements MapView, WorldContext {
     this.actors.frame(dt, now);
     this.flags.frame(dt);
     this.names.hide(this.altGoal === 1);
-    this.names.frame(dt, scale, transform.leaning(), quality.pixelRatio);
+    this.names.frame(dt, scale, transform.leaning(), quality.pixelRatio, u.uNight.value);
     this.ornaments.mesh.visible = !this.exploration.complete;
     renderer.info.reset();
     renderer.render(this.scene, this.camera);
   }
   private readonly size = new Vector2();
+
+  /** Turns day into night, or back, over half a second. */
+  private light(dt: number): void {
+    const goal = isDark() ? 1 : 0;
+    if (this.night === goal) return;
+    const from = this.night ?? goal;
+    const step = prefersReducedMotion() ? 1 : dt / 0.5;
+    this.night = from + Math.max(-step, Math.min(step, goal - from));
+    const { uniforms: u } = this;
+    u.uNight.value = this.night;
+    u.uSunColor.value.lerpColors(DAY[0], NIGHT[0], this.night);
+    u.uSkyColor.value.lerpColors(DAY[1], NIGHT[1], this.night);
+  }
 
   private quake(dt: number): void {
     const { camera, shaking } = this;

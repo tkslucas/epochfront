@@ -22,6 +22,7 @@ uniform float uScale;    // CSS pixels per atlas pixel
 uniform float uFront;    // share of the land held
 uniform float uWash;     // strength of the color
 uniform vec3 uColor;
+uniform float uNight;     // 1 by night
 uniform vec4 uQuiet[3];  // where text sits: left, top, right, bottom
 out vec4 outColor;
 
@@ -64,7 +65,10 @@ void main() {
   paper = mix(paper, vec3(0.80, 0.70, 0.52), 0.35 * smoothstep(0.62, 0.95, grain.g));
   paper *= 0.985 + 0.03 * fine.b;
 
-  vec3 sepia = vec3(0.29, 0.204, 0.137);
+  float shade = dot(paper, vec3(0.30, 0.59, 0.11)) / 0.84;
+  paper = mix(paper, vec3(0.075, 0.105, 0.150) * shade * shade, uNight);
+
+  vec3 sepia = mix(vec3(0.29, 0.204, 0.137), vec3(0.60, 0.50, 0.33), uNight);
   float out_ = max(0.0, -coast);
   vec3 sea = mix(paper, paper * vec3(0.76, 0.915, 0.93), 0.07 + 0.72 * exp(-out_ / 15.0));
   float lines = 0.0;
@@ -74,7 +78,7 @@ void main() {
   lines += 0.12 * ink(out_ - 24.0, 0.36);
   sea = mix(sea, sepia, lines * step(0.01, out_) * (0.75 + 0.5 * fine.g));
 
-  vec3 ground = mix(paper, vec3(0.965, 0.92, 0.80), 0.45);
+  vec3 ground = mix(paper, mix(vec3(0.965, 0.92, 0.80), vec3(0.17, 0.20, 0.245), uNight), 0.45);
   ground *= 1.0 - 0.10 * exp(-max(coast, 0.0) / 7.0);
 
   // Watercolor: thin inside, gathered where the brush stopped.
@@ -85,8 +89,9 @@ void main() {
   float pool = exp(-max(inside, 0.0) / 9.0);
   float wash = (0.57 + 0.18 * (grain.r - 0.5) + 0.12 * (fine.r - 0.5) + 0.34 * pool) * uWash;
   vec3 tint = mix(vec3(1.0), uColor, clamp(wash, 0.0, 1.0));
-  vec3 washed = ground * tint;
-  washed = mix(washed, uColor * 0.55, 0.75 * uWash * ink(inside - 1.0, 1.0));
+  // Color darkens paper, and by night it has to shine.
+  vec3 washed = mix(ground * tint, mix(ground, uColor * 0.62, clamp(wash, 0.0, 1.0) * 0.72), uNight);
+  washed = mix(washed, uColor * mix(0.55, 0.85, uNight), 0.75 * uWash * ink(inside - 1.0, 1.0));
   ground = mix(ground, washed, held);
   // Shores of held land carry its color out over the first water line.
   sea = mix(sea, sea * mix(vec3(1.0), uColor, 0.35), held * exp(-out_ / 5.0) * uWash);

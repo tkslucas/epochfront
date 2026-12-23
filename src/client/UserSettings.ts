@@ -153,6 +153,15 @@ export class UserSettings {
     write("gameplayTips", String(on));
   }
 
+  /** Null follows the system. */
+  darkMode(): boolean | null {
+    const raw = read("darkMode");
+    return raw === null ? null : raw === "true";
+  }
+  setDarkMode(on: boolean): void {
+    write("darkMode", String(on));
+  }
+
   reduceMotion(): boolean | null {
     const raw = read("reduceMotion");
     return raw === null ? null : raw === "true";

@@ -31,6 +31,7 @@ export class Env {
     uSun: WorldContext["uniforms"]["uSun"];
     uSunColor: WorldContext["uniforms"]["uSunColor"];
     uSkyColor: WorldContext["uniforms"]["uSkyColor"];
+    uNight: { value: number };
     uFogMap: { value: unknown };
     uMapSize: WorldContext["uniforms"]["uMapSize"];
     uHeightMap: { value: Texture };
@@ -67,6 +68,7 @@ export class Env {
     const u = context.uniforms as WorldContext["uniforms"] & {
       uHeightMap?: { value: Texture };
       uFogSize?: { value: { x: number; y: number } };
+      uNight?: { value: number };
       uComplete?: { value: boolean };
       uShadowMap?: { value: Texture | null };
       uShadowMatrix?: { value: Matrix4 };
@@ -80,6 +82,7 @@ export class Env {
       uSun: u.uSun,
       uSunColor: u.uSunColor,
       uSkyColor: u.uSkyColor,
+      uNight: u.uNight ?? { value: 0 },
       uFogMap: u.uFogMap,
       uMapSize: u.uMapSize,
       uHeightMap: u.uHeightMap ?? { value: this.bake() },

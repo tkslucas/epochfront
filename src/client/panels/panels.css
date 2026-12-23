@@ -275,6 +275,20 @@
   font-size: 0.75rem;
   line-height: 1;
 }
+.ef-tech-also {
+  position: absolute;
+  left: -7px;
+  top: -5px;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1.5px solid var(--p);
+  background: #141c21;
+  color: var(--p);
+}
 .ef-tech-done {
   background: var(--c);
   color: #1a1206;
@@ -938,6 +952,18 @@
 }
 .ef-gameplay-tips-no:hover {
   background: rgb(74 52 35 / 0.14);
+}
+:root.dark .ef-gameplay-tips {
+  border-color: #6d5a3a;
+  background: linear-gradient(170deg, #2a3340, #1c2530);
+  color: var(--color-paper);
+}
+:root.dark :is(.ef-gameplay-tips-owl, .ef-gameplay-tips-do) {
+  background: #b89a62;
+  color: #1c2530;
+}
+:root.dark .ef-gameplay-tips-no {
+  color: var(--color-paper-dim);
 }
 @media (max-width: 640px) {
   .ef-ceremony {

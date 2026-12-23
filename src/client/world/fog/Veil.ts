@@ -1,12 +1,17 @@
 import { renderDpr } from "../../render/gl";
 import type { TransformHandler } from "../../TransformHandler";
+import { isDark } from "../../utilities/DarkMode";
 import { type Exploration, FOG_CELL } from "./Exploration";
 
-const LAND = [232, 214, 174];
-const SEA = [208, 200, 170];
-/** Water by the shore, where a wash was laid along the coast. */
-const SHALLOW = [188, 188, 162];
-const INK = [84, 60, 40];
+interface Tones {
+  land: number[];
+  sea: number[];
+  /** Water by the shore, where a wash was laid along the coast. */
+  shallow: number[];
+  ink: number[];
+}
+const DAY: Tones = { land: [232, 214, 174], sea: [208, 200, 170], shallow: [188, 188, 162], ink: [84, 60, 40] };
+const NIGHT: Tones = { land: [28, 35, 45], sea: [16, 24, 35], shallow: [20, 32, 44], ink: [163, 136, 90] };
 
 /** An old chart, a pixel a tile: land, sea and the coast between, nothing else. */
 function chart(width: number, height: number, isLand: (tile: number) => boolean): HTMLCanvasElement {
@@ -26,11 +31,12 @@ function chart(width: number, height: number, isLand: (tile: number) => boolean)
     }
     return false;
   };
+  const { land: dryLand, sea, shallow, ink } = isDark() ? NIGHT : DAY;
   const image = new ImageData(width, height);
   for (let y = 0, i = 0; y < height; y++) {
     for (let x = 0; x < width; x++, i++) {
       const dry = land[i] === 1;
-      const tone = dry ? (meets(x, y, 1) ? INK : LAND) : meets(x, y, 4) ? SHALLOW : SEA;
+      const tone = dry ? (meets(x, y, 1) ? ink : dryLand) : meets(x, y, 4) ? shallow : sea;
       image.data.set(tone, i * 4);
       image.data[i * 4 + 3] = 255;
     }

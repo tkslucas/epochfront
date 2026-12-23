@@ -32,6 +32,7 @@ export const LIGHT = /* glsl */ `
 uniform vec3 uSun;
 uniform vec3 uSunColor;
 uniform vec3 uSkyColor;
+uniform float uNight;
 uniform highp sampler2DShadow uShadowMap;
 uniform mat4 uShadowMatrix;
 uniform float uShadowOn;

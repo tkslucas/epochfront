@@ -4,6 +4,7 @@ import { all, on, whileConnected } from "../Lifecycle";
 import { Platform } from "../Platform";
 import { icon } from "../ui/Icon";
 import { getDefaultKeybinds, UserSettings } from "../UserSettings";
+import { isDark } from "../utilities/DarkMode";
 import { prefersReducedMotion } from "../utilities/ReducedMotion";
 import { KEY_GROUPS, keyName } from "./keys";
 import "./settings.css";
@@ -91,6 +92,7 @@ export class Settings extends LitElement {
 
   render() {
     return html`${this.sound()} ${this.quality()}
+    ${this.onOff("Dark mode", isDark(), (on) => this.settings.setDarkMode(on))}
     ${this.onOff("Gameplay tips", this.settings.gameplayTips(), (on) => this.settings.setGameplayTips(on))}
     ${this.onOff("Reduce motion", prefersReducedMotion(), (on) => this.settings.setReduceMotion(on))}
     ${Platform.hasKeyboard ? this.keys() : nothing}`;

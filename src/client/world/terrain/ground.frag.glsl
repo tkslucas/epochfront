@@ -296,7 +296,7 @@ void main() {
     vec3 c = world(p, field, px, eye);
     float far = distance(cameraPosition, vPos) / uReach;
     float haze = smoothstep(1.16, 2.0, far) * uTilt * 0.42;
-    c = mix(c, vec3(0.92, 0.86, 0.70), haze);
+    c = mix(c, mix(vec3(0.92, 0.86, 0.70), vec3(0.09, 0.13, 0.21), uNight), haze);
     if (!uComplete) c *= mix(0.42, 1.0, max(under, smoothstep(2.0, 5.0, edge)));
     color = toneMapping(c);
   }
@@ -308,11 +308,11 @@ void main() {
     sheet = mix(sheet, sheet * wash * 1.12, soak * soak * 0.78);
     float w = max(0.5, 1.6 * px);
     float rim = smoothstep(-w * 3.6, -w * 1.2, edge);
-    sheet = mix(sheet, vec3(0.965, 0.925, 0.83), rim * 0.7);
+    sheet = mix(sheet, mix(vec3(0.965, 0.925, 0.83), vec3(0.23, 0.27, 0.33), uNight), rim * 0.7);
     float scorch = smoothstep(-w * 7.0, 0.0, edge) * heat;
     sheet = mix(sheet, vec3(0.30, 0.17, 0.08), scorch * 0.75);
     float ink = 1.0 - smoothstep(w * 0.25, w * 0.62, abs(edge));
-    vec3 lined = mix(vec3(0.27, 0.185, 0.12), vec3(1.0, 0.56, 0.17), heat);
+    vec3 lined = mix(inkColor() * 0.93, vec3(1.0, 0.56, 0.17), heat);
     float sheetOver = 1.0 - smoothstep(-px * 0.5, px * 0.5, edge);
     color = mix(color, toLinear(sheet), sheetOver);
     color = mix(color, toLinear(lined) * (1.0 + 0.8 * heat), ink * (0.85 + 0.15 * heat));

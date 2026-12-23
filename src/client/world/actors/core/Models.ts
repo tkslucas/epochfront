@@ -115,7 +115,7 @@ ${PLACE}
   vec3 lit = base * mix(0.72, 1.0, smoothstep(-0.05, 0.9, position.y + max(n.y, 0.0)));
   vSun = lit * uSunColor * max(dot(n, uSun), 0.0) * 0.95;
   vRest = lit * skyOn(n) + vFlash * vec3(1.0, 0.86, 0.55) * (0.35 + 0.65 * rim);
-  if (glow > 0.0) vRest += base * glow * vGain * (1.0 - vChar) * (0.94 + 0.06 * sin(uClock * 7.0 + floor(world.x * 2.0) * 3.0 + floor(world.z * 2.0)));
+  if (glow > 0.0) vRest += base * glow * vGain * (1.0 + 1.4 * uNight) * (1.0 - vChar) * (0.94 + 0.06 * sin(uClock * 7.0 + floor(world.x * 2.0) * 3.0 + floor(world.z * 2.0)));
   vShade = shadeAt(world, n);
 #endif
 #ifdef CUT
