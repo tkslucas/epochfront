@@ -31,7 +31,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
     type: UnitType.City,
     icon: "house",
     from: 0,
-    names: ["Village", "Walled town", "City", "Metropolis", "Megacity"],
+    names: ["Town", "Walled town", "City", "Metropolis", "Megacity"],
     does: "Raises maximum troops, adds a little science",
     group: "district",
   },
@@ -60,7 +60,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
   {
     type: UnitType.Spaceport,
     icon: "rocket-flight",
-    from: 4,
+    from: 3,
     names: ["Spaceport"],
     does: "Three stages of the star voyage. Finish it and you win",
     group: "district",
@@ -202,7 +202,7 @@ export const VOYAGE = [
   },
   {
     name: "Generation ship",
-    tech: "rocketry",
+    tech: "ai",
     cost: 12_000_000,
     seconds: 60,
   },

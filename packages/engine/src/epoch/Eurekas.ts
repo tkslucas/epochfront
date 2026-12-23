@@ -38,6 +38,8 @@ export function eurekaProgress(
       return [e.wonders.length, rule.n];
     case "eurekas":
       return [e.eurekas.size, rule.n];
+    case "land":
+      return [Math.min(player.numTilesOwned(), rule.n), rule.n];
     case "shore": {
       let shore = 0;
       player.borderTiles().forEach((t) => {

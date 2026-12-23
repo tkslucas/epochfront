@@ -34,6 +34,14 @@ export const LORE: Record<WonderId | LandmarkId, Quote> = {
     "One teardrop on the cheek of time.",
     "After Rabindranath Tagore",
   ],
+  himeji_castle: [
+    "People are the castle, people are the stone walls, people are the moat.",
+    "Attributed to Takeda Shingen",
+  ],
+  saint_basils: [
+    "It is the most original building in the world; it recalls nothing that you have ever seen.",
+    "Théophile Gautier",
+  ],
   big_ben: ["All through this hour, Lord, be my guide.", "Words to the chimes"],
   eiffel_tower: [
     "I ought to be jealous of the tower. She is more famous than I am.",

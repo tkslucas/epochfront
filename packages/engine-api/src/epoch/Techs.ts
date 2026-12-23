@@ -15,6 +15,7 @@ export type EurekaRule =
   | { kind: "wonders"; n: number }
   | { kind: "eurekas"; n: number }
   | { kind: "shore"; n: number } // coastal tiles held
+  | { kind: "land"; n: number } // tiles held
   | { kind: "troops"; n: number }
   | { kind: "gold"; n: number } // banked at once
   | { kind: "tradeGold"; n: number } // earned from ships and trains
@@ -77,19 +78,18 @@ export const TECHS = [
     line: "The sea was a wall until someone called it a road.",
   },
   {
-    id: "writing",
-    name: "Writing",
+    id: "agriculture",
+    name: "Agriculture",
     age: 0,
     path: "science",
-    icon: "quill-ink",
+    icon: "sickle",
     requires: [],
+    // Everyone wants towns early, whichever path they are on.
+    cost: 0.5,
     mods: { science: 0.1 },
-    effect: "Allies and trade teach science",
-    eureka: {
-      text: "Border another civilization",
-      rule: { kind: "meet", n: 1 },
-    },
-    line: "Now the dead can be asked for advice.",
+    unlocks: [UnitType.City],
+    eureka: { text: "Hold 1.5K tiles", rule: { kind: "land", n: 1500 } },
+    line: "We tamed the wheat, and it made us stay.",
   },
   // Medieval
   {
@@ -118,7 +118,7 @@ export const TECHS = [
     age: 1,
     path: "gold",
     icon: "two-coins",
-    requires: ["sailing", "writing"],
+    requires: ["sailing", "agriculture"],
     mods: { gold: 0.2, trade: 0.15, buildCost: 0.1 },
     unlocks: [UnitType.Factory, UnitType.Port],
     eureka: { text: "Reach 2 villages", rule: { kind: "villages", n: 2 } },
@@ -130,8 +130,9 @@ export const TECHS = [
     age: 1,
     path: "science",
     icon: "classical-knowledge",
-    requires: ["writing"],
+    requires: ["agriculture"],
     mods: { science: 0.28, eureka: 0.05, vision: 30 },
+    effect: "Allies and trade teach science",
     eureka: { text: "Discover a natural wonder", rule: { kind: "landmark" } },
     line: "The first useful answer was: it depends.",
   },
@@ -171,7 +172,7 @@ export const TECHS = [
     age: 2,
     path: "science",
     icon: "bookshelf",
-    requires: ["philosophy", "castles"],
+    requires: ["philosophy", "currency"],
     effect: "Your scouts become spies",
     mods: { science: 0.16, buildSpeed: 0.2 },
     eureka: {
@@ -223,25 +224,19 @@ export const TECHS = [
     line: "The clock moved into the workshop, and never left.",
   },
   {
-    id: "radar",
-    name: "Radar",
+    id: "rocketry",
+    name: "Rocketry",
     age: 3,
     path: "science",
-    icon: "radar-dish",
+    icon: "rocket",
     requires: ["printing_press"],
-    mods: {
-      science: 0.38,
-      eureka: 0.05,
-      cityTroops: 0.2,
-      naval: 0.15,
-      strikeResist: 0.3,
-    },
-    unlocks: [UnitType.SAMLauncher],
+    mods: { science: 0.38, cityTroops: 0.2, strikeResist: 0.3, vision: 5000 },
+    unlocks: [UnitType.SAMLauncher, UnitType.Spaceport],
     eureka: {
       text: "Earn 3M from trade",
       rule: { kind: "tradeGold", n: 3_000_000 },
     },
-    line: "They taught the dark to answer when called.",
+    line: "It worked perfectly, except for landing on the wrong planet.",
   },
   // Space
   {
@@ -250,7 +245,7 @@ export const TECHS = [
     age: 4,
     path: "attack",
     icon: "nuclear-bomb",
-    requires: ["flight", "radar"],
+    requires: ["flight", "rocketry"],
     mods: { attack: 0.2 },
     unlocks: [UnitType.AtomBomb],
     eureka: { text: "Hold oil", rule: { kind: "resource", id: "oil" } },
@@ -271,21 +266,20 @@ export const TECHS = [
     line: "Everywhere became next door.",
   },
   {
-    id: "rocketry",
-    name: "Rocketry",
+    id: "ai",
+    name: "AI",
     age: 4,
     path: "science",
-    icon: "rocket",
-    requires: ["radar", "flight"],
+    icon: "cpu",
+    requires: ["rocketry", "industrialization"],
     cost: 1.5,
-    mods: { science: 0.35, vision: 5000 },
-    unlocks: [UnitType.Spaceport],
-    effect: "Launches the star voyage",
+    mods: { science: 0.35, gold: 0.15, attack: 0.1, buildSpeed: 0.3 },
+    effect: "Flies the last ship of the star voyage",
     eureka: {
-      text: "Own 2 flak battery levels",
-      rule: { kind: "levels", type: UnitType.SAMLauncher, n: 2 },
+      text: "Be allied with 3 civilizations",
+      rule: { kind: "allies", n: 3 },
     },
-    line: "It worked perfectly, except for landing on the wrong planet.",
+    line: "It read everything we wrote, and had questions.",
   },
 ] as const satisfies readonly TechDef[];
 

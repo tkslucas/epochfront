@@ -185,20 +185,20 @@ export class Diplomacy extends HudElement {
     </section>`;
   }
 
-  /** What an ally of so many cities passes on; Writing makes it stick. */
+  /** What an ally of so many cities passes on; Philosophy makes it stick. */
   private teaches(
     me: PlayerView,
     other: PlayerView,
     words: string,
   ): TemplateResult {
-    if (!this.game.epoch.knows("writing")) {
+    if (!this.game.epoch.knows("philosophy")) {
       return html`<p class="mt-1.5 text-sm text-paper-dim">
-        With Writing, allies teach you science
+        With Philosophy, allies teach you science
       </p>`;
     }
     const found =
       BASE_SCIENCE + CITY_SCIENCE * other.totalUnitLevels(UnitType.City);
-    const more = alliesTeach([found]) * (1 + (me.epoch()?.mods.science ?? 0));
+    const more = alliesTeach([found], me.epoch()?.wonders) * (1 + (me.epoch()?.mods.science ?? 0));
     return html`<p class="mt-1.5 flex items-center gap-1.5 text-sm">
       ${icon("erlenmeyer", "size-4 text-science")}${words}
       <b class="text-science">+${small(more)}</b> science per second

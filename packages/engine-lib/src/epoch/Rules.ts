@@ -234,8 +234,12 @@ export const CITY_SCIENCE = 1.2;
 export const ALLY_SCIENCE = 0.5;
 export const TEACHERS = 3;
 
-/** Science a second from the allies who find the most. */
-export const alliesTeach = (found: readonly number[]): number =>
+/** Science a second from the allies who find the most, for one who holds these wonders. */
+export const alliesTeach = (
+  found: readonly number[],
+  wonders: readonly WonderId[] = [],
+): number =>
+  (wonders.includes("saint_basils") ? 2 : 1) *
   [...found]
     .sort((a, b) => b - a)
     .slice(0, TEACHERS)

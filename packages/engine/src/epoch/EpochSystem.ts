@@ -617,14 +617,14 @@ export class EpochSystem {
     e.voyage = voyage;
   }
 
-  /** What others teach those who can write it down. */
+  /** What others teach those with philosophers to ask. */
   private taught(player: Player, e: PlayerEpoch): PlayerEpoch["taught"] {
-    if (!e.known.has("writing")) return { allies: 0, trade: 0 };
+    if (!e.known.has("philosophy")) return { allies: 0, trade: 0 };
     const found = player
       .allies()
       .filter((ally) => ally.isAlive() && this.of(ally) !== undefined)
       .map((ally) => this.foundBy(ally));
-    return { allies: alliesTeach(found), trade: tradeTeaches(e.abroadRate) };
+    return { allies: alliesTeach(found, e.wonders), trade: tradeTeaches(e.abroadRate) };
   }
 
   /** The science a civilization finds by itself, before bonuses. */

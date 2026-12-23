@@ -24,7 +24,7 @@ export const PATHS = [
     icon: "erlenmeyer",
     color: "#4f9ad0",
     mods: { science: 0.15 },
-    tech: "writing",
+    tech: "agriculture",
   },
 ] as const satisfies readonly PathDef[];
 

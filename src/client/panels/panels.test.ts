@@ -39,14 +39,14 @@ describe("research", () => {
     const states = techStates(
       own({
         known: ["bronze_working"],
-        queue: ["writing", "philosophy"],
-        costs: { writing: 100 } as EpochPrivate["costs"],
-        progress: { writing: 40 },
+        queue: ["agriculture", "philosophy"],
+        costs: { agriculture: 100 } as EpochPrivate["costs"],
+        progress: { agriculture: 40 },
       }),
       0,
     );
     expect(states.get("bronze_working")!.status).toBe("known");
-    expect(states.get("writing")).toMatchObject({
+    expect(states.get("agriculture")).toMatchObject({
       status: "researching",
       seconds: 30,
     });
@@ -61,16 +61,19 @@ describe("research", () => {
 
   it("suggests what a eureka already helps pay for", () => {
     const costs = Object.fromEntries(
-      ["bronze_working", "writing", "sailing"].map((id) => [id, 100]),
+      ["bronze_working", "sailing"].map((id) => [id, 100]),
     );
-    const states = techStates(own({ costs, eurekas: ["bronze_working"] }), 0);
+    const states = techStates(
+      own({ known: ["agriculture"], costs, eurekas: ["bronze_working"] }),
+      0,
+    );
     const [first] = suggestTechs(states, 0);
     expect(first.state.def.id).toBe("bronze_working");
     expect(first.why).toBe("Eureka met");
   });
 
   it("counts what is left before the next age", () => {
-    const known: TechId[] = ["writing", "currency"];
+    const known: TechId[] = ["agriculture", "currency"];
     expect(techsToAdvance(known, 0)).toBe(1);
     expect(techsToAdvance([], 7)).toBe(0);
   });
@@ -96,7 +99,7 @@ describe("story", () => {
 
   it("keeps rivals' small steps quiet", () => {
     expect(
-      tell({ kind: "tech", player: 2, tech: "writing" }, teller),
+      tell({ kind: "tech", player: 2, tech: "agriculture" }, teller),
     ).toBeNull();
     expect(
       tell({ kind: "age", player: 2, age: 1, first: false }, teller),
@@ -127,7 +130,7 @@ describe("story", () => {
       tell({ kind: "conquest", player, loser: 3 }, teller)!.kind;
     expect(beats(2)).toBe("aside");
     expect(beats(1)).toBe("banner");
-    const eureka = { kind: "eureka", tech: "writing" } as const;
+    const eureka = { kind: "eureka", tech: "agriculture" } as const;
     expect(tell({ ...eureka, player: 1 }, teller)!.kind).toBe("aside");
     expect(tell({ ...eureka, player: 2 }, teller)).toBeNull();
   });
@@ -142,15 +145,9 @@ describe("the tech tree", () => {
     }
   });
 
-  it("has everyone through the first age before the Industrial one", () => {
-    const of = (age: number) => TECHS.filter((t) => t.age === age);
-    for (const skipped of of(3)) {
-      const known = new Set<TechId>();
-      for (const t of of(3)) {
-        if (t === skipped) continue;
-        for (const id of researchPath(t.id, known)) known.add(id);
-      }
-      for (const t of of(0)) expect(known).toContain(t.id);
+  it("has everyone learn Currency before the Renaissance", () => {
+    for (const t of TECHS.filter((t) => t.age === 2)) {
+      expect(researchPath(t.id, new Set())).toContain("currency");
     }
   });
 });

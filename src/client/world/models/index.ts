@@ -65,7 +65,7 @@ const STRUCTURES = {
     3,
     (m, age, tier, turned) => (turned ? silo(m, tier) : airfield(m, age, tier)),
   ],
-  [UnitType.Spaceport]: [4, (m, _, tier) => spaceport(m, tier)],
+  [UnitType.Spaceport]: [3, (m, _, tier) => spaceport(m, tier)],
 } as const satisfies Partial<Record<UnitType, readonly [number, Maker]>>;
 
 export type StructureType = keyof typeof STRUCTURES;

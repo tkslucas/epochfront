@@ -136,9 +136,9 @@ export class Yields extends HudElement {
           ...modsAbout(mods, "science"),
           allies + abroad > 0
             ? nothing
-            : this.game.epoch.knows("writing")
+            : this.game.epoch.knows("philosophy")
               ? "Allies and trade with other civilizations would teach you more"
-              : "With Writing, allies and trade abroad teach you more",
+              : "With Philosophy, allies and trade abroad teach you more",
           dearer > 0
             ? `Technologies cost ${dearer}% more: you hold more than a fair share of the world`
             : nothing,

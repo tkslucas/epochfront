@@ -488,7 +488,7 @@ export class FakeWorld {
       learnNext:
         this.queue.length > 0
           ? null
-          : { tech: "writing", at: this.now + LEARN_CHOICE_TICKS / 2 },
+          : { tech: "agriculture", at: this.now + LEARN_CHOICE_TICKS / 2 },
       scoutPrice: 0,
       resources: {},
       heritageAt: null,

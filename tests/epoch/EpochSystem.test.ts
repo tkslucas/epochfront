@@ -15,6 +15,7 @@ import {
 } from "@openfront/engine-api/game/GameTypes";
 import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
 import {
+  alliesTeach,
   ALLY_SCIENCE,
   BASE_SCIENCE,
   CITY_SCIENCE,
@@ -125,7 +126,7 @@ describe("research", () => {
   test("a goal pulls in what it needs, in order", async () => {
     const w = await world();
     w.epoch.research(w.a, "philosophy", "first");
-    expect(w.epoch.of(w.a)!.queue).toEqual(["writing", "philosophy"]);
+    expect(w.epoch.of(w.a)!.queue).toEqual(["agriculture", "philosophy"]);
   });
 
   test("a tech leaves the queue with what needs it", async () => {
@@ -133,11 +134,11 @@ describe("research", () => {
     const e = w.epoch.of(w.a)!;
     w.epoch.research(w.a, "philosophy", "first");
     w.epoch.research(w.a, "sailing", "last");
-    w.epoch.research(w.a, "writing", "out");
+    w.epoch.research(w.a, "agriculture", "out");
     expect(e.queue).toEqual(["sailing"]);
     w.epoch.research(w.a, "philosophy", "last");
     w.epoch.research(w.a, "philosophy", "out");
-    expect(e.queue).toEqual(["sailing", "writing"]);
+    expect(e.queue).toEqual(["sailing", "agriculture"]);
   });
 
   test("science finishes techs, which unlock buildings", async () => {
@@ -145,7 +146,7 @@ describe("research", () => {
     w.a.addGold(1_000_000n);
     grant(w.game, w.a, 40, 40, 30);
     const at = w.game.ref(55, 55);
-    teach(w, w.a, "writing", "sailing");
+    teach(w, w.a, "agriculture", "sailing");
     w.epoch.of(w.a)!.age = 1;
     expect(w.a.canBuild(UnitType.Factory, at)).toBe(false);
     w.epoch.research(w.a, "currency", "first");
@@ -158,7 +159,7 @@ describe("research", () => {
     );
   });
 
-  test("allies and trade abroad teach those who can write", async () => {
+  test("allies and trade abroad teach those with philosophers", async () => {
     const w = await world(["rome", "rome"]);
     grant(w.game, w.b, 90, 20, 80);
     w.b.buildUnit(UnitType.City, w.game.ref(120, 50), {});
@@ -171,17 +172,20 @@ describe("research", () => {
     w.run(20);
     expect(w.a.isAlliedWith(w.b)).toBe(true);
     expect(e.science).toBeCloseTo(alone);
-    teach(w, w.a, "writing");
+    teach(w, w.a, "philosophy");
     w.run(20);
-    expect(e.taught.allies).toBeCloseTo((BASE_SCIENCE + CITY_SCIENCE) * ALLY_SCIENCE);
+    expect(e.taught.allies).toBeCloseTo(
+      (BASE_SCIENCE + CITY_SCIENCE) * ALLY_SCIENCE,
+    );
     expect(e.taught.trade).toBe(0);
+    expect(alliesTeach([10], ["saint_basils"])).toBe(alliesTeach([10]) * 2);
     for (let i = 0; i < 10; i++) {
       w.epoch.tradedAbroad(w.a, w.b, 10_000n);
       w.run(10);
     }
     expect(e.taught.trade).toBeGreaterThan(2);
     expect(e.science).toBeGreaterThan(alone + 2);
-    // Bravo has yet to learn to write any of it down.
+    // Bravo has nobody to make sense of it.
     expect(w.epoch.of(w.b)!.taught).toEqual({ allies: 0, trade: 0 });
   });
 
@@ -231,10 +235,10 @@ describe("research", () => {
     expect(e.learnBy).not.toBeNull();
     expect(e.queue).toEqual([]);
     // Choosing stops the clock, and emptying the queue starts it again.
-    w.epoch.research(w.a, "writing", "first");
+    w.epoch.research(w.a, "agriculture", "first");
     w.run(10);
     expect(e.learnBy).toBeNull();
-    w.epoch.research(w.a, "writing", "out");
+    w.epoch.research(w.a, "agriculture", "out");
     w.run(LEARN_CHOICE_TICKS - 20);
     expect(e.queue).toEqual([]);
     w.run(40);
@@ -242,7 +246,7 @@ describe("research", () => {
     // Later ages start with the path's own.
     e.queue = [];
     e.age = 1;
-    teach(w, w.a, "bronze_working", "writing");
+    teach(w, w.a, "bronze_working", "agriculture");
     w.run(LEARN_CHOICE_TICKS + 20);
     const [id] = e.queue;
     expect(id).toBe("currency");
@@ -486,7 +490,7 @@ describe("spies", () => {
 
   test("science from a city goes to what is being learned", async () => {
     const { w, a, b, spy, told } = await rivals([UnitType.City, 110, 50]);
-    w.epoch.research(a, "writing", "first");
+    w.epoch.research(a, "agriculture", "first");
     w.epoch.of(b)!.science = 5;
     spy(110, 50);
     w.run(400);
@@ -640,7 +644,7 @@ describe("the star voyage", () => {
   test("three stages and a countdown win; losing the port stops it", async () => {
     const w = await world();
     grant(w.game, w.a, 40, 40, 40);
-    teach(w, w.a, "rocketry");
+    teach(w, w.a, "rocketry", "ai");
     w.a.addGold(60_000_000n);
     w.game.addExecution(
       new ConstructionExecution(w.a, UnitType.Spaceport, w.game.ref(60, 60)),
@@ -727,7 +731,7 @@ describe("buildings that become something else", () => {
   test("commerce sends caravans, and trains once its owner knows industry", async () => {
     const w = await world();
     grant(w.game, w.a, 40, 40, 60);
-    teach(w, w.a, "currency");
+    teach(w, w.a, "agriculture", "currency");
     w.a.addGold(5_000_000n);
     const build = (type: UnitType, x: number) =>
       w.game.addExecution(

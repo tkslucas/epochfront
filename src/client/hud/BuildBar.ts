@@ -230,7 +230,6 @@ export class BuildBar extends HudElement {
     const rate = this.game.epoch.own?.goldRate ?? 0;
     const seconds = short && rate > 0 ? (cost - gold) / rate : null;
     const done = type === UnitType.Spaceport && this.voyageDone(me);
-    const disabled = short || missing || done || cost === undefined;
     const levels = def.group === "strike" ? 0 : me.totalUnitLevels(type);
     const selected = this.context.uiState.ghostStructure === type;
     const key = keyFor(this.context.settings, BUILD_ACTION[type] ?? "");
@@ -238,6 +237,8 @@ export class BuildBar extends HudElement {
       type === UnitType.Spaceport && !done
         ? VOYAGE[Math.min(levels, VOYAGE.length - 1)]
         : null;
+    const early = stage !== null && !this.game.epoch.knows(stage.tech);
+    const disabled = short || missing || early || done || cost === undefined;
     return html`<button
       class="hud-slot ${selected ? "on" : ""} ${
         this.glints(type, first) ? "hud-new" : ""
@@ -270,7 +271,11 @@ export class BuildBar extends HudElement {
               ? nothing
               : html`<span class="text-gold">${renderNumber(cost)} gold</span
                   >${seconds === null ? "" : `, in ${wait(seconds)}`}`,
-            missing ? `Needs ${withArticle(me.building(needs).name)}` : "",
+            missing
+              ? `Needs ${withArticle(me.building(needs).name)}`
+              : early
+                ? `Needs ${techDef(stage.tech).name}`
+                : "",
           ],
           key,
         ),

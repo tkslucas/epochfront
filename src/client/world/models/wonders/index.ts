@@ -15,6 +15,7 @@ import {
   machuPicchu,
   tajMahal,
 } from "./Medieval";
+import { himejiCastle, saintBasils } from "./Renaissance";
 import {
   apolloProgram,
   manhattanProject,
@@ -33,6 +34,8 @@ const MAKERS: Record<WonderId, (m: Mesh) => void> = {
   machu_picchu: machuPicchu,
   forbidden_city: forbiddenCity,
   taj_mahal: tajMahal,
+  himeji_castle: himejiCastle,
+  saint_basils: saintBasils,
   big_ben: bigBen,
   eiffel_tower: eiffelTower,
   cristo_redentor: cristoRedentor,
