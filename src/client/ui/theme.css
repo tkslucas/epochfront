@@ -233,6 +233,7 @@
   /* A round seal: civilization emblems, technologies, wonders. */
   .seal {
     display: inline-flex;
+    flex: none;
     align-items: center;
     justify-content: center;
     border-radius: 999px;

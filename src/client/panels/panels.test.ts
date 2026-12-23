@@ -1,0 +1,174 @@
+import type { EpochPrivate } from "@openfront/engine-api/epoch/State";
+import type { TechId } from "@openfront/engine-api/epoch/Techs";
+import type { GameView } from "../view";
+import { Recorder } from "./chronicle/Recorder";
+import { clock, suggestTechs, techStates, techsToAdvance } from "./research";
+import { merge, tell, type Teller, type Toast } from "./story";
+
+function own(over: Partial<EpochPrivate> = {}): EpochPrivate {
+  return {
+    player: 1,
+    known: [],
+    eurekas: [],
+    queue: [],
+    progress: {},
+    costs: {},
+    eurekaProgress: {},
+    science: 2,
+    culture: 1,
+    goldRate: 0,
+    cultureStored: 0,
+    cultureNext: 40,
+    doctrines: [],
+    doctrinePoints: 0,
+    goldenAges: 0,
+    resources: {},
+    heritageAt: null,
+    adjacency: {},
+    ...over,
+  };
+}
+
+describe("research", () => {
+  it("tells apart what can be learned now and what waits", () => {
+    const states = techStates(
+      own({
+        known: ["writing"],
+        queue: ["mysticism", "philosophy"],
+        costs: { mysticism: 100 } as EpochPrivate["costs"],
+        progress: { mysticism: 40 },
+      }),
+      0,
+    );
+    expect(states.get("writing")!.status).toBe("known");
+    expect(states.get("mysticism")).toMatchObject({
+      status: "researching",
+      seconds: 30,
+    });
+    expect(states.get("philosophy")).toMatchObject({
+      status: "queued",
+      order: 2,
+    });
+    expect(states.get("masonry")!.status).toBe("available");
+    // Its requirement is known, but its age has not come.
+    expect(states.get("currency")!.status).toBe("locked");
+  });
+
+  it("suggests what a eureka already helps pay for", () => {
+    const costs = Object.fromEntries(
+      ["bronze_working", "masonry", "writing", "sailing"].map((id) => [
+        id,
+        100,
+      ]),
+    );
+    const states = techStates(own({ costs, eurekas: ["masonry"] }), 0);
+    const [first] = suggestTechs(states, 0);
+    expect(first.state.def.id).toBe("masonry");
+    expect(first.why).toBe("Eureka met");
+  });
+
+  it("counts what is left before the next age", () => {
+    const known: TechId[] = ["writing", "masonry", "horseback_riding"];
+    expect(techsToAdvance(known, 0)).toBe(2);
+    expect(techsToAdvance([], 7)).toBe(0);
+  });
+
+  it("writes durations", () => {
+    expect([clock(-3), clock(9), clock(75), clock(3700)]).toEqual([
+      "0:00",
+      "0:09",
+      "1:15",
+      "1h 1m",
+    ]);
+  });
+});
+
+describe("story", () => {
+  const teller: Teller = {
+    me: 1,
+    myAge: 1,
+    player: () => null,
+    racing: () => false,
+  };
+
+  it("keeps rivals' small steps quiet", () => {
+    expect(
+      tell({ kind: "tech", player: 2, tech: "writing" }, teller),
+    ).toBeNull();
+    expect(
+      tell({ kind: "age", player: 2, age: 1, first: false }, teller),
+    ).toBeNull();
+    expect(
+      tell({ kind: "age", player: 1, age: 2, first: false }, teller)!.kind,
+    ).toBe("ceremony");
+  });
+
+  it("tells a burst as one toast", () => {
+    const toast = (tech: TechId) =>
+      tell({ kind: "tech", player: 1, tech }, teller) as Toast;
+    const two = merge(toast("writing"), toast("sailing"));
+    expect(two.title).toBe("Writing and Sailing");
+    const four = [toast("masonry"), toast("currency")].reduce(merge, two);
+    expect(four.title).toBe("Writing, Sailing and 2 more");
+  });
+});
+
+describe("Recorder", () => {
+  function world() {
+    const owners = new Uint16Array(400 * 200);
+    let tick = 0;
+    const game = {
+      width: () => 400,
+      height: () => 200,
+      ref: (x: number, y: number) => y * 400 + x,
+      ownerID: (t: number) => owners[t],
+      ticks: () => tick,
+      inSpawnPhase: () => false,
+    } as unknown as GameView;
+    return {
+      recorder: new Recorder(game),
+      paint: (x0: number, x1: number, owner: number) => {
+        for (let y = 0; y < 200; y++)
+          owners.fill(owner, y * 400 + x0, y * 400 + x1);
+      },
+      wait: (ticks: number) => (tick += ticks),
+    };
+  }
+  const count = (grid: Uint16Array, owner: number) =>
+    grid.reduce((n, o) => n + Number(o === owner), 0);
+
+  it("plays back any moment of a long game, thinned or not", () => {
+    const { recorder, paint, wait } = world();
+    const total = recorder.cols * recorder.rows;
+    for (let i = 0; i < 1500; i++) {
+      if (i === 400) paint(0, 200, 1);
+      if (i === 900) paint(100, 400, 2);
+      recorder.tick();
+      wait(50);
+    }
+    expect(recorder.length).toBeLessThanOrEqual(600);
+    const at = (i: number) => recorder.gridAt(recorder.frameAt(i * 50));
+    expect(count(at(300), 0)).toBe(total);
+    expect(count(at(700), 1) / total).toBeCloseTo(0.5, 1);
+    expect(count(at(1400), 1) / total).toBeCloseTo(0.25, 1);
+    expect(count(at(1400), 2) / total).toBeCloseTo(0.75, 1);
+    // Going back gives the same picture.
+    expect(count(at(700), 2)).toBe(0);
+    expect(recorder.bytes()).toBeLessThan(400_000);
+  });
+
+  it("counts shares through time and finds neighbors", () => {
+    const { recorder, paint, wait } = world();
+    paint(0, 100, 1);
+    recorder.tick();
+    wait(50);
+    paint(100, 200, 2);
+    paint(300, 400, 3);
+    recorder.tick();
+    const shares = recorder.shares(10);
+    expect(shares).toHaveLength(2);
+    expect(shares[0].held.has(2)).toBe(false);
+    expect(shares[1].held.get(1)).toBe(count(recorder.latest(), 1));
+    expect(recorder.neighbors(1)).toEqual(new Set([2]));
+  });
+});
