@@ -22,7 +22,7 @@ Attack, gold and science (`Paths.ts`) run through everything: the three countrie
 
 ## Twists
 
-The usual rules are one card on the first screen; the other two carry twists such as Random start or Double gold, tagged on their map. `TWISTS` in `packages/shared/src/RoomDefaults.ts` lists them, `toGameConfig` in `Protocol.ts` says what each does, and solo games and private rooms can combine any.
+The usual rules are one card on the first screen; the other two carry twists such as Random start or Double gold, tagged on their map. `TWISTS` in `packages/shared/src/RoomDefaults.ts` lists them, `toGameConfig` in `Protocol.ts` says what each does, and solo games and private rooms can combine any. The maps on the cards are charts like the one the game opens on: `home/chart/sheet.ts` draws the paper and coasts in a worker, as `paper.glsl` does, and `drawings.ts` the mountains, creatures and frame.
 
 ## Data
 

@@ -352,17 +352,25 @@ function compass(c: Ctx, font: string): void {
   c.restore();
 }
 
-/** Compass rose, serpent, ship, whale: two by two. */
+/** What can be drawn on open sea. */
+export const ENGRAVINGS = [compass, serpent, ship, whale] as const;
+
+/** One of them, in a cell from the canvas's corner. */
+export function engraving(c: Ctx, kind: number, font: string): void {
+  c.strokeStyle = INK;
+  c.lineCap = c.lineJoin = "round";
+  ENGRAVINGS[kind](c, font);
+}
+
+/** All of them, two by two. */
 export function engravings(font: string): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = CELL * 2;
   const c = canvas.getContext("2d")!;
-  c.strokeStyle = INK;
-  c.lineCap = c.lineJoin = "round";
-  [compass, serpent, ship, whale].forEach((draw, i) => {
+  ENGRAVINGS.forEach((_, i) => {
     c.save();
     c.translate((i % 2) * CELL, Math.floor(i / 2) * CELL);
-    draw(c, font);
+    engraving(c, i, font);
     c.restore();
   });
   return canvas;
