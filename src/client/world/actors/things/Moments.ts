@@ -22,6 +22,19 @@ interface Launch {
   trail: number;
 }
 
+/** What was made or lost around one place since it was last told. */
+interface Takings {
+  x: number;
+  z: number;
+  gold: number;
+  troops: number;
+  next: number;
+}
+
+/** Tiles across a place, and seconds between two sums over it. */
+const PLACE = 14;
+const TELL_EVERY = 1.6;
+
 const rockets: (BufferGeometry | undefined)[] = [];
 
 /** Taller with each stage; the last is the generation ship. */
@@ -48,6 +61,7 @@ function rocket(stage: number): BufferGeometry {
 /** Things worth stopping for, drawn where they happen. */
 export class Moments {
   private readonly launches: Launch[] = [];
+  private readonly takings = new Map<number, Takings>();
   private readonly parties: { x: number; z: number; y: number; until: number; next: number; color: Color }[] = [];
 
   constructor(private readonly kit: Kit, private readonly structures: Structures) {}
@@ -150,17 +164,37 @@ export class Moments {
     env.shake(0.4, p.x, p.z);
   }
 
-  /** Gains and losses that float up where they were made. */
+  /** Gains and losses, summed by place: a busy port would bury itself. */
   bonus(events: readonly BonusEvent[]): void {
-    const { env, labels } = this.kit;
+    const { env } = this.kit;
     const { width } = env.context;
     const me = env.context.localPlayer();
     for (const e of events) {
       if (e.smallID !== me) continue;
-      const x = (e.tile % width) + 0.5;
-      const z = Math.floor(e.tile / width) + 0.5;
-      if (e.gold !== 0) labels.rise(`${e.gold > 0 ? "+" : "-"}${formatGold(e.gold)}`, x, z, 1, 0.78, 0.3, 17);
-      if (e.troops !== 0) labels.rise(`${e.troops > 0 ? "+" : "-"}${formatGold(e.troops / 10)}`, x, z, 0.55, 0.95, 0.5, 17, 1.8, 0.25);
+      const x = e.tile % width;
+      const z = Math.floor(e.tile / width);
+      const place = Math.floor(z / PLACE) * width + Math.floor(x / PLACE);
+      let t = this.takings.get(place);
+      if (t === undefined) this.takings.set(place, (t = { x: x + 0.5, z: z + 0.5, gold: 0, troops: 0, next: 0 }));
+      t.gold += e.gold;
+      t.troops += e.troops;
+    }
+  }
+
+  /** The sums float up where they were made. */
+  private tellTakings(): void {
+    const { env, labels } = this.kit;
+    const signed = (n: number) => `${n > 0 ? "+" : "-"}${formatGold(n)}`;
+    for (const [place, t] of this.takings) {
+      if (env.time < t.next) continue;
+      if (t.gold === 0 && t.troops === 0) {
+        this.takings.delete(place);
+        continue;
+      }
+      if (t.gold !== 0) labels.rise(signed(t.gold), t.x, t.z, 1, 0.78, 0.3, 17);
+      if (t.troops !== 0) labels.rise(signed(t.troops / 10), t.x, t.z, 0.55, 0.95, 0.5, 17, 1.8, 0.25);
+      t.gold = t.troops = 0;
+      t.next = env.time + TELL_EVERY;
     }
   }
 
@@ -178,6 +212,7 @@ export class Moments {
 
   frame(): void {
     const { env, fx, models, shadows } = this.kit;
+    this.tellTakings();
     for (let i = this.parties.length - 1; i >= 0; i--) {
       const p = this.parties[i];
       if (env.time > p.until) this.parties.splice(i, 1);
