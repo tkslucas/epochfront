@@ -48,7 +48,15 @@ export interface Ceremony {
   first: boolean;
 }
 
-export type Story = Banner | Toast | Ceremony;
+/** Someone else's business: a line among the small news, lower right. */
+export interface Aside {
+  kind: "aside";
+  icon: string;
+  title: string;
+  tile: TileRef;
+}
+
+export type Story = Banner | Toast | Ceremony | Aside;
 
 const SCIENCE = "var(--color-science)";
 const GOLD = "var(--color-gold)";
@@ -97,6 +105,13 @@ export function tell(m: Moment, t: Teller): Story | null {
     line,
     color,
     look,
+  });
+
+  const aside = (icon: string, title: string, tile: TileRef): Aside => ({
+    kind: "aside",
+    icon,
+    title,
+    tile,
   });
 
   switch (m.kind) {
@@ -208,7 +223,7 @@ export function tell(m: Moment, t: Teller): Story | null {
       const def = wonderDef(m.wonder);
       const look = { tile: m.tile };
       if (!mine)
-        return world(def.icon, `${land} completes ${def.name}`, "", look);
+        return aside(def.icon, `${land} completes ${def.name}`, m.tile);
       return {
         kind: "banner",
         tone: "mine",
@@ -255,17 +270,20 @@ export function tell(m: Moment, t: Teller): Story | null {
           look,
         };
       }
-      return world(def.icon, `${land} takes ${def.name}`, "", look);
+      return aside(def.icon, `${land} takes ${def.name}`, m.tile);
     }
     case "wonder_fallen": {
       const def = wonderDef(m.wonder);
-      const banner = world(
-        def.icon,
-        `${def.name} has fallen`,
-        "It can be built again",
-        { tile: m.tile },
-      );
-      return mine ? { ...banner, tone: "bad", color: undefined } : banner;
+      const title = `${def.name} has fallen`;
+      if (!mine) return aside(def.icon, title, m.tile);
+      return {
+        kind: "banner",
+        tone: "bad",
+        icon: def.icon,
+        title,
+        line: "It can be built again",
+        look: { tile: m.tile },
+      };
     }
     case "conquest": {
       const loser = t.player(m.loser);

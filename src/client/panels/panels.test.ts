@@ -105,6 +105,18 @@ describe("story", () => {
     expect(calls(3)!.kind).toBe("toast");
   });
 
+  it("keeps wonders that are none of ours out of the way", () => {
+    const wonder = "great_pyramid";
+    const taken = (player: number, from: number) =>
+      tell({ kind: "wonder_taken", player, from, wonder, tile: 5 }, teller)!;
+    expect(taken(2, 3).kind).toBe("aside");
+    expect(taken(2, 1).kind).toBe("banner");
+    expect(taken(1, 2).kind).toBe("banner");
+    expect(
+      tell({ kind: "wonder_built", player: 2, wonder, tile: 5 }, teller)!.kind,
+    ).toBe("aside");
+  });
+
   it("tells a burst as one toast", () => {
     const toast = (tech: TechId) =>
       tell({ kind: "tech", player: 1, tech }, teller) as Toast;

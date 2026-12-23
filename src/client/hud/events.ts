@@ -1,3 +1,4 @@
+import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import type { GameEvent } from "@openfront/shared/EventBus";
 import type { PlayerView } from "../view";
 
@@ -20,4 +21,13 @@ export type MenuPage = "settings" | "leave";
 /** Opens a page over the game, or closes it when it is the one open. */
 export class ToggleMenuEvent implements GameEvent {
   constructor(public readonly page: MenuPage) {}
+}
+
+/** News of others, for the feed. */
+export class AsideEvent implements GameEvent {
+  constructor(
+    public readonly icon: string,
+    public readonly text: string,
+    public readonly tile: TileRef,
+  ) {}
 }

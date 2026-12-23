@@ -34,6 +34,7 @@ import {
 import { icon } from "../ui/Icon";
 import { translateText } from "../Utils";
 import type { PlayerView, UnitView } from "../view";
+import { AsideEvent } from "./events";
 import { emblem, isTribe, wait } from "./format";
 import { HudElement } from "./HudElement";
 
@@ -94,6 +95,18 @@ export class Feed extends HudElement {
   private readonly renewals = new Set<number>();
   /** Boats and missiles on their way to the player. */
   private incoming: number[] = [];
+
+  protected start(): void {
+    this.listen(AsideEvent, (e) =>
+      this.say({
+        key: `aside:${e.text}`,
+        icon: e.icon,
+        tone: "plain",
+        text: e.text,
+        look: () => this.at(e.tile),
+      }),
+    );
+  }
 
   /** Every tick: updates only last one. The drawing follows the HUD's pace. */
   collect(): void {

@@ -5,6 +5,7 @@ import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import { html, nothing, type TemplateResult } from "lit";
 import { customElement } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
+import { AsideEvent } from "../hud/events";
 import type { Cleanup } from "../Lifecycle";
 import { icon } from "../ui/Icon";
 import type { TimedMoment } from "../view/EpochView";
@@ -13,6 +14,7 @@ import { PanelElement } from "./PanelElement";
 import type { PanelHub } from "./PanelHub";
 import { clock } from "./research";
 import {
+  type Aside,
   type Banner,
   type Ceremony,
   merge,
@@ -75,7 +77,10 @@ export class Moments extends PanelElement {
           (hub.me?.incomingAttacks() ?? []).some((a) => a.attackerID === id) ||
           (hub.me?.outgoingAttacks() ?? []).some((a) => a.targetID === id),
       });
-      if (story !== null) this.enqueue(story, now);
+      if (story?.kind === "aside") {
+        const { icon, title, tile } = story;
+        hub.context.bus.emit(new AsideEvent(icon, title, tile));
+      } else if (story !== null) this.enqueue(story, now);
     }
     this.pace();
     this.requestUpdate();
@@ -107,7 +112,7 @@ export class Moments extends PanelElement {
     }
   }
 
-  private enqueue(story: Story, now: number): void {
+  private enqueue(story: Exclude<Story, Aside>, now: number): void {
     if (story.kind === "toast") {
       const same = this.toasts.find((t) => t.key === story.key);
       if (same !== undefined && now < same.until - LEAVE_MS) {
