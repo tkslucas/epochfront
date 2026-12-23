@@ -43,11 +43,11 @@ describe("generateWorld", () => {
   // A change in the first gives another world to every seed players shared, and
   // has to reach all clients of a room at once. The second is its features.
   test.each([
-    ["continents", "ec97a062", "2e352a49"],
+    ["continents", "fc1b9044", "e3e8f2c8"],
     ["pangaea", "d4064966", "aec3f8af"],
-    ["archipelago", "80513722", "ec2ecbc3"],
-    ["inland_sea", "9c3364d2", "5882aa32"],
-    ["highlands", "945e0b73", "801b828e"],
+    ["archipelago", "9c588c97", "25a5e9ad"],
+    ["inland_sea", "b89b08e7", "4df4b44a"],
+    ["highlands", "bbbb4189", "4767747b"],
   ] as const)("%s is the same everywhere", (kind, files, features) => {
     const { map, starts, files: made } = world(kind, 77);
     expect([

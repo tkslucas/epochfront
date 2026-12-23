@@ -72,27 +72,23 @@ export function floodValley(
     v: height[Math.floor(2 * p.y) * w + Math.floor(2 * p.x)] + 0.05,
   }));
   const reach = Math.max(...points.map((p) => p.r)) + 4;
-  const depth = new Map<number, number>();
+  const wet = new Set<number>();
   eachNear(points, reach, w, h, (c, dist, along, r, level) => {
     const wave = 2.5 * noiseAt(seed, along / 7, dist / 6);
-    const deep = Math.min(r + wave - dist, (level - height[c]) * 60);
-    if (deep > 0 && height[c] > 0) depth.set(c, deep);
+    if (dist < r + wave && height[c] < level && height[c] > 0) wet.add(c);
   });
   // Where the floor rises above the water it leaves puddles: only lakes stay.
-  const seen = new Set<number>();
-  for (const start of depth.keys()) {
-    if (seen.has(start)) continue;
-    seen.add(start);
+  for (const start of wet) {
+    wet.delete(start);
     const lake = [start];
     for (let k = 0; k < lake.length; k++) {
       for (const c of [lake[k] - 1, lake[k] + 1, lake[k] - w, lake[k] + w]) {
-        if (!depth.has(c) || seen.has(c)) continue;
-        seen.add(c);
-        lake.push(c);
+        if (wet.delete(c)) lake.push(c);
       }
     }
     if (lake.length < PUDDLE) continue;
-    for (const c of lake) height[c] = -0.004 * depth.get(c)! - 0.0001;
+    // Sunk about as far as the banks rise, or smoothing them would close it.
+    for (const c of lake) height[c] = -0.45 * height[c] - 0.005;
   }
 }
 

@@ -1,5 +1,5 @@
 import { LAND_BIT, MAGNITUDE_MASK } from "../mapgen/TerrainBytes";
-import { smoothstep } from "./Grids";
+import { clamp, smoothstep } from "./Grids";
 import { CELL, Race, STEPS, survey, type Territory } from "./Territory";
 
 /** Times starts move to the middle of their land. */
@@ -12,12 +12,15 @@ const ENOUGH = 0.65;
  * smallest landmass for one, both against a fair share of the land.
  */
 const ROOM = [
-  [0.62, 0.65],
-  [0.54, 0.6],
-  [0.46, 0.5],
-  [0.36, 0.35],
+  [0.62, 0.4],
+  [0.54, 0.4],
+  [0.46, 0.35],
+  [0.36, 0.25],
   [0.2, 0.1],
 ];
+
+/** Shares of plains around a start that a landmass offers, best first. */
+const OPEN = [0.8, 0.6, 0.4];
 
 /** Starts while they are being found, as cells. */
 interface Search {
@@ -76,39 +79,51 @@ function settle(t: Territory, spots: number): Search {
   let land = 0;
   for (const m of t.massWorth) land += m;
   const share = land / spots;
-  const open = fitness(t, 0.8);
-  const rolling = fitness(t, 0.6);
-  const rough = fitness(t, 0.4);
+  const grounds = OPEN.map((plains) => fitness(t, plains));
   for (const [near, islet] of ROOM) {
     const apart = near * Math.sqrt(share);
-    for (const fit of [open, rolling, rough]) {
-      const starts = place(t, fit, spots, apart, islet * share);
-      if (starts.length < spots) continue;
-      const more = fit === rough ? rough : rolling;
-      return { t, starts, fit, rolling: more, apart };
-    }
+    const { starts, tier } = place(t, grounds, spots, apart, islet * share);
+    if (starts.length < spots) continue;
+    const fit = offered(t, grounds, tier, 0);
+    return { t, starts, fit, rolling: offered(t, grounds, tier, 1), apart };
   }
   const any = fitness(t, 0);
-  const starts = place(t, any, spots, 1, 0);
+  const { starts } = place(t, [any], spots, 1, 0);
   return { t, starts, fit: any, rolling: any, apart: 1 };
+}
+
+/** Each landmass's ground of the tier its starts needed, or of `least`. */
+function offered(
+  { mass }: Territory,
+  grounds: readonly Float32Array[],
+  tier: readonly number[],
+  least: number,
+): Float32Array {
+  const fit = new Float32Array(mass.length);
+  for (let c = 0; c < fit.length; c++) {
+    if (mass[c] < 0) continue;
+    fit[c] = grounds[clamp(tier[mass[c]], least, grounds.length - 1)][c];
+  }
+  return fit;
 }
 
 /**
  * Up to `spots` cells. Landmasses take turns, whichever has most land for one
- * more, so that no start has less than it must.
+ * more, and make do with rougher ground before they pass.
  */
 function place(
   t: Territory,
-  fit: Float32Array,
+  grounds: readonly Float32Array[],
   spots: number,
   apart: number,
   islet: number,
-): number[] {
+): { starts: number[]; tier: number[] } {
   const { w, h, mass, massWorth } = t;
   const n = w * h;
   const starts: number[] = [];
   const given = massWorth.map(() => 0);
-  const full = massWorth.map((m) => m <= islet);
+  // The ground each landmass offers. It passes when there is no worse.
+  const tier = massWorth.map((m) => (m > islet ? 0 : grounds.length));
   // Squared distance to the nearest start.
   const near = new Float32Array(n).fill(1e9);
   while (starts.length < spots) {
@@ -116,11 +131,12 @@ function place(
     let share = 0;
     for (let b = 0; b < given.length; b++) {
       const next = massWorth[b] / (given[b] + 1);
-      if (full[b] || next <= share) continue;
+      if (tier[b] >= grounds.length || next <= share) continue;
       share = next;
       on = b;
     }
     if (on < 0) break;
+    const fit = grounds[tier[on]];
     let best = -1;
     let most = 0;
     for (let c = 0; c < n; c++) {
@@ -131,7 +147,7 @@ function place(
       best = c;
     }
     if (best < 0) {
-      full[on] = true;
+      tier[on]++;
       continue;
     }
     given[on]++;
@@ -145,7 +161,7 @@ function place(
       }
     }
   }
-  return starts;
+  return { starts, tier };
 }
 
 /** Squared distance from a cell to the nearest start but one. */
