@@ -124,9 +124,13 @@ const DICE = [0, 2, 3, 5, 6];
 export const tierOf = (level: number): number =>
   level >= 10 ? 3 : level >= 5 ? 2 : level >= 2 ? 1 : 0;
 
+/** Wonders are drawn this much larger than life. Other buildings stand 15 tiles
+ * away or more, so it still fits. */
+export const GRAND = 1.6;
+
 /** Radius of the ground that a building covers. */
 export function padOf(type: string, level: number): number {
-  if (type === UnitType.Wonder) return 7;
+  if (type === UnitType.Wonder) return 7 * GRAND;
   const pads =
     type === UnitType.City ? [3, 3.7, 4.5, 5.1] : [3.7, 4.1, 4.5, 4.9];
   return pads[tierOf(level)];

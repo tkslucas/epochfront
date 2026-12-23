@@ -7,7 +7,7 @@ import { type BufferGeometry, Color } from "three";
 import { STRUCTURE_TYPES, type UnitState } from "../../../render/types";
 import type { PlayerView } from "../../../view";
 import type { EpochView } from "../../../view/EpochView";
-import { hasStructureModel, modelsOf, structureModel, tierOf, wonderModel } from "../../models";
+import { GRAND, hasStructureModel, modelsOf, structureModel, tierOf, wonderModel } from "../../models";
 import { clamp01, hash, lerp, rand, smooth } from "../core/Env";
 import { HASTE } from "../core/Lod";
 import { SMOKE, SOOT, STEAM } from "../fx/Puffs";
@@ -57,6 +57,9 @@ export interface Site {
   nextSmoke: number;
   hover: number;
 }
+
+/** The radius a site takes up close. */
+const stretch = (s: Site): number => s.radius * (s.wonder !== null ? GRAND : 1);
 
 /** Everything that stands on the map: districts, defenses and wonders. */
 export class Structures {
@@ -194,10 +197,10 @@ export class Structures {
     }
     let high = mid;
     for (let i = 0; i < 16; i++) {
-      const r = site.radius * (i < 8 ? 0.5 : 0.92);
+      const r = stretch(site) * (i < 8 ? 0.5 : 0.92);
       high = Math.max(high, env.heightAt(site.x + Math.cos(i * 0.785) * r, site.z + Math.sin(i * 0.785) * r));
     }
-    site.y = Math.max(0.02, Math.min(high, mid + site.radius * 0.3)) + 0.03;
+    site.y = Math.max(0.02, Math.min(high, mid + stretch(site) * 0.3)) + 0.03;
   }
 
   private toWater(x: number, z: number): number {
@@ -336,7 +339,7 @@ export class Structures {
     let near = Infinity;
     for (const s of this.sites.values()) {
       const d = Math.hypot(s.x - p.x, s.z - p.z);
-      if (d < s.radius * 1.15 && d < near && s.fell === Infinity) {
+      if (d < stretch(s) * 1.15 && d < near && s.fell === Infinity) {
         best = s;
         near = d;
       }
@@ -400,7 +403,7 @@ export class Structures {
       const taken = clamp01((now - s.taken) / 0.9);
       s.color.lerp(context.colorOf(s.owner).fill, taken >= 1 ? 1 : Math.min(1, env.dt * 5));
       const px = env.pixelsAt(s.x, s.y, s.z);
-      const seen = env.visible(s.x, s.y + s.height * 0.4, s.z, Math.max(s.radius * 1.8, s.height)) ? env.seenAt(s.x, s.z) : 0;
+      const seen = env.visible(s.x, s.y + s.height * 0.4, s.z, Math.max(stretch(s) * 1.8, s.height * GRAND)) ? env.seenAt(s.x, s.z) : 0;
       if (seen < 0.1) {
         models.expect(s.geometry);
         continue;
@@ -409,7 +412,7 @@ export class Structures {
       const lit = this.highlight === null ? 0 : this.highlight.has(s.type) ? 1 : -1;
       const progress = this.progress(s);
       const wonder = s.wonder !== null;
-      const big = Math.min(wonder ? 2.3 : 1.85, (wonder ? 11 : 7.8) / s.radius, Math.max(1, (wonder ? 72 : 40) / (2 * s.radius * px)));
+      const big = Math.min(wonder ? 2.6 : 1.85, (wonder ? 14 : 7.8) / s.radius, Math.max(wonder ? GRAND : 1, (wonder ? 105 : 40) / (2 * s.radius * px)));
       const reveal = smooth(0.1, 0.8, seen);
 
       if (show < 1 || wonder) {

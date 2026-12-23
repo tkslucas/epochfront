@@ -3,7 +3,7 @@ import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import { fortRange } from "@openfront/engine-lib/epoch/Rules";
 import { type BufferGeometry, Color, type Group, type ShaderMaterial } from "three";
 import type { AttackRingInput, GhostPreviewData, NukeTelegraphData, NukeTrajectoryData } from "../../../render/types";
-import { hasStructureModel, structureModel, unitModel, wonderModel } from "../../models";
+import { GRAND, hasStructureModel, structureModel, unitModel, wonderModel } from "../../models";
 import { bake } from "../../models/kit/Bake";
 import { clamp01 } from "../core/Env";
 import { modelMaterial } from "../core/Models";
@@ -156,7 +156,7 @@ export class Orders {
     } else {
       const geometry = this.modelOf(type, g, fixed);
       const shape = shapeOf(geometry);
-      const size = Math.min(2.2, Math.max(1, 34 / (2 * shape.radius * px))) * (0.6 + 0.4 * intro);
+      const size = Math.min(2.2, Math.max(type === UnitType.Wonder ? GRAND : 1, 34 / (2 * shape.radius * px))) * (0.6 + 0.4 * intro);
       const lift = fixed !== null ? 0 : 0.15 + Math.sin(env.time * 3) * 0.05;
       const u = this.material.uniforms.uGhost.value as { x: number; y: number; z: number; w: number };
       u.x = tone[0];

@@ -1706,8 +1706,9 @@ export class PlayerImpl implements Player {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
-      case UnitType.Wonder:
         return this.landBasedStructureSpawn(targetTile, validTiles);
+      case UnitType.Wonder:
+        return this.wonderSpawn(targetTile, validTiles);
       case UnitType.Spaceport:
         // One each: later stages are built at the one that stands.
         return this.unitsOwned(UnitType.Spaceport) > 0
@@ -1828,6 +1829,27 @@ export class PlayerImpl implements Player {
       return false;
     }
     return tiles[0];
+  }
+
+  private wonderSpawn(
+    tile: TileRef,
+    validTiles: TileRef[] | null,
+  ): TileRef | false {
+    const apart = this.mg.config().wonderMinDist();
+    const tiles = validTiles ?? this.validStructureSpawnTiles(tile);
+    const others = this.mg.nearbyUnits(
+      tile,
+      apart + this.mg.config().structureMinDist(),
+      UnitType.Wonder,
+      undefined,
+      true,
+    );
+    const fits = (t: TileRef) =>
+      others.every(
+        ({ unit }) =>
+          this.mg.euclideanDistSquared(unit.tile(), t) >= apart ** 2,
+      );
+    return tiles.find(fits) ?? false;
   }
 
   private validStructureSpawnTiles(tile: TileRef): TileRef[] {

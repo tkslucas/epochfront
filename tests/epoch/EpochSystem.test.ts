@@ -615,6 +615,25 @@ describe("wonders", () => {
     expect(w.a.mod("buildSpeed")).toBeCloseTo(0.5);
   });
 
+  test("two of them stand well apart", async () => {
+    const w = await world();
+    grant(w.game, w.a, 20, 20, 110);
+    teach(w, w.a, ...TECHS.map((t) => t.id));
+    w.a.addGold(50_000_000n);
+    const first = w.game.ref(70, 70);
+    w.a.buildUnit(UnitType.Wonder, first, {
+      wonder: "stonehenge",
+      buildTicks: 1,
+    });
+    const near = w.game.ref(88, 70);
+    const spot = w.a.canBuild(UnitType.Wonder, near);
+    expect(spot).not.toBe(false);
+    expect(
+      Math.sqrt(w.game.euclideanDistSquared(first, spot as number)),
+    ).toBeGreaterThanOrEqual(24);
+    expect(w.a.canBuild(UnitType.City, near)).toBe(near);
+  });
+
   test("eight held for three minutes win the game", async () => {
     const w = await world();
     grant(w.game, w.a, 20, 20, 110);
@@ -632,7 +651,11 @@ describe("wonders", () => {
     for (const [i, id] of ids.entries()) {
       w.a.addGold(5_000_000n);
       w.game.addExecution(
-        new WonderExecution(w.a, id, w.game.ref(28 + i * 14, 40)),
+        new WonderExecution(
+          w.a,
+          id,
+          w.game.ref(28 + (i % 4) * 27, 40 + (i >> 2) * 30),
+        ),
       );
       w.run(680);
     }
