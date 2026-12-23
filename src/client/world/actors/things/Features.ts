@@ -8,6 +8,7 @@ import { clamp01, hash, rand, smooth } from "../core/Env";
 import { SMOKE, STEAM } from "../fx/Puffs";
 import { iconCell } from "../overlay/Atlas";
 import { Progress, Shape } from "../overlay/Badges";
+import { RANK, symbolSize } from "../overlay/Sizes";
 import { type Kit, shapeOf } from "./Kit";
 import type { Structures } from "./Structures";
 
@@ -109,7 +110,7 @@ export class Features {
       const arrive = clamp01((now - s.shown) / 0.6);
       const here = seen * (1 - leaving) * (arrive * (2 - arrive));
       if (show < 1 && !s.covered) {
-        const big = Math.min(landmark ? 1.5 : 1.9, Math.max(1, 30 / (2 * s.radius * px)));
+        const big = Math.min(landmark ? 2 : kind === "village" ? 1.9 : 1.4, Math.max(1, (landmark ? 60 : kind === "village" ? 30 : 20) / (2 * s.radius * px)));
         const size = big * (1 - show) * here;
         const d = models.at(s.x, s.y, s.z, s.yaw, size, s.color);
         d.squash = 1 + leaving * 0.4;
@@ -121,8 +122,7 @@ export class Features {
       // Up close the model speaks for itself.
       const badge = s.covered ? smooth(1.2, 1.8, px) * (1 - smooth(14, 20, px)) : show;
       if (badge > 0.02) {
-        // The more it matters, the bigger: wonders lead, in Structures.
-        const size = Math.min(21, Math.max(10, px * 11)) * (landmark ? 1.45 : kind === "village" ? 1.35 : 0.9);
+        const size = symbolSize(RANK[kind], px);
         const aside = s.covered ? size * 0.9 : 0;
         const far = kind === "resource" ? smooth(0.6, 1, px) : kind === "village" ? smooth(0.3, 0.5, px) : 1;
         badges.badge(s.x, s.y, s.z, -aside, size, landmark ? Shape.Golden : kind === "resource" ? Shape.Tilted : Shape.Round, s.icon, s.color, badge * far, 0, 0, -1, Progress.Building, here);

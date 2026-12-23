@@ -3,7 +3,7 @@ import { glass } from "../core/Blend";
 import type { Env } from "../core/Env";
 import { GLASS } from "../core/Glsl";
 import { Stream } from "../core/Stream";
-import { ICON_COLUMNS, ICON_ROWS, iconAtlas } from "./Atlas";
+import { ICON_COLUMNS, ICON_ROWS, ICON_SHARE, iconAtlas } from "./Atlas";
 
 const VERTEX = /* glsl */ `
 // iA: xyz, pixels up; iB: rgb, badge alpha; iC: icon, level, progress, progress kind; iD: size, shape, pip alpha, dim
@@ -18,7 +18,7 @@ void main() {
   vec4 view = viewMatrix * vec4(iA.xyz, 1.0);
   view.xyz *= 1.0 - min(0.5, mix(3.5, 14.0, iB.w) / length(view.xyz));
   vec4 c = projectionMatrix * view;
-  float half2 = iB.w > 0.01 || iC.z >= 0.0 ? iD.x * 0.5 + 9.0 : 10.5;
+  float half2 = iB.w > 0.01 || iC.z >= 0.0 ? iD.x * 0.62 + 9.0 : 10.5;
   vAt = vec2(position.x, -position.y) * 2.0 * half2;
   c.xy += (vec2(vAt.x, -vAt.y) + vec2(0.0, iA.w)) * 2.0 / uViewport * c.w;
   vColor = iB;
@@ -35,10 +35,12 @@ varying vec4 vWhat;
 varying vec4 vHow;
 const vec3 INK = vec3(0.012, 0.016, 0.02);
 const vec3 CREAM = vec3(0.88, 0.80, 0.64);
-float icon(float cell, vec2 uv) {
-  if (abs(uv.x - 0.5) > 0.5 || abs(uv.y - 0.5) > 0.5) return 0.0;
+// The icon alone, and with its outline.
+vec2 icon(float cell, vec2 uv) {
+  // Read everywhere, or the edges get a line: a skipped neighbor has no size to go by.
+  float inside = step(max(abs(uv.x - 0.5), abs(uv.y - 0.5)), 0.48);
   vec2 at = vec2(mod(cell, ${ICON_COLUMNS}.0), floor(cell / ${ICON_COLUMNS}.0));
-  return texture2D(uIcons, (at + clamp(uv, 0.02, 0.98)) / vec2(${ICON_COLUMNS}.0, ${ICON_ROWS}.0)).a;
+  return texture2D(uIcons, (at + clamp(uv, 0.02, 0.98)) / vec2(${ICON_COLUMNS}.0, ${ICON_ROWS}.0)).ga * inside;
 }
 vec4 over(vec4 under, vec3 c, float a) { return under * (1.0 - a) + vec4(c * a, a); }
 float body(vec2 p, float r, float shape) {
@@ -58,8 +60,9 @@ void main() {
   vec4 o = vec4(0.0);
   float show = vColor.a;
   float d = body(vAt, r, vHow.y);
-  vec3 owner = vColor.rgb;
-  float bright = dot(owner, vec3(0.2126, 0.7152, 0.0722));
+  // What the land gives has one frame, whatever it is.
+  bool land = vHow.y > 0.5 && vHow.y < 1.5;
+  vec3 owner = land ? vec3(0.30, 0.26, 0.19) : vColor.rgb;
   if (show > 0.01) {
     float shade = body(vAt - vec2(0.0, 1.6), r, vHow.y);
     o = over(o, INK, (1.0 - smoothstep(-1.0, 4.0, shade)) * 0.45);
@@ -68,10 +71,13 @@ void main() {
     o = over(o, rim, 1.0 - smoothstep(-0.5, 0.5, d + 1.2));
     vec3 face = owner * mix(0.78, 0.5, smoothstep(-r, r, vAt.y));
     if (vHow.y > 1.5) o = over(o, INK, 1.0 - smoothstep(-0.5, 0.5, d + 2.6));
+    if (land) face = vec3(0.028, 0.034, 0.04);
     o = over(o, face, 1.0 - smoothstep(-0.5, 0.5, d + (vHow.y > 1.5 ? 3.4 : 2.4)));
-    vec2 uv = vAt / (r * 1.42) + 0.5;
-    float mark = icon(vWhat.x, uv);
-    o = over(o, bright > 0.5 ? INK : CREAM, mark);
+    // Standing in its frame, with its head out.
+    vec2 uv = (vAt + vec2(0.0, r * 0.14)) / (r * (vHow.y > 1.5 ? 1.6 : 1.72) / ${ICON_SHARE}) + 0.5;
+    vec2 mark = icon(vWhat.x, uv);
+    o = over(o, INK, mark.y);
+    o = over(o, CREAM, mark.x);
     o *= show * vHow.w;
   }
   if (vWhat.z >= 0.0) {
@@ -95,8 +101,8 @@ void main() {
     o = over(o, mix(owner, vec3(1.0), 0.25), (1.0 - smoothstep(0.2, 0.9, abs(pd + 0.9))) * a);
     vec2 uv = at / 11.5 + 0.5;
     float ink = wide
-      ? max(icon(floor(level / 10.0), uv + vec2(0.27, 0.0)), icon(mod(level, 10.0), uv - vec2(0.27, 0.0)))
-      : icon(level, uv);
+      ? max(icon(floor(level / 10.0), uv + vec2(0.27, 0.0)).x, icon(mod(level, 10.0), uv - vec2(0.27, 0.0)).x)
+      : icon(level, uv).x;
     o = over(o, vec3(1.0, 0.94, 0.82), ink * a);
   }
   if (o.a < 0.01) discard;

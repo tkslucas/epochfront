@@ -10,6 +10,7 @@ import { SMOKE, SOOT, STEAM } from "../fx/Puffs";
 import { Spark } from "../fx/Sparks";
 import { iconCell } from "../overlay/Atlas";
 import { Progress, Shape } from "../overlay/Badges";
+import { RANK, buildingRank, symbolSize } from "../overlay/Sizes";
 import { Font } from "../overlay/Labels";
 import { type Kit, shapeOf } from "./Kit";
 import { scaffold } from "./Scaffold";
@@ -371,7 +372,7 @@ export class Structures {
       const lit = this.highlight === null ? 0 : this.highlight.has(s.type) ? 1 : -1;
       const progress = this.progress(s);
       const wonder = s.wonder !== null;
-      const big = Math.min(1.75, 7.4 / s.radius, Math.max(1, 36 / (2 * s.radius * px)));
+      const big = Math.min(wonder ? 2.3 : 1.85, (wonder ? 11 : 7.8) / s.radius, Math.max(1, (wonder ? 72 : 40) / (2 * s.radius * px)));
       const reveal = smooth(0.1, 0.8, seen);
 
       if (show < 1 || wonder) {
@@ -406,7 +407,7 @@ export class Structures {
       const dim = lit < 0 ? 0.35 : 1;
       const mid = smooth(4, 5.5, px);
       if (show > 0.01 && !(wonder && show < 0.2)) {
-        const size = Math.min(25, Math.max(11, px * 12)) * (0.55 + 0.45 * show) * (wonder ? 1.8 : 1) * (1 + s.hover * 0.12 + (lit > 0 ? 0.2 : 0));
+        const size = symbolSize(wonder ? RANK.wonder : buildingRank(s.type), px) * (0.55 + 0.45 * show) * (1 + s.hover * 0.12 + (lit > 0 ? 0.2 : 0));
         const flash = Math.max(0, 1 - (now - Math.max(s.taken, s.formed)) / 0.6);
         badges.badge(s.x, s.y, s.z, wonder && show < 1 ? s.height * big * px + 14 : 0, size * (1 + flash * 0.35), wonder ? Shape.Golden : Shape.Round, s.icon, s.color, show, s.level, show * smooth(13, 17, size), progress.value, progress.kind, dim * reveal);
       } else {
