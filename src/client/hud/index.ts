@@ -74,7 +74,6 @@ export function mountHud(context: GameContext): {
   const left = area("left");
   const cards = box(left, "cards");
   const corner = box(left, "corner");
-  add(corner, "ef-hover-card", { grid } as object);
   add(corner, "ef-minimap", { grid } as object);
 
   const right = area("right");
@@ -94,6 +93,7 @@ export function mountHud(context: GameContext): {
   add(dock, "ef-build-bar");
 
   add(root, "ef-spawn-prompt");
+  add(over, "ef-hover-card", { grid } as object);
   add(over, "ef-ghost-card");
   add(over, "ef-radial-menu", { backdrop } as object);
   for (const tag of ["ef-diplomacy", "ef-emoji-picker", "ef-game-menu"]) {

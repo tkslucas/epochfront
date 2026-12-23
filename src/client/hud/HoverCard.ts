@@ -30,12 +30,18 @@ import { customElement, property, state } from "lit/decorators.js";
 import { on } from "../Lifecycle";
 import { icon } from "../ui/Icon";
 import type { PlayerView, UnitView } from "../view";
+import { beside } from "./beside";
 import { ageOf, civOf, emblem, isTribe, small, wait } from "./format";
 import { HudElement } from "./HudElement";
 import type { OwnerGrid } from "./OwnerGrid";
 
 /** How close the cursor must be to a thing on the map, in screen pixels. */
 const REACH_PX = 20;
+const ASIDE_PX = 18;
+/** Land is everywhere: its owner shows only once the cursor rests. */
+const REST_MS = 350;
+const STIR_PX = 24;
+const LOOK_MS = 60;
 const HOVERED_TYPES = [...Structures.types, UnitType.Warship] as const;
 const KINDS = {
   bonus: "Resource",
@@ -74,12 +80,15 @@ export function relation(
   return ["", ""];
 }
 
-/** What is under the cursor. */
+/** What is under the cursor, beside it. */
 @customElement("ef-hover-card")
 export class HoverCard extends HudElement {
   @property({ attribute: false }) grid: OwnerGrid;
   @state() private under: Under | null = null;
   private pointer: { x: number; y: number } | null = null;
+  private rest = { x: 0, y: 0, at: 0 };
+  private looking: ReturnType<typeof setTimeout> | undefined;
+  private resting: ReturnType<typeof setTimeout> | undefined;
   private readonly moods = new Map<number, { at: number; mood: Relation }>();
 
   protected start(): void {
@@ -87,13 +96,52 @@ export class HoverCard extends HudElement {
       on(window, "pointermove", (e) => {
         const overMap =
           e.pointerType !== "touch" &&
+          e.buttons === 0 &&
           (e.target as Element | null)?.id === "game-input-overlay";
-        this.pointer = overMap ? { x: e.clientX, y: e.clientY } : null;
+        this.moveTo(overMap ? { x: e.clientX, y: e.clientY } : null);
       }),
+      on(window, "pointerdown", () => this.moveTo(null)),
+      () => {
+        clearTimeout(this.looking);
+        clearTimeout(this.resting);
+      },
     );
   }
 
+  private moveTo(to: { x: number; y: number } | null): void {
+    this.pointer = to;
+    if (to === null) {
+      this.under = null;
+      return;
+    }
+    const { rest } = this;
+    if (Math.hypot(to.x - rest.x, to.y - rest.y) > STIR_PX) {
+      this.rest = { ...to, at: performance.now() };
+      clearTimeout(this.resting);
+      this.resting = setTimeout(() => this.look(), REST_MS + 10);
+    }
+    this.place();
+    this.looking ??= setTimeout(() => {
+      this.looking = undefined;
+      this.look();
+    }, LOOK_MS);
+  }
+
+  private place(): void {
+    const box = this.querySelector<HTMLElement>(".hud-hover");
+    if (box === null || this.pointer === null) return;
+    beside(box, this.pointer.x, this.pointer.y, ASIDE_PX);
+  }
+
+  updated(): void {
+    this.place();
+  }
+
   tick(): void {
+    this.look();
+  }
+
+  private look(): void {
     this.under = this.find();
     const owner = this.under?.owner;
     if (owner !== null && owner !== undefined) this.askMood(owner);
@@ -119,7 +167,9 @@ export class HoverCard extends HudElement {
     if (found.unit !== null) found.owner = found.unit.owner();
     else found.feature = this.featureNear(pointer);
     if (found.unit === null && found.owner === this.me) found.owner = null;
-    return found.owner === null && found.feature === null ? null : found;
+    const thing = found.unit !== null || found.feature !== null;
+    const rested = performance.now() - this.rest.at >= REST_MS;
+    return thing || (found.owner !== null && rested) ? found : null;
   }
 
   private distance(tile: TileRef, p: { x: number; y: number }): number {

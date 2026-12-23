@@ -24,6 +24,7 @@ import {
   TouchGhostPlacementSelectEvent,
 } from "../InputHandler";
 import { icon } from "../ui/Icon";
+import { beside } from "./beside";
 import { signed, small } from "./format";
 import { HudElement } from "./HudElement";
 import { placementProblem } from "./placement";
@@ -112,15 +113,7 @@ export class GhostCard extends HudElement {
       ));
     }
     const box = this.querySelector<HTMLElement>(".hud-ghost");
-    if (box === null) return;
-    const left = x + ASIDE_PX + box.offsetWidth > window.innerWidth;
-    const top = Math.max(
-      56,
-      Math.min(y + 18, window.innerHeight - box.offsetHeight - 8),
-    );
-    box.style.transform = `translate(${Math.round(
-      left ? x - ASIDE_PX - box.offsetWidth : x + ASIDE_PX,
-    )}px,${Math.round(top)}px)`;
+    if (box !== null) beside(box, x, y, ASIDE_PX);
   }
 
   private ask(): void {
