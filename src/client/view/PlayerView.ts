@@ -318,7 +318,7 @@ export class PlayerView implements PlayerLike {
     return this.nameData;
   }
 
-  /** Civilization, age, score and bonuses; tribes have none. */
+  /** Civilization, age and bonuses; tribes have none. */
   epoch(): EpochPublic | undefined {
     return this.game.epoch.players.get(this.smallID());
   }

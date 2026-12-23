@@ -131,10 +131,10 @@ export function mountHud(context: GameContext): {
   measure.observe(bar);
   measure.observe(dock);
 
-  // On a phone the advisor stands above the dock: the corners make room.
+  // On a phone the tips stand above the dock: the corners make room.
   let hint = 0;
   const makeRoom = () => {
-    const box = compact.matches ? document.querySelector(".ef-advisor") : null;
+    const box = compact.matches ? document.querySelector(".ef-gameplay-tips") : null;
     const height = box === null ? 0 : (box as HTMLElement).offsetHeight + 12;
     if (height === hint) return;
     hint = height;

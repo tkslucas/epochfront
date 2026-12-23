@@ -135,9 +135,6 @@ export class FakePlayer {
       player: this.small,
       civ: this.civ!,
       age: this.ageNow,
-      score: Math.round(
-        this.tiles / 60 + this.known.size * 4 + this.wonders.length * 25,
-      ),
       techs: this.known.size,
       wonders: [...this.wonders],
       mods: this.mods(),

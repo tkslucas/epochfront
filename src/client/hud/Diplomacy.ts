@@ -402,8 +402,7 @@ export class Diplomacy extends HudElement {
                           >`,
                       )}</span
                     >`,
-              )}
-              ${line("Score", (p) => String(p.epoch()?.score ?? 0))}`
+              )}`
         }
       </tbody>
     </table>`;

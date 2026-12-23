@@ -146,6 +146,13 @@ export class UserSettings {
     return {};
   }
 
+  gameplayTips(): boolean {
+    return read("gameplayTips") !== "false";
+  }
+  setGameplayTips(on: boolean): void {
+    write("gameplayTips", String(on));
+  }
+
   reduceMotion(): boolean | null {
     const raw = read("reduceMotion");
     return raw === null ? null : raw === "true";

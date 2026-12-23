@@ -11,10 +11,9 @@ import { ageOf, emblem, isTribe, landShare, share } from "./format";
 import { HudElement } from "./HudElement";
 import { tip } from "./Tooltip";
 
-type Column = "land" | "score" | "age" | "wonders" | "troops";
+type Column = "land" | "age" | "wonders" | "troops";
 const VALUE: Record<Column, (p: PlayerView) => number> = {
   land: (p) => p.numTilesOwned(),
-  score: (p) => p.epoch()?.score ?? 0,
   age: (p) => p.age() * 1000 + (p.epoch()?.techs ?? 0),
   wonders: (p) => p.epoch()?.wonders.length ?? 0,
   troops: (p) => p.troops(),
@@ -127,8 +126,7 @@ export class Leaderboard extends HudElement {
         <th></th>
         <th class="!text-left">Civilization</th>
         ${head("age", "Age")} ${head("wonders", "Wonders")}
-        ${head("troops", "Troops")} ${head("score", "Score")}
-        ${head("land", "Land")}
+        ${head("troops", "Troops")} ${head("land", "Land")}
       </tr>
     </thead>`;
   }
@@ -181,8 +179,7 @@ export class Leaderboard extends HudElement {
               >
                 ${wonders.length === 0 ? "" : wonders.length}
               </td>
-              <td>${renderTroops(p.troops())}</td>
-              <td>${p.epoch()?.score ?? 0}</td>`
+              <td>${renderTroops(p.troops())}</td>`
           : nothing
       }
       <td class="font-bold">${share(landShare(this.game, p))}</td>

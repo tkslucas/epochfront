@@ -90,7 +90,9 @@ export class Settings extends LitElement {
   }
 
   render() {
-    return html`${this.sound()} ${this.quality()} ${this.motion()}
+    return html`${this.sound()} ${this.quality()}
+    ${this.onOff("Gameplay tips", this.settings.gameplayTips(), (on) => this.settings.setGameplayTips(on))}
+    ${this.onOff("Reduce motion", prefersReducedMotion(), (on) => this.settings.setReduceMotion(on))}
     ${Platform.hasKeyboard ? this.keys() : nothing}`;
   }
 
@@ -148,16 +150,19 @@ export class Settings extends LitElement {
     );
   }
 
-  private motion(): TemplateResult {
-    const isOn = prefersReducedMotion();
+  private onOff(
+    label: string,
+    isOn: boolean,
+    put: (on: boolean) => void,
+  ): TemplateResult {
     return this.row(
-      "Reduce motion",
+      label,
       html`<button
         class="switch"
         role="switch"
         aria-checked=${isOn}
-        aria-label="Reduce motion"
-        @click=${() => this.set(() => this.settings.setReduceMotion(!isOn))}
+        aria-label=${label}
+        @click=${() => this.set(() => put(!isOn))}
       ></button>`,
     );
   }

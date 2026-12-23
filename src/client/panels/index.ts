@@ -2,7 +2,7 @@ import "./panels.css";
 import type { Controller } from "../Controller";
 import type { Cleanup } from "../Lifecycle";
 import type { GameContext } from "../Session";
-import "./Advisor";
+import "./GameplayTips";
 import "./chronicle/Chronicle";
 import { Recorder } from "./chronicle/Recorder";
 import "./Edicts";
@@ -17,7 +17,7 @@ import "./Wonders";
 
 const LAYERS = [
   "ef-moments",
-  "ef-advisor",
+  "ef-gameplay-tips",
   "ef-tech-tree",
   "ef-edicts",
   "ef-wonders",

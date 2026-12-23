@@ -936,9 +936,9 @@
   gap: 0.4rem;
 }
 
-/* ---- Advisor ---- */
+/* ---- Gameplay tips ---- */
 
-.ef-advisor {
+.ef-gameplay-tips {
   position: fixed;
   z-index: 42;
   inset-inline: 0;
@@ -958,7 +958,7 @@
   box-shadow: 0 10px 26px -8px rgb(0 0 0 / 0.65);
   animation: var(--animate-rise);
 }
-.ef-advisor-owl {
+.ef-gameplay-tips-owl {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -969,7 +969,7 @@
   background: #4a3423;
   color: #f1e4c4;
 }
-.ef-advisor-do {
+.ef-gameplay-tips-do {
   flex: none;
   min-height: 2.1rem;
   padding: 0 0.75rem;
@@ -978,10 +978,10 @@
   color: #f6ecd4;
   font-weight: 700;
 }
-.ef-advisor-do:hover {
+.ef-gameplay-tips-do:hover {
   background: #62462f;
 }
-.ef-advisor-no {
+.ef-gameplay-tips-no {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -991,7 +991,7 @@
   border-radius: 7px;
   color: #6b5232;
 }
-.ef-advisor-no:hover {
+.ef-gameplay-tips-no:hover {
   background: rgb(74 52 35 / 0.14);
 }
 @media (max-width: 640px) {
@@ -1278,7 +1278,7 @@
     .ef-toast,
     .ef-window,
     .ef-tree,
-    .ef-advisor,
+    .ef-gameplay-tips,
     .ef-chronicle,
     .ef-gilded
   )::after,
@@ -1290,7 +1290,7 @@
     .ef-toast,
     .ef-window,
     .ef-tree,
-    .ef-advisor,
+    .ef-gameplay-tips,
     .ef-chronicle,
     .ef-gilded
   ) {

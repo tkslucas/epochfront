@@ -855,8 +855,8 @@ ef-feed {
   .hud-max,
   .hud-key,
   .hud-quick,
-  /* Wonders and score: the diplomacy panel has them. */
-  .hud-board-wide :is(td, th):is(:nth-child(4), :nth-child(6)) {
+  /* Wonders: the diplomacy panel has them. */
+  .hud-board-wide :is(td, th):nth-child(4) {
     display: none;
   }
   .hud-cards {

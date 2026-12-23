@@ -13,8 +13,8 @@ const MOST_MS = 15_000;
 const REST_MS = 9000;
 
 /** A word of advice in a first game, each one said once. */
-@customElement("ef-advisor")
-export class Advisor extends PanelElement {
+@customElement("ef-gameplay-tips")
+export class GameplayTips extends PanelElement {
   recorder: Recorder | null = null;
   private said: { id: string; hint: Hint; at: number } | null = null;
   private quietUntil = 0;
@@ -25,7 +25,7 @@ export class Advisor extends PanelElement {
     if (now - this.checkedAt < CHECK_MS || this.recorder === null) return;
     this.checkedAt = now;
     const { settings, game } = hub.context;
-    if (game.gameOver()) {
+    if (!settings.gameplayTips() || game.gameOver()) {
       this.said = null;
       return;
     }
@@ -66,14 +66,18 @@ export class Advisor extends PanelElement {
         : hint.look !== undefined
           ? () => hub.look(hint.look!)
           : null;
-    return html`<aside class="ef-advisor" role="status">
-      <span class="ef-advisor-owl">${icon("barn-owl", "size-7")}</span>
+    return html`<aside
+      class="ef-gameplay-tips"
+      role="status"
+      aria-label="Gameplay tip"
+    >
+      <span class="ef-gameplay-tips-owl">${icon("barn-owl", "size-7")}</span>
       <p class="min-w-0 flex-1">${hint.text}</p>
       ${
         act === null
           ? nothing
           : html`<button
-              class="ef-advisor-do"
+              class="ef-gameplay-tips-do"
               @click=${() => {
                 act();
                 this.hush();
@@ -83,7 +87,7 @@ export class Advisor extends PanelElement {
             </button>`
       }
       <button
-        class="ef-advisor-no"
+        class="ef-gameplay-tips-no"
         aria-label="Dismiss"
         @click=${() => this.hush()}
       >
@@ -95,6 +99,6 @@ export class Advisor extends PanelElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    "ef-advisor": Advisor;
+    "ef-gameplay-tips": GameplayTips;
   }
 }

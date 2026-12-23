@@ -13,7 +13,6 @@ export interface EpochPublic {
   player: number; // smallID
   civ: CivId;
   age: number;
-  score: number;
   techs: number;
   wonders: WonderId[];
   /** Sum of every bonus, so shared rules give the same answer on the client. */
@@ -114,7 +113,7 @@ export type Moment =
   | { kind: "takeover"; player: number; name: string }
   | { kind: "abandoned"; player: number; name: string };
 
-export type VictoryKind = "conquest" | "voyage" | "heritage" | "score";
+export type VictoryKind = "conquest" | "voyage" | "heritage";
 
 export interface EpochUpdate {
   players?: EpochPublic[];

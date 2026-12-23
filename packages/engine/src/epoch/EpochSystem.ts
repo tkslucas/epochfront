@@ -482,12 +482,10 @@ export class EpochSystem {
       port === undefined || (port.isUnderConstruction() && port.level() === 1)
         ? 0
         : port.level();
-    const score = this.scoreOf(player, e);
-    if (voyage !== e.voyage || score !== e.score || !sameMods(previous, mods)) {
+    if (voyage !== e.voyage || !sameMods(previous, mods)) {
       e.changed = true;
     }
     e.voyage = voyage;
-    e.score = score;
     const limit = reach(this.game.numLandTiles(), this.byPlayer.size, e.age);
     if (limit !== e.reach) {
       e.reach = limit;
@@ -513,18 +511,6 @@ export class EpochSystem {
     this.adjacencyAt.set(unit.id(), now);
     e.adjacency.set(unit.id(), total);
     return total;
-  }
-
-  private scoreOf(player: Player, e: PlayerEpoch): number {
-    const land = this.game.numLandTiles();
-    return Math.round(
-      (player.numTilesOwned() / Math.max(1, land)) * 500 +
-        e.known.size * 4 +
-        e.wonders.length * 25 +
-        e.age * 15 +
-        player.unitsOwned(UnitType.City) * 3 +
-        e.voyage * 40,
-    );
   }
 
   // ---- Research ----
@@ -895,7 +881,6 @@ export class EpochSystem {
       player,
       civ: e.civ,
       age: e.age,
-      score: e.score,
       techs: e.known.size,
       wonders: [...e.wonders],
       mods: { ...e.mods },

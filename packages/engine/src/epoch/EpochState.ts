@@ -45,7 +45,6 @@ export const PlayerEpochSchema = z.object({
   goldFlat: zFinite(),
   tradeRate: zFinite(),
   tradeNow: zFinite(),
-  score: zInt(),
   voyage: zInt(),
   reach: zInt(),
   changed: z.boolean(),

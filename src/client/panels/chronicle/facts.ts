@@ -138,13 +138,11 @@ export function endingOf(hub: PanelHub, at: Tick, began: Tick): Ending {
     conquest: `${land} rules the world`,
     voyage: `${land} has reached the stars`,
     heritage: `${land} will be remembered forever`,
-    score: `${land} stands above all`,
   }[victory.how];
   const kind = {
     conquest: "conquest",
     voyage: "star voyage",
     heritage: "heritage",
-    score: "score",
   }[victory.how];
   return {
     winner,

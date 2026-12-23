@@ -64,7 +64,6 @@ export class PlayerEpoch {
   tradeRate = 0;
   /** The same, in the second under way. */
   tradeNow = 0;
-  score = 0;
   voyage = 0;
   reach = 0;
 
@@ -100,7 +99,6 @@ export class PlayerEpoch {
       goldFlat: this.goldFlat,
       tradeRate: this.tradeRate,
       tradeNow: this.tradeNow,
-      score: this.score,
       voyage: this.voyage,
       reach: this.reach,
       changed: this.changed,
@@ -128,7 +126,6 @@ export class PlayerEpoch {
     e.goldFlat = s.goldFlat;
     e.tradeRate = s.tradeRate;
     e.tradeNow = s.tradeNow;
-    e.score = s.score;
     e.voyage = s.voyage;
     e.reach = s.reach;
     e.changed = s.changed;
