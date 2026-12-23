@@ -49,7 +49,7 @@ interface Track {
   nextSmoke: number;
   tick: number;
   over: number;
-  /** After its end: sinking, or flying on. */
+  /** After its end: sinking, tying up, or flying on. */
   ending: number;
   /** Ships only. */
   helm: Helm | null;
@@ -237,16 +237,12 @@ export class Units {
         if (near && reachedTarget) fx.blast(x, z, 1.1, 0.4);
         break;
       case UnitType.TransportShip:
-        if (reachedTarget) {
-          if (near) fx.dust(x, z, 1.6, 9);
-          fx.rings.wave(x, z, 0.5, 4, 0.6, 0.8, 0.95, 0.9, 0.75, 0.7, 0.2);
-          break;
-        }
-      // falls through
       case UnitType.TradeShip:
       case UnitType.Warship:
-        if (reachedTarget) break;
-        if (near) {
+        if (reachedTarget) {
+          if (near && t.type === UnitType.TransportShip) fx.dust(x, z, 1.4, 6, 0.3, 0.25);
+          else if (near) fx.glint(x, 1, z, 5, 1.2, undefined, 0.35);
+        } else if (near) {
           fx.blast(t.x, t.z, t.type === UnitType.Warship ? 2.4 : 1.5, 0.4);
           fx.splash(t.x, t.z, 1.6);
           fx.smokeColumn(t.x, t.z, 0.6, 3, 0.2);
@@ -564,11 +560,22 @@ export class Units {
         d.pitch = -0.2 * k;
         d.roll = -0.4;
       } else {
-        const least = t.type === UnitType.Warship ? 24 : 16;
-        const d = models.at(t.x, -k * k * 3, t.z, t.yaw, Math.min(5, Math.max(LARGER, least / (long * px))), context.colorOf(t.owner).fill);
-        d.pitch = -k * 0.7;
-        d.roll = k * 0.5;
-        d.char = smooth(0, 0.3, k);
+        const least = t.type === UnitType.Warship ? 24 : t.type === UnitType.TransportShip ? 19 : 14;
+        const size = Math.min(5, Math.max(LARGER, least / (long * px)));
+        const { fill } = context.colorOf(t.owner);
+        if (t.state.reachedTarget) {
+          // Glides in, ties up, and is gone.
+          const near = 1 - Math.exp(-env.dt * 2.5);
+          t.x += (t.tx - t.x) * near;
+          t.z += (t.tz - t.z) * near;
+          t.bend *= 1 - near;
+          models.at(t.x, 0, t.z, t.yaw, size * (1 - smooth(0.45, 1, k)), fill).roll = -t.bend * 0.075;
+        } else {
+          const d = models.at(t.x, -k * k * 3, t.z, t.yaw, size, fill);
+          d.pitch = -k * 0.7;
+          d.roll = k * 0.5;
+          d.char = smooth(0, 0.3, k);
+        }
       }
       models.push(geometry, px);
     }

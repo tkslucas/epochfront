@@ -92,7 +92,7 @@ export class TradeShipExecution implements Execution {
     // If a player captures another player's port while trading we should delete
     // the ship.
     if (dstPortOwner.id() === this.srcPort.owner().id()) {
-      this.tradeShip.delete(false);
+      this.retire(this.tradeShip);
       this.active = false;
       return;
     }
@@ -101,7 +101,7 @@ export class TradeShipExecution implements Execution {
       !this.wasCaptured &&
       (!this._dstPort.isActive() || !tradeShipOwner.canTrade(dstPortOwner))
     ) {
-      this.tradeShip.delete(false);
+      this.retire(this.tradeShip);
       this.active = false;
       return;
     }
@@ -124,7 +124,7 @@ export class TradeShipExecution implements Execution {
           this.mg.hasWaterComponent(port.tile(), myComponent),
       );
       if (nearestPort === null) {
-        this.tradeShip.delete(false);
+        this.retire(this.tradeShip);
         this.active = false;
         return;
       } else {
@@ -173,16 +173,22 @@ export class TradeShipExecution implements Execution {
       case PathStatus.NOT_FOUND:
         console.warn("captured trade ship cannot find route");
         if (this.tradeShip.isActive()) {
-          this.tradeShip.delete(false);
+          this.retire(this.tradeShip);
         }
         this.active = false;
         return;
     }
   }
 
+  /** Ends its journey. Marked as arrived, or it would be drawn as sunk. */
+  private retire(ship: Unit): void {
+    ship.setReachedTarget();
+    ship.delete(false);
+  }
+
   private complete() {
     this.active = false;
-    this.tradeShip!.delete(false);
+    this.retire(this.tradeShip!);
     const gold = this.mg
       .config()
       .tradeShipGold(this.tilesTraveled, this.tradeShip!.owner());

@@ -61,7 +61,7 @@ const config = {
   deletionMarkDuration: () => 50,
   defensePostRange: () => 30,
 };
-const game = { isWater: (t: number) => height((t % W) + 0.5, Math.floor(t / W) + 0.5) <= 0, playerBySmallID: () => player, motionPlans: () => new Map(), frameData: () => ({ relationMatrix: relations, relationSize: 16 }) };
+const game = { myPlayer: () => null, isWater: (t: number) => height((t % W) + 0.5, Math.floor(t / W) + 0.5) <= 0, playerBySmallID: () => player, motionPlans: () => new Map(), frameData: () => ({ relationMatrix: relations, relationSize: 16 }) };
 let scale = 10;
 const context = {
   renderer, scene, camera, config, game, width: W, height: H, sun, uniforms,
@@ -172,7 +172,7 @@ function doTick(): void {
   }
   actors.updateUnits(units, tick);
   actors.updateStructures(units);
-  actors.updateEpoch({ features, moments, shows: (f: Feature) => !f.gone } as never, game as never);
+  actors.updateEpoch({ features, moments, scouts: new Map(), spies: new Map(), shows: (f: Feature) => !f.gone } as never, game as never);
   moments = [];
   if (dead.length > 0) actors.applyDeadUnits(dead.map((u) => ({ unitType: u.unitType, pos: u.pos, reachedTarget: u.reachedTarget, ownerSmallID: u.ownerID })));
   for (const u of dead) units.delete(u.id);

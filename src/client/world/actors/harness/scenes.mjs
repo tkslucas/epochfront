@@ -9,6 +9,29 @@ const split = () => {
 };
 
 export const SCENES = {
+  /** Ships that arrive tie up; those sunk go down. */
+  async arrive({ page, sheet }) {
+    await page.evaluate(() => {
+      let x = 330;
+      while (H.height(x, 140) <= 0) x--;
+      window.shore = x;
+      const sail = (type, z, n, sunk) => {
+        const u = H.add(type, x + 1 + n * 0.8, z, 2);
+        H.move(u, (k) => {
+          if (k < n) return [x + 1 + (n - k) * 0.8, z];
+          if (!sunk) return null;
+          H.kill(u);
+          return [x + 1, z];
+        });
+      };
+      sail("Trade Ship", 134, 20);
+      sail("Transport", 142, 20);
+      sail("Trade Ship", 150, 14, true);
+      H.look(x + 3, 142, 26, 48);
+    });
+    await sheet("arrive", [1.9, 0.3, 0.3, 0.4, 0.4, 0.5].map((s) => [`+${s}`, (s) => H.run(s), s]), 3);
+  },
+
   /** One of each building; `a` is the age, `b` pixels a tile. */
   async town({ page, shot, a = "4", b = "14" }) {
     await page.evaluate(split);

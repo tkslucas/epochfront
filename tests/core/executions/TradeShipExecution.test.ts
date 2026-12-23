@@ -119,6 +119,7 @@ describe("TradeShipExecution", () => {
       setTargetUnit: vi.fn(),
       setSafeFromPirates: vi.fn(),
       touch: vi.fn(),
+      setReachedTarget: vi.fn(),
       delete: vi.fn(),
       tile: vi.fn(() => 32),
     } as any;
@@ -150,6 +151,7 @@ describe("TradeShipExecution", () => {
   it("should delete ship if port owner changes to current owner", () => {
     dstPort.owner = vi.fn(() => origOwner);
     tradeShipExecution.tick(1);
+    expect(tradeShip.setReachedTarget).toHaveBeenCalled();
     expect(tradeShip.delete).toHaveBeenCalledWith(false);
     expect(tradeShipExecution.isActive()).toBe(false);
   });
@@ -188,6 +190,7 @@ describe("TradeShipExecution", () => {
       pathForTraversal: vi.fn(() => [32]),
     } as any;
     tradeShipExecution.tick(1);
+    expect(tradeShip.setReachedTarget).toHaveBeenCalled();
     expect(tradeShip.delete).toHaveBeenCalledWith(false);
     expect(tradeShipExecution.isActive()).toBe(false);
     expect(origOwner.addGold).toHaveBeenCalled();

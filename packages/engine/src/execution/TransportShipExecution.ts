@@ -242,7 +242,7 @@ export class TransportShipExecution implements Execution {
           `TransportShipExecution: retreating but no retreat destination found`,
         );
         this.attacker.addTroops(this.boat.troops());
-        this.boat.delete(false);
+        this.retire();
         this.active = false;
         return;
       } else {
@@ -261,7 +261,7 @@ export class TransportShipExecution implements Execution {
           const deaths = this.boat.troops() * (malusForRetreat / 100);
           const survivors = this.boat.troops() - deaths;
           this.attacker.addTroops(survivors);
-          this.boat.delete(false);
+          this.retire();
           this.active = false;
 
           // Record stats
@@ -293,7 +293,7 @@ export class TransportShipExecution implements Execution {
             ),
           );
         }
-        this.boat.delete(false);
+        this.retire();
         this.active = false;
 
         // Record stats
@@ -312,7 +312,7 @@ export class TransportShipExecution implements Execution {
           `TransportShip path not found: boat@(${map.x(boatTile)},${map.y(boatTile)}) -> dst@(${map.x(this.dst)},${map.y(this.dst)}), attacker=${this.attacker.id()}, target=${this.target.id()}`,
         );
         this.attacker.addTroops(this.boat.troops());
-        this.boat.delete(false);
+        this.retire();
         this.active = false;
         return;
       }
@@ -341,6 +341,12 @@ export class TransportShipExecution implements Execution {
 
   owner(): Player {
     return this.attacker;
+  }
+
+  /** Ends its journey. Marked as arrived, or it would be drawn as sunk. */
+  private retire(): void {
+    this.boat.setReachedTarget();
+    this.boat.delete(false);
   }
 
   isActive(): boolean {
