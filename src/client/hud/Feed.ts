@@ -179,7 +179,7 @@ export class Feed extends HudElement {
       });
     }
     for (const { emoji } of updates[GameUpdateType.Emoji]) {
-      if (emoji.senderID === mine || !this.context.settings.emojis()) continue;
+      if (emoji.senderID === mine) continue;
       if (emoji.recipientID !== mine && emoji.recipientID !== AllPlayers) {
         continue;
       }

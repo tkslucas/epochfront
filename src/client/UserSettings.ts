@@ -3,42 +3,9 @@ import type { GraphicsOverrides } from "./render/gl/GraphicsOverrides";
 
 export const USER_SETTINGS_CHANGED_EVENT = "event:user-settings-changed";
 export const KEYBINDS_KEY = "keybinds";
+export const VOLUME_KEY = "volume";
 
-export type AudioCategory =
-  | "master"
-  | "music"
-  | "effects"
-  | "alerts"
-  | "ambience"
-  | "interface";
-
-const AUDIO_DEFAULTS: Record<AudioCategory, number> = {
-  master: 0.8,
-  music: 0.5,
-  effects: 0.6,
-  alerts: 0.7,
-  ambience: 0.35,
-  interface: 0.4,
-};
-
-export type ViewMode = "world" | "strategic";
 export type Quality = "auto" | "low" | "high";
-
-/** Every on/off setting and what it starts as. */
-export const TOGGLES = {
-  emojis: true,
-  leftClickOpensMenu: false,
-  attackingTroopsOverlay: true,
-  cursorCostLabel: true,
-  snapBuildPreview: false,
-  buildMultiplierCycle: true,
-  goToPlayer: true,
-  muteOnBlur: true,
-  alertsWhenUnfocused: false,
-  advisor: true,
-  tilt: true,
-} as const;
-export type Toggle = keyof typeof TOGGLES;
 
 export function getDefaultKeybinds(isMac: boolean): Record<string, string> {
   return {
@@ -63,7 +30,7 @@ export function getDefaultKeybinds(isMac: boolean): Record<string, string> {
     buildHydrogenBomb: "Shift+Digit9",
     buildMIRV: "Shift+Digit0",
     openResearch: "KeyT",
-    openDoctrines: "KeyG",
+    openGoldenAge: "KeyG",
     openWonders: "KeyV",
     attackRatioDown: "KeyZ",
     attackRatioUp: "KeyX",
@@ -145,24 +112,6 @@ function readJson<T>(key: string, fallback: T): T {
 }
 
 export class UserSettings {
-  toggle(name: Toggle): boolean {
-    const raw = read(name);
-    return raw === null ? TOGGLES[name] : raw === "true";
-  }
-  setToggle(name: Toggle, on: boolean): void {
-    write(name, String(on));
-  }
-
-  emojis = () => this.toggle("emojis");
-  leftClickOpensMenu = () => this.toggle("leftClickOpensMenu");
-  attackingTroopsOverlay = () => this.toggle("attackingTroopsOverlay");
-  cursorCostLabel = () => this.toggle("cursorCostLabel");
-  snapBuildPreview = () => this.toggle("snapBuildPreview");
-  buildMultiplierCycle = () => this.toggle("buildMultiplierCycle");
-  goToPlayer = () => this.toggle("goToPlayer");
-  muteOnBlur = () => this.toggle("muteOnBlur");
-  alertsWhenUnfocused = () => this.toggle("alertsWhenUnfocused");
-
   attackRatio(): number {
     const v = Number(read("attackRatio") ?? 0.25);
     return Number.isFinite(v) ? Math.max(0.01, Math.min(1, v)) : 0.25;
@@ -177,12 +126,6 @@ export class UserSettings {
     return 5;
   }
 
-  view(): ViewMode {
-    return read("view") === "strategic" ? "strategic" : "world";
-  }
-  setView(view: ViewMode): void {
-    write("view", view);
-  }
   quality(): Quality {
     const q = read("quality");
     return q === "low" || q === "high" ? q : "auto";
@@ -211,14 +154,13 @@ export class UserSettings {
     write("reduceMotion", String(on));
   }
 
-  audioVolume(category: AudioCategory): number {
-    const v = Number(read(`audio.${category}`) ?? AUDIO_DEFAULTS[category]);
-    return Number.isFinite(v)
-      ? Math.max(0, Math.min(1, v))
-      : AUDIO_DEFAULTS[category];
+  /** How loud everything is, 0 to 1. */
+  volume(): number {
+    const v = Number(read(VOLUME_KEY) ?? 0.8);
+    return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.8;
   }
-  setAudioVolume(category: AudioCategory, volume: number): void {
-    write(`audio.${category}`, String(volume));
+  setVolume(volume: number): void {
+    write(VOLUME_KEY, String(volume));
   }
 
   favoriteEmojis(): (Emoji | null)[] {

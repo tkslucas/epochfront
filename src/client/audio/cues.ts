@@ -2,7 +2,6 @@ export const CUE_NAMES = [
   "eureka",
   "tech",
   "age",
-  "doctrine",
   "golden_age",
   "village",
   "landmark",
@@ -96,7 +95,6 @@ const LEVELS: Record<CueName, number> = {
   village: 1.3,
   resource: 0.7,
   landmark: 1,
-  doctrine: 0.9,
   golden_age: 0.88,
   wonder_started: 1.05,
   wonder_built: 0.7,
@@ -204,17 +202,6 @@ function written(name: CueName, age: number): Cue {
         notes: [
           ...run("harp", 0, 0.15, 1.8, [-12, -5, 2, 6, 11, 14, 18], 0.5, 0.65),
           ...chord("wide", 0.1, 1.5, [-12, -5, 6], 0.4),
-        ],
-      };
-    case "doctrine":
-      return {
-        duck: 1.4,
-        notes: [
-          ...chord("horn", 0, 0.52, [-7, 0, 5], 0.6),
-          ...chord("choir", 0, 0.6, [9], 0.4),
-          ...chord("horn", 0.6, 1.1, [-12, -5, 0], 0.65),
-          ...chord("choir", 0.6, 1.1, [7], 0.45),
-          ...chord("bassDrum", 0.6, 0.8, [0], 0.7),
         ],
       };
     case "golden_age":

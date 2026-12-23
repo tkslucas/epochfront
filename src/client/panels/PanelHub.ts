@@ -1,7 +1,4 @@
-import type {
-  DoctrineId,
-  EdictId,
-} from "@openfront/engine-api/epoch/Doctrines";
+import type { EdictId } from "@openfront/engine-api/epoch/GoldenAges";
 import type {
   EpochPrivate,
   EpochPublic,
@@ -18,15 +15,11 @@ import type { Cleanup } from "../Lifecycle";
 import type { GameContext } from "../Session";
 import { PlayCueEvent } from "../sound/Sounds";
 import { GoToPlayerEvent, GoToPositionEvent } from "../TransformHandler";
-import {
-  AdoptDoctrineEvent,
-  CallEdictEvent,
-  ResearchEvent,
-} from "../Transport";
+import { CallEdictEvent, ResearchEvent } from "../Transport";
 import type { PlayerView } from "../view";
 import type { TimedMoment } from "../view/EpochView";
 
-export type PanelId = "research" | "doctrines" | "wonders" | "edicts";
+export type PanelId = "research" | "wonders" | "edicts";
 
 /** Text on screen changes at most this often. */
 export const REFRESH_MS = 200;
@@ -135,7 +128,7 @@ export class PanelHub {
 
   // ---- The local player ----
 
-  /** Research, doctrines and stores, with orders just given already in. */
+  /** Research and stores, with orders just given already in. */
   get own(): EpochPrivate | null {
     let own = this.context.game.epoch.own;
     if (own === null) return null;
@@ -177,18 +170,6 @@ export class PanelHub {
       apply: (own) => ({
         ...own,
         queue: requeue(own.queue, new Set(own.known), tech, place),
-      }),
-    });
-  }
-
-  adopt(doctrine: DoctrineId): void {
-    this.context.bus.emit(new AdoptDoctrineEvent(doctrine));
-    this.guess({
-      confirmed: (own) => own.doctrines.includes(doctrine),
-      apply: (own) => ({
-        ...own,
-        doctrines: [...own.doctrines, doctrine],
-        doctrinePoints: Math.max(0, own.doctrinePoints - 1),
       }),
     });
   }

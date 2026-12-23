@@ -175,15 +175,13 @@ export function rootItems(t: RadialTarget): RadialItem[] {
       disabled: !banned && !i?.canEmbargo,
       run: new SendEmbargoIntentEvent(owner, banned ? "stop" : "start"),
     });
-    if (context.settings.emojis()) {
-      items.push({
-        id: "emoji",
-        label: "Emoji",
-        icon: "conversation",
-        disabled: !i?.canSendEmoji,
-        run: new PickEmojiEvent(owner),
-      });
-    }
+    items.push({
+      id: "emoji",
+      label: "Emoji",
+      icon: "conversation",
+      disabled: !i?.canSendEmoji,
+      run: new PickEmojiEvent(owner),
+    });
   }
   if (context.game.isLand(tile) && (owner === null || !me.isFriendly(owner))) {
     items.push({
@@ -255,7 +253,7 @@ const emojiItem = (t: RadialTarget): RadialItem => ({
   label: "To all",
   icon: "conversation",
   detail: "Say something to everyone",
-  disabled: !t.context.settings.emojis() || !t.actions.canSendEmojiAllPlayers,
+  disabled: !t.actions.canSendEmojiAllPlayers,
   run: new PickEmojiEvent(t.me),
 });
 

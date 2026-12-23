@@ -13,7 +13,6 @@ export type EurekaRule =
   | { kind: "villages"; n: number }
   | { kind: "landmark" } // discover a natural wonder
   | { kind: "wonders"; n: number }
-  | { kind: "doctrines"; n: number }
   | { kind: "eurekas"; n: number }
   | { kind: "shore"; n: number } // coastal tiles held
   | { kind: "troops"; n: number }

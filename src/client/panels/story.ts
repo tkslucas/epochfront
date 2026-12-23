@@ -1,8 +1,7 @@
 import { AGES } from "@openfront/engine-api/epoch/Ages";
-import { doctrineDef, edictDef } from "@openfront/engine-api/epoch/Doctrines";
+import { edictDef } from "@openfront/engine-api/epoch/GoldenAges";
 import { landmarkDef } from "@openfront/engine-api/epoch/Landmarks";
 import { describeMods } from "@openfront/engine-api/epoch/Mods";
-import { pathDef } from "@openfront/engine-api/epoch/Paths";
 import type { Moment, VillageReward } from "@openfront/engine-api/epoch/State";
 import {
   HERITAGE_WONDERS,
@@ -152,16 +151,6 @@ export function tell(m: Moment, t: Teller): Story | null {
         line: def.eureka.text,
       };
     }
-    case "doctrine":
-      if (!mine) return null;
-      return {
-        kind: "toast",
-        key: "doctrine",
-        icon: doctrineDef(m.doctrine).icon,
-        color: pathDef(doctrineDef(m.doctrine).path).color,
-        title: doctrineDef(m.doctrine).name,
-        line: "Doctrine adopted",
-      };
     case "edict": {
       const def = edictDef(m.edict);
       if (!mine && (m.edict !== "conquest" || !t.atWar(m.player))) return null;

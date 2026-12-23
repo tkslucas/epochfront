@@ -103,7 +103,7 @@ export function mountHud(context: GameContext): {
   document.body.append(root, over, tooltip);
 
   const compact = matchMedia(COMPACT);
-  const panelCards = ["ef-research-card", "ef-doctrine-card"].map((tag) => {
+  const panelCards = ["ef-research-card", "ef-golden-age-card"].map((tag) => {
     const el = document.createElement(tag);
     Object.assign(el, { context });
     cards.append(el);

@@ -5,11 +5,9 @@ import {
 } from "@openfront/engine-api/epoch/Ages";
 import { type CivId } from "@openfront/engine-api/epoch/Civs";
 import {
-  canAdopt,
-  type DoctrineId,
   type EdictId,
   GOLDEN_AGE_TICKS,
-} from "@openfront/engine-api/epoch/Doctrines";
+} from "@openfront/engine-api/epoch/GoldenAges";
 import {
   landmarkDef,
   type LandmarkId,
@@ -104,7 +102,7 @@ const ADJACENCY_TICKS = 50;
 /** Over how long trade income is averaged. */
 const TRADE_SECONDS = 30;
 
-/** Ages, research, doctrines, wonders and map features. */
+/** Ages, research, golden ages, wonders and map features. */
 export class EpochSystem {
   private byPlayer = new Map<number, PlayerEpoch>();
   private features: Feature[] = [];
@@ -243,17 +241,6 @@ export class EpochSystem {
     }
   }
 
-  adopt(player: Player, doctrine: DoctrineId): void {
-    const e = this.of(player);
-    if (e === undefined || e.doctrinePoints < 1) return;
-    if (!canAdopt(doctrine, e.doctrines)) return;
-    e.doctrinePoints--;
-    e.doctrines.add(doctrine);
-    e.forgetFixedMods();
-    this.tell({ kind: "doctrine", player: player.smallID(), doctrine });
-    this.refresh(player, e);
-  }
-
   callEdict(player: Player, edict: EdictId): void {
     const e = this.of(player);
     if (e === undefined || e.goldenAges < 1 || e.edict !== null) return;
@@ -278,12 +265,6 @@ export class EpochSystem {
       player: conqueror.smallID(),
       loser: loser.smallID(),
     });
-    const theirs = this.of(loser);
-    if (theirs === undefined || !e.hasFlag("spoils")) return;
-    const stolen = ALL_TECHS.find(
-      (t) => theirs.known.has(t.id as TechId) && e.canResearch(t),
-    );
-    if (stolen !== undefined) this.learn(conqueror, e, stolen);
   }
 
   bombed(player: Player): void {
@@ -314,8 +295,6 @@ export class EpochSystem {
     switch (id) {
       case "stonehenge":
       case "forbidden_city":
-        e.doctrinePoints++;
-        break;
       case "taj_mahal":
         e.goldenAges++;
         break;
@@ -494,9 +473,6 @@ export class EpochSystem {
       science += y.science;
       gold += y.gold;
     }
-    if (e.hasFlag("treasury")) {
-      gold += Math.min(6000, Number(player.gold()) * 0.001);
-    }
     e.science = science * (1 + (mods.science ?? 0));
     e.goldFlat = Math.round(gold * (1 + (mods.gold ?? 0)));
     mods.goldFlat = e.goldFlat;
@@ -544,7 +520,6 @@ export class EpochSystem {
     return Math.round(
       (player.numTilesOwned() / Math.max(1, land)) * 500 +
         e.known.size * 4 +
-        e.doctrines.size * 5 +
         e.wonders.length * 25 +
         e.age * 15 +
         player.unitsOwned(UnitType.City) * 3 +
@@ -592,15 +567,8 @@ export class EpochSystem {
     const first = this.leaderAge() <= e.age;
     e.age++;
     e.goldenAges++;
-    e.doctrinePoints++;
     e.changed = true;
     this.tell({ kind: "age", player: player.smallID(), age: e.age, first });
-    if (e.hasFlag("enlightenment")) {
-      const gift = ALL_TECHS.find(
-        (t) => t.age === e.age && t.path === "science",
-      );
-      if (gift !== undefined) this.pay(player, e, gift, 0.5);
-    }
   }
 
   private checkEurekas(player: Player, e: PlayerEpoch): void {
@@ -965,8 +933,6 @@ export class EpochSystem {
       science: e.science,
       goldRate: perTick * 10 + Math.round(e.tradeRate),
       tradeRate: Math.round(e.tradeRate),
-      doctrines: [...e.doctrines],
-      doctrinePoints: e.doctrinePoints,
       goldenAges: e.goldenAges,
       resources: Object.fromEntries(e.resources),
       heritageAt: e.heritageAt,

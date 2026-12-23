@@ -131,11 +131,6 @@ export class Executor {
           tech: intent.tech,
           place: intent.place,
         });
-      case "adopt_doctrine":
-        return new EpochOrderExecution(player, {
-          do: "adopt",
-          doctrine: intent.doctrine,
-        });
       case "call_edict":
         return new EpochOrderExecution(player, {
           do: "edict",

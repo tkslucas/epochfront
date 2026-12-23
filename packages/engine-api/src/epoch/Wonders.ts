@@ -32,7 +32,7 @@ export const WONDERS = [
     icon: "dolmen",
     ground: "plains",
     mods: { scienceFlat: 1 },
-    effect: "A free doctrine",
+    effect: "A golden age to call when you like",
   },
   {
     id: "great_pyramid",
@@ -106,7 +106,7 @@ export const WONDERS = [
     icon: "pagoda",
     ground: "plains",
     mods: { science: 0.1 },
-    effect: "A free doctrine",
+    effect: "A golden age to call when you like",
   },
   {
     id: "taj_mahal",

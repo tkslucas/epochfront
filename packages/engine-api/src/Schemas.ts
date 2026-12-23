@@ -2,7 +2,7 @@ import { zb } from "@openfront/zbin";
 import quickChatData from "resources/QuickChat.json";
 import { z } from "zod";
 import { PLAYER_CIVS } from "./epoch/Civs";
-import { DOCTRINE_IDS, EDICT_IDS } from "./epoch/Doctrines";
+import { EDICT_IDS } from "./epoch/GoldenAges";
 import { QUEUE_PLACES, TECH_IDS } from "./epoch/Techs";
 import { WONDER_IDS } from "./epoch/Wonders";
 import { GAME_SPEEDS, WORLD_KINDS, WORLD_SIZES } from "./epoch/Worlds";
@@ -60,7 +60,6 @@ export type Intent =
   | CrowdControlIntent
   | SetLobbyMapIntent
   | ResearchIntent
-  | AdoptDoctrineIntent
   | CallEdictIntent
   | TakeoverIntent
   | AbandonIntent;
@@ -106,7 +105,6 @@ export type SetLobbyScenarioIntent = z.infer<
 export type CrowdControlIntent = z.infer<typeof CrowdControlIntentSchema>;
 export type SetLobbyMapIntent = z.infer<typeof SetLobbyMapIntentSchema>;
 export type ResearchIntent = z.infer<typeof ResearchIntentSchema>;
-export type AdoptDoctrineIntent = z.infer<typeof AdoptDoctrineIntentSchema>;
 export type CallEdictIntent = z.infer<typeof CallEdictIntentSchema>;
 export type TakeoverIntent = z.infer<typeof TakeoverIntentSchema>;
 export type AbandonIntent = z.infer<typeof AbandonIntentSchema>;
@@ -748,11 +746,6 @@ export const ResearchIntentSchema = z.object({
   place: z.enum(QUEUE_PLACES),
 });
 
-export const AdoptDoctrineIntentSchema = z.object({
-  type: z.literal("adopt_doctrine"),
-  doctrine: z.enum(DOCTRINE_IDS),
-});
-
 export const CallEdictIntentSchema = z.object({
   type: z.literal("call_edict"),
   edict: z.enum(EDICT_IDS),
@@ -802,7 +795,6 @@ export const IntentSchema = z.compile(
     CrowdControlIntentSchema,
     SetLobbyMapIntentSchema,
     ResearchIntentSchema,
-    AdoptDoctrineIntentSchema,
     CallEdictIntentSchema,
     TakeoverIntentSchema,
     AbandonIntentSchema,

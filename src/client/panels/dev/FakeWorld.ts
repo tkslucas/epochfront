@@ -5,11 +5,9 @@ import {
 } from "@openfront/engine-api/epoch/Ages";
 import { type CivId, civDef } from "@openfront/engine-api/epoch/Civs";
 import {
-  doctrineDef,
-  type DoctrineId,
   edictDef,
   GOLDEN_AGE_TICKS,
-} from "@openfront/engine-api/epoch/Doctrines";
+} from "@openfront/engine-api/epoch/GoldenAges";
 import { LANDMARKS } from "@openfront/engine-api/epoch/Landmarks";
 import { addMods, type Mods } from "@openfront/engine-api/epoch/Mods";
 import { pathDef } from "@openfront/engine-api/epoch/Paths";
@@ -76,7 +74,6 @@ export class FakePlayer {
   goldNow = 90_000;
   voyage = 0;
   edict: EpochPublic["edict"] = null;
-  doctrines: DoctrineId[] = [];
   killed: string | null = null;
   attacks: { troops: number; attackerID: number }[] = [];
 
@@ -128,7 +125,6 @@ export class FakePlayer {
     const m: Mods = {};
     if (this.civ !== null) addMods(m, pathDef(civDef(this.civ).path).mods);
     for (const t of this.known) addMods(m, techDef(t).mods ?? {});
-    for (const d of this.doctrines) addMods(m, doctrineDef(d).mods ?? {});
     for (const w of this.wonders) addMods(m, wonderDef(w).mods);
     if (this.edict !== null) addMods(m, edictDef(this.edict.id).mods);
     return m;
@@ -189,7 +185,6 @@ export class FakeWorld {
   private queue: TechId[] = [];
   private progress = new Map<TechId, number>();
   private eurekas = new Set<TechId>();
-  points = 0;
   goldenAges = 0;
   spawning = false;
   over = false;
@@ -415,13 +410,6 @@ export class FakeWorld {
     this.queue = requeue(this.queue, this.list[0].known, tech, place);
   }
 
-  adopt(id: DoctrineId): void {
-    if (this.points < 1) return;
-    this.points--;
-    this.list[0].doctrines.push(id);
-    this.tell({ kind: "doctrine", player: 1, doctrine: id });
-  }
-
   callEdict(id: "conquest"): void {
     if (this.goldenAges < 1) return;
     this.goldenAges--;
@@ -489,8 +477,6 @@ export class FakeWorld {
       science: this.science(),
       goldRate: 1200,
       tradeRate: 0,
-      doctrines: [...me.doctrines],
-      doctrinePoints: this.points,
       goldenAges: this.goldenAges,
       resources: {},
       heritageAt: null,
@@ -553,7 +539,6 @@ export class FakeWorld {
       }
     }
     this.goldenAges = Math.min(this.goldenAges, 1);
-    this.points = 0;
   }
 
   static ages = AGES.length;

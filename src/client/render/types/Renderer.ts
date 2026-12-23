@@ -244,7 +244,6 @@ export interface PlayerStatusData {
 
 /** Ghost structure preview data for build-mode visualization. */
 export interface GhostPreviewData {
-  snapToPlacement?: boolean; // Keep displaced structure previews at the resolved build tile.
   ghostType: string; // UnitType string ("City", "Port", etc.)
   wonder?: WonderId; // Which one, when a wonder is placed
   tileX: number; // Hover tile X

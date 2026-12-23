@@ -540,7 +540,6 @@ export class Chronicle extends PanelElement {
       [`${Math.min(100, Math.round(widest * 100))}%`, "Widest reach"],
       [`${own.known.length}`, "Technologies"],
       [`${own.eurekas.length}`, "Eurekas"],
-      [`${own.doctrines.length}`, "Doctrines"],
       [`${count("wonder_built")}`, "Wonders built"],
       [`${count("conquest")}`, "Rivals conquered"],
       [`${count("village")}`, "Villages reached"],

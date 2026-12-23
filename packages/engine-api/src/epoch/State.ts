@@ -1,7 +1,7 @@
 import type { TileRef } from "../game/GameMap";
 import type { Tick } from "../game/GameTypes";
 import type { CivId } from "./Civs";
-import type { DoctrineId, EdictId } from "./Doctrines";
+import type { EdictId } from "./GoldenAges";
 import type { LandmarkId } from "./Landmarks";
 import type { Mods } from "./Mods";
 import type { ResourceId } from "./Resources";
@@ -41,8 +41,6 @@ export interface EpochPrivate {
   science: number; // per second
   goldRate: number; // per second, all of it
   tradeRate: number; // of that, from ships, trains and piracy
-  doctrines: DoctrineId[];
-  doctrinePoints: number;
   /** Golden ages waiting to be called. */
   goldenAges: number;
   resources: Partial<Record<ResourceId, number>>;
@@ -75,7 +73,6 @@ export type Moment =
   | { kind: "age"; player: number; age: number; first: boolean }
   | { kind: "tech"; player: number; tech: TechId }
   | { kind: "eureka"; player: number; tech: TechId }
-  | { kind: "doctrine"; player: number; doctrine: DoctrineId }
   | { kind: "edict"; player: number; edict: EdictId }
   | {
       kind: "village";

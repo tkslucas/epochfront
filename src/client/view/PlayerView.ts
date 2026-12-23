@@ -27,7 +27,6 @@ import { ClientID } from "@openfront/engine-api/Schemas";
 import { Colord, colord } from "colord";
 import { PlayerState, PlayerStatic, PlayerTypeEnum } from "../render/types";
 import { themeProvider } from "../theme/ThemeProvider";
-import { UserSettings } from "../UserSettings";
 import {
   gamePlayerTypeToEnum,
   playerStateFromUpdate,
@@ -36,8 +35,6 @@ import {
 import { GameView } from "./GameView";
 import { applyStateUpdate } from "./PlayerStateUpdate";
 import { UnitView } from "./UnitView";
-
-const userSettings: UserSettings = new UserSettings();
 
 const FRIENDLY_TINT_TARGET = { r: 0, g: 255, b: 0, a: 1 };
 const EMBARGO_TINT_TARGET = { r: 255, g: 0, b: 0, a: 1 };
@@ -71,11 +68,6 @@ export class PlayerView implements PlayerLike {
     public nameData: NameViewData | undefined,
   ) {
     this.state = playerStateFromUpdate(data);
-    // Respect the client-side "Disable emojis" setting: when off, never surface
-    // emoji data to any renderer/overlay that reads this shared state (#4430).
-    if (!userSettings.emojis()) {
-      this.state.outgoingEmojis = [];
-    }
     this.static = playerStaticFromUpdate(data);
 
     this.computeColors();
@@ -168,11 +160,6 @@ export class PlayerView implements PlayerLike {
             ? this.static.playerType
             : gamePlayerTypeToEnum(pu.playerType),
       };
-    }
-    // applyStateUpdate refreshes outgoingEmojis every tick; re-apply the
-    // "Disable emojis" setting so live emojis stay hidden when it's off (#4430).
-    if (!userSettings.emojis()) {
-      this.state.outgoingEmojis = [];
     }
   }
 

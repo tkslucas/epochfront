@@ -43,7 +43,7 @@ export class EmojiPicker extends HudElement {
   }
 
   private open(to: PlayerView | null): void {
-    if (to === null || !this.context.settings.emojis()) return;
+    if (to === null) return;
     if (this.me?.isAlive() !== true || this.game.inSpawnPhase()) return;
     this.emit(new CloseViewEvent());
     this.to = to;

@@ -22,7 +22,6 @@ const NEWS: readonly CueName[] = [
   "conquest",
   "alarm",
   "landmark",
-  "doctrine",
   "wonder_started",
   "eureka",
   "tech",

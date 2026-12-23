@@ -5,9 +5,8 @@ import type { GameContext } from "../Session";
 import "./Advisor";
 import "./chronicle/Chronicle";
 import { Recorder } from "./chronicle/Recorder";
-import "./DoctrineCard";
-import "./Doctrines";
 import "./Edicts";
+import "./GoldenAgeCard";
 import "./Moments";
 import type { PanelElement } from "./PanelElement";
 import { dropHub, hubOf } from "./PanelHub";
@@ -20,7 +19,6 @@ const LAYERS = [
   "ef-moments",
   "ef-advisor",
   "ef-tech-tree",
-  "ef-doctrines",
   "ef-edicts",
   "ef-wonders",
   "ef-chronicle",

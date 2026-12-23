@@ -11,7 +11,7 @@ import {
 } from "./render/gl";
 import { ALL_UNIT_TYPES } from "./render/types";
 import type { TransformHandler } from "./TransformHandler";
-import { USER_SETTINGS_CHANGED_EVENT, type UserSettings } from "./UserSettings";
+import type { UserSettings } from "./UserSettings";
 import { createCanvas } from "./Utils";
 import type { GameView } from "./view";
 import { Exploration } from "./world/fog/Exploration";
@@ -30,21 +30,12 @@ export interface Stage {
   dispose(): void;
 }
 
-/** One of the two ways to draw the map, on a canvas of its own. */
+/** The 3D world, or the flat map where there is no graphics card. */
 interface Drawing {
   view: MapView;
   draw(dt: number, now: number): void;
   dispose(): void;
 }
-
-/** Calls that set a state; the next renderer gets the last of each. */
-const STICKY = new Set<PropertyKey>([
-  "setAltView",
-  "setGridView",
-  "setHighlightStructureTypes",
-  "setSelectedUnits",
-  "updateGhostPreview",
-]);
 
 export async function createStage(
   terrain: TerrainMapData,
@@ -54,7 +45,7 @@ export async function createStage(
   overlay: HTMLElement,
   settings: UserSettings,
 ): Promise<Stage> {
-  const transform = new WorldTransform(game, bus, overlay, settings);
+  const transform = new WorldTransform(game, bus, overlay);
   const exploration = new Exploration(
     game.width(),
     game.height(),
@@ -87,7 +78,7 @@ export async function createStage(
   };
   const build = async (): Promise<Drawing> => {
     // The 3D world needs a graphics card.
-    if (settings.view() === "strategic" || drawsInSoftware()) return strategic();
+    if (drawsInSoftware()) return strategic();
     try {
       return await world();
     } catch (e) {
@@ -96,9 +87,7 @@ export async function createStage(
     }
   };
 
-  let current = await build();
-  let repaint: (() => void) | null = null;
-  const sticky = new Map<PropertyKey, unknown[]>();
+  const current = await build();
   const view = new Proxy({} as MapView, {
     get(_, key) {
       if (key === "updateEpoch") {
@@ -110,13 +99,9 @@ export async function createStage(
       const target = current.view as unknown as Record<PropertyKey, unknown>;
       const value = target[key];
       if (typeof value !== "function") return value;
-      return (...args: unknown[]) => {
-        if (STICKY.has(key)) sticky.set(key, args);
-        return (value as (...a: unknown[]) => unknown).apply(target, args);
-      };
+      return value.bind(target);
     },
     set(_, key, value) {
-      if (key === "onContextRestored") repaint = value as () => void;
       (current.view as unknown as Record<PropertyKey, unknown>)[key] = value;
       return true;
     },
@@ -124,7 +109,6 @@ export async function createStage(
 
   let raf = 0;
   let before = 0;
-  let disposed = false;
   const draw = (now: number) => {
     raf = requestAnimationFrame(draw);
     const dt = before === 0 ? 1 / 60 : Math.min(0.1, (now - before) / 1000);
@@ -132,25 +116,6 @@ export async function createStage(
     transform.update(dt);
     current.draw(dt, now);
   };
-  let turn = Promise.resolve();
-  const change = () => {
-    turn = turn.then(async () => {
-      if (disposed) return;
-      const next = await build();
-      if (disposed) return next.dispose();
-      const old = current;
-      current = next;
-      next.view.onContextRestored = repaint;
-      repaint?.();
-      for (const [key, args] of sticky) {
-        (next.view as unknown as Record<PropertyKey, (...a: unknown[]) => void>)[key](...args);
-      }
-      old.dispose();
-    });
-  };
-  const event = `${USER_SETTINGS_CHANGED_EVENT}:view`;
-  globalThis.addEventListener(event, change);
-
   return {
     view,
     transform,
@@ -159,9 +124,7 @@ export async function createStage(
       raf = requestAnimationFrame(draw);
     },
     dispose: () => {
-      disposed = true;
       cancelAnimationFrame(raf);
-      globalThis.removeEventListener(event, change);
       current.dispose();
       transform.dispose();
     },

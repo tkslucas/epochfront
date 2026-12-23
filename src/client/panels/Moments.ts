@@ -213,7 +213,7 @@ export class Moments extends PanelElement {
   /** On a phone the cards share the top: the news goes under them. */
   private below(): string {
     if (innerWidth > 640) return "";
-    const card = document.querySelector("ef-doctrine-card");
+    const card = document.querySelector(".hud-cards");
     const y = card?.getBoundingClientRect().bottom ?? 0;
     return y > 0 && y < innerHeight / 2 ? `top:${Math.round(y) + 8}px` : "";
   }

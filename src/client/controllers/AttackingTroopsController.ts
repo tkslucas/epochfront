@@ -15,7 +15,6 @@ import { Controller } from "../Controller";
 import { AlternateViewEvent } from "../InputHandler";
 import type { MapView } from "../Painter";
 import type { AttackTroopLabel } from "../render/gl/passes/WorldTextPass";
-import { UserSettings } from "../UserSettings";
 import { GameView } from "../view";
 
 // Aquarius (#3fa9f5) for outgoing, red-400 (#f87171) for incoming.
@@ -75,7 +74,6 @@ export class AttackingTroopsController implements Controller {
   constructor(
     private readonly game: GameView,
     private readonly eventBus: EventBus,
-    private readonly userSettings: UserSettings,
     private readonly view: MapView,
   ) {}
 
@@ -97,7 +95,7 @@ export class AttackingTroopsController implements Controller {
   }
 
   tick() {
-    if (!this.userSettings.attackingTroopsOverlay() || this.alternateView) {
+    if (this.alternateView) {
       if (this.attacks.size > 0) this.attacks.clear();
       return;
     }

@@ -328,8 +328,6 @@ describe("InputHandler AutoUpgrade", () => {
       mockGameView.inSpawnPhase = () => true;
       const mockEmit = vi.spyOn(eventBus, "emit");
 
-      inputHandler["userSettings"].leftClickOpensMenu = () => true;
-
       const pointerEvent = new PointerEvent("pointerup", {
         button: 0,
         clientX: 150,
@@ -410,7 +408,6 @@ describe("InputHandler AutoUpgrade", () => {
 
     beforeEach(() => {
       isMacDescriptor = Object.getOwnPropertyDescriptor(Platform, "isMac");
-      inputHandler["userSettings"].leftClickOpensMenu = () => false;
     });
 
     afterEach(() => {
@@ -545,11 +542,10 @@ describe("InputHandler AutoUpgrade", () => {
     });
   });
 
-  describe("Left-click menu with ghost structure (#4789)", () => {
-    test("should emit MouseUpEvent and not ContextMenuEvent when placing a ghost structure with left-click menu enabled", () => {
+  describe("Left click with ghost structure (#4789)", () => {
+    test("should emit MouseUpEvent and not ContextMenuEvent when placing a ghost structure", () => {
       const mockEmit = vi.spyOn(eventBus, "emit");
 
-      inputHandler["userSettings"].leftClickOpensMenu = () => true;
       inputHandler["uiState"].ghostStructure = UnitType.City;
 
       const pointerEvent = new PointerEvent("pointerup", {
@@ -569,10 +565,9 @@ describe("InputHandler AutoUpgrade", () => {
       expect(emittedTypes).not.toContain("ContextMenuEvent");
     });
 
-    test("should emit MouseUpEvent and not ContextMenuEvent when placing a warship with left-click menu enabled", () => {
+    test("should emit MouseUpEvent and not ContextMenuEvent when placing a warship", () => {
       const mockEmit = vi.spyOn(eventBus, "emit");
 
-      inputHandler["userSettings"].leftClickOpensMenu = () => true;
       inputHandler["uiState"].ghostStructure = UnitType.Warship;
 
       const pointerEvent = new PointerEvent("pointerup", {
@@ -590,29 +585,6 @@ describe("InputHandler AutoUpgrade", () => {
       );
       expect(emittedTypes).toContain("MouseUpEvent");
       expect(emittedTypes).not.toContain("ContextMenuEvent");
-    });
-
-    test("should still emit ContextMenuEvent on left click release when no ghost structure is active", () => {
-      const mockEmit = vi.spyOn(eventBus, "emit");
-
-      inputHandler["userSettings"].leftClickOpensMenu = () => true;
-      expect(inputHandler["uiState"].ghostStructure).toBeNull();
-
-      const pointerEvent = new PointerEvent("pointerup", {
-        button: 0,
-        clientX: 150,
-        clientY: 250,
-        pointerId: 1,
-      });
-      beginTrackedPointer(149, 249);
-
-      inputHandler["onPointerUp"](pointerEvent);
-
-      const emittedTypes = mockEmit.mock.calls.map(
-        (call) => call[0].constructor.name,
-      );
-      expect(emittedTypes).toContain("ContextMenuEvent");
-      expect(emittedTypes).not.toContain("MouseUpEvent");
     });
   });
 
@@ -646,7 +618,6 @@ describe("InputHandler AutoUpgrade", () => {
       const mouseUp = vi.fn();
       eventBus.on(MouseDownEvent, mouseDown);
       eventBus.on(MouseUpEvent, mouseUp);
-      inputHandler["userSettings"].leftClickOpensMenu = () => false;
       inputHandler.initialize();
       const toast = document.createElement("div");
       toast.setAttribute("data-game-input-pass-through", "");
@@ -663,7 +634,6 @@ describe("InputHandler AutoUpgrade", () => {
     test("cancels game input when a toast interaction becomes a drag", () => {
       const mouseUp = vi.fn();
       eventBus.on(MouseUpEvent, mouseUp);
-      inputHandler["userSettings"].leftClickOpensMenu = () => false;
       inputHandler.initialize();
       const toast = document.createElement("div");
       toast.setAttribute("data-game-input-pass-through", "");
@@ -682,7 +652,6 @@ describe("InputHandler AutoUpgrade", () => {
     test("does not convert a cancelled toast gesture into a game tap", () => {
       const mouseUp = vi.fn();
       eventBus.on(MouseUpEvent, mouseUp);
-      inputHandler["userSettings"].leftClickOpensMenu = () => false;
       inputHandler.initialize();
       const toast = document.createElement("div");
       toast.setAttribute("data-game-input-pass-through", "");
@@ -700,7 +669,6 @@ describe("InputHandler AutoUpgrade", () => {
     test("preserves an existing map pointer when a toast tap ends", () => {
       const mouseUp = vi.fn();
       eventBus.on(MouseUpEvent, mouseUp);
-      inputHandler["userSettings"].leftClickOpensMenu = () => false;
       inputHandler.initialize();
       const toast = document.createElement("div");
       toast.setAttribute("data-game-input-pass-through", "");
@@ -724,7 +692,6 @@ describe("InputHandler AutoUpgrade", () => {
     test("preserves an existing map pointer when a toast drag starts", () => {
       const mouseUp = vi.fn();
       eventBus.on(MouseUpEvent, mouseUp);
-      inputHandler["userSettings"].leftClickOpensMenu = () => false;
       inputHandler.initialize();
       const toast = document.createElement("div");
       toast.setAttribute("data-game-input-pass-through", "");
@@ -766,7 +733,6 @@ describe("InputHandler AutoUpgrade", () => {
 
     test("should ignore HUD pointer movement while a map pointer is down", () => {
       const mockEmit = vi.spyOn(eventBus, "emit");
-      inputHandler["userSettings"].leftClickOpensMenu = () => false;
       beginTrackedPointer(100, 100, 1);
       mockEmit.mockClear();
 
@@ -3895,19 +3861,6 @@ describe("GhostStructure Hotkeys tapping/Scrolling", () => {
     mockGameView.isPaused = () => true;
     window.dispatchEvent(new KeyboardEvent("keyup", { code: "F14" }));
     expect(inputHandler["uiState"].upgradeMultiplier).toBe(5);
-  });
-
-  test("repeated hotkey taps do not cycle multiplier when disabled", () => {
-    vi.spyOn(
-      inputHandler["userSettings"],
-      "buildMultiplierCycle",
-    ).mockReturnValue(false);
-    window.dispatchEvent(new KeyboardEvent("keyup", { code: "F14" }));
-    expect(inputHandler["uiState"].ghostStructure).toBe(UnitType.AtomBomb);
-    window.dispatchEvent(new KeyboardEvent("keyup", { code: "F14" }));
-    expect(inputHandler["uiState"].upgradeMultiplier).toBe(1);
-    inputHandler.setGhostStructure(UnitType.AtomBomb, "GUIclick");
-    expect(inputHandler["uiState"].upgradeMultiplier).toBe(1);
   });
 
   test("wheel scroll up increases upgrade multiplier", () => {

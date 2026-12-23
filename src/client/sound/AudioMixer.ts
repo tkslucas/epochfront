@@ -1,21 +1,28 @@
 import { Howl, Howler } from "howler";
 import { on } from "../Lifecycle";
 import {
-  AudioCategory,
   USER_SETTINGS_CHANGED_EVENT,
   UserSettings,
+  VOLUME_KEY,
 } from "../UserSettings";
-import { setAudioControls, setCuePlayer } from "./CuePlayer";
+import { setCuePlayer } from "./CuePlayer";
 import {
   AmbienceTrack,
   categoryOf,
+  type PlayableCategory,
   CueCategory,
   SoundEffect,
   soundEffectUrls,
 } from "./Sounds";
 
-/** Every channel a sound can actually play on. */
-export type PlayableCategory = Exclude<AudioCategory, "master">;
+/** How loud each kind of sound is beside the others. */
+const LEVELS: Record<PlayableCategory, number> = {
+  music: 0.5,
+  effects: 0.6,
+  alerts: 0.7,
+  ambience: 0.35,
+  interface: 0.4,
+};
 
 const PLAYABLE: readonly PlayableCategory[] = [
   "music",
@@ -84,13 +91,6 @@ const DROP_NEWEST: ReadonlySet<CueCategory> = new Set<CueCategory>([
   "interface",
 ]);
 
-/** Representative cue per channel for the settings tab's test buttons. */
-const PREVIEW_CUE: Record<Exclude<CueCategory, "ambience">, SoundEffect> = {
-  effects: "build-city",
-  alerts: "nuke-warning",
-  interface: "click",
-};
-
 // Evicting with a hard stop clicks. Duck out over a few frames instead.
 const EVICT_FADE_MS = 60;
 
@@ -108,8 +108,8 @@ interface ActiveSound {
 }
 
 /**
- * Owns everything about how loud a sound is: the six channels, the window
- * focus duck, and the per-channel concurrency budgets.
+ * Owns everything about how loud a sound is: the player's volume, the
+ * balance between kinds of sound, silence in the background, and the concurrency budgets.
  *
  * One instance per page, created in Main.ts, so the home page's menu theme and
  * the in-game SoundManager share it. It follows UserSettings directly through
@@ -117,7 +117,8 @@ interface ActiveSound {
  * running game have different bus instances and volume has to reach both.
  */
 export class AudioMixer {
-  private volumes = new Map<AudioCategory, number>();
+  /** The player's one volume. */
+  private volume: number;
   private focused = true;
   private ambienceEnvelope = 1;
   /** Loops (music, ambience) whose volume must follow their channel. */
@@ -128,11 +129,9 @@ export class AudioMixer {
   private changeListeners = new Set<(category: PlayableCategory) => void>();
   private limiter: DynamicsCompressorNode | null = null;
 
-  constructor(private readonly userSettings: UserSettings) {
-    for (const category of [...PLAYABLE, "master" as const]) {
-      this.volumes.set(category, this.userSettings.audioVolume(category));
-      this.followSetting(category);
-    }
+  constructor(userSettings: UserSettings) {
+    this.volume = userSettings.volume();
+    this.followVolume();
     this.followFocus();
     this.applyAll();
     // After applyAll on purpose: Howler builds its AudioContext lazily, and
@@ -216,26 +215,20 @@ export class AudioMixer {
 
   // ---------------------------------------------------------------- volumes
 
-  /** Final gain for a channel: slider, trim, and the focus duck. */
+  /** Final gain for a channel: level, trim, and silence in the background. */
   volumeFor(category: PlayableCategory): number {
-    const slider = perceptualGain(this.volumes.get(category) ?? 0);
+    const level = this.focused ? perceptualGain(LEVELS[category]) : 0;
     const envelope = category === "ambience" ? this.ambienceEnvelope : 1;
-    return (
-      slider * CATEGORY_TRIM[category] * this.focusFactor(category) * envelope
-    );
+    return level * CATEGORY_TRIM[category] * envelope;
   }
 
   /** A channel's gain with the master in, for sound made outside Howler. */
   level(category: PlayableCategory): number {
-    return (
-      this.volumeFor(category) * perceptualGain(this.volumes.get("master") ?? 0)
-    );
+    return this.volumeFor(category) * perceptualGain(this.volume);
   }
 
-  isAudible(category: AudioCategory): boolean {
-    if ((this.volumes.get("master") ?? 0) === 0) return false;
-    if (category === "master") return true;
-    return (this.volumes.get(category) ?? 0) > 0;
+  isAudible(): boolean {
+    return this.volume > 0;
   }
 
   /**
@@ -249,21 +242,10 @@ export class AudioMixer {
     this.applyTo("ambience");
   }
 
-  private focusFactor(category: PlayableCategory): number {
-    if (this.focused) return 1;
-    if (!this.userSettings.muteOnBlur()) return 1;
-    // Alerts are information, not flavour: an inbound nuke should still reach
-    // a player who has tabbed away, unless they have said otherwise.
-    if (category === "alerts" && this.userSettings.alertsWhenUnfocused()) {
-      return 1;
-    }
-    return 0;
-  }
-
   private applyAll(): void {
     // Master is the one real GainNode Howler exposes; the rest is fan-out.
     this.safely("set master volume", () =>
-      Howler.volume(perceptualGain(this.volumes.get("master") ?? 0)),
+      Howler.volume(perceptualGain(this.volume)),
     );
     for (const category of PLAYABLE) this.applyTo(category);
   }
@@ -293,16 +275,13 @@ export class AudioMixer {
     );
   }
 
-  private followSetting(category: AudioCategory): void {
-    const type = `${USER_SETTINGS_CHANGED_EVENT}:audio.${category}`;
+  private followVolume(): void {
+    const type = `${USER_SETTINGS_CHANGED_EVENT}:${VOLUME_KEY}`;
     const handler = (event: Event) => {
-      // detail is the serialised value — setCached stores strings.
-      const raw = (event as CustomEvent<string>).detail;
-      const parsed = typeof raw === "number" ? raw : parseFloat(raw);
-      if (isNaN(parsed)) return;
-      this.volumes.set(category, parsed);
-      if (category === "master") this.applyAll();
-      else this.applyTo(category);
+      const volume = Number((event as CustomEvent<string>).detail);
+      if (!Number.isFinite(volume)) return;
+      this.volume = volume;
+      this.applyAll();
     };
     this.disposers.push(on(globalThis, type, handler));
   }
@@ -342,7 +321,7 @@ export class AudioMixer {
   /** Plays a cue on its own channel, within that channel's budget. */
   play(name: SoundEffect): void {
     const category = categoryOf(name);
-    if (!this.isAudible(category)) return;
+    if (!this.isAudible()) return;
     this.safely(`play sound ${name}`, () => {
       const inCategory = this.active.filter((s) => s.category === category);
       if (inCategory.length >= BUDGET[category]) {
@@ -374,36 +353,6 @@ export class AudioMixer {
       const id = howl.play();
       howl.volume(this.volumeFor(category), id);
       const done = () => this.forget(id);
-      this.active.push({ howl, id, category, done });
-      this.releaseOnce(howl, id, done);
-    });
-  }
-
-  /**
-   * Plays a channel's representative cue for the settings tab's test buttons.
-   * Resolves when it finishes, so the button's disabled state is the pending
-   * promise. Resolves immediately when nothing would be heard.
-   */
-  previewCue(category: CueCategory): Promise<void> {
-    if (category === "ambience") {
-      // Ambience is a loop with no natural end; the tab previews it through
-      // the normal ambience path instead.
-      return Promise.resolve();
-    }
-    const name = PREVIEW_CUE[category];
-    if (!this.isAudible(category)) return Promise.resolve();
-    return new Promise((resolve) => {
-      const howl = this.load(name);
-      if (howl === null) {
-        resolve();
-        return;
-      }
-      const id = howl.play();
-      howl.volume(this.volumeFor(category), id);
-      const done = () => {
-        this.forget(id);
-        resolve();
-      };
       this.active.push({ howl, id, category, done });
       this.releaseOnce(howl, id, done);
     });
@@ -499,11 +448,7 @@ export class AudioMixer {
     // and "playerror" needs a play that actually ran. All three of
     // releaseOnce's listeners stay silent for good.
     //
-    // Each entry carries its own completion callback, so this does not need
-    // to know what any of them are for: previewCue's promise resolves here,
-    // and play()'s callback is a no-op because the bookkeeping above has
-    // already happened. Before the unload below, so no resolver can be caught
-    // by anything that does.
+    // Before the unload below, so nothing it does can catch them.
     for (const sound of stranded) {
       this.safely(`settle discarded cue ${name}`, () => sound.done());
     }
@@ -544,7 +489,6 @@ export function initAudioMixer(userSettings: UserSettings): AudioMixer {
   // that caches the values it clears.
   instance = new AudioMixer(userSettings);
   setCuePlayer((name) => instance?.play(name));
-  setAudioControls(instance);
   return instance;
 }
 
@@ -558,7 +502,6 @@ export function resetAudioMixerForTest(): void {
   instance?.dispose();
   instance = null;
   setCuePlayer(null);
-  setAudioControls(null);
 }
 
 export type { AmbienceTrack, CueCategory };

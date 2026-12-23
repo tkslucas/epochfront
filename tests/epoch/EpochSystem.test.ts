@@ -144,7 +144,7 @@ describe("research", () => {
     );
   });
 
-  test("two techs of an age lead to the next, with a golden age and a doctrine", async () => {
+  test("two techs of an age lead to the next, with a golden age", async () => {
     const w = await world();
     const e = w.epoch.of(w.a)!;
     // Bronze working came with Rome.
@@ -154,7 +154,6 @@ describe("research", () => {
     w.run(100);
     expect(e.age).toBe(1);
     expect(e.goldenAges).toBe(1);
-    expect(e.doctrinePoints).toBe(1);
     w.epoch.callEdict(w.a, "invention");
     expect(e.goldenAges).toBe(0);
     expect(e.mod("science")).toBeGreaterThanOrEqual(0.75);
@@ -179,23 +178,6 @@ describe("research", () => {
     const e = w.epoch.of(w.a)!;
     expect(e.eurekas.has("bronze_working")).toBe(true);
     expect(e.progress.get("bronze_working")).toBeGreaterThan(10);
-  });
-});
-
-describe("doctrines", () => {
-  test("take a point each, in branch order", async () => {
-    const w = await world();
-    const e = w.epoch.of(w.a)!;
-    w.run(12);
-    const before = w.a.mod("attack");
-    w.epoch.adopt(w.a, "warrior_code");
-    expect(e.doctrines.size).toBe(0);
-    e.doctrinePoints = 1;
-    w.epoch.adopt(w.a, "veterans");
-    expect(e.doctrines.size).toBe(0);
-    w.epoch.adopt(w.a, "warrior_code");
-    expect([...e.doctrines]).toEqual(["warrior_code"]);
-    expect(w.a.mod("attack") - before).toBeCloseTo(0.07);
   });
 });
 

@@ -1,6 +1,6 @@
 import type { Mods } from "./Mods";
 
-/** The three ways to play: a row of the tech tree and a branch of doctrines each. */
+/** The three ways to play, each a row of the tech tree. */
 export const PATHS = [
   {
     id: "attack",

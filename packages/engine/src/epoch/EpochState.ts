@@ -1,5 +1,5 @@
 import { CIV_IDS } from "@openfront/engine-api/epoch/Civs";
-import { DOCTRINE_IDS, EDICT_IDS } from "@openfront/engine-api/epoch/Doctrines";
+import { EDICT_IDS } from "@openfront/engine-api/epoch/GoldenAges";
 import { LANDMARK_IDS } from "@openfront/engine-api/epoch/Landmarks";
 import { MOD_KEYS } from "@openfront/engine-api/epoch/Mods";
 import { RESOURCE_IDS } from "@openfront/engine-api/epoch/Resources";
@@ -25,8 +25,6 @@ export const PlayerEpochSchema = z.object({
   progress: z.tuple([Tech, zFinite()]).array(),
   queue: Tech.array(),
   banked: zFinite(),
-  doctrinePoints: zInt(),
-  doctrines: z.enum(DOCTRINE_IDS).array(),
   goldenAges: zInt(),
   edict: z.object({ id: z.enum(EDICT_IDS), until: zInt() }).nullable(),
   deeds: z.object({

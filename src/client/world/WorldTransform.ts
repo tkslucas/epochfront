@@ -8,7 +8,6 @@ import {
   type GoToUnitEvent,
   TransformHandler,
 } from "../TransformHandler";
-import type { UserSettings } from "../UserSettings";
 import type { GameView } from "../view";
 import { PEAK } from "./terrain/Field";
 
@@ -71,12 +70,11 @@ export class WorldTransform extends TransformHandler {
     private readonly world: GameView,
     bus: EventBus,
     private readonly surface: HTMLElement,
-    private readonly settings: UserSettings,
   ) {
     super(world, bus, surface);
     this.x = world.width() / 2;
     this.z = world.height() / 2;
-    this.lean = settings.toggle("tilt") ? 1 : 0;
+    this.lean = 1;
     const track = (e: PointerEvent) => {
       if (e.type === "pointerdown") this.pointers = e.isPrimary ? 1 : this.pointers + 1;
       if (e.type === "pointerup" || e.type === "pointercancel") {
@@ -135,7 +133,7 @@ export class WorldTransform extends TransformHandler {
 
   /** Moves on by `dt` seconds and places the camera. */
   update(dt: number): void {
-    const wanted = this.canTilt && this.settings.toggle("tilt") ? 1 : 0;
+    const wanted = this.canTilt ? 1 : 0;
     if (dt > 0 && this.lean !== wanted) {
       const k = 1 - Math.exp(-dt / 0.14);
       this.lean += (wanted - this.lean) * k;

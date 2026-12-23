@@ -1,7 +1,7 @@
 /** Writes src/client/ui/icons.gen.ts: the game-icons.net icons the game uses. */
 import { AGES } from "@openfront/engine-api/epoch/Ages";
 import { CIVS } from "@openfront/engine-api/epoch/Civs";
-import { DOCTRINES, EDICTS } from "@openfront/engine-api/epoch/Doctrines";
+import { EDICTS } from "@openfront/engine-api/epoch/GoldenAges";
 import { LANDMARKS } from "@openfront/engine-api/epoch/Landmarks";
 import { PATHS } from "@openfront/engine-api/epoch/Paths";
 import { RESOURCES } from "@openfront/engine-api/epoch/Resources";
@@ -14,7 +14,7 @@ import { CUSTOM_ICONS } from "../src/client/ui/customIcons";
 import { UI_ICONS } from "../src/client/ui/uiIcons";
 
 const used = new Set<string>([
-  ...[AGES, CIVS, PATHS, DOCTRINES, EDICTS, LANDMARKS, RESOURCES, BUILDINGS, TECHS, WONDERS]
+  ...[AGES, CIVS, PATHS, EDICTS, LANDMARKS, RESOURCES, BUILDINGS, TECHS, WONDERS]
     .flatMap((list) => list.map((d) => d.icon as string)),
   ...UI_ICONS,
 ]);

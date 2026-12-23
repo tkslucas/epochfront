@@ -263,7 +263,7 @@ export class Session {
       new HoverHighlightController(game, this.bus, transform, view),
       new StructureHighlightController(this.bus, view),
       new ViewModeController(this.bus, view),
-      new AttackingTroopsController(game, this.bus, this.settings, view),
+      new AttackingTroopsController(game, this.bus, view),
       new SoundEffectController(game, this.bus),
       new ScoreController(
         game,
@@ -344,9 +344,7 @@ export class Session {
       return;
     }
     this.wentHome = true;
-    if (this.settings.goToPlayer()) {
-      this.bus.emit(new GoToPlayerEvent(me, 7));
-    }
+    this.bus.emit(new GoToPlayerEvent(me, 7));
   }
 
   // ---- Clicks and keys that act on the map ----

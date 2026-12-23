@@ -10,7 +10,7 @@ Every game ends with its story: the map replayed from the first year to the last
 
 ![The end of a game: the map replayed, who held what, and the standings](docs/pictures/story.jpg)
 
-Epochfront is a fork of [OpenFront](https://github.com/openfrontio/OpenFrontIO) and is not affiliated with it. OpenFront's engine, multiplayer model and fast land rush are the core; ages, the three paths (attack, gold and science) with their technologies and doctrines, districts, wonders, natural wonders, generated worlds, the 3D renderer, the interface, the soundtrack and the server are new.
+Epochfront is a fork of [OpenFront](https://github.com/openfrontio/OpenFrontIO) and is not affiliated with it. OpenFront's engine, multiplayer model and fast land rush are the core; ages, the three paths (attack, gold and science) with their technologies, districts, wonders, natural wonders, generated worlds, the 3D renderer, the interface, the soundtrack and the server are new.
 
 ## Play
 

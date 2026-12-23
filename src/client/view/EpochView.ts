@@ -25,7 +25,7 @@ export class EpochView {
   moments: TimedMoment[] = [];
   changedFeatures: Feature[] = [];
   victory: { player: number; how: VictoryKind } | null = null;
-  /** The local player's research, doctrines and stores. */
+  /** The local player's research and stores. */
   own: EpochPrivate | null = null;
   private known = new Set<TechId>();
 

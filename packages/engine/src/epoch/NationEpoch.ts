@@ -1,11 +1,5 @@
 import { type CivId, civDef } from "@openfront/engine-api/epoch/Civs";
-import type { DoctrineDef } from "@openfront/engine-api/epoch/Doctrines";
-import {
-  canAdopt,
-  DOCTRINES,
-  type DoctrineId,
-  type EdictId,
-} from "@openfront/engine-api/epoch/Doctrines";
+import type { EdictId } from "@openfront/engine-api/epoch/GoldenAges";
 import type { ModKey, Mods } from "@openfront/engine-api/epoch/Mods";
 import type { PathId } from "@openfront/engine-api/epoch/Paths";
 import {
@@ -115,7 +109,7 @@ function unlockWorth(type: UnitType, temper: Temper, coastal: boolean): number {
   }
 }
 
-/** A nation's hand on its research, doctrines, wonders and air force. */
+/** A nation's hand on its research, golden ages, wonders and air force. */
 export class NationEpoch {
   private known: Temper | null = null;
 
@@ -139,7 +133,6 @@ export class NationEpoch {
     const e = epoch?.of(this.player);
     if (epoch === null || e === undefined) return false;
     if (e.queue.length === 0) this.pickTech(e);
-    if (e.doctrinePoints > 0) this.pickDoctrine(e);
     if (e.goldenAges > 0 && e.edict === null) {
       epoch.callEdict(this.player, this.pickEdict());
     }
@@ -175,23 +168,6 @@ export class NationEpoch {
     }
     if (best !== null) {
       epoch.research(this.player, best.id as TechId, "first");
-    }
-  }
-
-  private pickDoctrine(e: PlayerEpoch): void {
-    let best: DoctrineDef | null = null;
-    let bestScore = -1;
-    for (const d of DOCTRINES as readonly DoctrineDef[]) {
-      if (!canAdopt(d.id as DoctrineId, e.doctrines)) continue;
-      // Deeper tiers first: finishing a path beats starting another.
-      const score = this.temper[d.path] * (1 + 0.25 * d.tier);
-      if (score > bestScore) {
-        best = d;
-        bestScore = score;
-      }
-    }
-    if (best !== null) {
-      this.game.epoch()!.adopt(this.player, best.id as DoctrineId);
     }
   }
 

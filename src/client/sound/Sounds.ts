@@ -1,7 +1,6 @@
 import { assetUrl } from "@openfront/shared/AssetUrls";
 import { GameEvent } from "@openfront/shared/EventBus";
 import type { CueName } from "../audio";
-import { AudioCategory } from "../UserSettings";
 
 export type SoundEffect =
   | "ka-ching"
@@ -94,7 +93,14 @@ export class PlaySoundEffectEvent implements GameEvent {
  * Mixer channel a cue plays on. "master" is the global trim and "music" is
  * owned by the two looping tracks, so neither is ever a cue's channel.
  */
-export type CueCategory = Exclude<AudioCategory, "master" | "music">;
+/** The kinds of sound there are. */
+export type PlayableCategory =
+  | "music"
+  | "effects"
+  | "alerts"
+  | "ambience"
+  | "interface";
+export type CueCategory = Exclude<PlayableCategory, "music">;
 
 // Exhaustive by type: adding a SoundEffect without a channel fails to compile.
 const CUE_CATEGORY: Record<SoundEffect, Exclude<CueCategory, "ambience">> = {

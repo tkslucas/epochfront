@@ -1,4 +1,4 @@
-/* The story layer: tree, doctrines, wonders, moments, chronicle. */
+/* The story layer: tree, golden ages, wonders, moments, chronicle. */
 
 :root {
   --ef-top: var(--hud-top, 56px);
@@ -433,173 +433,6 @@
   padding: 0.9rem 1rem;
   background-color: rgb(13 18 21 / 0.98);
   animation: var(--animate-rise);
-}
-
-/* ---- Doctrines ---- */
-
-.ef-doctrine {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  transform: translateX(-50%);
-  cursor: default;
-}
-.ef-root {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 68px;
-  height: 68px;
-  border-radius: 999px;
-  border: 2px solid var(--color-brass-light);
-  background: radial-gradient(circle at 35% 28%, #6b5532, #2c2418 72%);
-  color: #f6e6c2;
-}
-.ef-branch {
-  position: absolute;
-  inset-block: 0;
-  z-index: -1;
-  text-align: center;
-  font-family: var(--font-title);
-  font-size: 1.15rem;
-  color: color-mix(in srgb, var(--c) 78%, #fff3d8);
-  background: linear-gradient(
-    0deg,
-    color-mix(in srgb, var(--c) calc(6% + var(--g) * 16%), transparent),
-    transparent calc(45% + var(--g) * 55%)
-  );
-  mask: linear-gradient(90deg, transparent, #000 22% 78%, transparent);
-}
-.ef-branch > span {
-  display: block;
-  padding-top: 0.35rem;
-}
-.ef-doctrine-seal {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  border: 2px solid rgb(176 141 87 / 0.42);
-  background: #1c262c;
-  color: var(--color-paper-dim);
-  transition: transform 0.15s;
-}
-.ef-doctrine-label {
-  display: block;
-  margin-top: 4px;
-  padding: 0 4px;
-  text-align: center;
-  /* A halo of ink, so a branch can pass behind the words. */
-  text-shadow:
-    0 0 3px #11171b,
-    0 0 3px #11171b,
-    0 0 4px #11171b,
-    0 0 6px #11171b,
-    0 0 8px #11171b,
-    0 0 10px #11171b;
-  font-size: 0.82rem;
-  line-height: 1.2;
-  color: var(--color-paper-dim);
-}
-.ef-doctrine-label > b {
-  display: block;
-  font-family: var(--font-title);
-  font-weight: 400;
-  font-size: 1rem;
-  line-height: 1.15;
-  color: var(--color-paper);
-}
-.ef-doctrine-label > span {
-  display: block;
-}
-.ef-doctrine-closed .ef-doctrine-seal {
-  color: var(--color-paper-faint);
-}
-.ef-doctrine-closed .ef-doctrine-label > b {
-  color: var(--color-paper-dim);
-}
-.ef-doctrine-open .ef-doctrine-seal {
-  border-color: var(--c);
-  color: var(--color-paper);
-}
-.ef-doctrine-ready {
-  cursor: pointer;
-}
-.ef-doctrine-ready .ef-doctrine-seal {
-  border-color: #fff0cc;
-  background: color-mix(in srgb, var(--c) 42%, #1c262c);
-  color: #fff7e4;
-}
-.ef-doctrine-ready .ef-doctrine-seal::before {
-  content: "";
-  position: absolute;
-  inset: -7px;
-  border-radius: 999px;
-  border: 2px solid var(--c);
-  animation: ef-ping 2s ease-out infinite;
-}
-.ef-doctrine-ready:hover .ef-doctrine-seal {
-  transform: scale(1.08);
-}
-.ef-doctrine-adopted .ef-doctrine-seal {
-  border-color: #fff0cc;
-  background: radial-gradient(
-    circle at 35% 28%,
-    color-mix(in srgb, var(--c) 72%, #fff),
-    var(--c) 62%
-  );
-  color: #fffaf0;
-  box-shadow: 0 0 22px -4px var(--c);
-}
-/* The last of a branch: a rayed seal. */
-.ef-doctrine-crown .ef-doctrine-seal::after {
-  content: "";
-  position: absolute;
-  inset: -13px;
-  z-index: -1;
-  border-radius: 999px;
-  background: repeating-conic-gradient(
-    from -4deg,
-    rgb(176 141 87 / 0.42) 0 8deg,
-    transparent 8deg 20deg
-  );
-  mask: radial-gradient(
-    circle,
-    transparent 41px,
-    #000 42px 50px,
-    transparent 51px
-  );
-}
-.ef-doctrine-crown.ef-doctrine-adopted .ef-doctrine-seal::after {
-  background: repeating-conic-gradient(
-    from -4deg,
-    #f0d590 0 8deg,
-    transparent 8deg 20deg
-  );
-}
-.ef-struck .ef-doctrine-seal {
-  animation: ef-strike 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
-}
-@keyframes ef-strike {
-  from {
-    transform: scale(1.7);
-    opacity: 0.2;
-  }
-}
-@keyframes ef-ping {
-  from {
-    transform: scale(0.88);
-    opacity: 0.95;
-  }
-  70%,
-  to {
-    transform: scale(1.22);
-    opacity: 0;
-  }
 }
 
 /* ---- Golden ages ---- */
@@ -1447,8 +1280,7 @@
     .ef-tree,
     .ef-advisor,
     .ef-chronicle,
-    .ef-gilded,
-    .ef-doctrine *
+    .ef-gilded
   )::after,
 :root.reduce-motion
   :is(
@@ -1460,8 +1292,7 @@
     .ef-tree,
     .ef-advisor,
     .ef-chronicle,
-    .ef-gilded,
-    .ef-doctrine *
+    .ef-gilded
   ) {
   animation: none !important;
 }
@@ -1469,7 +1300,6 @@
 :root.reduce-motion .ef-ceremony {
   animation: none !important;
 }
-:root.reduce-motion .ef-gilded-ready::after,
-:root.reduce-motion .ef-doctrine-ready .ef-doctrine-seal::before {
+:root.reduce-motion .ef-gilded-ready::after {
   display: none;
 }

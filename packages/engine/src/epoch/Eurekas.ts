@@ -36,8 +36,6 @@ export function eurekaProgress(
       return [e.deeds.landmarks > 0 ? 1 : 0, 1];
     case "wonders":
       return [e.wonders.length, rule.n];
-    case "doctrines":
-      return [e.doctrines.size, rule.n];
     case "eurekas":
       return [e.eurekas.size, rule.n];
     case "shore": {

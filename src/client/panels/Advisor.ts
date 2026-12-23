@@ -25,7 +25,7 @@ export class Advisor extends PanelElement {
     if (now - this.checkedAt < CHECK_MS || this.recorder === null) return;
     this.checkedAt = now;
     const { settings, game } = hub.context;
-    if (!settings.toggle("advisor") || game.gameOver()) {
+    if (game.gameOver()) {
       this.said = null;
       return;
     }

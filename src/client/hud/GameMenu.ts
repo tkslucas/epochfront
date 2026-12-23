@@ -8,11 +8,10 @@ import {
 import { PauseGameIntentEvent } from "../Transport";
 import { icon } from "../ui/Icon";
 import { ReplaySpeedMultiplier } from "../utilities/ReplaySpeedMultiplier";
-import { ToggleMenuEvent } from "./events";
+import { type MenuPage, ToggleMenuEvent } from "./events";
 import { HudElement } from "./HudElement";
 import { keyFor } from "./keys";
 import { tip, tipCard } from "./Tooltip";
-import "./HowToPlay";
 import "./Settings";
 
 const SPEEDS: readonly (readonly [ReplaySpeedMultiplier, string])[] = [
@@ -22,7 +21,7 @@ const SPEEDS: readonly (readonly [ReplaySpeedMultiplier, string])[] = [
   [ReplaySpeedMultiplier.fastest, "Max"],
 ];
 
-/** Pause and speed in solo games, and the way into the menu. */
+/** Pause and speed in solo games, the settings, and the way out. */
 @customElement("ef-game-controls")
 export class GameControls extends HudElement {
   @state() private speed = ReplaySpeedMultiplier.normal;
@@ -79,30 +78,33 @@ export class GameControls extends HudElement {
               </button>`
           : nothing
       }
-      <button
-        class="btn btn-quiet btn-icon"
-        aria-label="Menu"
-        data-tip="Menu"
-        @click=${() => this.emit(new ToggleMenuEvent())}
-      >
-        ${icon("cog", "size-5")}
-      </button>
+      ${this.opener("settings", "cog", "Settings")}
+      ${this.opener("leave", "exit-door", "Leave the game")}
     `;
+  }
+
+  private opener(page: MenuPage, glyph: string, label: string): TemplateResult {
+    return html`<button
+      class="btn btn-quiet btn-icon"
+      aria-label=${label}
+      data-tip=${label}
+      @click=${() => this.emit(new ToggleMenuEvent(page))}
+    >
+      ${icon(glyph, "size-5")}
+    </button>`;
   }
 }
 
-type Page = "menu" | "settings" | "help" | "leave";
-
-/** Settings, the rules, and the way out. */
+/** The settings, or the question before leaving. */
 @customElement("ef-game-menu")
 export class GameMenu extends HudElement {
-  @state() private page: Page | null = null;
+  @state() private page: MenuPage | null = null;
 
   protected start(): void {
-    this.listen(ToggleMenuEvent, () => {
-      const opens = this.page === null;
+    this.listen(ToggleMenuEvent, ({ page }) => {
+      const opens = this.page !== page;
       this.emit(new CloseViewEvent());
-      if (opens) this.page = "menu";
+      if (opens) this.page = page;
     });
     this.listen(CloseViewEvent, () => (this.page = null));
   }
@@ -113,18 +115,8 @@ export class GameMenu extends HudElement {
   render() {
     const { page } = this;
     if (page === null) return nothing;
-    const titles: Record<Page, string> = {
-      menu: "Menu",
-      settings: "Settings",
-      help: "How to play",
-      leave: "Leave the game?",
-    };
-    const wide =
-      page === "help"
-        ? "w-[44rem]"
-        : page === "settings"
-          ? "w-[34rem]"
-          : "w-80";
+    const settings = page === "settings";
+    const title = settings ? "Settings" : "Leave the game?";
     return html`<div
       class="hud-modal hud-modal-dim"
       @click=${(e: Event) => {
@@ -132,24 +124,15 @@ export class GameMenu extends HudElement {
       }}
     >
       <section
-        class="panel animate-rise flex max-h-full max-w-full flex-col p-5 ${wide}"
+        class="panel animate-rise flex max-h-full max-w-full flex-col p-5 ${
+          settings ? "w-[34rem]" : "w-80"
+        }"
         role="dialog"
         aria-modal="true"
-        aria-label=${titles[page]}
+        aria-label=${title}
       >
         <header class="mb-3 flex flex-none items-center gap-2">
-          ${
-            page === "settings" || page === "help"
-              ? html`<button
-                  class="btn btn-quiet btn-icon -ml-2"
-                  aria-label="Back"
-                  @click=${() => (this.page = "menu")}
-                >
-                  ${icon("plain-arrow", "size-5 rotate-90")}
-                </button>`
-              : nothing
-          }
-          <h2 class="panel-title flex-1 !text-2xl">${titles[page]}</h2>
+          <h2 class="panel-title flex-1 !text-2xl">${title}</h2>
           <button
             class="btn btn-quiet btn-icon -mr-2"
             aria-label="Close"
@@ -158,48 +141,30 @@ export class GameMenu extends HudElement {
             ${icon("cancel", "size-4")}
           </button>
         </header>
-        ${this.body(page)}
+        ${
+          settings
+            ? html`<ef-settings
+                class="scroll-thin block max-h-[36rem] min-h-0 overflow-y-auto pr-1"
+              ></ef-settings>`
+            : this.leave()
+        }
       </section>
     </div>`;
   }
 
-  private body(page: Page): TemplateResult {
-    const to = (next: Page, glyph: string, label: string) =>
-      html`<button
-        class="btn !justify-start !min-h-11"
-        @click=${() => (this.page = next)}
-      >
-        ${icon(glyph, "size-5 text-paper-dim")}${label}
-      </button>`;
-    switch (page) {
-      case "menu":
-        return html`<div class="grid gap-2">
-          ${to("settings", "cog", "Settings")}
-          ${to("help", "tied-scroll", "How to play")}
-          ${to("leave", "exit-door", "Leave the game")}
-        </div>`;
-      case "settings":
-        return html`<ef-settings
-          class="block h-[34rem] min-h-0 shrink"
-        ></ef-settings>`;
-      case "help":
-        return html`<ef-how-to-play
-          class="scroll-thin block min-h-0 overflow-y-auto"
-        ></ef-how-to-play>`;
-      case "leave":
-        return html`<p class="mb-4 text-paper-dim">
-            ${
-              this.context.transport.isLocal
-                ? "This game ends here. It isn't saved."
-                : "Your civilization plays on without you. You can come back with the same link."
-            }
-          </p>
-          <div class="flex justify-end gap-2">
-            <button class="btn" @click=${() => (this.page = null)}>Stay</button>
-            <button class="btn btn-bad" @click=${() => this.context.exit()}>
-              Leave
-            </button>
-          </div>`;
-    }
+  private leave(): TemplateResult {
+    return html`<p class="mb-4 text-paper-dim">
+        ${
+          this.context.transport.isLocal
+            ? "This game ends here. It isn't saved."
+            : "Your civilization plays on without you. You can come back with the same link."
+        }
+      </p>
+      <div class="flex justify-end gap-2">
+        <button class="btn" @click=${() => (this.page = null)}>Stay</button>
+        <button class="btn btn-bad" @click=${() => this.context.exit()}>
+          Leave
+        </button>
+      </div>`;
   }
 }

@@ -15,5 +15,9 @@ export class PickEmojiEvent implements GameEvent {
   constructor(public readonly player: PlayerView) {}
 }
 
-/** Opens the menu, or closes it when it is open. */
-export class ToggleMenuEvent implements GameEvent {}
+export type MenuPage = "settings" | "leave";
+
+/** Opens a page over the game, or closes it when it is the one open. */
+export class ToggleMenuEvent implements GameEvent {
+  constructor(public readonly page: MenuPage) {}
+}

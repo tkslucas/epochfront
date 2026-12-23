@@ -162,16 +162,6 @@ export const HINTS: readonly HintRule[] = [
         : null,
   },
   {
-    id: "doctrine",
-    when: ({ own }) =>
-      own !== null && own.doctrinePoints > 0
-        ? {
-            text: "A new age brings a doctrine. Its bonus lasts the whole game.",
-            open: "doctrines",
-          }
-        : null,
-  },
-  {
     id: "golden",
     when: ({ own }) =>
       own !== null && own.goldenAges > 0

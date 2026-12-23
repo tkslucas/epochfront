@@ -1,7 +1,7 @@
 import {
   EDICTS,
   GOLDEN_AGE_TICKS,
-} from "@openfront/engine-api/epoch/Doctrines";
+} from "@openfront/engine-api/epoch/GoldenAges";
 import { describeMods } from "@openfront/engine-api/epoch/Mods";
 import { html, nothing, type PropertyValues } from "lit";
 import { customElement } from "lit/decorators.js";
@@ -37,9 +37,11 @@ export class Edicts extends PanelElement {
           >${
             running
               ? "One is already running"
-              : `${clock(seconds)} long${
-                  own.goldenAges > 1 ? `, ${own.goldenAges} waiting` : ""
-                }`
+              : own.goldenAges === 0
+                ? "Each new age brings one"
+                : `${clock(seconds)} long${
+                    own.goldenAges > 1 ? `, ${own.goldenAges} waiting` : ""
+                  }`
           }</span
         >
         ${closeButton(() => hub.close())}

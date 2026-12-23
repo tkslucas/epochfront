@@ -4,11 +4,7 @@ import { EventBus } from "@openfront/shared/EventBus";
 import { CloseViewEvent, TogglePanelEvent } from "../../InputHandler";
 import type { GameContext } from "../../Session";
 import { GoToPlayerEvent, GoToPositionEvent } from "../../TransformHandler";
-import {
-  AdoptDoctrineEvent,
-  CallEdictEvent,
-  ResearchEvent,
-} from "../../Transport";
+import { CallEdictEvent, ResearchEvent } from "../../Transport";
 import { UserSettings } from "../../UserSettings";
 import { mountPanels } from "../index";
 import { FakeWorld } from "./FakeWorld";
@@ -33,12 +29,11 @@ const context = {
 } as any;
 
 bus.on(ResearchEvent, (e) => world.research(e.tech, e.place));
-bus.on(AdoptDoctrineEvent, (e) => world.adopt(e.doctrine));
 bus.on(CallEdictEvent, (e) => world.callEdict(e.edict as "conquest"));
 bus.on(GoToPositionEvent, (e) => console.log("look", e.x, e.y));
 bus.on(GoToPlayerEvent, (e) => console.log("look at", e.player.displayName()));
 addEventListener("keydown", (e) => {
-  const panel = { t: "research", g: "doctrines", v: "wonders" }[e.key];
+  const panel = { t: "research", g: "edicts", v: "wonders" }[e.key];
   if (panel !== undefined) bus.emit(new TogglePanelEvent(panel as "research"));
   if (e.key === "Escape") bus.emit(new CloseViewEvent());
 });
@@ -83,7 +78,7 @@ const tick = () => {
   for (const c of mounted.controllers) c.tick?.();
 };
 const left = document.querySelector("#left")!;
-for (const tag of ["ef-research-card", "ef-doctrine-card"]) {
+for (const tag of ["ef-research-card", "ef-golden-age-card"]) {
   const el = document.createElement(tag) as any;
   el.context = context;
   el.compact = innerWidth < 640;
@@ -92,13 +87,6 @@ for (const tag of ["ef-research-card", "ef-doctrine-card"]) {
 
 const ages = { start: -1, early: 0, mid: 3, late: 6 }[at] ?? 0;
 if (ages >= 0) world.live(ages, tick);
-if (at !== "start") {
-  world.points = 3;
-  for (const d of ["scribes", "curiosity", "pioneers"].slice(0, ages)) {
-    world.adopt(d as "scribes");
-  }
-  world.points = Number(query.get("points") ?? 0);
-}
 if (at !== "start" && at !== "early") {
   world.research("mass_production", "first");
   world.begin(world.list[1], "eiffel_tower" as WonderId, 200);

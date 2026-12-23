@@ -1,11 +1,5 @@
 import { type CivId, civDef } from "@openfront/engine-api/epoch/Civs";
-import {
-  type DoctrineFlag,
-  type DoctrineId,
-  doctrineDef,
-  type EdictId,
-  edictDef,
-} from "@openfront/engine-api/epoch/Doctrines";
+import { type EdictId, edictDef } from "@openfront/engine-api/epoch/GoldenAges";
 import {
   addMods,
   type ModKey,
@@ -42,10 +36,6 @@ export class PlayerEpoch {
   queue: TechId[] = [];
   /** Science earned with nothing to research. */
   banked = 0;
-
-  /** Doctrines waiting to be chosen: one for each age entered. */
-  doctrinePoints = 0;
-  doctrines = new Set<DoctrineId>();
 
   goldenAges = 0;
   edict: { id: EdictId; until: Tick } | null = null;
@@ -97,8 +87,6 @@ export class PlayerEpoch {
       progress: [...this.progress],
       queue: [...this.queue],
       banked: this.banked,
-      doctrinePoints: this.doctrinePoints,
-      doctrines: [...this.doctrines],
       goldenAges: this.goldenAges,
       edict: this.edict === null ? null : { ...this.edict },
       deeds: { ...this.deeds },
@@ -127,8 +115,6 @@ export class PlayerEpoch {
     e.progress = new Map(s.progress);
     e.queue = s.queue;
     e.banked = s.banked;
-    e.doctrinePoints = s.doctrinePoints;
-    e.doctrines = new Set(s.doctrines);
     e.goldenAges = s.goldenAges;
     e.edict = s.edict;
     e.deeds = s.deeds;
@@ -157,23 +143,15 @@ export class PlayerEpoch {
   hash(): number {
     let sum = this.age * 7919 + this.known.size * 104729;
     for (const p of this.progress.values()) sum += Math.floor(p * 16);
-    return (
-      sum +
-      this.doctrinePoints * 31 +
-      this.doctrines.size * 1299709 +
-      this.goldenAges * 611953
-    );
+    return sum + this.goldenAges * 611953;
   }
 
-  /** Bonuses that only change with a tech or a doctrine. */
+  /** Bonuses that only change with a tech. */
   fixedMods(): Mods {
     if (this.fixed === null) {
       this.fixed = {};
       addMods(this.fixed, pathDef(civDef(this.civ).path).mods);
       for (const id of this.known) addMods(this.fixed, techDef(id).mods ?? {});
-      for (const id of this.doctrines) {
-        addMods(this.fixed, doctrineDef(id).mods ?? {});
-      }
     }
     return { ...this.fixed };
   }
@@ -185,13 +163,6 @@ export class PlayerEpoch {
 
   edictMods(): Mods {
     return this.edict === null ? {} : edictDef(this.edict.id).mods;
-  }
-
-  hasFlag(flag: DoctrineFlag): boolean {
-    for (const id of this.doctrines) {
-      if (doctrineDef(id).flag === flag) return true;
-    }
-    return false;
   }
 
   canResearch(tech: TechDef): boolean {

@@ -185,7 +185,7 @@ export class TouchGhostPlacementDragStartEvent implements GameEvent {
 
 /** Opens a panel, or closes it when it is the one open. */
 export class TogglePanelEvent implements GameEvent {
-  constructor(public readonly panel: "research" | "doctrines" | "wonders") {}
+  constructor(public readonly panel: "research" | "edicts" | "wonders") {}
 }
 
 const BUILD_KEYS: readonly { key: string; type: PlayerBuildableUnitType }[] = [
@@ -600,7 +600,7 @@ export class InputHandler {
     });
     for (const [key, panel] of [
       [this.keybinds.openResearch, "research"],
-      [this.keybinds.openDoctrines, "doctrines"],
+      [this.keybinds.openGoldenAge, "edicts"],
       [this.keybinds.openWonders, "wonders"],
     ] as const) {
       this.addKeybindAndEvent(key, () => {
@@ -1457,17 +1457,7 @@ export class InputHandler {
         return;
       }
 
-      if (
-        !this.userSettings.leftClickOpensMenu() ||
-        event.shiftKey ||
-        this.gameView.inSpawnPhase() || // No Radial Menu during spawn phase, only spawn point selection
-        this.uiState.ghostStructure !== null || // Block radial menu on left click if building
-        this.gameView.config().gameConfig().tutorial === true // The tutorial teaches the click that attacks
-      ) {
-        this.eventBus.emit(new MouseUpEvent(event.x, event.y));
-      } else {
-        this.eventBus.emit(new ContextMenuEvent(event.clientX, event.clientY));
-      }
+      this.eventBus.emit(new MouseUpEvent(event.x, event.y));
       return;
     }
 
@@ -1709,9 +1699,6 @@ export class InputHandler {
       switch (source) {
         case "GUIclick":
         case "hotkey":
-          if (!this.userSettings.buildMultiplierCycle()) {
-            return;
-          }
           // first jump goes 1 -> 5 as before
           this.uiState.upgradeMultiplier =
             currentMultiplier === 1 ? 5 : currentMultiplier + 5;

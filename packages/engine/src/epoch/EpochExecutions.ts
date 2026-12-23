@@ -1,9 +1,7 @@
 import {
-  type DoctrineId,
-  DOCTRINE_IDS,
   type EdictId,
   EDICT_IDS,
-} from "@openfront/engine-api/epoch/Doctrines";
+} from "@openfront/engine-api/epoch/GoldenAges";
 import { VOYAGE } from "@openfront/engine-api/epoch/Structures";
 import {
   QUEUE_PLACES,
@@ -76,7 +74,6 @@ export const EpochExecutionSnapshot = execSnapshotType({
 
 type Order =
   | { do: "research"; tech: TechId; place: QueuePlace }
-  | { do: "adopt"; doctrine: DoctrineId }
   | { do: "edict"; edict: EdictId };
 
 /** A player's order to their own civilization. Carried out at once. */
@@ -91,8 +88,6 @@ export class EpochOrderExecution implements Execution {
     switch (this.order.do) {
       case "research":
         return epoch.research(this.player, this.order.tech, this.order.place);
-      case "adopt":
-        return epoch.adopt(this.player, this.order.doctrine);
       case "edict":
         return epoch.callEdict(this.player, this.order.edict);
     }
@@ -123,7 +118,6 @@ const OrderSchema = z.object({
       tech: z.enum(TECH_IDS),
       place: z.enum(QUEUE_PLACES),
     }),
-    z.object({ do: z.literal("adopt"), doctrine: z.enum(DOCTRINE_IDS) }),
     z.object({ do: z.literal("edict"), edict: z.enum(EDICT_IDS) }),
   ]),
 });

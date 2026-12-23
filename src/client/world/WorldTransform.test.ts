@@ -2,7 +2,6 @@
 import { Cell } from "@openfront/engine-api/game/GameTypes";
 import { EventBus } from "@openfront/shared/EventBus";
 import { DragEvent, ZoomEvent } from "../InputHandler";
-import { UserSettings } from "../UserSettings";
 import type { GameView } from "../view";
 import { valueNoise } from "./terrain/Noise";
 import { WorldTransform } from "./WorldTransform";
@@ -15,7 +14,7 @@ function setup() {
   const surface = document.createElement("div");
   surface.getBoundingClientRect = () => new DOMRect(0, 0, 1440, 900);
   const game = { width: () => WIDTH, height: () => HEIGHT, myPlayer: () => null };
-  const transform = new WorldTransform(game as unknown as GameView, bus, surface, new UserSettings());
+  const transform = new WorldTransform(game as unknown as GameView, bus, surface);
   // Rolling hills up to 6 tiles high, gentle enough to hide nothing.
   transform.heightAt = (x, z) =>
     x < 0 || z < 0 || x > WIDTH || z > HEIGHT ? 0 : 3 + 3 * valueNoise(x / 60, z / 60, 4);

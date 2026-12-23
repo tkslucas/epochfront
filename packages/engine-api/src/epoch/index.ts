@@ -1,6 +1,6 @@
 export * from "./Ages";
 export * from "./Civs";
-export * from "./Doctrines";
+export * from "./GoldenAges";
 export * from "./Landmarks";
 export * from "./Mods";
 export * from "./Paths";

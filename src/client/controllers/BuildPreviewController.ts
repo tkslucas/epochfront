@@ -179,7 +179,6 @@ function isGhostDataEqual(
     prev.wonder !== next.wonder ||
     prev.tileX !== next.tileX ||
     prev.tileY !== next.tileY ||
-    prev.snapToPlacement !== next.snapToPlacement ||
     prev.radiusTileX !== next.radiusTileX ||
     prev.radiusTileY !== next.radiusTileY ||
     prev.canBuild !== next.canBuild ||
@@ -642,11 +641,9 @@ export class BuildPreviewController implements Controller {
       buf = { ...ghost };
       this.renderedGhostBuffer = buf;
     }
-    buf.tileX = ghost.snapToPlacement ? ghost.tileX : w.x - 0.5;
-    buf.tileY = ghost.snapToPlacement ? ghost.tileY : w.y - 0.5;
-    const follows =
-      !ghost.snapToPlacement &&
-      !(ghost.canUpgrade && ghost.upgradeTargetTile !== null);
+    buf.tileX = w.x - 0.5;
+    buf.tileY = w.y - 0.5;
+    const follows = !(ghost.canUpgrade && ghost.upgradeTargetTile !== null);
     buf.radiusTileX = follows ? w.x - 0.5 : ghost.radiusTileX;
     buf.radiusTileY = follows ? w.y - 0.5 : ghost.radiusTileY;
     this.view.updateGhostPreview(buf);
@@ -1149,23 +1146,6 @@ export class BuildPreviewController implements Controller {
     }
   }
 
-  // With snapping on, a new structure's preview sits on the tile it will
-  // actually be built on (the sim moves it off nearby buildings) instead of
-  // under the cursor.
-  private resolveGhostPlacement(
-    u: BuildableUnit,
-    tileRef: TileRef,
-  ): { placementTile: TileRef; snapToPlacement: boolean } {
-    const placementTile =
-      this.userSettings?.snapBuildPreview?.() &&
-      u.canUpgrade === false &&
-      Structures.has(u.type) &&
-      u.canBuild !== false
-        ? u.canBuild
-        : tileRef;
-    return { placementTile, snapToPlacement: placementTile !== tileRef };
-  }
-
   private resolveGhostAffordability(
     myPlayer: ReturnType<GameView["myPlayer"]>,
     u: BuildableUnit,
@@ -1236,17 +1216,13 @@ export class BuildPreviewController implements Controller {
 
     const u = this.effectiveBuildableUnit();
     if (!u) return null;
-    const { placementTile, snapToPlacement } = this.resolveGhostPlacement(
-      u,
-      tileRef,
-    );
     const upgradeTargetTile =
       u.canUpgrade !== false
         ? (this.game.unit(u.canUpgrade)?.tile() ?? null)
         : null;
     const rangeRadius = this.resolveGhostRangeRadius(u);
     const { radiusTileX, radiusTileY } = this.resolveGhostRadiusCenter(
-      placementTile,
+      tileRef,
       rangeRadius,
       u.canUpgrade !== false,
       upgradeTargetTile,
@@ -1262,16 +1238,15 @@ export class BuildPreviewController implements Controller {
         u.type === UnitType.Wonder
           ? (this.uiState.ghostWonder ?? undefined)
           : undefined,
-      tileX: this.game.x(placementTile),
-      tileY: this.game.y(placementTile),
-      snapToPlacement,
+      tileX: this.game.x(tileRef),
+      tileY: this.game.y(tileRef),
       radiusTileX,
       radiusTileY,
       canBuild: u.canBuild !== false && this.groundSuits(u, u.canBuild),
       canUpgrade: u.canUpgrade !== false,
       cost,
       multiplier,
-      showCost: this.userSettings.cursorCostLabel(),
+      showCost: true,
       canAfford,
       ghostRailPaths: u.canUpgrade === false ? u.ghostRailPaths : [],
       overlappingRailroads:
@@ -1781,29 +1756,14 @@ export class BuildPreviewController implements Controller {
     );
   }
 
-  /**
-   * The tile a touch confirmation builds on: the tile the ghost is shown on.
-   * A snapped preview (buildings only) shows on its placement tile, which the
-   * player may still own after losing the touched tile; anything else,
-   * including every nuke, uses the touched tile.
-   */
+  /** The tile a touch confirmation builds on: the one the ghost is shown on. */
   private touchConfirmTile(): TileRef | undefined {
-    if (this.touchPreviewTile === null) return undefined;
-    const ghost = this.lastGhostData;
-    return ghost?.snapToPlacement === true
-      ? this.game.ref(ghost.tileX, ghost.tileY)
-      : this.touchPreviewTile;
+    return this.touchPreviewTile ?? undefined;
   }
 
   private touchPreviewScreenPosition(): { x: number; y: number } | null {
     if (this.touchPreviewTile === null) return null;
-    const point =
-      this.lastGhostData?.snapToPlacement === true
-        ? {
-            x: this.lastGhostData.tileX + 0.5,
-            y: this.lastGhostData.tileY + 0.5,
-          }
-        : this.touchPreviewWorld(this.touchPreviewTile);
+    const point = this.touchPreviewWorld(this.touchPreviewTile);
     return this.transformHandler.worldToScreenCoordinates(
       new Cell(point.x, point.y),
     );

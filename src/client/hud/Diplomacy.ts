@@ -255,10 +255,7 @@ export class Diplomacy extends HudElement {
     if (isTribe(other)) return nothing;
     const can = this.actions?.interaction;
     const banned = me.hasEmbargoAgainst(other);
-    const emojis = this.context.settings.emojis();
-    return html`<div
-      class="mt-2 grid gap-2 ${emojis ? "grid-cols-3" : "grid-cols-2"}"
-    >
+    return html`<div class="mt-2 grid grid-cols-3 gap-2">
       <button
         class="btn"
         ?disabled=${can?.canTarget !== true}
@@ -284,17 +281,13 @@ export class Diplomacy extends HudElement {
           banned ? "Trade" : "Embargo"
         }
       </button>
-      ${
-        emojis
-          ? html`<button
-              class="btn"
-              ?disabled=${can?.canSendEmoji !== true}
-              @click=${() => this.emit(new PickEmojiEvent(other))}
-            >
-              ${icon("conversation", "size-4")}Emoji
-            </button>`
-          : nothing
-      }
+      <button
+        class="btn"
+        ?disabled=${can?.canSendEmoji !== true}
+        @click=${() => this.emit(new PickEmojiEvent(other))}
+      >
+        ${icon("conversation", "size-4")}Emoji
+      </button>
     </div>`;
   }
 
