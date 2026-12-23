@@ -518,6 +518,7 @@ export class Models {
     this.lively = modelMaterial(env, { stir: true });
     this.sunlight = new Sunlight(env, [this.casters]);
     if (env.context.shade) this.alsoCasts(env.context.shade);
+    this.sunlight.compile([this.depth, this.livelyDepth]);
     this.solid = modelMaterial(env);
     this.open = modelMaterial(env, { open: true });
     this.hull = modelMaterial(env, { hull: true });

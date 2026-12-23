@@ -45,9 +45,21 @@ export function fbm(
   return sum;
 }
 
+let noise: Uint8Array<ArrayBuffer> | null = null;
+let detail: Uint8Array<ArrayBuffer> | null = null;
+
+/** Makes the textures' pixels, kept from game to game. */
+export function warmNoise(): void {
+  noise ??= noisePixels();
+  detail ??= detailPixels();
+}
+
 /** `noisePixels` for the shaders. */
 export function noiseTexture(): DataTexture {
-  const data = noisePixels();
+  return tiling((noise ??= noisePixels()));
+}
+
+function tiling(data: Uint8Array<ArrayBuffer>): DataTexture {
   const texture = new DataTexture(data, SIZE, SIZE, RGBAFormat, UnsignedByteType);
   texture.wrapS = texture.wrapT = RepeatWrapping;
   texture.magFilter = LinearFilter;
@@ -62,6 +74,10 @@ export function noiseTexture(): DataTexture {
  * b and a the way ripples lean on open water. 0.5 is level.
  */
 export function detailTexture(): DataTexture {
+  return tiling((detail ??= detailPixels()));
+}
+
+function detailPixels(): Uint8Array<ArrayBuffer> {
   const n = SIZE;
   const wrap = n - 1;
   const grass = layer(40, 51);
@@ -139,11 +155,5 @@ export function detailTexture(): DataTexture {
       data[i * 4 + 3] = byte(sy * size);
     }
   }
-  const texture = new DataTexture(data, n, n, RGBAFormat, UnsignedByteType);
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.needsUpdate = true;
-  return texture;
+  return data;
 }

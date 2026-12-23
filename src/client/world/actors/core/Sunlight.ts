@@ -1,4 +1,4 @@
-import { DepthTexture, LessEqualCompare, LinearFilter, Matrix4, OrthographicCamera, RedFormat, type Scene, UnsignedIntType, Vector3, WebGLRenderTarget } from "three";
+import { BufferGeometry, DepthTexture, LessEqualCompare, LinearFilter, type Material, Matrix4, Mesh, OrthographicCamera, RedFormat, type Scene, UnsignedIntType, Vector3, WebGLRenderTarget } from "three";
 import type { Env } from "./Env";
 
 const SIZE = 2048;
@@ -98,6 +98,16 @@ export class Sunlight {
     renderer.autoClear = autoClear;
     renderer.setRenderTarget(before);
     uShadowMap.value = this.target.depthTexture;
+  }
+
+  /** Compiles what casts shadows ahead of the first; a shader is made for where it draws to. */
+  compile(materials: readonly Material[]): void {
+    const { renderer } = this.env.context;
+    const before = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.target);
+    for (const m of materials) renderer.compile(new Mesh(new BufferGeometry(), m), this.camera);
+    for (const scene of this.casters) renderer.compile(scene, this.camera);
+    renderer.setRenderTarget(before);
   }
 
   dispose(): void {

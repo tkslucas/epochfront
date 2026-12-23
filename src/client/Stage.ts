@@ -14,9 +14,9 @@ import type { TransformHandler } from "./TransformHandler";
 import type { UserSettings } from "./UserSettings";
 import { createCanvas } from "./Utils";
 import type { GameView } from "./view";
+import { Actors } from "./world/actors";
 import { Exploration } from "./world/fog/Exploration";
 import { Veil } from "./world/fog/Veil";
-import { Actors } from "./world/actors";
 import { loadFaces, WorldRenderer } from "./world/WorldRenderer";
 import { WorldTransform } from "./world/WorldTransform";
 
@@ -62,7 +62,16 @@ export async function createStage(
     transform.canTilt = true;
     const canvas = mapCanvas();
     try {
-      const view = new WorldRenderer(canvas, config, game, transform, exploration, settings, (c) => new Actors(c));
+      const view = new WorldRenderer(
+        canvas,
+        config,
+        game,
+        transform,
+        exploration,
+        settings,
+        (c) => new Actors(c),
+      );
+      await view.prepare();
       return {
         view,
         draw: (dt, now) => view.draw(dt, now),
@@ -153,7 +162,9 @@ function strategicDrawing(
   // The table the 3D world lies on.
   settings.terrain.backgroundColor = "#15110e";
   const canvas = mapCanvas();
-  const veil = new Veil(mapCanvas(), exploration, width, height, (tile) => map.isLand(tile));
+  const veil = new Veil(mapCanvas(), exploration, width, height, (tile) =>
+    map.isLand(tile),
+  );
   canvas.after(veil.canvas);
 
   // The renderer asks for frames; the stage's loop grants them once the

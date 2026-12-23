@@ -159,6 +159,8 @@ export class WorldRenderer implements MapView, WorldContext {
       this.renderer.dispose();
       throw new Error("This device can't hold the map in one texture");
     }
+    // Asking for errors makes the page wait for every shader.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     grade(this.renderer);
     this.renderer.setClearColor(0x15110e);
     this.renderer.info.autoReset = false;
@@ -345,6 +347,11 @@ export class WorldRenderer implements MapView, WorldContext {
     if (prefersReducedMotion()) return;
     const away = Math.hypot(x - this.transform.x, z - this.transform.z) * this.transform.scale;
     this.shaking = Math.max(this.shaking, strength * Math.exp(-away / 900));
+  }
+
+  /** Has every shader compiled in the background, so none is waited for in play. */
+  async prepare(): Promise<void> {
+    await this.renderer.compileAsync(this.scene, this.camera);
   }
 
   // ---- Frames ----

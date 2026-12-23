@@ -22,6 +22,12 @@ function mountAll(context: GameContext): Mounted {
   };
 }
 
+/** The simulation's code, so that it is here when a game starts. */
+export const fetchAhead = (): Promise<unknown> =>
+  import("@openfront/engine/worker/Worker.worker?worker&inline").catch(
+    () => {},
+  );
+
 export function openSession(
   seat: Seat,
   handlers: Omit<SessionHandlers, "mountHud">,

@@ -65,6 +65,7 @@ import type { UIState } from "./UIState";
 import { UserSettings } from "./UserSettings";
 import { GameView, PlayerView } from "./view";
 import { WorkerClient } from "./WorkerClient";
+import { warmNoise } from "./world/terrain/Noise";
 
 /** The share of the army every game starts out sending. */
 const START_RATIO = 0.2;
@@ -188,19 +189,28 @@ export class Session {
     themeProvider.reset();
     this.handlers.onLoading?.("map");
     const { gameMap, gameMapSize, world, nations } = info.config;
-    if (gameMap === CustomGameMap && world !== undefined) {
-      await prepareWorld(
-        world,
-        (typeof nations === "number" ? nations : 0) + info.players.length + 3,
-      );
-    }
-    const terrain = await loadCachedTerrainMap(gameMap, gameMapSize);
+    const made =
+      gameMap === CustomGameMap && world !== undefined
+        ? prepareWorld(
+            world,
+            (typeof nations === "number" ? nations : 0) +
+              info.players.length +
+              3,
+          )
+        : Promise.resolve();
+    const loaded = made.then(() => loadCachedTerrainMap(gameMap, gameMapSize));
+    // Failures surface where it's awaited.
+    loaded.catch(() => {});
+    // The page would only wait for the map: what takes it long goes here.
+    const mixer = audioMixer() ?? initAudioMixer(this.settings);
+    warmNoise();
+    const terrain = await loaded;
     if (this.left) return;
     this.handlers.onLoading?.("world");
     const worker = new WorkerClient(info, you);
     this.worker = worker;
-    await worker.initialize();
-    if (this.left) return;
+    const started = worker.initialize();
+    started.catch(() => {});
 
     const config = new Config(info.config, false, false);
     const game = new GameView(worker, config, terrain, you, info.gameID);
@@ -220,10 +230,12 @@ export class Session {
       overlay,
       this.settings,
     );
+    if (this.left) return stage.dispose();
     this.stage = stage;
     this.cleanups.push(() => stage.dispose());
+    await started;
+    if (this.left) return;
 
-    const mixer = audioMixer() ?? initAudioMixer(this.settings);
     const sounds = new SoundManager(this.bus, mixer);
     this.cleanups.push(() => sounds.dispose());
 

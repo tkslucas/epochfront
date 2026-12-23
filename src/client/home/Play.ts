@@ -11,10 +11,16 @@ export type Game = typeof import("./game");
 let loading: Promise<Game> | null = null;
 /** Fetches the game's code; call early, it's only fetched once. */
 export function loadGame(): Promise<Game> {
-  loading ??= import("./game").catch((e: unknown) => {
-    loading = null;
-    throw e;
-  });
+  loading ??= import("./game").then(
+    (game) => {
+      void game.fetchAhead();
+      return game;
+    },
+    (e: unknown) => {
+      loading = null;
+      throw e;
+    },
+  );
   return loading;
 }
 
@@ -57,7 +63,7 @@ async function outdated(): Promise<boolean> {
 
 /** Turns behind at which a game counts as caught up. */
 const CAUGHT_UP = 15;
-const LEAST_MS = 1100;
+const LEAST_MS = 700;
 
 /** One visit to a game, as the page around it sees it. */
 export class Play {
