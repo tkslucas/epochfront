@@ -69,7 +69,7 @@ export const TECHS = [
     name: "Sailing",
     age: 0,
     path: "gold",
-    icon: "galley",
+    icon: "trireme",
     requires: [],
     mods: { gold: 0.06 },
     unlocks: [UnitType.TransportShip],
@@ -84,7 +84,7 @@ export const TECHS = [
     icon: "quill-ink",
     requires: [],
     mods: { science: 0.1 },
-    effect: "Allies and trade abroad teach you science",
+    effect: "Allies and trade teach science",
     eureka: {
       text: "Border another civilization",
       rule: { kind: "meet", n: 1 },

@@ -87,7 +87,7 @@ export function centerItem(t: RadialTarget): RadialItem {
     return {
       id: "boat",
       label: renderTroops(troops),
-      icon: "galley",
+      icon: "trireme",
       detail: "Send a boat",
       run: new SendBoatAttackIntentEvent(tile, troops),
     };
@@ -188,7 +188,7 @@ export function rootItems(t: RadialTarget): RadialItem[] {
     items.push({
       id: "sail",
       label: "Boat",
-      icon: "galley",
+      icon: "trireme",
       disabled: !canSail(t),
       run: new SendBoatAttackIntentEvent(tile, sending(t)),
     });

@@ -65,7 +65,7 @@ const LOOK: Partial<Record<MessageType, readonly [string, Tone]>> = {
   [MessageType.CONQUERED_PLAYER]: ["skull-crossed-bones", "good"],
   [MessageType.SAM_HIT]: ["radar-dish", "good"],
   [MessageType.SAM_MISS]: ["radar-dish", "warn"],
-  [MessageType.CAPTURED_ENEMY_UNIT]: ["galley", "good"],
+  [MessageType.CAPTURED_ENEMY_UNIT]: ["trireme", "good"],
   [MessageType.UNIT_DESTROYED]: ["broken-shield", "bad"],
   [MessageType.ALLIANCE_ACCEPTED]: ["shaking-hands", "good"],
   [MessageType.ALLIANCE_BROKEN]: ["broken-shield", "bad"],
@@ -482,7 +482,7 @@ export class Feed extends HudElement {
       class="hud-row hud-danger"
       @click=${() => this.emit(new GoToUnitEvent(first))}
     >
-      ${icon(boats ? "galley" : "nuclear-bomb", "size-4 text-bad")}
+      ${icon(boats ? "trireme" : "nuclear-bomb", "size-4 text-bad")}
       <span class="min-w-0 flex-1 truncate"
         >${INCOMING[first.type()] ?? "Missile from"} ${from}</span
       >
@@ -510,7 +510,7 @@ export class Feed extends HudElement {
 
   private boat(unit: UnitView): TemplateResult {
     return this.mine({
-      glyph: "galley",
+      glyph: "trireme",
       name: "Boat",
       troops: unit.troops(),
       leaving: unit.transportShipState().isRetreating,

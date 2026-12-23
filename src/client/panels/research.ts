@@ -104,7 +104,7 @@ export function unlocksOf(def: TechDef, age: number): Unlock[] {
   for (const type of def.unlocks ?? []) {
     if (type === UnitType.TransportShip) {
       out.push({
-        icon: "galley",
+        icon: "trireme",
         name: "Boats",
         does: "Send troops across water",
         kind: "building",
@@ -122,6 +122,14 @@ export function unlocksOf(def: TechDef, age: number): Unlock[] {
     out.push({
       ...buildingLook(turns.type, Math.max(age, def.age), true),
       kind: "building",
+    });
+  }
+  if (def.effect !== undefined) {
+    out.push({
+      icon: "sparkles",
+      name: def.effect,
+      does: "",
+      kind: "effect",
     });
   }
   for (const r of RESOURCES) {
@@ -144,14 +152,6 @@ export function unlocksOf(def: TechDef, age: number): Unlock[] {
         kind: "wonder",
       });
     }
-  }
-  if (def.effect !== undefined) {
-    out.push({
-      icon: "sparkles",
-      name: def.effect,
-      does: "",
-      kind: "effect",
-    });
   }
   return out;
 }

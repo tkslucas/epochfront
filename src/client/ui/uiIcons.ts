@@ -38,7 +38,7 @@ export const UI_ICONS = [
   "team-idea",
   "person",
   "backward-time",
-  "galley",
+  "trireme",
   "flying-flag",
   "skull-crossed-bones",
   "sparkles",
