@@ -42,6 +42,7 @@ import {
   VOYAGE_COUNTDOWN_SECONDS,
 } from "@openfront/engine-api/epoch/Structures";
 import {
+  LEARN_CHOICE_TICKS,
   type QueuePlace,
   requeue,
   type TechDef,
@@ -489,6 +490,23 @@ export class EpochSystem {
     this.addScience(player, e, e.science * pace);
     this.checkEurekas(player, e);
     this.offerGoldenAge(player, e);
+    this.offerTech(player, e);
+  }
+
+  /** Gives a player with nothing to learn a while to choose, then chooses. */
+  private offerTech(player: Player, e: PlayerEpoch): void {
+    if (player.type() !== PlayerType.Human) return;
+    const next =
+      e.queue.length > 0 ? null : e.next((t) => this.costOf(player, t));
+    if (next === null) {
+      e.learnBy = null;
+      return;
+    }
+    const now = this.game.ticks();
+    e.learnBy ??= now + LEARN_CHOICE_TICKS;
+    if (now < e.learnBy) return;
+    e.learnBy = null;
+    this.research(player, next.id as TechId, "first");
   }
 
   /** Puts the next golden age on offer, and picks once time is up. */
@@ -1004,6 +1022,10 @@ export class EpochSystem {
       current === null || e.queue[0] === current.id
         ? [...e.queue]
         : [current.id as TechId, ...e.queue.filter((id) => id !== current.id)];
+    const next =
+      e.learnBy === null || e.queue.length > 0
+        ? null
+        : e.next((t) => this.costOf(player, t));
     const perTick = Number(this.game.config().goldAdditionRate(player));
     return {
       player: player.smallID(),
@@ -1017,6 +1039,8 @@ export class EpochSystem {
       goldRate: perTick * 10 + Math.round(e.tradeRate),
       tradeRate: Math.round(e.tradeRate),
       chooseBy: e.chooseBy,
+      learnNext:
+        next === null ? null : { tech: next.id as TechId, at: e.learnBy! },
       scoutPrice: this.priceOfScout(player),
       resources: Object.fromEntries(e.resources),
       heritageAt: e.heritageAt,

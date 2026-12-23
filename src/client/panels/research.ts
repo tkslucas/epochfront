@@ -184,6 +184,8 @@ export interface Suggestion {
 export function suggestTechs(
   states: ReadonlyMap<TechId, TechState>,
   age: number,
+  /** Always among them. */
+  sure?: TechId,
   count = 3,
 ): Suggestion[] {
   const open = [...states.values()].filter((s) => s.status === "available");
@@ -221,13 +223,14 @@ export function suggestTechs(
     }
     return { state, why, score };
   });
-  return scored
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        pathIndex(a.state.def.path) - pathIndex(b.state.def.path),
-    )
-    .slice(0, count);
+  const best = scored.sort(
+    (a, b) =>
+      b.score - a.score ||
+      pathIndex(a.state.def.path) - pathIndex(b.state.def.path),
+  );
+  const at = best.findIndex((s) => s.state.def.id === sure);
+  if (at >= count) best.splice(count - 1, 0, ...best.splice(at, 1));
+  return best.slice(0, count);
 }
 
 export const ageName = (age: number): string =>

@@ -19,6 +19,7 @@ import type {
   Moment,
 } from "@openfront/engine-api/epoch/State";
 import {
+  LEARN_CHOICE_TICKS,
   EUREKA_SHARE,
   type QueuePlace,
   requeue,
@@ -482,6 +483,10 @@ export class FakeWorld {
       goldRate: 1200,
       tradeRate: 0,
       chooseBy: this.chooseBy,
+      learnNext:
+        this.queue.length > 0
+          ? null
+          : { tech: "writing", at: this.now + LEARN_CHOICE_TICKS / 2 },
       scoutPrice: 0,
       resources: {},
       heritageAt: null,

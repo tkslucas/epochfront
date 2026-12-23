@@ -3,7 +3,10 @@ import {
   LAST_AGE,
   TECHS_TO_ADVANCE,
 } from "@openfront/engine-api/epoch/Ages";
-import type { TechId } from "@openfront/engine-api/epoch/Techs";
+import {
+  LEARN_CHOICE_TICKS,
+  type TechId,
+} from "@openfront/engine-api/epoch/Techs";
 import { html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { icon } from "../ui/Icon";
@@ -19,9 +22,6 @@ import {
   techsToAdvance,
 } from "./research";
 
-const perSecond = (x: number): string =>
-  x < 100 ? x.toFixed(1) : `${Math.round(x)}`;
-
 /** What is being learned, or a few good things to learn. */
 @customElement("ef-research-card")
 export class ResearchCard extends PanelElement {
@@ -33,7 +33,7 @@ export class ResearchCard extends PanelElement {
     if (hub === null || own === null || own === undefined) return nothing;
     const states = techStates(own, hub.age);
     const now = own.queue.length > 0 ? states.get(own.queue[0]) : undefined;
-    if (this.compact) return this.pill(now, own.science);
+    if (this.compact) return this.pill(now, this.gone());
     return html`<section class="panel overflow-hidden" aria-label="Research">
       ${this.age(own.known)}
       ${
@@ -77,10 +77,18 @@ export class ResearchCard extends PanelElement {
     </div>`;
   }
 
+  /** How much of the time to choose has passed, 0 to 1. */
+  private gone(): number {
+    const { hub } = this;
+    const at = hub?.own?.learnNext?.at;
+    if (at === undefined || hub === null) return 0;
+    const left = at - hub.context.game.ticks();
+    return Math.min(1, Math.max(0, 1 - left / LEARN_CHOICE_TICKS));
+  }
+
   private openTree = () => this.hub?.toggle("research");
 
-  private pill(now: TechState | undefined, science: number): TemplateResult {
-    const { hub } = this;
+  private pill(now: TechState | undefined, gone: number): TemplateResult {
     return html`<button
       class="panel flex h-11 w-full items-center gap-2 rounded-full px-1.5 pr-3 text-left ${
         now === undefined ? "animate-glow" : ""
@@ -89,22 +97,18 @@ export class ResearchCard extends PanelElement {
       @click=${this.openTree}
     >
       ${ring(
-        now === undefined ? 0 : now.have / now.cost,
-        "var(--color-science)",
+        now === undefined ? gone : now.have / now.cost,
+        now === undefined ? "var(--color-gold)" : "var(--color-science)",
         icon(now?.def.icon ?? "erlenmeyer", "size-4"),
         34,
         2.5,
       )}
       <span class="min-w-0 flex-1 leading-tight">
         <span class="block truncate text-sm font-bold"
-          >${now?.def.name ?? "Research"}</span
+          >${now?.def.name ?? "Learn"}</span
         >
         <span class="block truncate text-xs text-paper-dim"
-          >${
-            now === undefined || hub === null
-              ? `${perSecond(science)} science`
-              : clock(now.seconds)
-          }</span
+          >${now === undefined ? "Pick one" : clock(now.seconds)}</span
         >
       </span>
     </button>`;
@@ -163,16 +167,20 @@ export class ResearchCard extends PanelElement {
   }
 
   private choose(states: ReturnType<typeof techStates>): TemplateResult {
-    const age = this.hub!.age;
+    const { age, own } = this.hub!;
+    const next = own?.learnNext?.tech;
+    const gone = this.gone();
     return html`<div class="p-3">
       <div class="flex items-center justify-between gap-2">
         <h2 class="panel-title text-lg">Choose what to learn</h2>
       </div>
       <div class="mt-2 flex flex-col gap-1.5">
-        ${suggestTechs(states, age).map(
+        ${suggestTechs(states, age, next).map(
           ({ state, why }) =>
             html`<button
-              class="ef-choice flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left"
+              class="ef-choice ${
+                state.def.id === next ? "ef-choice-next" : ""
+              } flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left"
               @click=${() => this.hub?.research(state.def.id)}
             >
               <span class="seal size-8 text-science"
@@ -190,6 +198,14 @@ export class ResearchCard extends PanelElement {
               <span class="text-sm text-paper-dim"
                 >${clock(state.seconds)}</span
               >
+              ${
+                state.def.id === next
+                  ? html`<i
+                      title="Starts by itself when this is full"
+                      style="transform:scaleX(${gone.toFixed(3)})"
+                    ></i>`
+                  : nothing
+              }
             </button>`,
         )}
       </div>

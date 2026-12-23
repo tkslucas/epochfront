@@ -29,6 +29,21 @@
   border-color: rgb(116 187 228 / 0.7);
 }
 
+/* What is learned if nobody chooses: it starts once the bar is full. */
+.ef-choice-next {
+  position: relative;
+  overflow: hidden;
+  border-color: rgb(240 213 144 / 0.7);
+}
+.ef-choice-next > i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: #f0d590;
+  transform-origin: left;
+  transition: transform 0.5s linear;
+}
+
 /* Gold leaf, for golden ages only. */
 .ef-gilded {
   position: relative;

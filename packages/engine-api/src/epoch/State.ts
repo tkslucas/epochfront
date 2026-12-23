@@ -42,6 +42,8 @@ export interface EpochPrivate {
   tradeRate: number; // of that, from ships, trains and piracy
   /** When the golden age on offer is picked for them; null without one. */
   chooseBy: Tick | null;
+  /** What they learn next if they don't choose, and when; null while learning. */
+  learnNext: { tech: TechId; at: Tick } | null;
   /** Gold the next scout costs. */
   scoutPrice: number;
   resources: Partial<Record<ResourceId, number>>;

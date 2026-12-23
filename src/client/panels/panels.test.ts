@@ -18,6 +18,7 @@ function own(over: Partial<EpochPrivate> = {}): EpochPrivate {
     goldRate: 0,
     tradeRate: 0,
     chooseBy: null,
+    learnNext: null,
     scoutPrice: 0,
     resources: {},
     heritageAt: null,

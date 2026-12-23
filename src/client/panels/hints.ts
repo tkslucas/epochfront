@@ -88,7 +88,7 @@ export const HINTS: readonly HintRule[] = [
     when: ({ own }) =>
       own !== null && own.queue.length === 0
         ? {
-            text: "Choose something to learn. Technologies open buildings, and two of an age open the next.",
+            text: "Choose something to learn, or the marked one starts when its bar is full. Technologies open buildings, and two of an age open the next.",
             open: "research",
           }
         : null,

@@ -9,7 +9,7 @@ A real-time territory game built on OpenFront's engine, with Civilization's arc:
 1. You pick a start on a parchment map: only coastlines are drawn.
 2. The ground around your land turns from paper into a 3D world as you grow. Villages, resources and natural wonders appear.
 3. Every technology adds one or two things to the build bar, which starts nearly empty. Strategic resources show up when you learn to use them, sometimes on someone else's land. Scouts (the first is free, two at most) go where you send them, then wander toward villages and natural wonders in sight until their supplies run out; your land and your allies' use none, every find restocks them, and a click turns them elsewhere (`engine/src/epoch/Scouting.ts`). With Printing Press they become spies: they hide for ten seconds in a rival's market, elders' hall or fort, to take a tenth of the gold saved, copy up to a minute of science, or stop the fort for 20 seconds. Gold and science count once they are on friendly land, working forts catch those within 15 tiles, and a visited building is on its guard for a minute (`engine/src/epoch/Spying.ts`).
-4. Two of an age's three technologies carry you into the next. Your cities, ships and armies change with it, and it brings a golden age: pick which within 30 seconds, or your path picks.
+4. Two of an age's three technologies carry you into the next. Your cities, ships and armies change with it, and it brings a golden age: pick which within 30 seconds, or your path picks. The same goes for what to learn: with nothing chosen for 30 seconds, the marked technology starts by itself.
 5. You win by land (65%), by the star voyage (spaceport, three stages, a countdown everyone sees), or by heritage (hold 8 wonders for 3 minutes).
 
 ## Three paths

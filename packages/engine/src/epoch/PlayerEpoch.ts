@@ -41,6 +41,8 @@ export class PlayerEpoch {
   goldenAges = 0;
   /** When the next one is picked for the player, once on offer. */
   chooseBy: Tick | null = null;
+  /** When a tech is picked for the player, with nothing to learn. */
+  learnBy: Tick | null = null;
   scoutsSent = 0;
   edict: { id: EdictId; until: Tick } | null = null;
 
@@ -92,6 +94,7 @@ export class PlayerEpoch {
       banked: this.banked,
       goldenAges: this.goldenAges,
       chooseBy: this.chooseBy,
+      learnBy: this.learnBy,
       scoutsSent: this.scoutsSent,
       edict: this.edict === null ? null : { ...this.edict },
       deeds: { ...this.deeds },
@@ -121,6 +124,7 @@ export class PlayerEpoch {
     e.banked = s.banked;
     e.goldenAges = s.goldenAges;
     e.chooseBy = s.chooseBy;
+    e.learnBy = s.learnBy;
     e.scoutsSent = s.scoutsSent;
     e.edict = s.edict;
     e.deeds = s.deeds;
@@ -176,6 +180,22 @@ export class PlayerEpoch {
       !this.known.has(tech.id as TechId) &&
       tech.requires.every((r) => this.known.has(r as TechId))
     );
+  }
+
+  /** What to learn when nobody says: this age first, its path's, the quickest. */
+  next(costOf: (tech: TechDef) => number): TechDef | null {
+    const { path } = civDef(this.civ);
+    const left = (t: TechDef) =>
+      costOf(t) - (this.progress.get(t.id as TechId) ?? 0);
+    const [best] = (TECHS as readonly TechDef[])
+      .filter((t) => this.canResearch(t))
+      .sort(
+        (a, b) =>
+          b.age - a.age ||
+          Number(b.path === path) - Number(a.path === path) ||
+          left(a) - left(b),
+      );
+    return best ?? null;
   }
 
   techsOfAge(age: number): number {

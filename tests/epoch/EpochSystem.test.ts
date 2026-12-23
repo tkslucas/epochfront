@@ -1,7 +1,11 @@
 import type { CivId } from "@openfront/engine-api/epoch/Civs";
 import { GOLDEN_CHOICE_TICKS } from "@openfront/engine-api/epoch/GoldenAges";
 import type { Moment } from "@openfront/engine-api/epoch/State";
-import { TECHS, type TechId } from "@openfront/engine-api/epoch/Techs";
+import {
+  LEARN_CHOICE_TICKS,
+  TECHS,
+  type TechId,
+} from "@openfront/engine-api/epoch/Techs";
 import {
   Difficulty,
   type PlayerID,
@@ -184,6 +188,30 @@ describe("research", () => {
     w.epoch.callEdict(w.a, "conquest");
     expect(e.edict).toMatchObject({ id: "conquest" });
     expect(e.goldenAges).toBe(0);
+  });
+
+  test("with nothing to learn, a tech starts by itself in the end", async () => {
+    const w = await world(["britain", "greece"]);
+    const e = w.epoch.of(w.a)!;
+    w.run(20);
+    expect(e.learnBy).not.toBeNull();
+    expect(e.queue).toEqual([]);
+    // Choosing stops the clock, and emptying the queue starts it again.
+    w.epoch.research(w.a, "writing", "first");
+    w.run(10);
+    expect(e.learnBy).toBeNull();
+    w.epoch.research(w.a, "writing", "out");
+    w.run(LEARN_CHOICE_TICKS - 20);
+    expect(e.queue).toEqual([]);
+    w.run(40);
+    expect(e.queue).toHaveLength(1);
+    // Later ages start with the path's own.
+    e.queue = [];
+    e.age = 1;
+    teach(w, w.a, "bronze_working", "writing");
+    w.run(LEARN_CHOICE_TICKS + 20);
+    const [id] = e.queue;
+    expect(id).toBe("currency");
   });
 
   test("a tech is out of reach until its age", async () => {

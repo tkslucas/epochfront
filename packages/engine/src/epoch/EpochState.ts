@@ -27,6 +27,7 @@ export const PlayerEpochSchema = z.object({
   banked: zFinite(),
   goldenAges: zInt(),
   chooseBy: zInt().nullable(),
+  learnBy: zInt().nullable(),
   scoutsSent: zInt(),
   edict: z.object({ id: z.enum(EDICT_IDS), until: zInt() }).nullable(),
   deeds: z.object({

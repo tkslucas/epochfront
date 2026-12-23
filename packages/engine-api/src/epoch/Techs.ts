@@ -41,6 +41,9 @@ export interface TechDef {
   line: string;
 }
 
+/** Ticks with nothing to learn before a tech is picked for the player. */
+export const LEARN_CHOICE_TICKS = 30 * 10;
+
 /** Science a tech of each age costs, before speed and eurekas. */
 export const TECH_BASE_COST = [
   360, 720, 2100, 5800, 13_000, 23_000, 36_000, 52_000,
