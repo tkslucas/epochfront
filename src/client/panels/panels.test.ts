@@ -105,7 +105,7 @@ describe("story", () => {
     expect(calls(3)!.kind).toBe("toast");
   });
 
-  it("keeps wonders that are none of ours out of the way", () => {
+  it("keeps what is none of ours out of the way", () => {
     const wonder = "great_pyramid";
     const taken = (player: number, from: number) =>
       tell({ kind: "wonder_taken", player, from, wonder, tile: 5 }, teller)!;
@@ -115,6 +115,10 @@ describe("story", () => {
     expect(
       tell({ kind: "wonder_built", player: 2, wonder, tile: 5 }, teller)!.kind,
     ).toBe("aside");
+    const beats = (player: number) =>
+      tell({ kind: "conquest", player, loser: 3 }, teller)!.kind;
+    expect(beats(2)).toBe("aside");
+    expect(beats(1)).toBe("banner");
   });
 
   it("tells a burst as one toast", () => {

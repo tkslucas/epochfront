@@ -1,4 +1,3 @@
-import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import type { GameEvent } from "@openfront/shared/EventBus";
 import type { PlayerView } from "../view";
 
@@ -28,6 +27,6 @@ export class AsideEvent implements GameEvent {
   constructor(
     public readonly icon: string,
     public readonly text: string,
-    public readonly tile: TileRef,
+    public readonly look: () => void,
   ) {}
 }

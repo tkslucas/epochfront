@@ -103,7 +103,7 @@ export class Feed extends HudElement {
         icon: e.icon,
         tone: "plain",
         text: e.text,
-        look: () => this.at(e.tile),
+        look: e.look,
       }),
     );
   }

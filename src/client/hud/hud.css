@@ -178,6 +178,26 @@ ef-feed {
 .hud[data-phase="watch"] .hud-cards {
   display: none;
 }
+/* Fills until the world begins. */
+.hud-until {
+  overflow: hidden;
+  height: 8px;
+  margin-top: 0.6rem;
+  border-radius: 4px;
+  background: rgb(255 240 210 / 0.14);
+}
+.hud-until > i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    var(--color-brass-light),
+    var(--color-gold)
+  );
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
 .hud-corner {
   display: flex;
   flex: none;

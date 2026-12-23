@@ -53,7 +53,7 @@ export interface Aside {
   kind: "aside";
   icon: string;
   title: string;
-  tile: TileRef;
+  look: { tile?: TileRef; player?: number };
 }
 
 export type Story = Banner | Toast | Ceremony | Aside;
@@ -107,11 +107,11 @@ export function tell(m: Moment, t: Teller): Story | null {
     look,
   });
 
-  const aside = (icon: string, title: string, tile: TileRef): Aside => ({
+  const aside = (icon: string, title: string, look: Aside["look"]): Aside => ({
     kind: "aside",
     icon,
     title,
-    tile,
+    look,
   });
 
   switch (m.kind) {
@@ -223,7 +223,9 @@ export function tell(m: Moment, t: Teller): Story | null {
       const def = wonderDef(m.wonder);
       const look = { tile: m.tile };
       if (!mine)
-        return aside(def.icon, `${land} completes ${def.name}`, m.tile);
+        return aside(def.icon, `${land} completes ${def.name}`, {
+          tile: m.tile,
+        });
       return {
         kind: "banner",
         tone: "mine",
@@ -270,12 +272,12 @@ export function tell(m: Moment, t: Teller): Story | null {
           look,
         };
       }
-      return aside(def.icon, `${land} takes ${def.name}`, m.tile);
+      return aside(def.icon, `${land} takes ${def.name}`, { tile: m.tile });
     }
     case "wonder_fallen": {
       const def = wonderDef(m.wonder);
       const title = `${def.name} has fallen`;
-      if (!mine) return aside(def.icon, title, m.tile);
+      if (!mine) return aside(def.icon, title, { tile: m.tile });
       return {
         kind: "banner",
         tone: "bad",
@@ -298,7 +300,7 @@ export function tell(m: Moment, t: Teller): Story | null {
           line: "Its land and its people are yours",
         };
       }
-      return world("crossed-swords", `${land} conquers ${name}`, "", {
+      return aside("crossed-swords", `${land} conquers ${name}`, {
         player: m.player,
       });
     }

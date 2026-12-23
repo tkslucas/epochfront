@@ -78,8 +78,8 @@ export class Moments extends PanelElement {
           (hub.me?.outgoingAttacks() ?? []).some((a) => a.targetID === id),
       });
       if (story?.kind === "aside") {
-        const { icon, title, tile } = story;
-        hub.context.bus.emit(new AsideEvent(icon, title, tile));
+        const { icon, title, look } = story;
+        hub.context.bus.emit(new AsideEvent(icon, title, () => hub.look(look)));
       } else if (story !== null) this.enqueue(story, now);
     }
     this.pace();

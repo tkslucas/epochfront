@@ -1,7 +1,6 @@
 import { html, nothing } from "lit";
 import { customElement } from "lit/decorators.js";
 import { Platform } from "../Platform";
-import { wait } from "./format";
 import { HudElement } from "./HudElement";
 
 /** The first decision of the game: where to settle. */
@@ -12,7 +11,7 @@ export class SpawnPrompt extends HudElement {
     if (!game.inSpawnPhase()) return nothing;
     const settled = me?.hasSpawned() === true;
     const random = game.config().isRandomSpawn();
-    const left = (game.config().numSpawnPhaseTurns() - game.ticks()) / 10;
+    const gone = Math.min(1, game.ticks() / game.config().numSpawnPhaseTurns());
     // A solo game begins the moment you choose.
     const counts = !this.context.transport.isLocal;
     const title = settled
@@ -24,10 +23,21 @@ export class SpawnPrompt extends HudElement {
       <div class="font-title text-2xl leading-tight">${title}</div>
       ${
         counts
-          ? html`<div class="mt-1 text-paper-dim">
-              ${settled && !random ? "You can still move. " : ""}The world
-              begins in <b class="text-paper">${wait(left)}</b>
-            </div>`
+          ? html`${
+                settled && !random
+                  ? html`<div class="mt-1 text-paper-dim">
+                      You can still move
+                    </div>`
+                  : nothing
+              }
+              <div
+                class="hud-until"
+                role="progressbar"
+                aria-label="Until the world begins"
+                aria-valuenow=${Math.round(gone * 100)}
+              >
+                <i style="transform:scaleX(${gone.toFixed(3)})"></i>
+              </div>`
           : nothing
       }
     </div>`;
