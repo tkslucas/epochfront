@@ -8,7 +8,7 @@ import { configDefaults } from "vitest/config";
 const root = import.meta.dirname;
 const resources = path.join(root, "resources");
 
-/** Upstream ships 155 maps; these are the ones the game offers. */
+/** The maps the game offers; the others in resources/maps are for tests. */
 const MAPS = [
   "world",
   "europeclassic",

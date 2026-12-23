@@ -10,7 +10,7 @@ Built on [OpenFront](https://github.com/openfrontio/OpenFrontIO), © OpenFront a
 - **Music and cues:** synthesized live by code in this repository.
 - **Maps, sound effects and 2D atlases:** OpenFront, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
-The rest of this file is OpenFront's.
+The rest of this file is OpenFront's. It also credits maps, flags and images that this fork no longer carries.
 
 ## Code
 

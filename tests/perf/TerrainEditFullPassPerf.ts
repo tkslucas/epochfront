@@ -1,6 +1,6 @@
 /**
  * Measures the scenario editor's terrain edits on a stock map, by default
- * the largest (World 10000, 10000x5000), against loading it into an editor
+ * the world, against loading it into an editor
  * engine: a brush stroke's local repair (set_terrain), the terrain pass at
  * the stroke's end (end_terrain_edit), and the water graph rebuild that
  * waits for test play and export (rebuildWaterGraph).
@@ -37,7 +37,7 @@ function ms(v: number | undefined): string {
   return v === undefined ? "-" : v.toFixed(0);
 }
 
-const mapName = process.argv[2] ?? "world10000";
+const mapName = process.argv[2] ?? "world";
 const dir = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../resources/maps",

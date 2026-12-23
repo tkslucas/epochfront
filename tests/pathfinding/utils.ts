@@ -125,7 +125,7 @@ export async function getScenario(
   const start = performance.now();
   const currentDir = dirname(fileURLToPath(import.meta.url));
   const projectRoot = path.join(currentDir, "../..");
-  const mapsDirectory = path.join(projectRoot, "resources/maps");
+  const mapsDirectory = path.join(projectRoot, "tests/testdata/maps");
   const game = await setupFromPath(mapsDirectory, scenario.MAP_NAME, {
     disableNavMesh: !enableNavMesh,
   });
