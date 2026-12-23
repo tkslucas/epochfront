@@ -77,8 +77,10 @@ export interface Scout {
   from: Tick;
   /** When they reach the end of the path, to choose another. */
   until: Tick;
-  /** When their supplies run out. */
-  ends: Tick;
+  /** Ticks of supplies left when they last left friendly land, or now if they are on it. */
+  left: number;
+  /** Since when supplies run down; null on friendly land, where they don't. */
+  away: Tick | null;
 }
 
 /** Things worth telling: feed, banners, sounds, and the final chronicle. */

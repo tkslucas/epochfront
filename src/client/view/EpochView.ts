@@ -14,6 +14,7 @@ import type { TechId } from "@openfront/engine-api/epoch/Techs";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import type { Tick } from "@openfront/engine-api/game/GameTypes";
 import type { EpochGameUpdate } from "@openfront/engine-api/game/GameUpdates";
+import { suppliesLeft } from "@openfront/engine-lib/epoch/Scouts";
 
 export type TimedMoment = Moment & { tick: Tick };
 
@@ -59,7 +60,7 @@ export class EpochView {
       this.moments.push(...(u.moments ?? []));
     }
     for (const s of this.scouts.values()) {
-      if (now >= s.ends) this.scouts.delete(s.id);
+      if (suppliesLeft(s, now) <= 0) this.scouts.delete(s.id);
     }
     this.chronicle.push(...this.moments);
   }

@@ -1,5 +1,5 @@
 import type { Scout } from "@openfront/engine-api/epoch/State";
-import { scoutAt, scoutSupplies } from "@openfront/engine-lib/epoch/Scouts";
+import { scoutAt, scoutSupplies, suppliesLeft } from "@openfront/engine-lib/epoch/Scouts";
 import type { EpochView } from "../../../view/EpochView";
 import { unitModel } from "../../models";
 import { clamp01, smooth } from "../core/Env";
@@ -58,7 +58,7 @@ export class Scouts {
       if (seen <= 0) continue;
       const px = env.pixelsAt(x, y, z);
       const color = context.colorOf(s.player).fill;
-      const here = seen * clamp01((s.ends - now) / 5);
+      const here = seen * clamp01(suppliesLeft(s, now) / 5);
       const show = smooth(1.6, 2.6, px);
       if (show > 0) {
         const age = context.ageOf(s.player);
@@ -72,7 +72,7 @@ export class Scouts {
         if (!wet && px > 5 && Math.random() < env.dt * 3) fx.puffs.puff(x, y + 0.1, z, 0, 0.3, 0, 0.9, 0.08, 0.24, 0, DUST, 1);
       }
       // What is left of the supplies, for its own people.
-      const left = s.player === this.me ? clamp01((s.ends - now) / scoutSupplies(context.ageOf(s.player))) : -1;
+      const left = s.player === this.me ? clamp01(suppliesLeft(s, now) / scoutSupplies(context.ageOf(s.player))) : -1;
       if (show > 0.5 && left >= 0) badges.badge(x, y + 5 * Math.min(1, 7 / px), z, 14, 14, Shape.Round, 0, color, 0, 0, 0, left, Progress.Building, here);
       if (show < 1) badges.badge(x, y, z, 0, 15, Shape.Round, iconCell("spyglass"), color, (1 - show) * here, 0, 0, show > 0.5 ? -1 : left, Progress.Building, here);
     }

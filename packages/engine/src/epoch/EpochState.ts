@@ -87,7 +87,8 @@ export const EpochStateSchema = z.object({
       path: zInt().array(),
       from: zInt(),
       until: zInt(),
-      ends: zInt(),
+      left: zInt(),
+      away: zInt().nullable(),
       trail: zInt().array(),
     })
     .array(),

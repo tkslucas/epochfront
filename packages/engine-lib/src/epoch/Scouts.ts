@@ -30,8 +30,13 @@ export const scoutPrice = (sent: number, age: number): number =>
 export const SCOUT_SIGHT = 45;
 export const HOME_SIGHT = 30;
 
-/** Ticks a scout lasts out of sight of home, without finding anything. */
+/** Ticks a scout lasts away from friendly land, without finding anything. */
 export const scoutSupplies = (age: number): number => 200 + 20 * age;
+
+export const suppliesLeft = (
+  s: { left: number; away: number | null },
+  now: number,
+): number => (s.away === null ? s.left : Math.max(0, s.left - (now - s.away)));
 
 const middle = (map: GameMap, x: number, y: number): TileRef | null => {
   const tx = x * STEP + STEP / 2;
@@ -57,18 +62,19 @@ export function scoutPath(
   const goal = cell(to);
   const [gx, gy] = [goal % columns, Math.floor(goal / columns)];
   const start = cell(from);
-  const came = new Map<number, number>([[start, -1]]);
-  const cost = new Map<number, number>([[start, 0]]);
+  const came = new Int32Array(columns * rows);
+  const cost = new Int32Array(columns * rows).fill(0x7fffffff);
+  cost[start] = 0;
   // One bucket a tick: whole costs need no heap.
-  const buckets: number[][] = Array.from({ length: ticks + 1 }, () => []);
-  buckets[0].push(start);
+  const buckets: (number[] | undefined)[] = [[start]];
   let best = start;
   let least = Infinity;
-  search: for (let now = 0; now <= ticks; now++) {
+  search: for (let now = 0; now < buckets.length; now++) {
     const bucket = buckets[now];
+    if (bucket === undefined) continue;
     for (let i = 0; i < bucket.length; i++) {
       const at = bucket[i];
-      if (cost.get(at) !== now) continue;
+      if (cost[at] !== now) continue;
       const x = at % columns;
       const y = Math.floor(at / columns);
       const left = (x - gx) * (x - gx) + (y - gy) * (y - gy);
@@ -86,15 +92,15 @@ export function scoutPath(
         if (!sails && !map.isLand(tile)) continue;
         const next = ny * columns + nx;
         const then = now + (w < 4 ? STRAIGHT : ACROSS);
-        if (then > ticks || then >= (cost.get(next) ?? Infinity)) continue;
-        cost.set(next, then);
-        came.set(next, at);
-        buckets[then].push(next);
+        if (then > ticks || then >= cost[next]) continue;
+        cost[next] = then;
+        came[next] = at;
+        (buckets[then] ??= []).push(next);
       }
     }
   }
   const path: TileRef[] = [];
-  for (let at = best; at !== start; at = came.get(at)!) {
+  for (let at = best; at !== start; at = came[at]) {
     path.push(middle(map, at % columns, Math.floor(at / columns))!);
   }
   path.push(from);

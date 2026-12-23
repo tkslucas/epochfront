@@ -11,6 +11,7 @@ import {
   scoutAt,
   scoutPath,
   scoutSupplies,
+  suppliesLeft,
 } from "@openfront/engine-lib/epoch/Scouts";
 import type { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import type { Game, Player } from "../game/Game";
@@ -21,6 +22,10 @@ const RESUPPLY = 100;
 const STRETCH = 90;
 /** Places considered for the next stretch. */
 const LOOKS = 14;
+/** Ticks an order may take: across any map, through friendly land. */
+const FAR = 4000;
+/** Places a scout remembers having been. */
+const MEMORY = 200;
 
 /** A scout and where they have been, so they don't go back. */
 export interface Walker extends Scout {
@@ -41,7 +46,8 @@ export interface ScoutingWorld {
 
 /**
  * Scouts go where they are sent, then wander: to a village or natural wonder
- * in sight, else to new ground, until their supplies run out.
+ * in sight, else to new ground, until their supplies run out. On their own and
+ * their friends' land they live off it, and supplies last.
  */
 export class Scouting {
   /** Scouts whose way the clients don't know yet. */
@@ -64,10 +70,10 @@ export class Scouting {
     if (from === null || this.of(me) >= MAX_SCOUTS) return false;
     const supplies = scoutSupplies(this.world.ageOf(me));
     const sails = this.world.sails(me);
-    const path = scoutPath(game.map(), from, to, supplies + STRETCH, sails);
+    const path = scoutPath(game.map(), from, to, FAR, sails);
     if (path.length < 2) return false;
     const now = game.ticks();
-    // Supplies last from where the land goes out of sight.
+    // The first steps, in sight of home, are free.
     const out = path.findIndex(
       (t) => game.euclideanDistSquared(t, from) > HOME_SIGHT * HOME_SIGHT,
     );
@@ -78,7 +84,8 @@ export class Scouting {
       path,
       from: now,
       until: now + pathTicks(game.width(), path),
-      ends: now + free + supplies,
+      left: free + supplies,
+      away: null,
       trail: [from],
     });
     this.told.add(id);
@@ -96,8 +103,7 @@ export class Scouting {
     const step = w.path.slice(index, index + 2);
     const at = step[step.length - 1];
     const sails = this.world.sails(w.player);
-    const left = Math.max(STRETCH, w.ends - now);
-    const path = scoutPath(game.map(), at, to, left, sails);
+    const path = scoutPath(game.map(), at, to, FAR, sails);
     if (path.length < 2) return;
     this.remember(w, w.path.slice(0, index + 1));
     w.from += pathTicks(game.width(), w.path.slice(0, index + 1));
@@ -110,31 +116,57 @@ export class Scouting {
   private remember(w: Walker, path: readonly TileRef[]): void {
     for (let i = 3; i < path.length; i += 4) w.trail.push(path[i]);
     w.trail.push(path[path.length - 1]);
+    if (w.trail.length > MEMORY) w.trail.splice(0, w.trail.length - MEMORY);
+  }
+
+  /** Whether a place is the player's, or an ally's or teammate's. */
+  private friendly(player: number, at: TileRef): boolean {
+    const { game } = this.world;
+    const owner = game.owner(at);
+    if (!owner.isPlayer()) return false;
+    if (owner.smallID() === player) return true;
+    const me = game.playerBySmallID(player);
+    return me.isPlayer() && me.isFriendly(owner);
+  }
+
+  private supply(w: Walker, left: number, away: Tick | null): void {
+    w.left = left;
+    w.away = away;
+    this.told.add(w.id);
   }
 
   /** Every few ticks. */
   walk(now: Tick): void {
     const { world } = this;
     const { game } = world;
-    const over = (w: Walker) => {
-      const player = game.playerBySmallID(w.player);
-      return now >= w.ends || !player.isPlayer() || !player.isAlive();
-    };
     for (const w of this.walkers) {
-      if (over(w)) continue;
+      if (suppliesLeft(w, now) <= 0) continue;
+      const player = game.playerBySmallID(w.player);
+      if (!player.isPlayer() || !player.isAlive()) {
+        this.supply(w, 0, now);
+        continue;
+      }
       const at = w.path[scoutAt(game.width(), w.path, now - w.from).index];
+      const fed = this.friendly(w.player, at);
+      if (fed !== (w.away === null)) {
+        this.supply(w, suppliesLeft(w, now), fed ? null : now);
+      }
       for (const f of world.features()) {
         if (!world.wants(f, w.player)) continue;
         const d = game.euclideanDistSquared(at, f.tile);
         const reach = f.kind === "landmark" ? SCOUT_SPOTS : SCOUT_REACH;
         if (d > reach * reach) continue;
         world.collect(f, w.player);
-        const most = now + scoutSupplies(world.ageOf(w.player));
-        w.ends = Math.max(w.ends, Math.min(most, w.ends + RESUPPLY));
-        this.told.add(w.id);
+        const most = scoutSupplies(world.ageOf(w.player));
+        const left = suppliesLeft(w, now);
+        const more = Math.max(left, Math.min(most, left + RESUPPLY));
+        this.supply(w, more, w.away === null ? null : now);
       }
       if (now >= w.until) this.wander(w, at, now);
     }
+    // One that ended early goes once the clients have heard.
+    const over = (w: Walker) =>
+      suppliesLeft(w, now) <= 0 && !this.told.has(w.id);
     if (this.walkers.some(over)) {
       this.walkers = this.walkers.filter((w) => !over(w));
     }
@@ -179,7 +211,7 @@ export class Scouting {
     return null;
   }
 
-  /** To the place farthest from where they have been and from home. */
+  /** To the place farthest from where they have been, off friendly land. */
   private towardNew(w: Walker, at: TileRef): TileRef[] | null {
     const { game } = this.world;
     const random = this.world.random();
@@ -194,7 +226,7 @@ export class Scouting {
       for (const been of w.trail) {
         worth = Math.min(worth, game.euclideanDistSquared(to, been));
       }
-      if (game.ownerID(to) === w.player) worth /= 8;
+      if (this.friendly(w.player, to)) worth /= 8;
       places.push({ to, worth });
     }
     places.sort((a, b) => b.worth - a.worth || a.to - b.to);
@@ -205,7 +237,7 @@ export class Scouting {
     return null;
   }
 
-  /** Those who set out, turned or found something since last asked. */
+  /** Those whose way or supplies changed since last asked. */
   news(): Scout[] {
     const news = this.walkers
       .filter((w) => this.told.has(w.id))

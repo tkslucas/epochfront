@@ -289,7 +289,7 @@ export class BuildBar extends HudElement {
         tipCard(
           "Scout",
           [
-            "Goes where you send them, then wanders until supplies run out. Villages and natural wonders restock them. Click a scout to send it elsewhere",
+            "Goes where you send them, then wanders until supplies run out. Your land and your allies' use none. Villages and natural wonders restock them. Click a scout to send it elsewhere",
             html`<span class="text-gold"
               >${price === 0 ? "The first is free" : `${renderNumber(price)} gold`}</span
             >`,

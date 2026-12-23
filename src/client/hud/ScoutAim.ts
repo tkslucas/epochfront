@@ -1,6 +1,10 @@
 import type { Scout } from "@openfront/engine-api/epoch/State";
 import { Cell } from "@openfront/engine-api/game/GameTypes";
-import { MAX_SCOUTS, scoutAt } from "@openfront/engine-lib/epoch/Scouts";
+import {
+  MAX_SCOUTS,
+  scoutAt,
+  suppliesLeft,
+} from "@openfront/engine-lib/epoch/Scouts";
 import { renderNumber } from "@openfront/engine-lib/Format";
 import { html, nothing } from "lit";
 import { customElement } from "lit/decorators.js";
@@ -165,7 +169,8 @@ export class ScoutAim extends HudElement {
     const { aiming } = this.context.uiState;
     const over = this.game.epoch.scouts.get(this.over ?? -1);
     if (!aiming && over === undefined) return nothing;
-    const left = Math.max(0, ((over?.ends ?? 0) - this.game.ticks()) / 10);
+    const left =
+      over === undefined ? 0 : suppliesLeft(over, this.game.ticks()) / 10;
     const text = !aiming
       ? `Click to redirect, ${Math.ceil(left)} s of supplies left`
       : typeof aiming === "number"

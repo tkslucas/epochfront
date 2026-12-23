@@ -297,6 +297,23 @@ describe("scouts", () => {
     expect(rich.ticks).toBeGreaterThan(bare.ticks);
   });
 
+  test("supplies last on their own land and an ally's", async () => {
+    const out = async (owner: "own" | "ally" | "rival") => {
+      const w = await world();
+      grant(w.game, owner === "own" ? w.a : w.b, 0, 0, 200);
+      if (owner === "ally") {
+        w.a.createAllianceRequest(w.b)!.accept();
+        expect(w.a.isAlliedWith(w.b)).toBe(true);
+      }
+      w.epoch.sendScout(w.a, w.game.ref(170, 60));
+      w.run(500);
+      return w.epoch.scoutsOf(w.a);
+    };
+    expect(await out("own")).toBe(1);
+    expect(await out("ally")).toBe(1);
+    expect(await out("rival")).toBe(0);
+  });
+
   test("one already out can be sent elsewhere, by its own people", async () => {
     const w = await world(["rome", "greece"], (game) => [
       village(game, 80, 130),
