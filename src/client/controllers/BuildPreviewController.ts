@@ -7,7 +7,6 @@
  * is valid, and pushes preview data straight to the WebGL view.
  */
 
-import { wonderDef } from "@openfront/engine-api/epoch/Wonders";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   BuildableUnit,
@@ -1148,7 +1147,11 @@ export class BuildPreviewController implements Controller {
       const cost =
         myPlayer === null || wonder === null
           ? 0
-          : wonderPrice(myPlayer, wonder);
+          : wonderPrice(
+              myPlayer,
+              wonder,
+              this.game.epoch.own?.raised.length ?? 0,
+            );
       return {
         cost,
         multiplier: 1,
@@ -1179,7 +1182,7 @@ export class BuildPreviewController implements Controller {
   private groundSuits(u: BuildableUnit, tile: TileRef): boolean {
     const wonder = this.uiState.ghostWonder;
     if (u.type !== UnitType.Wonder) return true;
-    return wonder !== null && wonderGround(this.game, wonderDef(wonder), tile);
+    return wonder !== null && wonderGround(this.game, wonder, tile);
   }
 
   private resolveGhostRadiusCenter(

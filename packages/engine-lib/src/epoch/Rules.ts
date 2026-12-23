@@ -7,13 +7,12 @@ import {
 } from "@openfront/engine-api/epoch/Techs";
 import {
   WONDER_COST,
-  WONDER_SECONDS,
-  type WonderDef,
+  WONDER_STEP,
   type WonderId,
   wonderDef,
 } from "@openfront/engine-api/epoch/Wonders";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
-import { TerrainType, UnitType } from "@openfront/engine-api/game/GameTypes";
+import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import type {
   GameLike,
   PlayerLike,
@@ -103,21 +102,17 @@ export function discountOf(type: UnitType): "buildCost" | "strikeCost" | null {
 export const discounted = (price: number, off: number): number =>
   Math.floor(price * (1 - Math.min(0.6, Math.max(0, off))));
 
-/** Each wonder already held makes the next one dearer. */
-export function wonderPrice(player: PlayerLike, id: WonderId): number {
+/** What it costs one who still holds `raised` wonders of their own making. */
+export function wonderPrice(
+  player: PlayerLike,
+  id: WonderId,
+  raised: number,
+): number {
   const { age } = wonderDef(id);
-  const held = player
-    .units(UnitType.Wonder)
-    .filter((w) => !w.isUnderConstruction()).length;
   return discounted(
-    WONDER_COST[age] * (1 + 0.4 * held),
+    WONDER_COST[age] * (1 + WONDER_STEP * raised),
     player.mod("wonderCost"),
   );
-}
-
-export function wonderTicks(player: PlayerLike, id: WonderId): number {
-  const seconds = WONDER_SECONDS[wonderDef(id).age];
-  return Math.floor((seconds * 10) / (1 + player.mod("wonderSpeed")));
 }
 
 /**
@@ -271,23 +266,13 @@ export function districtYield(
 }
 
 /** Whether the ground suits a wonder; spacing is the engine's to check. */
-export function wonderGround(
+export const wonderGround = (
   game: GameLike,
-  wonder: WonderDef,
+  id: WonderId,
   tile: TileRef,
-): boolean {
-  if (!game.isLand(tile)) return false;
-  switch (wonder.ground) {
-    case "any":
-      return true;
-    case "plains":
-      return game.terrainType(tile) === TerrainType.Plains;
-    case "hills":
-      return game.terrainType(tile) !== TerrainType.Plains;
-    case "coast":
-      return nearShore(game, tile, 6);
-  }
-}
+): boolean =>
+  game.isLand(tile) &&
+  (wonderDef(id).coast !== true || nearShore(game, tile, 6));
 
 export const fortRange = (base: number, owner: PlayerLike): number =>
   base + owner.mod("postRange");

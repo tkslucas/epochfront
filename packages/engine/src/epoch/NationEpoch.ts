@@ -73,7 +73,6 @@ const LEANS: Partial<Record<ModKey, keyof Temper>> = {
   adjacency: "gold",
   golden: "pride",
   wonderCost: "pride",
-  wonderSpeed: "pride",
 };
 
 function worth(mods: Mods | undefined, temper: Temper): number {
@@ -247,9 +246,7 @@ export class NationEpoch {
     const epoch = this.game.epoch()!;
     const open = epoch.openWonders(this.player).filter((id) => {
       const def = wonderDef(id);
-      const pull =
-        (worth(def.mods, this.temper) + (def.effect === undefined ? 0 : 1)) *
-        this.temper.pride;
+      const pull = 2 * this.temper[def.path] * this.temper.pride;
       // Each nation has its eye on some of them, not all.
       return pull * 100 > simpleHash(this.player.id() + id) % 420;
     });
@@ -264,8 +261,7 @@ export class NationEpoch {
         if (gold + income * 300 >= price) return true;
         continue;
       }
-      const def = wonderDef(id);
-      const tile = this.quietSpot((t) => wonderGround(this.game, def, t));
+      const tile = this.quietSpot((t) => wonderGround(this.game, id, t));
       if (tile === null) continue;
       this.game.addExecution(new WonderExecution(this.player, id, tile));
       return true;

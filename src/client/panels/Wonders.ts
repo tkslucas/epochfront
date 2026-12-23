@@ -17,7 +17,7 @@ import { closeButton, colorOf, landOf } from "./bits";
 import { PanelElement } from "./PanelElement";
 import type { PanelHub } from "./PanelHub";
 import { clock } from "./research";
-import { GROUND_NAMES, type WonderState, wonderStates } from "./wonderStates";
+import { type WonderState, wonderStates } from "./wonderStates";
 
 /** Every wonder in the world, by age. */
 @customElement("ef-wonders")
@@ -39,6 +39,9 @@ export class Wonders extends PanelElement {
     >
       <header class="flex items-center gap-4 px-4 py-2.5">
         <h2 class="panel-title">Wonders</h2>
+        <span class="hidden flex-none text-paper-dim sm:block"
+          >Each takes a minute</span
+        >
         ${this.heritage(hub)}
         <span class="ml-auto">${closeButton(() => hub.close())}</span>
       </header>
@@ -172,9 +175,7 @@ export class Wonders extends PanelElement {
           s.status === "open" && missing > 0 ? "text-bad" : ""
         }"
         >${icon("coins", "size-3.5")}${renderNumber(s.price)}</span
-      ><span class="flex items-center gap-1"
-        >${icon("hourglass", "size-3.5")}${clock(s.seconds)}</span
-      ><span>${GROUND_NAMES[def.ground]}</span>`;
+      >${def.coast === true ? html`<span>By the coast</span>` : nothing}`;
     return html`<div
         class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-paper-dim"
       >

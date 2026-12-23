@@ -389,23 +389,7 @@ export class EpochSystem {
       tile: unit.tile(),
     });
     if (e === undefined) return;
-    switch (id) {
-      case "stonehenge":
-      case "forbidden_city":
-      case "taj_mahal":
-        e.goldenAges++;
-        break;
-      case "great_library": {
-        const waiting = ALL_TECHS.filter(
-          (t) =>
-            t.age <= e.age + 1 &&
-            !e.known.has(t.id as TechId) &&
-            !e.eurekas.has(t.id as TechId),
-        );
-        for (const t of waiting.slice(0, 2)) this.eureka(player, e, t);
-        break;
-      }
-    }
+    if (id === "stonehenge" || id === "forbidden_city") e.goldenAges++;
     this.refresh(player, e);
   }
 
@@ -1155,7 +1139,7 @@ export class EpochSystem {
 
   /** The gold a wonder would cost this player now. */
   wonderCost(player: Player, id: WonderId): number {
-    return wonderPrice(player, id);
+    return wonderPrice(player, id, this.of(player)?.raised.length ?? 0);
   }
 
   buildingAge(type: UnitType): number {

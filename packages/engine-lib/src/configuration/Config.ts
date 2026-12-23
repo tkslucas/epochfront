@@ -258,7 +258,7 @@ export class Config {
         };
         break;
       case UnitType.Wonder:
-        // Each wonder has its own time (epoch/Rules wonderTicks).
+        // WonderExecution times it (WONDER_SECONDS).
         info = { constructionDuration: 0 };
         break;
       case UnitType.TransportShip:

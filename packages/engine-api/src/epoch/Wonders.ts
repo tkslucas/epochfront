@@ -1,8 +1,6 @@
-import type { Mods } from "./Mods";
+import { ALL_VISION, type Mods } from "./Mods";
 import type { PathId } from "./Paths";
 import type { TechId } from "./Techs";
-
-export type WonderGround = "plains" | "hills" | "coast" | "any";
 
 export interface WonderDef {
   id: string;
@@ -12,15 +10,18 @@ export interface WonderDef {
   tech: string;
   age: number;
   icon: string;
-  ground: WonderGround;
+  /** Only stands by the sea. */
+  coast?: true;
+  /** The one thing it does: a bonus here, or an `effect` said in full. */
   mods: Mods;
-  /** One-off or special effect, said in full. */
   effect?: string;
 }
 
-/** Gold and seconds a wonder takes, by age, before bonuses. */
+/** Gold a wonder takes, by age, before bonuses. */
 export const WONDER_COST = [300_000, 850_000, 1_600_000, 3_400_000, 7_000_000];
-export const WONDER_SECONDS = [42, 50, 55, 65, 85];
+/** Each one of your own that you still hold makes the next this much dearer. */
+export const WONDER_STEP = 0.4;
+export const WONDER_SECONDS = 60;
 
 /** One of each in the world. Losing a race refunds the gold. */
 export const WONDERS = [
@@ -31,9 +32,8 @@ export const WONDERS = [
     tech: "sailing",
     age: 0,
     icon: "dolmen",
-    ground: "plains",
-    mods: { scienceFlat: 1 },
-    effect: "A golden age",
+    mods: {},
+    effect: "Gives you a golden age",
   },
   {
     id: "great_pyramid",
@@ -42,8 +42,7 @@ export const WONDERS = [
     tech: "currency",
     age: 0,
     icon: "great-pyramid",
-    ground: "plains",
-    mods: { buildSpeed: 0.5, buildCost: 0.08 },
+    mods: { buildCost: 0.15 },
   },
   {
     id: "great_library",
@@ -52,9 +51,7 @@ export const WONDERS = [
     tech: "philosophy",
     age: 1,
     icon: "bookshelf",
-    ground: "any",
-    mods: { science: 0.12 },
-    effect: "Two eurekas at once",
+    mods: { science: 0.2 },
   },
   {
     id: "colossus",
@@ -63,8 +60,8 @@ export const WONDERS = [
     tech: "sailing",
     age: 0,
     icon: "giant",
-    ground: "coast",
-    mods: { trade: 0.25, goldFlat: 400 },
+    coast: true,
+    mods: { trade: 0.4 },
   },
   {
     id: "colosseum",
@@ -73,7 +70,6 @@ export const WONDERS = [
     tech: "bronze_working",
     age: 0,
     icon: "coliseum",
-    ground: "plains",
     mods: { troopGrowth: 0.16 },
   },
   {
@@ -83,7 +79,6 @@ export const WONDERS = [
     tech: "castles",
     age: 1,
     icon: "defensive-wall",
-    ground: "any",
     mods: { defense: 0.2 },
   },
   {
@@ -93,7 +88,6 @@ export const WONDERS = [
     tech: "philosophy",
     age: 1,
     icon: "temple-gate",
-    ground: "plains",
     mods: { troopCap: 0.16 },
   },
   {
@@ -103,8 +97,7 @@ export const WONDERS = [
     tech: "navigation",
     age: 1,
     icon: "mountains",
-    ground: "hills",
-    mods: { gold: 0.14, adjacency: 0.25 },
+    mods: { adjacency: 1 },
   },
   {
     id: "forbidden_city",
@@ -113,9 +106,8 @@ export const WONDERS = [
     tech: "printing_press",
     age: 2,
     icon: "throne-king",
-    ground: "plains",
-    mods: { science: 0.1 },
-    effect: "A golden age",
+    mods: {},
+    effect: "Gives you a golden age",
   },
   {
     id: "taj_mahal",
@@ -124,9 +116,7 @@ export const WONDERS = [
     tech: "banking",
     age: 2,
     icon: "indian-palace",
-    ground: "any",
-    mods: { golden: 0.5, gold: 0.08 },
-    effect: "A golden age",
+    mods: { golden: 1 },
   },
   {
     id: "himeji_castle",
@@ -135,8 +125,7 @@ export const WONDERS = [
     tech: "gunpowder",
     age: 2,
     icon: "pagoda",
-    ground: "any",
-    mods: { attack: 0.1, postRange: 8 },
+    mods: { attack: 0.15 },
   },
   {
     id: "saint_basils",
@@ -145,8 +134,7 @@ export const WONDERS = [
     tech: "printing_press",
     age: 2,
     icon: "saint-basil-cathedral",
-    ground: "plains",
-    mods: { science: 0.06 },
+    mods: {},
     effect: "Allies teach you twice as much",
   },
   {
@@ -156,18 +144,16 @@ export const WONDERS = [
     tech: "industrialization",
     age: 3,
     icon: "clock-tower",
-    ground: "any",
     mods: { gold: 0.16 },
   },
   {
     id: "eiffel_tower",
     name: "Eiffel Tower",
-    path: "gold",
+    path: "science",
     tech: "industrialization",
     age: 3,
     icon: "eiffel-tower",
-    ground: "plains",
-    mods: { gold: 0.12, vision: 40 },
+    mods: { vision: ALL_VISION },
   },
   {
     id: "cristo_redentor",
@@ -176,18 +162,17 @@ export const WONDERS = [
     tech: "flight",
     age: 3,
     icon: "cristo-redentor",
-    ground: "hills",
-    mods: { defense: 0.15, troopGrowth: 0.1 },
+    mods: { defense: 0.25 },
   },
   {
     id: "golden_gate",
     name: "Golden Gate Bridge",
-    path: "gold",
+    path: "attack",
     tech: "industrialization",
     age: 3,
     icon: "suspension-bridge",
-    ground: "coast",
-    mods: { trade: 0.2, attackSpeed: 0.1 },
+    coast: true,
+    mods: { attackSpeed: 0.2 },
   },
   {
     id: "sydney_opera",
@@ -196,8 +181,8 @@ export const WONDERS = [
     tech: "globalization",
     age: 4,
     icon: "sydney-opera-house",
-    ground: "coast",
-    mods: { gold: 0.12, goldFlat: 1500 },
+    coast: true,
+    mods: { trade: 0.6 },
   },
   {
     id: "manhattan_project",
@@ -206,8 +191,7 @@ export const WONDERS = [
     tech: "nuclear_fission",
     age: 4,
     icon: "nuclear-plant",
-    ground: "any",
-    mods: { strikeCost: 0.3, science: 0.1 },
+    mods: { strikeCost: 0.4 },
   },
   {
     id: "apollo_program",
@@ -216,9 +200,8 @@ export const WONDERS = [
     tech: "rocketry",
     age: 4,
     icon: "space-shuttle",
-    ground: "plains",
-    mods: { science: 0.2 },
-    effect: "Voyage stages cost 25% less",
+    mods: {},
+    effect: "Voyage stages cost 40% less",
   },
   {
     id: "space_elevator",
@@ -227,8 +210,7 @@ export const WONDERS = [
     tech: "globalization",
     age: 4,
     icon: "orbital",
-    ground: "any",
-    mods: { buildCost: 0.15, gold: 0.2, scienceFlat: 10 },
+    mods: { gold: 0.35 },
   },
 ] as const satisfies readonly (WonderDef & { tech: TechId })[];
 

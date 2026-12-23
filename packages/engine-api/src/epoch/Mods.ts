@@ -21,7 +21,6 @@ export const MOD_KEYS = [
   "buildCost", // cost × (1 - x)
   "buildSpeed", // build time ÷ (1 + x)
   "wonderCost",
-  "wonderSpeed",
   "boatSpeed", // 0.4 and up doubles the pace of boats
   "boatCount", // extra boats at sea
   "naval", // warship health and damage
@@ -58,11 +57,8 @@ const PERCENT_LABELS: Partial<Record<ModKey, string>> = {
   trade: "trade ship gold",
   train: "train gold",
   science: "science",
-  adjacency: "commerce from its surroundings",
   buildSpeed: "building speed",
-  wonderSpeed: "wonder building speed",
   naval: "warship strength",
-  golden: "golden age length",
 };
 
 function percent(x: number): string {
@@ -82,6 +78,20 @@ export function describeMods(mods: Mods): string[] {
       continue;
     }
     switch (k) {
+      case "adjacency":
+        out.push(
+          x === 1
+            ? "Commerce gets twice as much from what is around it"
+            : `${percent(x)} commerce from its surroundings`,
+        );
+        break;
+      case "golden":
+        out.push(
+          x === 1
+            ? "Golden ages last twice as long"
+            : `${percent(x)} golden age length`,
+        );
+        break;
       case "goldFlat":
         out.push(`+${Math.round(x)} gold per second`);
         break;
@@ -92,13 +102,13 @@ export function describeMods(mods: Mods): string[] {
         out.push(`+${x} science per second`);
         break;
       case "buildCost":
-        out.push(`Buildings cost ${percent(-x)}`);
+        out.push(`Buildings cost ${percent(x).slice(1)} less`);
         break;
       case "wonderCost":
-        out.push(`Wonders cost ${percent(-x)}`);
+        out.push(`Wonders cost ${percent(x).slice(1)} less`);
         break;
       case "strikeCost":
-        out.push(`Bombs and missiles cost ${percent(-x)}`);
+        out.push(`Bombs and missiles cost ${percent(x).slice(1)} less`);
         break;
       case "strikeResist":
         out.push(`${percent(-x)} troops lost to strikes`);

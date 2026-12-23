@@ -1,11 +1,17 @@
 import type { CivId } from "@openfront/engine-api/epoch/Civs";
 import { GOLDEN_CHOICE_TICKS } from "@openfront/engine-api/epoch/GoldenAges";
+import { describeMods } from "@openfront/engine-api/epoch/Mods";
 import type { Moment } from "@openfront/engine-api/epoch/State";
 import {
   LEARN_CHOICE_TICKS,
   TECHS,
   type TechId,
 } from "@openfront/engine-api/epoch/Techs";
+import {
+  WONDER_COST,
+  type WonderDef,
+  WONDERS,
+} from "@openfront/engine-api/epoch/Wonders";
 import {
   Difficulty,
   type PlayerID,
@@ -612,6 +618,13 @@ describe("spies", () => {
 });
 
 describe("wonders", () => {
+  test("each does one thing", () => {
+    for (const w of WONDERS as readonly WonderDef[]) {
+      const does = [...describeMods(w.mods), ...(w.effect ? [w.effect] : [])];
+      expect(does, w.name).toHaveLength(1);
+    }
+  });
+
   test("only the first to finish keeps it; the other is refunded", async () => {
     const w = await world();
     grant(w.game, w.a, 40, 40, 30);
@@ -630,11 +643,11 @@ describe("wonders", () => {
     w.run(30);
     const before = w.b.gold();
     expect(w.epoch.siteOf(w.b)).not.toBeNull();
-    w.run(400);
+    w.run(560);
     expect(w.epoch.of(w.a)!.wonders).toEqual(["great_pyramid"]);
     expect(w.b.units(UnitType.Wonder)).toHaveLength(0);
     expect(w.b.gold() - before).toBeGreaterThanOrEqual(220_000n);
-    expect(w.a.mod("buildSpeed")).toBeCloseTo(0.5);
+    expect(w.a.mod("buildCost")).toBeCloseTo(0.15);
   });
 
   test("two of them stand well apart", async () => {
@@ -694,6 +707,9 @@ describe("wonders", () => {
     w.run(20);
     expect(of(w.b).wonders).toHaveLength(1);
     expect(of(w.b).raised).toHaveLength(0);
+    // Nor does it make their own first one dearer.
+    expect(w.epoch.wonderCost(w.b, "big_ben")).toBe(WONDER_COST[3]);
+    expect(w.epoch.wonderCost(w.a, "big_ben")).toBe(WONDER_COST[3] * 3);
     expect(of(w.a).heritageAt).toBeNull();
     for (const t of way) w.a.conquer(t);
     w.run(20);

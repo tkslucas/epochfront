@@ -11,17 +11,13 @@ import {
 } from "@openfront/engine-api/epoch/Techs";
 import {
   WONDER_IDS,
-  wonderDef,
+  WONDER_SECONDS,
   type WonderId,
 } from "@openfront/engine-api/epoch/Wonders";
 import type { TileRef } from "@openfront/engine-api/game/GameMap";
 import { PlayerType, UnitType } from "@openfront/engine-api/game/GameTypes";
 import type { ClientID, GameID } from "@openfront/engine-api/Schemas";
-import {
-  discounted,
-  wonderGround,
-  wonderTicks,
-} from "@openfront/engine-lib/epoch/Rules";
+import { discounted, wonderGround } from "@openfront/engine-lib/epoch/Rules";
 import {
   zInt,
   zNum,
@@ -191,12 +187,10 @@ export class WonderExecution implements Execution {
     if (this.player.gold() < BigInt(price)) return false;
     const spot = this.player.canBuild(UnitType.Wonder, this.tile, null, true);
     if (spot === false) return false;
-    if (!wonderGround(this.mg, wonderDef(this.wonder), spot)) return false;
+    if (!wonderGround(this.mg, this.wonder, spot)) return false;
     this.player.removeGold(BigInt(price));
     this.paid = price;
-    this.left = this.mg.config().instantBuild()
-      ? 1
-      : wonderTicks(this.player, this.wonder);
+    this.left = this.mg.config().instantBuild() ? 1 : WONDER_SECONDS * 10;
     this.site = this.player.buildUnit(
       UnitType.Wonder,
       spot,
@@ -275,7 +269,7 @@ export class VoyageExecution implements Execution {
     const apollo = mg.epoch()?.of(this.player)?.wonders;
     const price = discounted(
       stage.cost,
-      apollo?.includes("apollo_program") ? 0.25 : 0,
+      apollo?.includes("apollo_program") ? 0.4 : 0,
     );
     this.player.removeGold(BigInt(price));
     this.left = mg.config().instantBuild() ? 1 : stage.seconds * 10;
