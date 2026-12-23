@@ -8,7 +8,6 @@ import {
 import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
 import { ReadonlyTileSet } from "@openfront/engine-api/game/ReadViews";
 import { NukeType } from "@openfront/engine-api/StatsSchemas";
-import type { NukeMagnitude } from "@openfront/engine-lib/configuration/Config";
 import { atan2 } from "@openfront/engine-lib/DetMath";
 import { listNukeBreakAlliance } from "@openfront/engine-lib/execution/NukeAlliance";
 import { TileSet } from "@openfront/engine-lib/game/TileSet";
@@ -291,13 +290,6 @@ export class NukeExecution implements Execution {
         const target = this.mg.owner(this.dst);
         if (!target.isPlayer()) {
           // Ignore terra nullius
-        } else if (this.nukeType === UnitType.Bomber) {
-          this.mg.displayIncomingUnit(
-            this.nuke.id(),
-            "events_display.air_strike_inbound",
-            MessageType.NUKE_INBOUND,
-            target.id(),
-          );
         } else if (this.nukeType === UnitType.AtomBomb) {
           this.mg.displayIncomingUnit(
             this.nuke.id(),
@@ -455,10 +447,6 @@ export class NukeExecution implements Execution {
     const config = mg.config();
 
     const magnitude = config.nukeMagnitudes(this.nuke.type());
-    if (this.nukeType === UnitType.Bomber) {
-      this.airStrike(magnitude);
-      return;
-    }
     const toDestroy = this.tilesToDestroy();
 
     // Retrieve all impacted players and the number of tiles
@@ -580,44 +568,6 @@ export class NukeExecution implements Execution {
     this.mg
       .stats()
       .bombLand(this.player, this.target(), this.nuke.type() as NukeType);
-  }
-
-  /** A conventional strike: no land lost, buildings lose levels. */
-  private airStrike(magnitude: NukeMagnitude): void {
-    const mg = this.mg;
-    const { inner, outer } = magnitude;
-    const hit = new Map<Player, number>();
-    mg.forEachTileInCircle(this.dst, outer, (tile) => {
-      const owner = mg.owner(tile);
-      if (owner.isPlayer()) hit.set(owner, (hit.get(owner) ?? 0) + 1);
-    });
-    for (const [player, tiles] of hit) {
-      const share = tiles / Math.max(1, player.numTilesOwned());
-      const exposed = 1 - Math.min(0.8, player.mod("strikeResist"));
-      const lost = player.troops() * Math.min(0.12, share * 6) * exposed;
-      player.removeTroops(lost);
-      mg.epoch()?.bombed(player);
-    }
-    for (const { unit, distSquared } of mg.nearbyUnits(
-      this.dst,
-      outer,
-      Structures.types,
-      undefined,
-      true,
-    )) {
-      if (!isUnit(unit) || unit.type() === UnitType.Wonder) continue;
-      const destroyer = this.player.isFriendly(unit.owner(), true)
-        ? undefined
-        : this.player;
-      const levels = distSquared <= inner * inner ? 2 : 1;
-      for (let i = 0; i < levels && unit.isActive(); i++) {
-        unit.decreaseLevel(destroyer);
-      }
-    }
-    this.active = false;
-    this.nuke!.setReachedTarget();
-    this.nuke!.delete(false);
-    mg.stats().bombLand(this.player, this.target(), this.nukeType);
   }
 
   private redrawBuildings(range: number) {

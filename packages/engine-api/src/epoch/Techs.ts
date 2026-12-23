@@ -196,7 +196,7 @@ export const TECHS = [
       troopGrowth: 0.1,
       vision: 50,
     },
-    unlocks: [UnitType.MissileSilo, UnitType.Bomber],
+    unlocks: [UnitType.MissileSilo, UnitType.AtomBomb],
     eureka: {
       text: "Conquer a civilization",
       rule: { kind: "conquer", n: 1, nation: true },
@@ -247,7 +247,7 @@ export const TECHS = [
     icon: "nuclear-bomb",
     requires: ["flight", "rocketry"],
     mods: { attack: 0.2 },
-    unlocks: [UnitType.AtomBomb],
+    unlocks: [UnitType.HydrogenBomb, UnitType.MIRV],
     eureka: { text: "Hold oil", rule: { kind: "resource", id: "oil" } },
     line: "The smallest door anyone ever opened.",
   },

@@ -246,7 +246,7 @@ export const SHEETS: Record<string, () => Sheet> = {
         "train_engine",
         "train_car",
         "bomber",
-        "missile",
+        "bomb",
         "hydrogen",
         "mirv",
         "rocket",

@@ -1,4 +1,4 @@
-const TYPES = ["City", "Factory", "Defense Post", "Siege Workshop", "Airfield", "SAM Launcher", "Missile Silo", "Spaceport"];
+const TYPES = ["City", "Factory", "Defense Post", "City", "Factory", "SAM Launcher", "Missile Silo", "Spaceport", "City"];
 
 const step = (seconds) => window.H.run(seconds);
 const split = () => {
@@ -211,21 +211,23 @@ export const SCENES = {
     log("slowest frame of each, in ms of CPU:", (await page.evaluate(() => window.worst)).join(", "));
   },
 
-  async air({ page, sheet }) {
+  /** A plane drops an atom bomb and turns away; another is shot down. `a` its age, `b` pixels a tile. */
+  async air({ page, sheet, a = "3", b = "13" }) {
     await page.evaluate(split);
-    await page.evaluate((types) => {
+    await page.evaluate(([age, px, types]) => {
       const { H } = window;
-      H.ages.set(1, 5).set(2, 5);
-      for (let i = 0; i < 12; i++) H.add(types[i % 9], 150 + (i % 4) * 17, 130 + Math.floor(i / 4) * 17, 2, 1 + (i % 12));
-      const b = H.add("Bomber", 100, 150, 1, 1, { targetTile: H.ref(178, 150) });
-      H.move(b, (n) => (n > 16 ? (b.pos = H.ref(178, 150), null) : [100 + n * 5, 150]));
-      const c = H.add("Bomber", 100, 175, 1, 1, { targetTile: H.ref(200, 160) });
-      H.move(c, (n) => (n === 12 ? (H.kill(c), [160, 170]) : [100 + n * 5, 175 - n * 0.6]));
-      const s = H.add("SAMMissile", 200, 165, 2, 1, { targetUnitId: c.id });
-      H.move(s, (n) => (n > 11 ? null : [200 - n * 3.4, 165 + n * 0.3]));
-      H.look(165, 158, 13, 45);
-    }, TYPES);
-    await sheet("air", [["0.9 s", step, 0.9], ["1.35 s", step, 0.45], ["2 s", step, 0.65], ["2.4 s", step, 0.4], ["3.2 s", step, 0.8], ["6 s", step, 2.8]], 2);
+      H.ages.set(1, age).set(2, age);
+      for (let i = 0; i < 12; i++) H.add(types[i % 9], 170 + (i % 4) * 17, 130 + Math.floor(i / 4) * 17, 2, 1 + (i % 12));
+      H.add("Missile Silo", 60, 150, 1, 1);
+      const p = H.add("Atom Bomb", 60, 150, 1, 1, { targetTile: H.ref(200, 150) });
+      H.move(p, (n) => (n > 20 ? (p.pos = H.ref(200, 150), null) : [60 + n * 7, 150]));
+      const c = H.add("Atom Bomb", 60, 175, 1, 1, { targetTile: H.ref(230, 160) });
+      H.move(c, (n) => (n === 12 ? (H.kill(c), [140, 170]) : [60 + n * 7, 175 - n * 0.6]));
+      const s = H.add("SAMMissile", 190, 165, 2, 1, { targetUnitId: c.id });
+      H.move(s, (n) => (n > 11 ? null : [190 - n * 4, 165 + n * 0.3]));
+      H.look(150, 155, px, 45);
+    }, [Number(a), Number(b), TYPES]);
+    await sheet(`air-${a}-${b}`, [["0.5 s", step, 0.5], ["1 s", step, 0.5], ["1.4 s", step, 0.4], ["1.7 s", step, 0.3], ["2 s", step, 0.3], ["2.2 s", step, 0.2], ["2.6 s", step, 0.4], ["3.4 s", step, 0.8], ["5 s", step, 1.6]], 3);
   },
 
   /** A border pushed east; `a` ages, `b` pixels a tile. */

@@ -14,8 +14,9 @@ export const BUILD_ACTION: Partial<Record<PlayerBuildableUnitType, string>> = {
   [UnitType.SAMLauncher]: "buildSamLauncher",
   [UnitType.MissileSilo]: "buildMissileSilo",
   [UnitType.Spaceport]: "buildSpaceport",
-  [UnitType.Bomber]: "buildBomber",
   [UnitType.AtomBomb]: "buildAtomBomb",
+  [UnitType.HydrogenBomb]: "buildHydrogenBomb",
+  [UnitType.MIRV]: "buildMIRV",
 };
 
 /** What can be rebound, by group, in the order the settings show it. */
@@ -59,15 +60,16 @@ export const KEY_GROUPS: readonly {
     title: "Build",
     keys: [
       ["buildCity", "City"],
-      ["buildPort", "Port"],
       ["buildFactory", "Commerce, later industry"],
-      ["buildSpaceport", "Spaceport"],
+      ["buildPort", "Harbor"],
       ["buildDefensePost", "Fortification"],
       ["buildWarship", "Warship"],
-      ["buildSamLauncher", "Air defense"],
+      ["buildSpaceport", "Spaceport"],
       ["buildMissileSilo", "Airfield, later missile silo"],
-      ["buildBomber", "Air strike"],
+      ["buildSamLauncher", "Air defense"],
       ["buildAtomBomb", "Atom bomb"],
+      ["buildHydrogenBomb", "Hydrogen bomb"],
+      ["buildMIRV", "MIRV"],
       ["preventStacking", "Hold to build new instead of upgrading"],
       ["swapDirection", "Flip a missile's arc"],
     ],

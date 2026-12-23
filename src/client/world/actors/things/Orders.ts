@@ -23,7 +23,7 @@ const BLAST: Tone = [1, 0.27, 0.08];
 const RELATION: readonly Tone[] = [[0.4, 1, 0.45], [1, 0.82, 0.25], [1, 0.16, 0.1]];
 const TAU = Math.PI * 2;
 const WHITE = new Color(1, 1, 1);
-const STRIKES: ReadonlySet<string> = new Set([UnitType.AtomBomb, UnitType.HydrogenBomb, UnitType.MIRV, UnitType.Bomber]);
+const STRIKES: ReadonlySet<string> = new Set([UnitType.AtomBomb, UnitType.HydrogenBomb, UnitType.MIRV]);
 
 interface Dome {
   x: number;
@@ -46,6 +46,7 @@ export const formatGold = (n: number): string => {
 /** What a player is about to do, and what others are doing to them. */
 export class Orders {
   private ghost: GhostPreviewData | null = null;
+  private way: NukeTrajectoryData | null = null;
   private telegraphs: readonly NukeTelegraphData[] = [];
   private attacks: readonly AttackRingInput[] = [];
   private readonly arc: Arc;
@@ -69,12 +70,19 @@ export class Orders {
       this.gx = data.tileX;
       this.gz = data.tileY;
     }
+    const other = this.ghost?.ghostType !== data?.ghostType;
     this.ghost = data;
+    if (other) this.aim();
     this.rails.preview(data);
   }
 
   setTrajectory(data: NukeTrajectoryData | null): void {
-    this.arc.set(data);
+    this.way = data;
+    this.aim();
+  }
+
+  private aim(): void {
+    this.arc.set(this.way, this.ghost?.ghostType === UnitType.AtomBomb);
   }
 
   setTelegraphs(data: readonly NukeTelegraphData[]): void {

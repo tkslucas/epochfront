@@ -2,9 +2,7 @@ import { pathIndex } from "@openfront/engine-api/epoch/Paths";
 import {
   BUILDINGS,
   type BuildingDef,
-  buildingDef,
   buildingLook,
-  LEFT_OUT,
   VOYAGE,
 } from "@openfront/engine-api/epoch/Structures";
 import {
@@ -45,14 +43,13 @@ import { buildGains } from "./upgrades";
 /** What must stand before a unit can be used. */
 export const NEEDS: Partial<Record<UnitType, UnitType>> = {
   [UnitType.Warship]: UnitType.Port,
-  [UnitType.Bomber]: UnitType.MissileSilo,
   [UnitType.AtomBomb]: UnitType.MissileSilo,
+  [UnitType.HydrogenBomb]: UnitType.MissileSilo,
+  [UnitType.MIRV]: UnitType.MissileSilo,
 };
 
 export function isUnlocked(game: GameView, type: UnitType): boolean {
-  const until = buildingDef(type)?.until;
-  if (game.config().isUnitDisabled(type) || LEFT_OUT.has(type)) return false;
-  if (until !== undefined && game.epoch.knows(until)) return false;
+  if (game.config().isUnitDisabled(type)) return false;
   const tech = techFor(type);
   return tech === null || game.epoch.knows(tech);
 }
@@ -76,7 +73,7 @@ const LOCKED = 2.25;
 /** Pixels kept free on each side, for the map and the small news. */
 const SIDES = 250;
 
-/** Everything there is to put on the map: what isn't known yet waits, locked. */
+/** What there is to put on the map. Most of what isn't known yet waits, locked. */
 @customElement("ef-build-bar")
 export class BuildBar extends HudElement {
   @state() private costs = new Map<UnitType, number>();
@@ -136,13 +133,8 @@ export class BuildBar extends HudElement {
     let least = Infinity;
     for (const def of BUILDINGS) {
       const tech = techFor(def.type);
-      if (
-        tech === null ||
-        def.type === UnitType.AtomBomb ||
-        game.config().isUnitDisabled(def.type)
-      ) {
-        continue;
-      }
+      if (tech === null || def.late) continue;
+      if (game.config().isUnitDisabled(def.type)) continue;
       if (game.epoch.knows(tech)) continue;
       const queued = own.queue.indexOf(tech);
       const rank =
@@ -172,13 +164,8 @@ export class BuildBar extends HudElement {
     if (me === null) return nothing;
     const first = this.since.size === 0 && game.epoch.own !== null;
     if (game.epoch.own === null) return nothing;
-    // Of two strikes only the one for now: the other takes its place.
-    const later = BUILDINGS.some((b) => b.until && !game.epoch.knows(b.until));
-    const all = BUILDINGS.filter(
-      (b) =>
-        !game.config().isUnitDisabled(b.type) &&
-        !(b.until && game.epoch.knows(b.until)) &&
-        !(later && b.type === UnitType.AtomBomb),
+    const all = BUILDINGS.filter((b) =>
+      b.late ? isUnlocked(game, b.type) : !game.config().isUnitDisabled(b.type),
     );
     const wonders = WONDERS.some((w) => game.epoch.knows(w.tech));
     const next = this.next()?.def.type;
@@ -186,11 +173,7 @@ export class BuildBar extends HudElement {
     const wide = (open + 2) * OPEN + (all.length - open) * LOCKED + 2;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     const tall = wide * rem > innerWidth - 2 * SIDES;
-    const group = (
-      defs: readonly BuildingDef[],
-      after?: unknown,
-      before?: unknown,
-    ) =>
+    const group = (defs: readonly BuildingDef[], before?: unknown) =>
       html`<div class="hud-group" role="group">
         ${before ?? nothing}${repeat(
           defs,
@@ -199,21 +182,25 @@ export class BuildBar extends HudElement {
             isUnlocked(game, d.type)
               ? this.item(me, d, first)
               : this.locked(d, d.type === next),
-        )}${after ?? nothing}
+        )}
       </div>`;
-    const of = (name: BuildingDef["group"]) =>
-      all.filter((b) => b.group === name);
+    const of = (...names: BuildingDef["group"][]) =>
+      all.filter((b) => names.includes(b.group));
     return html`<div
       class="hud-build scroll-thin ${tall ? "hud-build-tall" : ""}"
       role="toolbar"
       aria-label="Build"
     >
       <div class="hud-tier">
-        ${group(of("unit"), undefined, this.scout(me, first))}
-        ${group(of("district"), wonders ? this.wonders(first) : undefined)}
+        ${group(of("district"))} ${group(of("unit"), this.scout(me, first))}
       </div>
       <div class="hud-tier">
-        ${group(of("military"))} ${group(of("strike"))}
+        ${
+          wonders || of("space").length > 0
+            ? group(of("space"), wonders ? this.wonders(first) : undefined)
+            : nothing
+        }
+        ${group(of("military", "strike"))}
       </div>
     </div>`;
   }

@@ -67,10 +67,10 @@ export function basePrice(type: UnitType, owned: number): number | null {
       return Math.min(2_400_000, (owned + 1) * 600_000);
     case UnitType.Spaceport:
       return VOYAGE[Math.min(owned, VOYAGE.length - 1)].cost;
-    case UnitType.Bomber:
-      return 200_000;
     case UnitType.AtomBomb:
       return 900_000;
+    case UnitType.HydrogenBomb:
+      return 5_000_000;
     default:
       return null;
   }
@@ -79,7 +79,6 @@ export function basePrice(type: UnitType, owned: number): number | null {
 /** The bonus that discounts a purchase. */
 export function discountOf(type: UnitType): "buildCost" | "strikeCost" | null {
   switch (type) {
-    case UnitType.Bomber:
     case UnitType.AtomBomb:
     case UnitType.HydrogenBomb:
     case UnitType.MIRV:

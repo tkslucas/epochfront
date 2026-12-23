@@ -136,7 +136,6 @@ export function highlightTypesForUnit(
   unitType: PlayerBuildableUnitType,
 ): PlayerBuildableUnitType[] {
   switch (unitType) {
-    case UnitType.Bomber:
     case UnitType.AtomBomb:
     case UnitType.HydrogenBomb:
       return [UnitType.MissileSilo, UnitType.SAMLauncher];
@@ -210,8 +209,9 @@ const BUILD_KEYS: readonly { key: string; type: PlayerBuildableUnitType }[] = [
   { key: "buildSamLauncher", type: UnitType.SAMLauncher },
   { key: "buildMissileSilo", type: UnitType.MissileSilo },
   { key: "buildSpaceport", type: UnitType.Spaceport },
-  { key: "buildBomber", type: UnitType.Bomber },
   { key: "buildAtomBomb", type: UnitType.AtomBomb },
+  { key: "buildHydrogenBomb", type: UnitType.HydrogenBomb },
+  { key: "buildMIRV", type: UnitType.MIRV },
 ];
 
 export class SwapRocketDirectionEvent implements GameEvent {

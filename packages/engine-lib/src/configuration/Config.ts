@@ -1,4 +1,4 @@
-import { LEFT_OUT, VOYAGE } from "@openfront/engine-api/epoch/Structures";
+import { VOYAGE } from "@openfront/engine-api/epoch/Structures";
 import {
   type Gold,
   Difficulty,
@@ -179,9 +179,6 @@ export class Config {
   }
 
   isUnitDisabled(unitType: UnitType): boolean {
-    if (this._gameConfig.epoch !== undefined && LEFT_OUT.has(unitType)) {
-      return true;
-    }
     return this._gameConfig.disabledUnits?.includes(unitType) ?? false;
   }
   instantBuild(): boolean {
@@ -264,7 +261,6 @@ export class Config {
         // Each wonder has its own time (epoch/Rules wonderTicks).
         info = { constructionDuration: 0 };
         break;
-      case UnitType.Bomber:
       case UnitType.TransportShip:
       case UnitType.SAMMissile:
       case UnitType.AtomBomb:
@@ -449,17 +445,15 @@ export class Config {
         return { inner: 12, outer: 30 };
       case UnitType.HydrogenBomb:
         return { inner: 80, outer: 100 };
-      case UnitType.Bomber:
-        return { inner: 6, outer: 12 };
     }
     throw new Error(`Unknown nuke type: ${unitType}`);
   }
 
   nukeSpeed(unitType: UnitType): number {
     switch (unitType) {
-      case UnitType.Bomber:
-        return 5;
       case UnitType.AtomBomb:
+        // A plane carries it, slower than a missile.
+        return this._gameConfig.epoch === undefined ? 10 : 7;
       case UnitType.HydrogenBomb:
         return 10;
       case UnitType.MIRV:
@@ -473,7 +467,6 @@ export class Config {
   // Weighted tiles of a player's territory (inner circle 1, outer ring 0.5)
   // a nuke must cover before it breaks the alliance.
   nukeAllianceBreakThreshold(unitType: UnitType): number {
-    if (unitType === UnitType.Bomber) return 40;
     return unitType === UnitType.HydrogenBomb ? 1000 : 150;
   }
 

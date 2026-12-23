@@ -14,7 +14,7 @@ A real-time territory game built on OpenFront's engine, with Civilization's arc:
 
 ## Few buildings that grow
 
-A building keeps its slot on the build bar and one technology changes what it is (`turn` in `Structures.ts`): commerce, whose caravans walk dirt roads to nearby cities and ports, becomes industry with railways at Industrialization, airfields become missile silos at Nuclear Fission (atom bombs take the slot of air strikes), and forts also help your own attacks nearby from Castles on. OpenFront's hydrogen bomb and MIRV stay in the engine, unused (`LEFT_OUT`). Units you steer, scouts and warships, have their own group on the bar and the same badge on the map from afar.
+A building keeps its slot on the build bar and one technology changes what it is (`turn` in `Structures.ts`): commerce, whose caravans walk dirt roads to nearby cities and ports, becomes industry with railways at Industrialization, and forts also help your own attacks nearby from Castles on. Flight brings airfields, whose planes drop atom bombs. Nuclear Fission turns them into missile silos, with the hydrogen bomb and MIRV. The bar has four groups: towns and forts, units you steer (scouts, warships), wonders and the spaceport, and missiles. Units have and the same badge on the map from afar.
 
 ## Three paths
 

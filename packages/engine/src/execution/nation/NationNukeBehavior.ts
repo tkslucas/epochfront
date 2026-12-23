@@ -339,6 +339,7 @@ export class NationNukeBehavior {
     const types: NukeType[] = [];
     if (
       !config.isUnitDisabled(UnitType.HydrogenBomb) &&
+      this.game.epoch()?.allows(this.player, UnitType.HydrogenBomb) !== false &&
       budget >= this.getPerceivedNukeCost(UnitType.HydrogenBomb)
     ) {
       types.push(UnitType.HydrogenBomb);
@@ -1020,6 +1021,7 @@ export class NationNukeBehavior {
     return (
       this.forgetsNukePrices() &&
       !this.paysRealNukePrice() &&
+      this.game.epoch()?.allows(this.player, UnitType.MIRV) !== false &&
       isSaveUpWithinReach(this.game, this.player, this.mirvSaveUpTarget()) &&
       isMirvWorthSavingFor(this.game, this.player)
     );

@@ -52,8 +52,7 @@
     "trade_ships_captured": "Lost {count, plural, other {# trade ships}} to {names}",
     "unit_destroyed": "Your {unit} was destroyed",
     "unit_voluntarily_deleted": "Unit voluntarily deleted",
-    "wants_to_renew_alliance": "{name} wants to renew your alliance",
-    "air_strike_inbound": "{name} - air strike inbound"
+    "wants_to_renew_alliance": "{name} wants to renew your alliance"
   },
   "unit_type": {
     "atom_bomb": "Atom Bomb",
@@ -66,7 +65,6 @@
     "missile_silo": "Missile Silo",
     "port": "Port",
     "sam_launcher": "SAM Launcher",
-    "warship": "Warship",
-    "bomber": "air strike"
+    "warship": "Warship"
   }
 }

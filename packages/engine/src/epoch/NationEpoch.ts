@@ -137,12 +137,10 @@ export class NationEpoch {
     if (e.scoutsSent === 0) this.scout(epoch);
     else if (e.known.has(SPY_TECH)) this.spy(epoch);
     if (this.threatened()) {
-      this.maybeStrike();
       return false;
     }
     if (this.sail()) return true;
     if (this.maybeWonder(e)) return true;
-    this.maybeStrike();
     return false;
   }
 
@@ -325,39 +323,6 @@ export class NationEpoch {
       }
     }
     return best;
-  }
-
-  /** Until atom bombs, which NationNukeBehavior sends. */
-  private maybeStrike(): void {
-    if (!this.game.epoch()!.allows(this.player, UnitType.Bomber)) return;
-    const { difficulty } = this.game.config().gameConfig();
-    if (difficulty === Difficulty.Easy) return;
-    const cost = this.game
-      .unitInfo(UnitType.Bomber)
-      .cost(this.game, this.player);
-    if (this.player.gold() < cost * 3n) return;
-    if (this.player.unitCount(UnitType.MissileSilo) === 0) return;
-    const foe = this.foe();
-    if (foe === null) return;
-    const targets = foe.units([
-      UnitType.DefensePost,
-      UnitType.SAMLauncher,
-      UnitType.City,
-      UnitType.MissileSilo,
-    ]);
-    if (targets.length === 0) return;
-    const target = this.random.randElement(targets).tile();
-    if (this.player.canBuild(UnitType.Bomber, target) === false) return;
-    this.game.addExecution(
-      new ConstructionExecution(
-        this.player,
-        UnitType.Bomber,
-        target,
-        undefined,
-        1,
-        false,
-      ),
-    );
   }
 
   private foe(): Player | null {

@@ -1682,7 +1682,6 @@ export class PlayerImpl implements Player {
           return false;
         }
         return this.nukeSpawn(targetTile, unitType);
-      case UnitType.Bomber:
       case UnitType.AtomBomb:
       case UnitType.HydrogenBomb:
         return this.nukeSpawn(targetTile, unitType);

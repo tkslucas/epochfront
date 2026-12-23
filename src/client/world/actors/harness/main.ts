@@ -54,7 +54,7 @@ const player = { isPlayer: () => true, mod: () => 0 };
 const config = {
   unitInfo: (t: UnitType) => (t === UnitType.Warship ? { maxHealth: 1000 } : { constructionDuration: 50 }),
   warshipVeterancyHealthBonus: () => 20,
-  nukeMagnitudes: (t: UnitType) => (t === UnitType.HydrogenBomb ? { inner: 80, outer: 100 } : t === UnitType.AtomBomb ? { inner: 12, outer: 30 } : t === UnitType.Bomber ? { inner: 6, outer: 12 } : { inner: 12, outer: 18 }),
+  nukeMagnitudes: (t: UnitType) => (t === UnitType.HydrogenBomb ? { inner: 80, outer: 100 } : t === UnitType.AtomBomb ? { inner: 12, outer: 30 } : { inner: 12, outer: 18 }),
   samRange: (l: number) => 150 - 480 / (l + 5),
   SAMCooldown: () => 90,
   SiloCooldown: () => 90,
@@ -172,7 +172,7 @@ function doTick(): void {
   }
   actors.updateUnits(units, tick);
   actors.updateStructures(units);
-  actors.updateEpoch({ features, moments, scouts: new Map(), spies: new Map(), shows: (f: Feature) => !f.gone } as never, game as never);
+  actors.updateEpoch({ features, moments, scouts: new Map(), spies: new Map(), forts: new Map(), shows: (f: Feature) => !f.gone } as never, game as never);
   moments = [];
   if (dead.length > 0) actors.applyDeadUnits(dead.map((u) => ({ unitType: u.unitType, pos: u.pos, reachedTarget: u.reachedTarget, ownerSmallID: u.ownerID })));
   for (const u of dead) units.delete(u.id);

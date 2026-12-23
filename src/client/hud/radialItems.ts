@@ -210,7 +210,7 @@ export function rootItems(t: RadialTarget): RadialItem[] {
     items.push({
       id: "strike",
       label: "Strike",
-      icon: "bomber",
+      icon: "nuclear-bomb",
       tone: "bad",
       open: "strike",
     });

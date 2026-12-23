@@ -40,11 +40,7 @@ export function placementProblem(
       : null;
   }
   if (type === UnitType.Warship) return "Needs water near a harbor";
-  if (!Structures.has(type)) {
-    return type === UnitType.Bomber
-      ? "Out of reach, or still reloading"
-      : "No missile ready";
-  }
+  if (!Structures.has(type)) return "No missile ready";
   if (!game.isLand(tile)) return "Needs land";
   if (game.owner(tile) !== me) return "Not your land";
   if (type === UnitType.Port) return "Needs the coast";

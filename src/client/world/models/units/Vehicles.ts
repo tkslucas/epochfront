@@ -302,58 +302,27 @@ function fins(
     );
 }
 
-/** A ring of black and white squares, by which one sees a rocket roll. */
-function checks(m: Mesh, r: number, y: number, h: number, sides: number): void {
-  const at = (i: number, up: number): V3 => {
-    const a = ((i - 0.5) / sides) * TAU;
-    return [Math.sin(a) * r, y + up * h, Math.cos(a) * r];
-  };
-  for (let i = 0; i < sides; i++)
-    for (const j of [0, 0.5])
-      m.quad(
-        at(i, j),
-        at(i + 1, j),
-        at(i + 1, j + 0.5),
-        at(i, j + 0.5),
-        (i + j * 2) % 2 ? P.black : P.white,
-      );
-}
-
-/** The nuclear missile, nose toward +z. */
-export function missile(m: Mesh): void {
-  along(m, 0.35, -1.3, () => {
+/** The atom bomb a plane drops: a fat egg with a boxed tail, nose toward +z. */
+export function bomb(m: Mesh): void {
+  along(m, 0.45, -1, () => {
     m.lathe(
       0,
       0,
       0,
       [
-        [0, -0.38, P.fire],
-        [0.13, -0.05, P.ironDark],
-        [0.17, -0.05, P.ironDark],
-        [0.2, 0.08],
-        [0.25, 0.45, P.owner],
-        [0.26, 0.75],
-        [0.26, 0.9],
+        [0.13, 0, P.ironDark],
+        [0.16, 0.42],
+        [0.36, 0.74, P.owner],
+        [0.45, 1.02, P.owner],
+        [0.46, 1.16],
+        [0.42, 1.48],
+        [0.28, 1.76, P.black],
+        [0, 1.92],
       ],
-      P.white,
-      { sides: 10 },
+      P.shell,
+      { sides: 12 },
     );
-    checks(m, 0.26, 0.9, 0.4, 10);
-    m.lathe(
-      0,
-      0,
-      0,
-      [
-        [0.26, 1.3],
-        [0.25, 1.62, P.owner],
-        [0.2, 2.05, P.owner],
-        [0.11, 2.4, P.red],
-        [0, 2.65],
-      ],
-      P.white,
-      { sides: 10, shade: [1, 1] },
-    );
-    fins(m, 4, 0.2, 0.12, 0.62, 0.26, P.owner);
+    fins(m, 4, 0.12, 0, 0.5, 0.34, P.ironDark);
   });
 }
 

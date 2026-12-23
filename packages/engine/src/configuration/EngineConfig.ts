@@ -372,8 +372,6 @@ export class EngineConfig extends Config {
           UnitType.Factory,
           UnitType.Port,
         );
-      case UnitType.Bomber:
-        return this.costWrapper((n) => basePrice(type, n) ?? 0, type);
       case UnitType.Spaceport:
         return this.costWrapper(
           (n) => VOYAGE[Math.min(n, VOYAGE.length - 1)].cost,

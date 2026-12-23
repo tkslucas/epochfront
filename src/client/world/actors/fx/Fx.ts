@@ -88,24 +88,6 @@ export class Fx {
     this.sparks.burst(Spark.Streak, x, y, z, 26 * this.many, size * 5, 1.5, size * 0.09, 1.8, 0.9, 0.3, 6);
   }
 
-  /** A stick of bombs along the bomber's way. */
-  airstrike(x: number, z: number, yaw: number, radius: number): void {
-    const dx = Math.sin(yaw);
-    const dz = Math.cos(yaw);
-    for (let i = 0; i < 9; i++) {
-      const k = (i / 8 - 0.5) * 1.7 * radius;
-      const s = rand(-0.38, 0.38) * radius;
-      const px = x + dx * k + dz * s;
-      const pz = z + dz * k - dx * s;
-      const delay = 0.08 + i * 0.085;
-      this.blast(px, pz, rand(2.1, 3), 0, delay);
-      this.smokeColumn(px, pz, 0.7, 4, delay + 0.4);
-    }
-    this.dust(x, z, radius * 0.9, 34, 1.25, 0.35);
-    this.rings.mark(Disc.Scorch, x, z, radius * 1.05, radius * 1.1, 16, 0.03, 0.025, 0.02, 0.7);
-    this.env.shake(0.25, x, z);
-  }
-
   smokeColumn(x: number, z: number, size: number, seconds: number, delay = 0, c: Rgb = SOOT): void {
     const y = this.env.heightAt(x, z);
     const n = Math.round(seconds * 2.2 * this.many);

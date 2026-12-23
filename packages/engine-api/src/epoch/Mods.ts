@@ -24,7 +24,7 @@ export const MOD_KEYS = [
   "boatSpeed", // 0.4 and up doubles the pace of boats
   "boatCount", // extra boats at sea
   "naval", // warship health and damage
-  "strikeCost", // bombers and missiles: cost × (1 - x)
+  "strikeCost", // bombs and missiles: cost × (1 - x)
   "strikeResist", // troops lost to strikes × (1 - x)
   "postRange", // tiles
   "vision", // tiles; ALL_VISION and up shows the whole world
@@ -94,7 +94,7 @@ export function describeMods(mods: Mods): string[] {
         out.push(`Wonders cost ${percent(-x)}`);
         break;
       case "strikeCost":
-        out.push(`Air strikes and missiles cost ${percent(-x)}`);
+        out.push(`Bombs and missiles cost ${percent(-x)}`);
         break;
       case "strikeResist":
         out.push(`${percent(-x)} troops lost to strikes`);

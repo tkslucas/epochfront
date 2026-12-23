@@ -38,7 +38,6 @@ import {
   buildingDef,
   HERITAGE_SECONDS,
   HERITAGE_WONDERS,
-  LEFT_OUT,
   TURN_TECHS,
   VOYAGE,
   VOYAGE_COUNTDOWN_SECONDS,
@@ -192,10 +191,6 @@ export class EpochSystem {
     // Tribes have no technology and are never asked to build.
     if (e === undefined) return true;
     if (type === UnitType.Wonder) return e.known.size > 0;
-    const until = buildingDef(type)?.until;
-    if (LEFT_OUT.has(type) || (until !== undefined && e.known.has(until))) {
-      return false;
-    }
     if (type === UnitType.Spaceport) {
       const level = player.unitsOwned(UnitType.Spaceport);
       if (level >= VOYAGE.length) return false;

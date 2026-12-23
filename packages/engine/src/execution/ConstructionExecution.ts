@@ -151,7 +151,7 @@ export class ConstructionExecution implements Execution {
   }
 
   private isBulkNukeBetrayalBlocked(
-    nukeType: UnitType.AtomBomb | UnitType.HydrogenBomb | UnitType.Bomber,
+    nukeType: UnitType.AtomBomb | UnitType.HydrogenBomb,
   ): boolean {
     if (this.player.canBuild(nukeType, this.tile) === false) {
       return false;
@@ -186,7 +186,6 @@ export class ConstructionExecution implements Execution {
     }
     const player = this.player;
     switch (this.constructionType) {
-      case UnitType.Bomber:
       case UnitType.AtomBomb:
       case UnitType.HydrogenBomb: {
         const count = this.amount ?? 1;

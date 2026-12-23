@@ -788,16 +788,20 @@ describe("buildings that become something else", () => {
     expect(train.gold).toBeGreaterThan(caravan.gold * 3);
   });
 
-  test("atom bombs take the place of air strikes", async () => {
+  test("Flight brings atom bombs, Nuclear Fission the bigger ones", async () => {
     const w = await world();
     const allows = (type: UnitType) => w.epoch.allows(w.a, type);
     teach(w, w.a, "flight");
-    expect(allows(UnitType.Bomber)).toBe(true);
     expect(allows(UnitType.MissileSilo)).toBe(true);
-    expect(allows(UnitType.AtomBomb)).toBe(false);
-    teach(w, w.a, "nuclear_fission");
-    expect(allows(UnitType.Bomber)).toBe(false);
     expect(allows(UnitType.AtomBomb)).toBe(true);
     expect(allows(UnitType.HydrogenBomb)).toBe(false);
+    expect(allows(UnitType.MIRV)).toBe(false);
+    teach(w, w.a, "nuclear_fission");
+    expect(allows(UnitType.HydrogenBomb)).toBe(true);
+    expect(allows(UnitType.MIRV)).toBe(true);
+    const cost = (type: UnitType) =>
+      Number(w.game.unitInfo(type).cost(w.game, w.a));
+    expect(cost(UnitType.HydrogenBomb)).toBe(5_000_000);
+    expect(cost(UnitType.MIRV)).toBe(25_000_000);
   });
 });

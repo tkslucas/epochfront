@@ -81,10 +81,9 @@ const BY_CATEGORY: Record<MessageCategory, readonly [string, Tone]> = {
 };
 const INCOMING: Partial<Record<UnitType, string>> = {
   [UnitType.TransportShip]: "Landing from",
-  [UnitType.Bomber]: "Air strike from",
   [UnitType.AtomBomb]: "Atom bomb from",
   [UnitType.HydrogenBomb]: "Hydrogen bomb from",
-  [UnitType.MIRV]: "Guided warheads from",
+  [UnitType.MIRV]: "MIRV from",
 };
 
 /** What is happening to the player, newest lowest, by the build bar. */

@@ -130,11 +130,6 @@ export interface UnitParamsMap {
     wonder: WonderId;
     buildTicks: number;
   };
-
-  [UnitType.Bomber]: {
-    targetTile?: number;
-    trajectory: TileRef[];
-  };
 }
 
 // Type helper to get params type for a specific unit type

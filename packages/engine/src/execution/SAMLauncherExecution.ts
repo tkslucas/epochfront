@@ -272,7 +272,6 @@ class SAMTargetingSystem {
         UnitType.AtomBomb,
         UnitType.HydrogenBomb,
         UnitType.MIRVWarhead,
-        UnitType.Bomber,
       ],
       this.isTargetableNearbyUnit,
     );
@@ -399,8 +398,7 @@ export class SAMLauncherExecution implements Execution {
     if (
       this.mg.unitCount(UnitType.AtomBomb) === 0 &&
       this.mg.unitCount(UnitType.HydrogenBomb) === 0 &&
-      this.mg.unitCount(UnitType.MIRVWarhead) === 0 &&
-      this.mg.unitCount(UnitType.Bomber) === 0
+      this.mg.unitCount(UnitType.MIRVWarhead) === 0
     ) {
       return;
     }

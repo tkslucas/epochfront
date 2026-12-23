@@ -19,10 +19,10 @@ export interface BuildingDef {
   from: number;
   /** What it does, in one line. */
   does: string;
-  group: "unit" | "district" | "military" | "strike";
+  group: "district" | "unit" | "space" | "military" | "strike";
   turn?: Turn;
-  /** The technology that puts another in its place. */
-  until?: "nuclear_fission";
+  /** Stays off the build bar until it is known. */
+  late?: true;
 }
 
 /** Build bar order. */
@@ -58,20 +58,12 @@ export const BUILDINGS: readonly BuildingDef[] = [
     group: "district",
   },
   {
-    type: UnitType.Spaceport,
-    icon: "rocket-flight",
-    from: 3,
-    names: ["Spaceport"],
-    does: "Three stages of the star voyage. Finish it and you win",
-    group: "district",
-  },
-  {
     type: UnitType.DefensePost,
     icon: "white-tower",
     from: 0,
     names: ["Palisade", "Castle", "Star fort", "Bunker", "Hardened bunker"],
     does: "Attackers nearby lose far more and move slowly",
-    group: "military",
+    group: "district",
     turn: {
       tech: "castles",
       names: [
@@ -92,17 +84,26 @@ export const BUILDINGS: readonly BuildingDef[] = [
     group: "unit",
   },
   {
+    type: UnitType.Spaceport,
+    icon: "rocket-flight",
+    from: 3,
+    names: ["Spaceport"],
+    does: "Three stages of the star voyage. Finish it and you win",
+    group: "space",
+    late: true,
+  },
+  {
     type: UnitType.MissileSilo,
     icon: "commercial-airplane",
     from: 3,
     names: ["Airfield", "Air base"],
-    does: "Launches air strikes",
+    does: "Sends planes with atom bombs",
     group: "military",
     turn: {
       tech: "nuclear_fission",
       icon: "falling-bomb",
       names: ["Missile silo"],
-      does: "Launches atom bombs",
+      does: "Launches hydrogen bombs and MIRVs, and atom bombs still",
     },
   },
   {
@@ -110,33 +111,36 @@ export const BUILDINGS: readonly BuildingDef[] = [
     icon: "radar-dish",
     from: 3,
     names: ["Flak battery", "Missile battery"],
-    does: "Shoots down air strikes and missiles",
+    does: "Shoots down bombs and missiles",
     group: "military",
-  },
-  {
-    type: UnitType.Bomber,
-    icon: "bomber",
-    from: 3,
-    names: ["Air strike"],
-    does: "Hits a small area. Levels a building down",
-    group: "strike",
-    until: "nuclear_fission",
   },
   {
     type: UnitType.AtomBomb,
     icon: "nuclear-bomb",
-    from: 4,
+    from: 3,
     names: ["Atom bomb"],
-    does: "Destroys everything in a wide area",
+    does: "A plane drops it. Destroys everything in a wide area",
     group: "strike",
   },
+  {
+    type: UnitType.HydrogenBomb,
+    icon: "mushroom-cloud",
+    from: 4,
+    names: ["Hydrogen bomb"],
+    does: "A missile with a blast three times as wide",
+    group: "strike",
+    late: true,
+  },
+  {
+    type: UnitType.MIRV,
+    icon: "missile-swarm",
+    from: 4,
+    names: ["MIRV"],
+    does: "A missile that splits into hundreds, over all the land of one player",
+    group: "strike",
+    late: true,
+  },
 ];
-
-/** OpenFront's bigger bombs: here one kind of strike grows with the game. */
-export const LEFT_OUT: ReadonlySet<UnitType> = new Set([
-  UnitType.HydrogenBomb,
-  UnitType.MIRV,
-]);
 
 const BY_TYPE = new Map(BUILDINGS.map((b) => [b.type, b]));
 export const buildingDef = (type: UnitType): BuildingDef | undefined =>

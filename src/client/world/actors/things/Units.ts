@@ -8,7 +8,7 @@ import { SMOKE, SOOT, STEAM } from "../fx/Puffs";
 import { Spark } from "../fx/Sparks";
 import { iconCell } from "../overlay/Atlas";
 import { Progress, Shape } from "../overlay/Badges";
-import { BOMBER_HEIGHT, flightHeight } from "./Flight";
+import { dropAt, flightHeight, planeHeight } from "./Flight";
 import { Helm } from "./Helm";
 import { type Kit, shapeOf } from "./Kit";
 
@@ -49,6 +49,8 @@ interface Track {
   nextSmoke: number;
   tick: number;
   over: number;
+  /** Atom bombs only: tiles left when the plane let go, 0 until then. */
+  fall: number;
   /** After its end: sinking, tying up, or flying on. */
   ending: number;
   /** Ships only. */
@@ -68,7 +70,6 @@ const WAYS: Partial<Record<UnitType, Way>> = {
   [UnitType.HydrogenBomb]: Way.Air,
   [UnitType.MIRV]: Way.Air,
   [UnitType.MIRVWarhead]: Way.Air,
-  [UnitType.Bomber]: Way.Air,
 };
 /** Ships are drawn larger than life, or they would be lost beside a city. */
 const LARGER = 1.4;
@@ -157,7 +158,7 @@ export class Units {
     const y = way === Way.Sea ? 0 : env.heightAt(fx, fz);
     const t: Track = {
       id: u.id, type, way, state: u, owner: u.ownerID, x: fx, y, z: fz, vx: 0, vz: 0, yaw, bend: 0, pitch: 0, tx: x, tz: z, fx, fz,
-      movedAt: env.time, gap: 0.15, travelled: Math.hypot(x - fx, z - fz), startY: y, born: env.time, hit: -10, health: u.health ?? 0, trail: 0, nextSmoke: env.time + rand(0, 0.5), tick: 0, over: 0, ending: 0,
+      movedAt: env.time, gap: 0.15, travelled: Math.hypot(x - fx, z - fz), startY: y, born: env.time, hit: -10, health: u.health ?? 0, trail: 0, nextSmoke: env.time + rand(0, 0.5), tick: 0, over: 0, fall: 0, ending: 0,
       helm: way === Way.Sea ? new Helm(width, this.wet, env.tick - 1, fx, fz, yaw) : null, adrift: true,
     };
     if (type === UnitType.MIRVWarhead) t.startY = flightHeight(300) * 0.9;
@@ -173,7 +174,8 @@ export class Units {
       fx.sparks.spark(Spark.Flash, t.x + dx, 0.9, t.z + dz, 0, 0, 0, 0.22, 1.5, 1.7, 1, 0.45, 0, 0, 7);
       if (fx.detail(t.x, t.z) > 0)
         for (let i = 0; i < 3; i++) fx.puffs.puff(t.x + dx, 0.8, t.z + dz, dx * rand(1, 3), rand(0.2, 0.7), dz * rand(1, 3), rand(0.7, 1.2), 0.12, 0.4, 0.5, SMOKE, 2.4);
-    } else if (t.type === UnitType.AtomBomb || t.type === UnitType.HydrogenBomb || t.type === UnitType.MIRV || t.type === UnitType.SAMMissile) {
+    } else if (t.type === UnitType.AtomBomb) fx.dust(t.x + dx * 2, t.z + dz * 2, 2.6, 16, 0.6);
+    else if (t.type === UnitType.HydrogenBomb || t.type === UnitType.MIRV || t.type === UnitType.SAMMissile) {
       const big = t.type === UnitType.SAMMissile ? 0.5 : 1;
       fx.sparks.spark(Spark.Flash, t.x, t.y + 1, t.z, 0, 0, 0, 0.8, 5 * big, 1.6, 1, 0.5, 0, 0, 14);
       for (let i = 0; i < 14 * big; i++) {
@@ -194,7 +196,6 @@ export class Units {
       const x = (u.pos % width) + 0.5;
       const z = Math.floor(u.pos / width) + 0.5;
       if (STRIKES.has(type)) this.strike(type, x, z);
-      else if (type === UnitType.Bomber) this.kit.fx.airstrike(x, z, 0, this.reach(type));
     }
   }
 
@@ -219,19 +220,13 @@ export class Units {
       case UnitType.HydrogenBomb:
       case UnitType.MIRVWarhead:
         if (reachedTarget) this.strike(t.type, x, z);
-        else fx.midair(t.x, t.y, t.z, t.type === UnitType.MIRVWarhead ? 1.4 : 3);
+        else if (isPlane(t)) {
+          fx.midair(t.x, t.y, t.z, 2.4);
+          fx.smokeColumn(t.x + Math.sin(t.yaw) * 5, t.z + Math.cos(t.yaw) * 5, 0.9, 5, 0.7);
+        } else fx.midair(t.x, t.y, t.z, t.type === UnitType.MIRVWarhead ? 1.4 : 3);
         break;
       case UnitType.MIRV:
         fx.midair(t.x, t.y, t.z, 3);
-        break;
-      case UnitType.Bomber:
-        if (reachedTarget) {
-          fx.airstrike(x, z, t.yaw, this.reach(t.type));
-          this.leave(t);
-        } else {
-          fx.midair(t.x, t.y, t.z, 2.2);
-          fx.smokeColumn(t.x + Math.sin(t.yaw) * 3, t.z + Math.cos(t.yaw) * 3, 0.8, 4, 0.7);
-        }
         break;
       case UnitType.Shell:
         if (near && reachedTarget) fx.blast(x, z, 1.1, 0.4);
@@ -279,12 +274,23 @@ export class Units {
     const left = target === null ? 20 : Math.hypot((target % width) + 0.5 - x, Math.floor(target / width) + 0.5 - z);
     const all = done + left;
     const k = done / Math.max(0.01, all);
-    if (t.type === UnitType.Bomber) return Math.max(ground + 4, t.startY + BOMBER_HEIGHT * smooth(0, 16, done));
+    if (t.type === UnitType.AtomBomb) {
+      if (t.fall === 0 && done > 1 && left <= dropAt(all)) this.release(t, left);
+      const height = Math.max(ground + 4 * smooth(0, 16, done), t.startY + planeHeight(done));
+      return t.fall === 0 ? height : lerp(ground, height, 1 - Math.max(0, 1 - left / t.fall) ** 2);
+    }
     if (t.type === UnitType.MIRV) return t.startY + flightHeight(300) * Math.sin(Math.min(1, k) * 1.5708);
     if (t.type === UnitType.MIRVWarhead) return Math.max(ground, t.startY * (1 - k * k));
     // The curve bows sideways too, so the way left looks short at first.
     const height = (t.over = Math.max(t.over, flightHeight(all)));
     return Math.max(ground + 0.5, t.startY + height * 4 * k * (1 - k));
+  }
+
+  /** The bomb falls on, and the plane that carried it banks away. */
+  private release(t: Track, left: number): void {
+    this.leave({ ...t });
+    t.fall = left;
+    t.bend = 0;
   }
 
   frame(): void {
@@ -308,7 +314,7 @@ export class Units {
           const swing = turn(t.yaw, Math.atan2(dx, dz)) * k;
           t.yaw += swing;
           t.bend += (Math.max(-0.7, Math.min(0.7, (-swing / Math.max(dt, 0.004)) * 0.35)) - t.bend) * Math.min(1, dt * 5);
-          t.pitch += ((t.type === UnitType.Bomber ? -Math.atan2(dy, flat) * 0.6 : -Math.atan2(dy, flat)) - t.pitch) * k;
+          t.pitch += (-Math.atan2(dy, flat) * (isPlane(t) ? 0.6 : 1) - t.pitch) * k;
         }
       } else if (t.helm === null) this.glide(t, dt);
       else if (!this.sail(t, t.helm)) continue;
@@ -393,16 +399,14 @@ export class Units {
         return "shell";
       case UnitType.SAMMissile:
         return "interceptor";
-      case UnitType.Bomber:
-        return "bomber";
-      case UnitType.HydrogenBomb:
-        return "hydrogen";
+      case UnitType.AtomBomb:
+        return isPlane(t) ? "bomber" : "bomb";
       case UnitType.MIRV:
         return "mirv";
       case UnitType.MIRVWarhead:
         return "warhead";
       default:
-        return "missile";
+        return "hydrogen";
     }
   }
 
@@ -475,9 +479,9 @@ export class Units {
       if (kind === "train_engine" && t.state.trainType === TrainType.Engine) this.stack(t, shape.smoke.length > 0 ? shape.smoke : STACK, size, px, age);
       return;
     }
-    const least = t.type === UnitType.Shell ? 3.5 : t.type === UnitType.Bomber ? 26 : t.type === UnitType.SAMMissile ? 12 : t.type === UnitType.MIRVWarhead ? 9 : 22;
+    const least = t.type === UnitType.Shell ? 3.5 : isPlane(t) ? 36 : t.type === UnitType.SAMMissile ? 12 : t.type === UnitType.MIRVWarhead ? 9 : 22;
     const long = shape.radius * 2;
-    const base = t.type === UnitType.HydrogenBomb || t.type === UnitType.MIRV ? 1.9 : t.type === UnitType.AtomBomb ? 1.45 : t.type === UnitType.Bomber ? 1.25 : 1;
+    const base = t.type === UnitType.HydrogenBomb || t.type === UnitType.MIRV ? 2.7 : isPlane(t) ? PLANE : t.type === UnitType.AtomBomb ? 2.6 : 1;
     const size = Math.min(12, Math.max(base, least / (long * px)));
     const d = models.at(t.x, t.y, t.z, t.yaw, size, color);
     d.pitch = t.pitch;
@@ -485,7 +489,7 @@ export class Units {
     d.glow = 1.6;
     models.push(geometry, px);
     const lift = t.y - Math.max(0, env.heightAt(t.x, t.z));
-    shadows.cast(t.x, t.z, shape.radius * size * (t.type === UnitType.Bomber ? 0.8 : 0.4), 0.2, 0.34 * (1 - smooth(20, 60, lift)), lift);
+    shadows.cast(t.x, t.z, shape.radius * size * (isPlane(t) ? 0.8 : 0.4), 0.2, 0.34 * (1 - smooth(20, 60, lift)), lift);
     this.exhaust(t, px0, py0, pz0, px);
   }
 
@@ -514,12 +518,14 @@ export class Units {
     if (t.type === UnitType.Shell || t.travelled < 0.5) return;
     const { fx } = this.kit;
     const { puffs, sparks } = fx;
-    const bomber = t.type === UnitType.Bomber;
-    const small = t.type === UnitType.MIRVWarhead || t.type === UnitType.SAMMissile;
-    const crowded = puffs.pool.room < 700;
-    if (bomber || (crowded && small)) {
+    // A plane leaves two thin trails, and its bomb none.
+    if (t.type === UnitType.AtomBomb) {
+      if (isPlane(t) && px > 2) this.contrails(t, x0, y0, z0);
       return;
     }
+    const small = t.type === UnitType.MIRVWarhead || t.type === UnitType.SAMMissile;
+    const crowded = puffs.pool.room < 700;
+    if (crowded && small) return;
     const gap = small ? 0.85 : 1.25;
     const dx = t.x - x0;
     const dy = t.y - y0;
@@ -529,7 +535,7 @@ export class Units {
     t.trail += d;
     const n = Math.min(24, Math.floor(t.trail / gap));
     t.trail -= n * gap;
-    const s = small ? 0.42 : t.type === UnitType.AtomBomb ? 0.8 : 1.15;
+    const s = small ? 0.42 : 1.15;
     for (let i = 0; i < n; i++) {
       const k = (i + 0.5) / n;
       puffs.puff(x0 + dx * k, y0 + dy * k, z0 + dz * k, rand(-0.3, 0.3), rand(-0.2, 0.3), rand(-0.3, 0.3), small ? 1 : rand(2.4, 3), s * 0.5, s * rand(0.95, 1.3), 0.75, STEAM, 0.8);
@@ -537,28 +543,48 @@ export class Units {
     if (!small || !crowded) sparks.spark(Spark.Glow, t.x, t.y, t.z, 0, 0, 0, 0.09, s * 1.7, 1.6, 0.8, 0.3, 0, 0, small ? 5 : 11);
   }
 
+  private contrails(t: Track, x0: number, y0: number, z0: number): void {
+    const { puffs } = this.kit.fx;
+    const dx = t.x - x0;
+    const dz = t.z - z0;
+    const d = Math.hypot(dx, dz);
+    if (d > 60 || puffs.pool.room < 700) return;
+    t.trail += d;
+    const n = Math.min(20, Math.floor(t.trail / 0.8));
+    t.trail -= n * 0.8;
+    for (let i = 0; i < n; i++) {
+      const k = (i + 0.5) / n;
+      for (const side of [-2.4, 2.4])
+        puffs.puff(x0 + dx * k + Math.cos(t.yaw) * side, lerp(y0, t.y, k), z0 + dz * k - Math.sin(t.yaw) * side, 0, 0.1, 0, rand(1.2, 1.7), 0.2, 0.5, 0, STEAM, 0.6);
+    }
+  }
+
   private finale(): void {
     const { env, models } = this.kit;
     const { context } = env;
     let kept = 0;
     for (const t of this.endings) {
-      const k = (env.time - t.ending) / (t.type === UnitType.Bomber ? 2.6 : 2);
+      const k = (env.time - t.ending) / (isPlane(t) ? 3.6 : 2);
       if (k >= 1) continue;
       this.endings[kept++] = t;
       if (env.seenAt(t.x, t.z) < 0.1) continue;
       const geometry = unitModel(this.kindOf(t), context.ageOf(t.owner));
       const px = env.pixelsAt(t.x, t.y, t.z);
       const long = shapeOf(geometry).radius * 2;
-      if (t.type === UnitType.Bomber) {
-        // Pulls up and away over the smoke.
-        const speed = 5 / env.tickLength;
-        t.yaw += env.dt * 0.35;
-        t.x += Math.sin(t.yaw) * Math.min(60, speed) * env.dt;
-        t.z += Math.cos(t.yaw) * Math.min(60, speed) * env.dt;
-        t.y += env.dt * 5 * k;
-        const d = models.at(t.x, t.y, t.z, t.yaw, Math.max(1.25, 26 / (long * px)) * (1 - smooth(0.7, 1, k)), context.colorOf(t.owner).fill);
-        d.pitch = -0.2 * k;
-        d.roll = -0.4;
+      if (isPlane(t)) {
+        // Turns hard for home, to be clear of the blast.
+        const side = hash(t.id) < 0.5 ? -1 : 1;
+        const speed = Math.min(64, 7 / env.tickLength) * (1 - 0.35 * k);
+        const [x0, y0, z0] = [t.x, t.y, t.z];
+        t.bend += (0.85 * smooth(0, 0.12, k) * (1 - smooth(0.5, 0.75, k)) - t.bend) * Math.min(1, env.dt * 6);
+        t.yaw += env.dt * 1.75 * t.bend * side;
+        t.x += Math.sin(t.yaw) * speed * env.dt;
+        t.z += Math.cos(t.yaw) * speed * env.dt;
+        t.y += env.dt * 3;
+        this.contrails(t, x0, y0, z0);
+        const d = models.at(t.x, t.y, t.z, t.yaw, Math.min(12, Math.max(PLANE, 36 / (long * px))) * (1 - smooth(0.8, 1, k)), context.colorOf(t.owner).fill);
+        d.pitch = -0.08;
+        d.roll = -t.bend * side;
       } else {
         const least = t.type === UnitType.Warship ? 24 : t.type === UnitType.TransportShip ? 19 : 14;
         const size = Math.min(5, Math.max(LARGER, least / (long * px)));
@@ -598,4 +624,7 @@ export class Units {
   }
 }
 
+/** An atom bomb travels by plane until it is let go. */
+const isPlane = (t: Track): boolean => t.type === UnitType.AtomBomb && t.fall === 0;
+const PLANE = 2.6;
 const STACK: readonly (readonly [number, number, number])[] = [[0, 1.2, 0.66]];
