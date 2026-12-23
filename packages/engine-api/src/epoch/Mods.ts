@@ -17,8 +17,6 @@ export const MOD_KEYS = [
   "train",
   "science",
   "scienceFlat", // per second
-  "culture",
-  "cultureFlat", // per second
   "adjacency", // district adjacency × (1 + x)
   "buildCost", // cost × (1 - x)
   "buildSpeed", // build time ÷ (1 + x)
@@ -61,7 +59,6 @@ const PERCENT_LABELS: Partial<Record<ModKey, string>> = {
   trade: "trade ship gold",
   train: "train gold",
   science: "science",
-  culture: "culture",
   adjacency: "district adjacency",
   buildSpeed: "building speed",
   wonderSpeed: "wonder building speed",
@@ -91,9 +88,6 @@ export function describeMods(mods: Mods): string[] {
         break;
       case "scienceFlat":
         out.push(`+${x} science per second`);
-        break;
-      case "cultureFlat":
-        out.push(`+${x} culture per second`);
         break;
       case "buildCost":
         out.push(`Buildings cost ${percent(-x)}`);

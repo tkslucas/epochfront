@@ -3,9 +3,11 @@ import {
   LAST_AGE,
   TECHS_TO_ADVANCE,
 } from "@openfront/engine-api/epoch/Ages";
+import { pathIndex, PATHS } from "@openfront/engine-api/epoch/Paths";
 import {
   type QueuePlace,
   researchPath,
+  type TechDef,
   techDef,
   type TechId,
 } from "@openfront/engine-api/epoch/Techs";
@@ -38,56 +40,26 @@ import {
   unlocksOf,
 } from "./research";
 
-const CARD_W = 236;
-const GAP_X = 68;
+const CARD_W = 222;
+const GAP_X = 30;
+/** The names of the rows, kept in view on the left. */
+const LABEL_W = 40;
 const COLUMN = CARD_W + GAP_X;
-const ROWS = 6;
+const ROWS = PATHS.length;
 const HEAD = 58;
 const ROW_GAP = 13;
-const WIDTH = COLUMN * AGES.length + 24;
+const WIDTH = LABEL_W + COLUMN * AGES.length + 12;
 const DRAG_PX = 6;
 
-const cardX = (age: number): number => age * COLUMN + GAP_X / 2 + 12;
+const cardX = (age: number): number => LABEL_W + age * COLUMN + GAP_X / 2;
+const rowOf = (def: TechDef): number => pathIndex(def.path);
 
-/** From a requirement to what needs it, around any card between them. */
-function edge(from: TechId, to: TechId, step: number, port: number): string {
-  const a = techDef(from);
-  const b = techDef(to);
-  const middle = (row: number) => HEAD + row * step + (step - ROW_GAP) / 2;
-  const x1 = cardX(a.age) + CARD_W;
-  const y1 = middle(a.row);
-  const x2 = cardX(b.age);
-  const y2 = middle(b.row) + port;
-  if (a.age === b.age) {
-    const out = x1 + GAP_X * 0.62;
-    return `M${x1},${y1}C${out},${y1} ${out},${y2} ${x1},${y2}`;
-  }
-  const bend = GAP_X * 0.52;
-  if (b.age - a.age === 1) {
-    return `M${x1},${y1}C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`;
-  }
-  // Through the gap between rows, past the ages in between.
-  const lane = HEAD + Math.max(a.row, b.row) * step - ROW_GAP / 2;
-  const left = cardX(a.age + 1) - 6;
-  const right = cardX(b.age - 1) + CARD_W + 6;
-  return (
-    `M${x1},${y1}C${x1 + bend},${y1} ${left - bend},${lane} ${left},${lane}` +
-    `L${right},${lane}C${right + bend},${lane} ${x2 - bend},${y2} ${x2},${y2}`
-  );
-}
+/** Each technology needs only the one before it in its row. */
+const EDGES = ALL_TECHS.flatMap((def) =>
+  def.requires.map((r) => ({ from: r as TechId, to: def.id })),
+);
 
-const EDGES = ALL_TECHS.flatMap((def) => {
-  const from = [...def.requires].sort(
-    (a, b) => techDef(a as TechId).row - techDef(b as TechId).row,
-  );
-  return from.map((r, i) => ({
-    from: r as TechId,
-    to: def.id,
-    port: (i - (from.length - 1) / 2) * 16,
-  }));
-});
-
-/** Every technology, from the first fire to the stars. */
+/** Every technology in three rows: attack, gold and science. */
 @customElement("ef-tech-tree")
 export class TechTree extends PanelElement {
   @state() private pointed: TechId | null = null;
@@ -132,7 +104,7 @@ export class TechTree extends PanelElement {
           <div class="ef-age-heads">
             ${AGES.map((_, age) => this.heading(age, hub.age, own.known))}
           </div>
-          ${this.edges(states, path)}
+          ${PATHS.map((_, row) => this.row(row))} ${this.edges(states, path)}
           ${ALL_TECHS.map((def) =>
             this.card(states.get(def.id)!, hub.age, path),
           )}
@@ -213,6 +185,18 @@ export class TechTree extends PanelElement {
     </header>`;
   }
 
+  private row(row: number): TemplateResult {
+    const { name, icon: glyph, color } = PATHS[row];
+    return html`<div
+      class="ef-path-row"
+      style="--c:${color};top:${HEAD + row * this.step - ROW_GAP / 2}px;height:${this.step}px"
+    >
+      <span class="ef-path-name" style="width:${LABEL_W - 4}px"
+        >${icon(glyph, "size-5")}<b>${name}</b></span
+      >
+    </div>`;
+  }
+
   private column(age: number, now: number): TemplateResult {
     const def = AGES[age];
     return html`<div
@@ -284,7 +268,9 @@ export class TechTree extends PanelElement {
       aria-hidden="true"
     >
       ${drawn.map((e) => {
-        const d = edge(e.from, e.to, this.step, e.port);
+        const to = techDef(e.to);
+        const y = HEAD + rowOf(to) * this.step + (this.step - ROW_GAP) / 2;
+        const d = `M${cardX(to.age) - GAP_X},${y}H${cardX(to.age)}`;
         return svg`<path class="ef-edge-case" d=${d}></path><path class="ef-edge ef-edge-${e.kind}" style="--c:${e.color}" d=${d}></path>`;
       })}
     </svg>`;
@@ -299,7 +285,7 @@ export class TechTree extends PanelElement {
     const unlocks = unlocksOf(def, age).filter((u) => u.kind !== "effect");
     const bonuses = bonusesOf(def);
     if (def.effect !== undefined) bonuses.unshift(def.effect);
-    const tall = this.step >= 100;
+    const lines = this.step >= 122 || unlocks.length === 0 ? 2 : 1;
     const count = eurekaCount(s);
     const names = unlocks.length > 0 && unlocks.length < 3;
     return html`<button
@@ -310,7 +296,7 @@ export class TechTree extends PanelElement {
         "ef-tech-off": path !== null && !path.has(def.id) && status !== "known",
       })}
       style="--c:${ageAccent(def.age)};left:${cardX(def.age)}px;top:${
-        HEAD + def.row * this.step
+        HEAD + rowOf(def) * this.step
       }px;width:${CARD_W}px;height:${this.step - ROW_GAP}px"
       data-tech=${def.id}
       aria-label="${def.name}, ${status}"
@@ -371,10 +357,10 @@ export class TechTree extends PanelElement {
             : nothing
         }
         ${
-          bonuses.length > 0 && (tall || unlocks.length === 0)
+          bonuses.length > 0
             ? html`<span
                 class="ef-tech-bonus ${
-                  unlocks.length === 0 && tall ? "line-clamp-2" : "line-clamp-1"
+                  lines === 2 ? "line-clamp-2" : "line-clamp-1"
                 }"
                 >${bonuses.join(", ")}</span
               >`
@@ -588,12 +574,12 @@ export class TechTree extends PanelElement {
     const scroll = this.querySelector<HTMLElement>(".ef-tree-scroll")!;
     const fit = () => {
       const room = (scroll.clientHeight - HEAD - 4) / ROWS;
-      this.step = Math.floor(Math.max(92, Math.min(136, room)));
+      this.step = Math.floor(Math.max(104, Math.min(130, room)));
     };
     fit();
     const age = this.hub!.age;
     const narrow = scroll.clientWidth < 700;
-    scroll.scrollLeft = cardX(age) - (narrow ? 16 : COLUMN * 0.36);
+    scroll.scrollLeft = cardX(age) - LABEL_W - (narrow ? 8 : COLUMN * 0.36);
     const size = new ResizeObserver(fit);
     size.observe(scroll);
     this.stopWatching = all(
@@ -671,8 +657,8 @@ export class TechTree extends PanelElement {
     const at = (e.target as HTMLElement).dataset.tech as TechId | undefined;
     const def = at === undefined ? null : techDef(at);
     const age = def === null ? this.hub!.age : def.age + move[0];
-    const row = def === null ? 0 : def.row + move[1];
-    const next = ALL_TECHS.find((t) => t.age === age && t.row === row);
+    const row = def === null ? 0 : rowOf(def) + move[1];
+    const next = ALL_TECHS.find((t) => t.age === age && rowOf(t) === row);
     this.querySelector<HTMLElement>(`[data-tech=${next?.id}]`)?.focus();
   };
 }

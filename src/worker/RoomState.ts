@@ -1,4 +1,4 @@
-import { CIV_IDS } from "@openfront/engine-api/epoch/Civs";
+import { PLAYER_CIVS } from "@openfront/engine-api/epoch/Civs";
 import { GameStartInfoSchema, ID } from "@openfront/engine-api/Schemas";
 import { RoomInfoSchema } from "@openfront/shared/Protocol";
 import { z } from "zod";
@@ -8,7 +8,7 @@ const SeatSchema = z.object({
   /** Who it belongs to. Never leaves the room. */
   token: z.string(),
   username: z.string(),
-  civ: z.enum(CIV_IDS).nullable(),
+  civ: z.enum(PLAYER_CIVS).nullable(),
   /** Holds a nation, going by the turns sealed so far. */
   playing: z.boolean(),
   /** When they dropped, while they are away. */

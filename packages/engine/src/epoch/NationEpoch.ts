@@ -7,6 +7,7 @@ import {
   type EdictId,
 } from "@openfront/engine-api/epoch/Doctrines";
 import type { ModKey, Mods } from "@openfront/engine-api/epoch/Mods";
+import type { PathId } from "@openfront/engine-api/epoch/Paths";
 import {
   TECHS,
   type TechDef,
@@ -31,60 +32,51 @@ import type { Game, Player } from "../game/Game";
 import { WonderExecution } from "./EpochExecutions";
 import type { PlayerEpoch } from "./PlayerEpoch";
 
-/** What a nation leans toward, 0.6 to 1.4 each. Fixed by its id. */
-export interface Temper {
-  war: number;
+/** What a nation leans toward, 0.6 to 1.4 each and more on its own path. */
+export interface Temper extends Record<PathId, number> {
+  /** Holding on to what it has. */
   land: number;
-  trade: number;
-  wisdom: number;
-  legacy: number;
+  /** Building wonders. */
+  pride: number;
 }
 
 export function temperOf(player: Player, civ?: CivId): Temper {
   const lean = (salt: string): number =>
     0.6 + ((simpleHash(player.id() + salt) % 1000) / 1000) * 0.8;
-  const temper = {
-    war: lean("war"),
+  const temper: Temper = {
+    attack: lean("war"),
+    gold: lean("trade"),
+    science: lean("wisdom"),
     land: lean("land"),
-    trade: lean("trade"),
-    wisdom: lean("wisdom"),
-    legacy: lean("legacy"),
+    pride: lean("legacy"),
   };
-  // A people plays to its strengths.
-  if (civ !== undefined) {
-    for (const key in civDef(civ).mods) {
-      const strength = LEANS[key as ModKey];
-      if (strength !== undefined) temper[strength] += 0.3;
-    }
-  }
+  if (civ !== undefined) temper[civDef(civ).path] += 0.5;
   return temper;
 }
 
 const LEANS: Partial<Record<ModKey, keyof Temper>> = {
-  attack: "war",
-  attackSpeed: "war",
-  siege: "war",
-  strikeCost: "war",
-  naval: "war",
+  attack: "attack",
+  attackSpeed: "attack",
+  siege: "attack",
+  strikeCost: "attack",
+  naval: "attack",
   defense: "land",
   expand: "land",
   troopCap: "land",
   troopGrowth: "land",
   cityTroops: "land",
   postRange: "land",
-  gold: "trade",
-  trade: "trade",
-  train: "trade",
-  buildCost: "trade",
-  buildSpeed: "trade",
-  science: "wisdom",
-  eureka: "wisdom",
-  adjacency: "wisdom",
-  culture: "legacy",
-  cultureFlat: "legacy",
-  golden: "legacy",
-  wonderCost: "legacy",
-  wonderSpeed: "legacy",
+  gold: "gold",
+  trade: "gold",
+  train: "gold",
+  buildCost: "gold",
+  buildSpeed: "gold",
+  science: "science",
+  eureka: "science",
+  adjacency: "science",
+  golden: "pride",
+  wonderCost: "pride",
+  wonderSpeed: "pride",
 };
 
 function worth(mods: Mods | undefined, temper: Temper): number {
@@ -92,8 +84,7 @@ function worth(mods: Mods | undefined, temper: Temper): number {
   for (const key in mods) {
     const lean = LEANS[key as ModKey];
     if (lean === undefined) continue;
-    const size = key === "cultureFlat" ? 0.12 : mods[key as ModKey]!;
-    total += size * 10 * temper[lean];
+    total += mods[key as ModKey]! * 10 * temper[lean];
   }
   return total;
 }
@@ -102,31 +93,29 @@ function worth(mods: Mods | undefined, temper: Temper): number {
 function unlockWorth(type: UnitType, temper: Temper, coastal: boolean): number {
   switch (type) {
     case UnitType.Campus:
-      return 3 * temper.wisdom;
+      return 3 * temper.science;
     case UnitType.Market:
-      return 2.4 * temper.trade;
-    case UnitType.Monument:
-      return 2 * temper.legacy;
+      return 2.4 * temper.gold;
     case UnitType.DefensePost:
       return 1.6 * temper.land;
     case UnitType.TransportShip:
       return coastal ? 1.8 : 0.2;
     case UnitType.Port:
-      return coastal ? 3 * temper.trade : 0;
+      return coastal ? 3 * temper.gold : 0;
     case UnitType.Factory:
-      return 2 * temper.trade;
+      return 2 * temper.gold;
     case UnitType.Warship:
       return coastal ? 1 : 0;
     case UnitType.SiegeWorkshop:
-      return 1.6 * temper.war;
+      return 1.6 * temper.attack;
     case UnitType.SAMLauncher:
       return 1.4 * temper.land;
     default:
-      return 1.6 * temper.war;
+      return 1.6 * temper.attack;
   }
 }
 
-/** A nation's hand on its research, culture, wonders and air force. */
+/** A nation's hand on its research, doctrines, wonders and air force. */
 export class NationEpoch {
   private known: Temper | null = null;
 
@@ -190,19 +179,12 @@ export class NationEpoch {
   }
 
   private pickDoctrine(e: PlayerEpoch): void {
-    const lean: Record<string, number> = {
-      honor: this.temper.war,
-      homeland: this.temper.land,
-      commerce: this.temper.trade,
-      wisdom: this.temper.wisdom,
-      legacy: this.temper.legacy,
-    };
     let best: DoctrineDef | null = null;
     let bestScore = -1;
     for (const d of DOCTRINES as readonly DoctrineDef[]) {
       if (!canAdopt(d.id as DoctrineId, e.doctrines)) continue;
-      // Deeper tiers first: finishing a branch beats starting another.
-      const score = lean[d.branch] * (1 + 0.25 * d.tier);
+      // Deeper tiers first: finishing a path beats starting another.
+      const score = this.temper[d.path] * (1 + 0.25 * d.tier);
       if (score > bestScore) {
         best = d;
         bestScore = score;
@@ -219,12 +201,8 @@ export class NationEpoch {
       .some((a) => a.target().isPlayer());
     if (fighting) return "conquest";
     const cap = this.game.config().maxTroops(this.player);
-    if (this.player.troops() < cap * 0.35) return "plenty";
-    const { temper } = this;
-    if (temper.wisdom >= temper.trade && temper.wisdom >= temper.legacy) {
-      return "invention";
-    }
-    return temper.trade >= temper.legacy ? "fortune" : "splendor";
+    if (this.player.troops() < cap * 0.35) return "conquest";
+    return this.temper.science >= this.temper.gold ? "invention" : "fortune";
   }
 
   private threatened(): boolean {
@@ -244,7 +222,7 @@ export class NationEpoch {
       const def = wonderDef(id);
       const pull =
         (worth(def.mods, this.temper) + (def.effect === undefined ? 0 : 1)) *
-        this.temper.legacy;
+        this.temper.pride;
       // Each nation has its eye on some of them, not all.
       return pull * 100 > simpleHash(this.player.id() + id) % 420;
     });
@@ -384,15 +362,14 @@ export class NationEpoch {
 
 /** Levels of each building a nation wants per city level. */
 const PER_CITY: readonly [UnitType, number, keyof Temper][] = [
-  [UnitType.Campus, 0.8, "wisdom"],
-  [UnitType.Market, 0.6, "trade"],
-  [UnitType.Monument, 0.55, "legacy"],
-  [UnitType.Port, 0.6, "trade"],
-  [UnitType.Factory, 0.35, "trade"],
-  [UnitType.SiegeWorkshop, 0.22, "war"],
-  [UnitType.Airfield, 0.16, "war"],
+  [UnitType.Campus, 0.8, "science"],
+  [UnitType.Market, 0.6, "gold"],
+  [UnitType.Port, 0.6, "gold"],
+  [UnitType.Factory, 0.35, "gold"],
+  [UnitType.SiegeWorkshop, 0.22, "attack"],
+  [UnitType.Airfield, 0.16, "attack"],
   [UnitType.SAMLauncher, 0.2, "land"],
-  [UnitType.MissileSilo, 0.15, "war"],
+  [UnitType.MissileSilo, 0.15, "attack"],
 ];
 
 /** What a nation would build next, by how far it is behind its wishes. */

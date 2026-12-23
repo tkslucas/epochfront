@@ -147,7 +147,6 @@ export class UnitImpl implements Unit {
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.Campus:
-      case UnitType.Monument:
       case UnitType.Market:
       case UnitType.SiegeWorkshop:
       case UnitType.Airfield:
@@ -292,7 +291,6 @@ export class UnitImpl implements Unit {
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.Campus:
-      case UnitType.Monument:
       case UnitType.Market:
       case UnitType.SiegeWorkshop:
       case UnitType.Airfield:

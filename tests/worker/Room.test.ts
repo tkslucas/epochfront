@@ -58,18 +58,16 @@ describe("lobby", () => {
     expect(host.room.info().members[0].connected).toBe(true);
   });
 
-  it("gives a civ to one human only", () => {
+  it("lets several people lead the same country", () => {
     const host = new Host(false);
-    const [rome, egypt] = ["rome", "egypt"] as const;
+    const [rome, mali] = ["rome", "mali"] as const;
     const ana = host.join(new FakeClient("Ana"), { civ: rome });
     const bo = host.join(new FakeClient("Bob"), { civ: rome });
     const civs = () => host.room.info().members.map((m) => m.civ);
-    expect(civs()).toEqual([rome, null]);
-    host.send(bo, { type: "civ", civ: rome });
-    expect(civs()).toEqual([rome, null]);
-    host.send(bo, { type: "civ", civ: egypt });
+    expect(civs()).toEqual([rome, rome]);
+    host.send(bo, { type: "civ", civ: mali });
     host.send(ana, { type: "civ", civ: null });
-    expect(civs()).toEqual([null, egypt]);
+    expect(civs()).toEqual([null, mali]);
   });
 
   it("lets only the host change settings and begin", () => {

@@ -167,7 +167,6 @@ export class NationStructurePlacement {
       case UnitType.SAMLauncher:
         return this.samLauncherValue(coverLand);
       case UnitType.Campus:
-      case UnitType.Monument:
       case UnitType.Market:
         return this.districtValue(type);
       case UnitType.SiegeWorkshop:

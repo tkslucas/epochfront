@@ -35,7 +35,6 @@
   --color-warn: #e8b04a;
   --color-gold: #e8c25c;
   --color-science: #74bbe4;
-  --color-culture: #bd93e4;
   --color-troops: #e9a07a;
   /* The local player's age; set on :root as they advance. */
   --color-age: var(--age, #d08a55);

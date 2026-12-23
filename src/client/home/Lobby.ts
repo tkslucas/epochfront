@@ -1,3 +1,4 @@
+import { pathDef } from "@openfront/engine-api/epoch/Paths";
 import type {
   Member,
   RoomInfo,
@@ -154,10 +155,10 @@ function memberRow(
           !m.connected
             ? "Reconnecting"
             : civ === null
-              ? "A people drawn by lot"
+              ? "Choosing a country"
               : mine
                 ? `${civ.name}: ${civEffects(civ).join(", ")}`
-                : html`${civ.name}, <i>${civ.trait}</i>`
+                : `${civ.name}, ${pathDef(civ.path).name.toLowerCase()}`
         }
       </span>
     </span>`;

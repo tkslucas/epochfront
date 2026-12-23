@@ -1,3 +1,4 @@
+import { pathIndex } from "@openfront/engine-api/epoch/Paths";
 import {
   BUILDINGS,
   type BuildingDef,
@@ -128,7 +129,7 @@ export class BuildBar extends HudElement {
       const rank =
         queued >= 0
           ? queued - 100
-          : techDef(tech).age * 10 + techDef(tech).row / 10;
+          : techDef(tech).age * 10 + pathIndex(techDef(tech).path);
       if (rank < least) {
         least = rank;
         best = { def, tech };

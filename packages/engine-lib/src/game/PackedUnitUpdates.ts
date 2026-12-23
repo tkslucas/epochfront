@@ -50,7 +50,6 @@ export const PACKED_UNIT_TYPES: readonly UnitType[] = [
   UnitType.Train, // 15
   UnitType.Factory, // 16
   UnitType.Campus, // 17
-  UnitType.Monument, // 18
   UnitType.Market, // 19
   UnitType.SiegeWorkshop, // 20
   UnitType.Airfield, // 21

@@ -117,7 +117,7 @@ async function open(name: string, path = "/"): Promise<Player> {
 
 const world = ({ page }: Player): Promise<World | null> =>
   page.evaluate(() => {
-    const bar = document.querySelector("ef-top-bar") as any;
+    const bar = document.querySelector("ef-yields") as any;
     const game = bar?.context?.game;
     if (!game) return null;
     const all = game.players() as any[];

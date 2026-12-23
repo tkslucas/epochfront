@@ -26,15 +26,10 @@ export interface HintRule {
   when(hub: PanelHub, recorder: Recorder): Hint | null;
 }
 
-const DISTRICTS: readonly UnitType[] = [
-  UnitType.Campus,
-  UnitType.Monument,
-  UnitType.Market,
-];
+const DISTRICTS: readonly UnitType[] = [UnitType.Campus, UnitType.Market];
 const BUILD_ACTIONS: Partial<Record<UnitType, string>> = {
   [UnitType.City]: "buildCity",
   [UnitType.Campus]: "buildCampus",
-  [UnitType.Monument]: "buildMonument",
   [UnitType.Market]: "buildMarket",
   [UnitType.DefensePost]: "buildDefensePost",
 };
@@ -92,7 +87,7 @@ export const HINTS: readonly HintRule[] = [
     when: ({ own }) =>
       own !== null && own.queue.length === 0
         ? {
-            text: "Choose something to learn. Technologies open buildings, and four of them open the next age.",
+            text: "Choose something to learn. Technologies open buildings, and two of an age open the next.",
             open: "research",
           }
         : null,
@@ -171,7 +166,7 @@ export const HINTS: readonly HintRule[] = [
     when: ({ own }) =>
       own !== null && own.doctrinePoints > 0
         ? {
-            text: "Your culture earned a doctrine. Its bonus lasts the whole game.",
+            text: "A new age brings a doctrine. Its bonus lasts the whole game.",
             open: "doctrines",
           }
         : null,

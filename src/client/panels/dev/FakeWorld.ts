@@ -5,7 +5,6 @@ import {
 } from "@openfront/engine-api/epoch/Ages";
 import { type CivId, civDef } from "@openfront/engine-api/epoch/Civs";
 import {
-  doctrineCost,
   doctrineDef,
   type DoctrineId,
   edictDef,
@@ -13,6 +12,7 @@ import {
 } from "@openfront/engine-api/epoch/Doctrines";
 import { LANDMARKS } from "@openfront/engine-api/epoch/Landmarks";
 import { addMods, type Mods } from "@openfront/engine-api/epoch/Mods";
+import { pathDef } from "@openfront/engine-api/epoch/Paths";
 import type {
   EpochPrivate,
   EpochPublic,
@@ -126,7 +126,7 @@ export class FakePlayer {
 
   mods(): Mods {
     const m: Mods = {};
-    if (this.civ !== null) addMods(m, civDef(this.civ).mods ?? {});
+    if (this.civ !== null) addMods(m, pathDef(civDef(this.civ).path).mods);
     for (const t of this.known) addMods(m, techDef(t).mods ?? {});
     for (const d of this.doctrines) addMods(m, doctrineDef(d).mods ?? {});
     for (const w of this.wonders) addMods(m, wonderDef(w).mods);
@@ -191,8 +191,6 @@ export class FakeWorld {
   private eurekas = new Set<TechId>();
   points = 0;
   goldenAges = 0;
-  private culture = 12;
-  private bought = 0;
   spawning = false;
   over = false;
 
@@ -455,13 +453,6 @@ export class FakeWorld {
     const me = this.list[0];
     me.goldNow += 1200 * (1 + me.ageNow);
     if (me.edict !== null && this.now >= me.edict.until) me.edict = null;
-    this.culture += 0.6 + me.ageNow * 0.7;
-    const price = doctrineCost(this.bought);
-    if (this.culture >= price) {
-      this.culture -= price;
-      this.bought++;
-      this.points++;
-    }
     const id = this.queue.find(
       (q) =>
         techDef(q).age <= me.ageNow &&
@@ -496,11 +487,8 @@ export class FakeWorld {
       costs,
       eurekaProgress,
       science: this.science(),
-      culture: 0.6 + me.ageNow * 0.7,
       goldRate: 1200,
       tradeRate: 0,
-      cultureStored: this.culture,
-      cultureNext: doctrineCost(this.bought),
       doctrines: [...me.doctrines],
       doctrinePoints: this.points,
       goldenAges: this.goldenAges,

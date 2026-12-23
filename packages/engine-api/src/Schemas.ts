@@ -1,7 +1,7 @@
 import { zb } from "@openfront/zbin";
 import quickChatData from "resources/QuickChat.json";
 import { z } from "zod";
-import { CIV_IDS } from "./epoch/Civs";
+import { PLAYER_CIVS } from "./epoch/Civs";
 import { DOCTRINE_IDS, EDICT_IDS } from "./epoch/Doctrines";
 import { QUEUE_PLACES, TECH_IDS } from "./epoch/Techs";
 import { WONDER_IDS } from "./epoch/Wonders";
@@ -845,7 +845,7 @@ export const PlayerSchema = z.object({
   // identical for every client (like clanTag/friends).
   teamIndex: zb.uint().optional(),
   /** The civilization they lead; drawn by seed when absent. */
-  civ: z.enum(CIV_IDS).optional(),
+  civ: z.enum(PLAYER_CIVS).optional(),
 });
 
 // A purchased bot tribe name in use this game (active names are globally

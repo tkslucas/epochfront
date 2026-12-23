@@ -1,28 +1,37 @@
-import { type CivDef, CIVS } from "@openfront/engine-api/epoch/Civs";
+import {
+  type CivDef,
+  type CivId,
+  civDef,
+  CIVS,
+  PLAYER_CIVS,
+} from "@openfront/engine-api/epoch/Civs";
 import { describeMods } from "@openfront/engine-api/epoch/Mods";
+import { pathDef } from "@openfront/engine-api/epoch/Paths";
+import { techDef, type TechId } from "@openfront/engine-api/epoch/Techs";
 import { html, nothing, type TemplateResult } from "lit";
 import { inkOn } from "./color";
 import { icon } from "./icon";
 
-export const ALL_CIVS: readonly CivDef[] = CIVS;
 export const civById = (id: string | null | undefined): CivDef | null =>
-  ALL_CIVS.find((c) => c.id === id) ?? null;
+  CIVS.find((c) => c.id === id) ?? null;
 
-const STARTS_WITH: Partial<Record<string, string>> = {
-  animal_husbandry: "Knows animal husbandry from the start",
-  sailing: "Knows sailing from the start",
-};
+/** The three to choose from, one for each path. */
+export const CHOICES = PLAYER_CIVS.map((id) => ({
+  id,
+  civ: civDef(id),
+  path: pathDef(civDef(id).path),
+}));
+/** The one chosen before, or the first. */
+export const chosenCiv = (id: string | null): CivId =>
+  PLAYER_CIVS.find((c) => c === id) ?? PLAYER_CIVS[0];
 
 /** What being this people gives, one line each. */
 export function civEffects(civ: CivDef): string[] {
-  const lines = describeMods(civ.mods ?? {});
-  if (civ.effect !== undefined) lines.unshift(civ.effect);
-  if (civ.tech !== undefined) {
-    lines.push(
-      STARTS_WITH[civ.tech] ?? `Starts with ${civ.tech.replaceAll("_", " ")}`,
-    );
-  }
-  return lines;
+  const path = pathDef(civ.path);
+  return [
+    ...describeMods(path.mods),
+    `Starts with ${techDef(path.tech as TechId).name.toLowerCase()}`,
+  ];
 }
 
 /** A people's emblem pressed in wax; a die when it's left to chance. */

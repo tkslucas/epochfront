@@ -57,7 +57,6 @@ export type OtherUnitType =
   | UnitType.Warship
   | UnitType.Factory
   | UnitType.Campus
-  | UnitType.Monument
   | UnitType.Market
   | UnitType.SiegeWorkshop
   | UnitType.Airfield
@@ -73,7 +72,6 @@ export const unitTypeToOtherUnit = {
   [UnitType.Warship]: "wshp",
   [UnitType.Factory]: "fact",
   [UnitType.Campus]: "camp",
-  [UnitType.Monument]: "monu",
   [UnitType.Market]: "mark",
   [UnitType.SiegeWorkshop]: "sieg",
   [UnitType.Airfield]: "airf",

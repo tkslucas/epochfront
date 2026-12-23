@@ -62,4 +62,4 @@ export type AgeId = (typeof AGES)[number]["id"];
 export const LAST_AGE = AGES.length - 1;
 
 /** Technologies of an age needed to leave it. */
-export const TECHS_TO_ADVANCE = 4;
+export const TECHS_TO_ADVANCE = 2;

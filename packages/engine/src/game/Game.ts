@@ -125,7 +125,6 @@ export interface UnitParamsMap {
   [UnitType.City]: Record<string, never>;
 
   [UnitType.Campus]: Record<string, never>;
-  [UnitType.Monument]: Record<string, never>;
   [UnitType.Market]: Record<string, never>;
   [UnitType.SiegeWorkshop]: Record<string, never>;
   [UnitType.Airfield]: Record<string, never>;

@@ -19,8 +19,8 @@ const bail = setTimeout(() => browser.close(), (o.seconds + 45) * 1000);
 try {
   const page = await browser.newPage({
     viewport: { width: o.w, height: o.h },
-    hasTouch: o.w < 600,
-    deviceScaleFactor: o.w < 600 ? 2 : 1,
+    hasTouch: Math.min(o.w, o.h) < 600,
+    deviceScaleFactor: Math.min(o.w, o.h) < 600 ? 2 : 1,
   });
   const seen = new Set();
   const say = (t) =>
@@ -30,7 +30,7 @@ try {
   );
   page.on("console", (m) => m.type() === "error" && say(`error ${m.text()}`));
   await page.goto(
-    `http://localhost:5173/?solo&size=small&seed=7&speed=blitz&civ=brazil&fog=off${o.q}`,
+    `http://localhost:${process.env.PORT ?? 5173}/?solo&size=small&seed=7&speed=blitz&civ=${o.civ ?? "rome"}&fog=off${o.q}`,
     { timeout: 60000 },
   );
   await page.waitForFunction(() => window.session?.game?.ticks() > 2, null, {

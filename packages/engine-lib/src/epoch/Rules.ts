@@ -20,7 +20,7 @@ import type {
 } from "@openfront/engine-api/game/ReadViews";
 import type { GameSpeed } from "@openfront/engine-api/Schemas";
 
-/** Science and culture prices by game speed. */
+/** Science prices by game speed. */
 export const SPEED_COST: Record<GameSpeed, number> = {
   blitz: 0.6,
   standard: 1,
@@ -54,8 +54,6 @@ export function basePrice(type: UnitType, owned: number): number | null {
       return Math.min(3_000_000, grown(100_000, owned));
     case UnitType.Campus:
       return grown(80_000, owned);
-    case UnitType.Monument:
-      return grown(70_000, owned);
     case UnitType.Market:
       return grown(100_000, owned);
     case UnitType.Port:
@@ -162,11 +160,7 @@ export interface Adjacency {
 const NO_ADJACENCY: Adjacency = { total: 0, parts: [] };
 
 /** Districts with an adjacency bonus. */
-export const ADJACENT = [
-  UnitType.Campus,
-  UnitType.Monument,
-  UnitType.Market,
-] as const;
+export const ADJACENT = [UnitType.Campus, UnitType.Market] as const;
 
 const LUXURIES = new Set([
   "gems",
@@ -213,17 +207,8 @@ export function adjacency(
     case UnitType.Campus: {
       add("High ground", Math.min(3, half(highGround(game, tile) * 5)));
       add("Natural wonder", near((f) => f.kind === "landmark", 28) * 2);
-      add(
-        "Campuses and monuments",
-        Math.min(1, own([UnitType.Campus, UnitType.Monument], 32) * 0.5),
-      );
-      break;
-    }
-    case UnitType.Monument: {
-      add("Wonders", Math.min(3, own([UnitType.Wonder], 36) * 1.5));
-      add("Natural wonder", near((f) => f.kind === "landmark", 28) * 1.5);
-      add("Cities", Math.min(1.5, own([UnitType.City], 32) * 0.5));
-      add("Coast", nearShore(game, tile, 8) ? 0.5 : 0);
+      add("Campuses", Math.min(1, own([UnitType.Campus], 32) * 0.5));
+      add("Wonders", Math.min(2, own([UnitType.Wonder], 36)));
       break;
     }
     case UnitType.Market: {
@@ -285,18 +270,16 @@ export function districtYield(
   type: UnitType,
   level: number,
   adjacent: number,
-): { science: number; culture: number; gold: number } {
+): { science: number; gold: number } {
   switch (type) {
     case UnitType.City:
-      return { science: 0.45 * level, culture: 0.12 * level, gold: 0 };
+      return { science: 0.45 * level, gold: 0 };
     case UnitType.Campus:
-      return { science: level * (1.7 + 0.6 * adjacent), culture: 0, gold: 0 };
-    case UnitType.Monument:
-      return { science: 0, culture: level * (1 + 0.5 * adjacent), gold: 0 };
+      return { science: level * (1.7 + 0.6 * adjacent), gold: 0 };
     case UnitType.Market:
-      return { science: 0, culture: 0, gold: level * (220 + 80 * adjacent) };
+      return { science: 0, gold: level * (220 + 80 * adjacent) };
     default:
-      return { science: 0, culture: 0, gold: 0 };
+      return { science: 0, gold: 0 };
   }
 }
 

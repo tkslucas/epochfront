@@ -1,12 +1,13 @@
+import { AGES, LAST_AGE } from "@openfront/engine-api/epoch/Ages";
 import { civDef } from "@openfront/engine-api/epoch/Civs";
 import {
-  BRANCHES,
   canAdopt,
   DOCTRINES,
   type DoctrineDef,
   type DoctrineId,
 } from "@openfront/engine-api/epoch/Doctrines";
 import { describeMods } from "@openfront/engine-api/epoch/Mods";
+import { PATHS } from "@openfront/engine-api/epoch/Paths";
 import {
   html,
   nothing,
@@ -16,12 +17,11 @@ import {
 } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { icon } from "../ui/Icon";
-import { closeButton, meter } from "./bits";
+import { closeButton } from "./bits";
 import { PanelElement } from "./PanelElement";
-import { clock } from "./research";
 
-const BRANCH_W = 200;
-const WIDTH = BRANCH_W * BRANCHES.length;
+const BRANCH_W = 236;
+const WIDTH = BRANCH_W * PATHS.length;
 const HEIGHT = 662;
 /** Middle of each tier's seals, the first at the foot of the tree. */
 const TIER_Y = [502, 352, 226, 88];
@@ -30,10 +30,8 @@ const ROOT = { x: WIDTH / 2, y: 622 };
 const ALL = DOCTRINES as readonly (DoctrineDef & { id: DoctrineId })[];
 
 function place(def: DoctrineDef): { x: number; y: number } {
-  const branch = BRANCHES.findIndex((b) => b.id === def.branch);
-  const twins = ALL.filter(
-    (d) => d.branch === def.branch && d.tier === def.tier,
-  );
+  const branch = PATHS.findIndex((b) => b.id === def.path);
+  const twins = ALL.filter((d) => d.path === def.path && d.tier === def.tier);
   const side = twins.findIndex((d) => d.id === def.id) - (twins.length - 1) / 2;
   return { x: (branch + 0.5) * BRANCH_W + side * 98, y: TIER_Y[def.tier] };
 }
@@ -46,7 +44,7 @@ function bough(
   return `M${a.x},${a.y}C${a.x},${a.y - rise} ${b.x},${b.y + rise} ${b.x},${b.y}`;
 }
 
-/** Five branches of one tree, grown with culture. */
+/** Three branches of one tree. Each new age grows one more. */
 @customElement("ef-doctrines")
 export class Doctrines extends PanelElement {
   /** Just adopted: its seal is struck. */
@@ -61,8 +59,6 @@ export class Doctrines extends PanelElement {
     const adopted = new Set(own.doctrines);
     const points = own.doctrinePoints;
     const civ = hub.mine?.civ;
-    const left =
-      (own.cultureNext - own.cultureStored) / Math.max(0.05, own.culture);
     return html`<section
       class="ef-window panel"
       style="width:${WIDTH + 24}px"
@@ -72,11 +68,6 @@ export class Doctrines extends PanelElement {
     >
       <header class="flex items-center gap-4 px-4 py-2.5">
         <h2 class="panel-title">Doctrines</h2>
-        <span
-          class="flex items-center gap-1.5 font-bold text-culture"
-          title="Culture per second"
-          >${icon("laurels", "size-4")}${own.culture.toFixed(1)}</span
-        >
         <b class="text-gold sm:hidden"
           >${points > 0 ? `Choose ${points === 1 ? "one" : points}` : ""}</b
         >
@@ -90,12 +81,13 @@ export class Doctrines extends PanelElement {
                       : `Choose ${points} doctrines`
                   }</b
                 >`
-              : html`<span class="w-40"
-                    >${meter(
-                      own.cultureStored / own.cultureNext,
-                      "var(--color-culture)",
-                    )}</span
-                  ><span class="text-paper-dim">Next in ${clock(left)}</span>`
+              : html`<span class="text-paper-dim"
+                  >${
+                    hub.age < LAST_AGE
+                      ? `Another with the ${AGES[hub.age + 1].name}`
+                      : "All chosen"
+                  }</span
+                >`
           }
         </span>
         <span class="ml-auto sm:ml-0">${closeButton(() => hub.close())}</span>
@@ -110,9 +102,9 @@ export class Doctrines extends PanelElement {
           <span class="ef-root" style="left:${ROOT.x}px;top:${ROOT.y}px"
             >${icon(civ === undefined ? "laurels" : civDef(civ).icon, "size-10")}</span
           >
-          ${BRANCHES.map((b, i) => {
+          ${PATHS.map((b, i) => {
             const grown = own.doctrines.filter(
-              (id) => ALL.find((d) => d.id === id)!.branch === b.id,
+              (id) => ALL.find((d) => d.id === id)!.path === b.id,
             ).length;
             return html`<div
               class="ef-branch"
@@ -130,7 +122,7 @@ export class Doctrines extends PanelElement {
   private boughs(adopted: ReadonlySet<DoctrineId>): TemplateResult {
     const lines = ALL.flatMap((def) => {
       const to = place(def);
-      const color = BRANCHES.find((b) => b.id === def.branch)!.color;
+      const color = PATHS.find((b) => b.id === def.path)!.color;
       const from = def.tier === 0 ? [null] : def.requires;
       return from.map((r) => ({
         d: bough(r === null ? ROOT : place(ALL.find((d) => d.id === r)!), to),
@@ -161,7 +153,7 @@ export class Doctrines extends PanelElement {
     points: number,
   ): TemplateResult {
     const { x, y } = place(def);
-    const color = BRANCHES.find((b) => b.id === def.branch)!.color;
+    const color = PATHS.find((b) => b.id === def.path)!.color;
     const crown = def.tier === 3;
     const size = crown ? 76 : def.tier === 1 ? 50 : 56;
     const status = adopted.has(def.id)
@@ -213,10 +205,10 @@ export class Doctrines extends PanelElement {
     root.focus({ preventScroll: true });
     const scroll = this.querySelector<HTMLElement>(".ef-window-scroll")!;
     // On a phone, open at the branch grown most.
-    const grown = BRANCHES.map(
+    const grown = PATHS.map(
       (b) =>
         this.hub!.own!.doctrines.filter(
-          (id) => ALL.find((d) => d.id === id)!.branch === b.id,
+          (id) => ALL.find((d) => d.id === id)!.path === b.id,
         ).length,
     );
     const branch = grown.indexOf(Math.max(...grown));

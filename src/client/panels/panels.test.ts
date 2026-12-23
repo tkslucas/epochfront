@@ -15,11 +15,8 @@ function own(over: Partial<EpochPrivate> = {}): EpochPrivate {
     costs: {},
     eurekaProgress: {},
     science: 2,
-    culture: 1,
     goldRate: 0,
     tradeRate: 0,
-    cultureStored: 0,
-    cultureNext: 40,
     doctrines: [],
     doctrinePoints: 0,
     goldenAges: 0,
@@ -34,15 +31,15 @@ describe("research", () => {
   it("tells apart what can be learned now and what waits", () => {
     const states = techStates(
       own({
-        known: ["writing"],
-        queue: ["mysticism", "philosophy"],
-        costs: { mysticism: 100 } as EpochPrivate["costs"],
-        progress: { mysticism: 40 },
+        known: ["bronze_working"],
+        queue: ["writing", "philosophy"],
+        costs: { writing: 100 } as EpochPrivate["costs"],
+        progress: { writing: 40 },
       }),
       0,
     );
-    expect(states.get("writing")!.status).toBe("known");
-    expect(states.get("mysticism")).toMatchObject({
+    expect(states.get("bronze_working")!.status).toBe("known");
+    expect(states.get("writing")).toMatchObject({
       status: "researching",
       seconds: 30,
     });
@@ -50,27 +47,24 @@ describe("research", () => {
       status: "queued",
       order: 2,
     });
-    expect(states.get("masonry")!.status).toBe("available");
+    expect(states.get("sailing")!.status).toBe("available");
     // Its requirement is known, but its age has not come.
-    expect(states.get("currency")!.status).toBe("locked");
+    expect(states.get("iron_working")!.status).toBe("locked");
   });
 
   it("suggests what a eureka already helps pay for", () => {
     const costs = Object.fromEntries(
-      ["bronze_working", "masonry", "writing", "sailing"].map((id) => [
-        id,
-        100,
-      ]),
+      ["bronze_working", "writing", "sailing"].map((id) => [id, 100]),
     );
-    const states = techStates(own({ costs, eurekas: ["masonry"] }), 0);
+    const states = techStates(own({ costs, eurekas: ["bronze_working"] }), 0);
     const [first] = suggestTechs(states, 0);
-    expect(first.state.def.id).toBe("masonry");
+    expect(first.state.def.id).toBe("bronze_working");
     expect(first.why).toBe("Eureka met");
   });
 
   it("counts what is left before the next age", () => {
-    const known: TechId[] = ["writing", "masonry", "horseback_riding"];
-    expect(techsToAdvance(known, 0)).toBe(2);
+    const known: TechId[] = ["writing", "currency"];
+    expect(techsToAdvance(known, 0)).toBe(1);
     expect(techsToAdvance([], 7)).toBe(0);
   });
 
@@ -117,7 +111,7 @@ describe("story", () => {
       tell({ kind: "tech", player: 1, tech }, teller) as Toast;
     const two = merge(toast("writing"), toast("sailing"));
     expect(two.title).toBe("Writing and Sailing");
-    const four = [toast("masonry"), toast("currency")].reduce(merge, two);
+    const four = [toast("radar"), toast("currency")].reduce(merge, two);
     expect(four.title).toBe("Writing, Sailing and 2 more");
   });
 });

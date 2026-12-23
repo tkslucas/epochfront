@@ -3,10 +3,9 @@ import {
   LAST_AGE,
   TECHS_TO_ADVANCE,
 } from "@openfront/engine-api/epoch/Ages";
-import { type CivId, civDef } from "@openfront/engine-api/epoch/Civs";
+import { type CivId } from "@openfront/engine-api/epoch/Civs";
 import {
   canAdopt,
-  doctrineCost,
   type DoctrineId,
   type EdictId,
   GOLDEN_AGE_TICKS,
@@ -72,7 +71,6 @@ import {
   districtYield,
   eurekaShare,
   reach,
-  SPEED_COST,
   techCost,
   wonderPrice,
 } from "@openfront/engine-lib/epoch/Rules";
@@ -98,7 +96,6 @@ const ALL_TECHS = TECHS as readonly TechDef[];
 const DISTRICTS = [UnitType.City, ...ADJACENT] as const;
 
 const BASE_SCIENCE = 1.3;
-const BASE_CULTURE = 0.5;
 /** Seconds of science kept while nothing is being researched. */
 const BANK_SECONDS = 90;
 const LANDMARK_SIGHT = 14;
@@ -107,7 +104,7 @@ const ADJACENCY_TICKS = 50;
 /** Over how long trade income is averaged. */
 const TRADE_SECONDS = 30;
 
-/** Ages, research, culture, wonders and map features. */
+/** Ages, research, doctrines, wonders and map features. */
 export class EpochSystem {
   private byPlayer = new Map<number, PlayerEpoch>();
   private features: Feature[] = [];
@@ -210,10 +207,6 @@ export class EpochSystem {
     return player.numTilesOwned() / Math.max(1, share);
   }
 
-  doctrinePrice(e: PlayerEpoch): number {
-    return Math.round(doctrineCost(e.pointsBought) * SPEED_COST[this.speed]);
-  }
-
   wonderOwner(id: WonderId): number | null {
     return this.built.get(id)?.owner ?? null;
   }
@@ -268,9 +261,6 @@ export class EpochSystem {
     const ticks = Math.floor(GOLDEN_AGE_TICKS * (1 + e.mod("golden")));
     e.edict = { id: edict, until: this.game.ticks() + ticks };
     e.changed = true;
-    if (civDef(e.civ).flag === "carnival") {
-      this.addCulture(e, this.doctrinePrice(e) * 0.5);
-    }
     this.tell({ kind: "edict", player: player.smallID(), edict });
     this.refresh(player, e);
   }
@@ -336,7 +326,7 @@ export class EpochSystem {
             !e.known.has(t.id as TechId) &&
             !e.eurekas.has(t.id as TechId),
         );
-        for (const t of waiting.slice(0, 3)) this.eureka(player, e, t);
+        for (const t of waiting.slice(0, 2)) this.eureka(player, e, t);
         break;
       }
     }
@@ -440,11 +430,10 @@ export class EpochSystem {
     this.refresh(player, e);
     const pace = this.paceOf(player);
     this.addScience(player, e, e.science * pace);
-    this.addCulture(e, e.culture * pace);
     this.checkEurekas(player, e);
   }
 
-  /** How well the AI turns science and culture to use, by difficulty. */
+  /** How well the AI turns science to use, by difficulty. */
   private paceOf(player: Player): number {
     if (player.type() !== PlayerType.Nation) return 1;
     switch (this.game.config().gameConfig().difficulty) {
@@ -465,7 +454,6 @@ export class EpochSystem {
     addMods(mods, e.edictMods());
 
     e.resources.clear();
-    const carnival = civDef(e.civ).flag === "carnival";
     for (const f of this.features) {
       if (f.owner !== player.smallID() || f.gone) continue;
       if (f.kind === "landmark") {
@@ -481,8 +469,7 @@ export class EpochSystem {
         }
         const n = e.resources.get(id) ?? 0;
         e.resources.set(id, n + 1);
-        const double = carnival && def.kind === "luxury" ? 2 : 1;
-        addMods(mods, def.mods, resourceStack(n) * double);
+        addMods(mods, def.mods, resourceStack(n));
       }
     }
 
@@ -492,13 +479,8 @@ export class EpochSystem {
       e.wonders.push(id);
       addMods(mods, wonderDef(id).mods);
     }
-    if (e.hasFlag("heritage")) {
-      const each = 0.04 * e.wonders.length;
-      addMods(mods, { gold: each, science: each, culture: each });
-    }
 
     let science = BASE_SCIENCE + (mods.scienceFlat ?? 0);
-    let culture = BASE_CULTURE + (mods.cultureFlat ?? 0);
     let gold = mods.goldFlat ?? 0;
     const previous = e.mods;
     e.mods = mods;
@@ -510,14 +492,12 @@ export class EpochSystem {
         this.adjacencyOf(player, e, unit),
       );
       science += y.science;
-      culture += y.culture;
       gold += y.gold;
     }
     if (e.hasFlag("treasury")) {
       gold += Math.min(6000, Number(player.gold()) * 0.001);
     }
     e.science = science * (1 + (mods.science ?? 0));
-    e.culture = culture * (1 + (mods.culture ?? 0));
     e.goldFlat = Math.round(gold * (1 + (mods.gold ?? 0)));
     mods.goldFlat = e.goldFlat;
 
@@ -604,7 +584,6 @@ export class EpochSystem {
     e.queue = e.queue.filter((q) => q !== id);
     e.forgetFixedMods();
     this.tell({ kind: "tech", player: player.smallID(), tech: id });
-    if (id === "philosophy") e.doctrinePoints++;
     this.maybeAdvance(player, e);
   }
 
@@ -613,24 +592,14 @@ export class EpochSystem {
     const first = this.leaderAge() <= e.age;
     e.age++;
     e.goldenAges++;
+    e.doctrinePoints++;
     e.changed = true;
     this.tell({ kind: "age", player: player.smallID(), age: e.age, first });
-    // The first in the world to reach an age is halfway to a doctrine.
-    if (first) this.addCulture(e, this.doctrinePrice(e) * 0.5);
     if (e.hasFlag("enlightenment")) {
-      const gift = ALL_TECHS.find((t) => t.age === e.age && e.canResearch(t));
-      if (gift !== undefined) this.learn(player, e, gift);
-    }
-  }
-
-  private addCulture(e: PlayerEpoch, amount: number): void {
-    e.cultureStored += amount;
-    let price = this.doctrinePrice(e);
-    while (e.cultureStored >= price) {
-      e.cultureStored -= price;
-      e.pointsBought++;
-      e.doctrinePoints++;
-      price = this.doctrinePrice(e);
+      const gift = ALL_TECHS.find(
+        (t) => t.age === e.age && t.path === "science",
+      );
+      if (gift !== undefined) this.pay(player, e, gift, 0.5);
     }
   }
 
@@ -647,15 +616,23 @@ export class EpochSystem {
   private eureka(player: Player, e: PlayerEpoch, tech: TechDef): void {
     const id = tech.id as TechId;
     e.eurekas.add(id);
-    const cost = this.costOf(player, tech);
-    e.progress.set(id, (e.progress.get(id) ?? 0) + cost * eurekaShare(player));
     this.tell({ kind: "eureka", player: player.smallID(), tech: id });
-    if (civDef(e.civ).flag === "sages") {
-      this.addCulture(e, this.doctrinePrice(e) * 0.12);
-    }
-    if ((e.progress.get(id) ?? 0) >= cost && e.canResearch(tech)) {
-      this.learn(player, e, tech);
-    }
+    this.pay(player, e, tech, eurekaShare(player));
+  }
+
+  /** Pays a share of a tech at once. */
+  private pay(
+    player: Player,
+    e: PlayerEpoch,
+    tech: TechDef,
+    share: number,
+  ): void {
+    const id = tech.id as TechId;
+    if (e.known.has(id)) return;
+    const cost = this.costOf(player, tech);
+    const have = (e.progress.get(id) ?? 0) + cost * share;
+    e.progress.set(id, have);
+    if (have >= cost && e.canResearch(tech)) this.learn(player, e, tech);
   }
 
   private countHolders(): void {
@@ -691,8 +668,7 @@ export class EpochSystem {
     f.gone = true;
     this.movedFeatures.add(f.id);
     e.deeds.villages++;
-    const scale =
-      (1 + 0.7 * e.age) * (civDef(e.civ).flag === "raiders" ? 2 : 1);
+    const scale = 1 + 0.7 * e.age;
     const reward = this.drawReward(e);
     let amount = 0;
     let tech: TechId | undefined;
@@ -710,16 +686,11 @@ export class EpochSystem {
       case "science": {
         const current = e.current((t) => this.costOf(player, t));
         amount = Math.round(
-          (current === null ? 20 : this.costOf(player, current) * 0.25) *
-            (scale > 1.9 && e.age === 0 ? 2 : 1),
+          current === null ? 20 : this.costOf(player, current) * 0.2,
         );
         this.addScience(player, e, amount);
         break;
       }
-      case "culture":
-        amount = Math.round(this.doctrinePrice(e) * 0.22);
-        this.addCulture(e, amount);
-        break;
       case "eureka": {
         const def = ALL_TECHS.find(
           (t) =>
@@ -749,10 +720,9 @@ export class EpochSystem {
 
   private drawReward(e: PlayerEpoch): VillageReward {
     const roll = this.random.nextInt(0, 100);
-    if (roll < 32) return "gold";
-    if (roll < 52) return "troops";
-    if (roll < 68) return "science";
-    if (roll < 82) return "culture";
+    if (roll < 36) return "gold";
+    if (roll < 58) return "troops";
+    if (roll < 82) return "science";
     if (roll < 93) {
       const left = ALL_TECHS.some(
         (t) =>
@@ -783,7 +753,9 @@ export class EpochSystem {
         const first = found.size === 0;
         found.add(owner);
         e.deeds.landmarks++;
-        this.addCulture(e, this.doctrinePrice(e) * (first ? 0.4 : 0.2));
+        const player = this.game.playerBySmallID(owner) as Player;
+        const current = e.current((t) => this.costOf(player, t));
+        if (current !== null) this.pay(player, e, current, first ? 0.2 : 0.1);
         this.tell({
           kind: "landmark",
           player: owner,
@@ -991,11 +963,8 @@ export class EpochSystem {
       costs,
       eurekaProgress: eurekas,
       science: e.science,
-      culture: e.culture,
       goldRate: perTick * 10 + Math.round(e.tradeRate),
       tradeRate: Math.round(e.tradeRate),
-      cultureStored: e.cultureStored,
-      cultureNext: this.doctrinePrice(e),
       doctrines: [...e.doctrines],
       doctrinePoints: e.doctrinePoints,
       goldenAges: e.goldenAges,

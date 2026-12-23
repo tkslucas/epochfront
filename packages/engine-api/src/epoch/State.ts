@@ -39,11 +39,8 @@ export interface EpochPrivate {
   /** Eureka progress as [done, of] where it can be counted. */
   eurekaProgress: Partial<Record<TechId, [number, number]>>;
   science: number; // per second
-  culture: number; // per second
   goldRate: number; // per second, all of it
   tradeRate: number; // of that, from ships, trains and piracy
-  cultureStored: number;
-  cultureNext: number;
   doctrines: DoctrineId[];
   doctrinePoints: number;
   /** Golden ages waiting to be called. */
@@ -71,13 +68,7 @@ export interface Feature {
   gone: boolean;
 }
 
-export type VillageReward =
-  | "gold"
-  | "troops"
-  | "science"
-  | "culture"
-  | "eureka"
-  | "map";
+export type VillageReward = "gold" | "troops" | "science" | "eureka" | "map";
 
 /** Things worth telling: feed, banners, sounds, and the final chronicle. */
 export type Moment =

@@ -52,7 +52,6 @@ export function structureExecution(structure: Unit): Execution {
     case UnitType.Factory:
       return new FactoryExecution(structure);
     case UnitType.Campus:
-    case UnitType.Monument:
     case UnitType.Market:
     case UnitType.SiegeWorkshop:
     case UnitType.Spaceport:
@@ -237,7 +236,6 @@ export class ConstructionExecution implements Execution {
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.Campus:
-      case UnitType.Monument:
       case UnitType.Market:
       case UnitType.SiegeWorkshop:
       case UnitType.Airfield:
@@ -263,7 +261,6 @@ export class ConstructionExecution implements Execution {
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.Campus:
-      case UnitType.Monument:
       case UnitType.Market:
       case UnitType.SiegeWorkshop:
       case UnitType.Airfield:

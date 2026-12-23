@@ -1,4 +1,3 @@
-import { civDef } from "@openfront/engine-api/epoch/Civs";
 import { VOYAGE } from "@openfront/engine-api/epoch/Structures";
 import {
   Difficulty,
@@ -65,8 +64,6 @@ export interface EpochCombat {
   strength: number;
   /** Conquest speed is multiplied by this. */
   speed: number;
-  /** Hills and mountains cost the attacker no more than plains. */
-  highlander: boolean;
 }
 
 export interface AttackLogicResult {
@@ -438,7 +435,6 @@ export class EngineConfig extends Config {
           UnitType.Port,
         );
       case UnitType.Campus:
-      case UnitType.Monument:
       case UnitType.Market:
       case UnitType.SiegeWorkshop:
       case UnitType.Airfield:
@@ -539,8 +535,6 @@ export class EngineConfig extends Config {
     const epoch = game.epoch();
     if (epoch === null) return undefined;
     const mine = epoch.of(attacker);
-    const highlander =
-      mine !== undefined && civDef(mine.civ).flag === "highlanders";
     const held =
       mine === undefined || mine.reach === 0
         ? 1
@@ -550,19 +544,12 @@ export class EngineConfig extends Config {
       return {
         strength: expand,
         speed: expand * SETTLING_PACE,
-        highlander,
       };
     }
     let guard = 1 + defender.mod("defense");
     let pace = TRIBAL_PACE;
     const theirs = epoch.of(defender);
     if (theirs !== undefined) {
-      if (
-        theirs.hasFlag("underdog") &&
-        attacker.numTilesOwned() > defender.numTilesOwned()
-      ) {
-        guard += 0.25;
-      }
       guard *= cornered(epoch.fairShares(defender));
       if (mine !== undefined) {
         guard *= ageEdge(mine.age, theirs.age) * HOME_GROUND[mine.age];
@@ -573,7 +560,6 @@ export class EngineConfig extends Config {
     return {
       strength: ((1 + attacker.mod("attack")) * held) / guard,
       speed: (1 + attacker.mod("attackSpeed")) * pace * held,
-      highlander,
     };
   }
 
@@ -655,12 +641,7 @@ export class EngineConfig extends Config {
    */
   attackLogic(input: AttackLogicInput): AttackLogicResult {
     const { attackTroops, attacker, defender } = input;
-    let { mag, tileCost } = terrainAttackBase(
-      input.epoch?.highlander === true &&
-        input.terrain !== TerrainType.Impassable
-        ? TerrainType.Plains
-        : input.terrain,
-    );
+    let { mag, tileCost } = terrainAttackBase(input.terrain);
     if (input.epoch !== undefined) {
       mag /= input.epoch.strength;
       tileCost /= input.epoch.speed;

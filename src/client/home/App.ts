@@ -6,7 +6,7 @@ import { customElement, state } from "lit/decorators.js";
 import { all, on, whileConnected } from "../Lifecycle";
 import { UserSettings } from "../UserSettings";
 import { civPicker } from "./CivPicker";
-import { civById } from "./civs";
+import { chosenCiv, civById } from "./civs";
 import { credits } from "./Credits";
 import "./HomePage";
 import { howTo } from "./HowTo";
@@ -52,7 +52,7 @@ export class App extends LitElement {
   @state() private place: Place = { at: "home" };
   @state() private sheet: Sheet | null = null;
   @state() private name = "";
-  @state() private civ: CivId | null = null;
+  @state() private civ: CivId = chosenCiv(null);
   @state() private solo: RoomSettings = savedSolo();
   @state() private play: Play | null = null;
   @state() private notice: Notice | null = null;
@@ -72,7 +72,7 @@ export class App extends LitElement {
     super();
     const known = this.settings.username();
     this.name = known === "" ? suggestName() : known;
-    this.civ = (civById(this.settings.civ())?.id as CivId | undefined) ?? null;
+    this.civ = chosenCiv(this.settings.civ());
     whileConnected(this, () =>
       all(
         on(window, "popstate", () => this.arrive()),
@@ -183,7 +183,7 @@ export class App extends LitElement {
     return this.name;
   }
 
-  private setCiv(civ: CivId | null): void {
+  private setCiv(civ: CivId): void {
     this.civ = civ;
     this.settings.setCiv(civ);
     this.play?.setCiv(civ);
@@ -430,6 +430,7 @@ export class App extends LitElement {
               .hint=${this.sheet === null ? this.hint : ""}
               .covered=${this.sheet !== null}
               @hm-name=${(e: CustomEvent<string>) => this.setName(e.detail)}
+              @hm-civ=${(e: CustomEvent<CivId>) => this.setCiv(e.detail)}
               @hm-play=${() => {
                 this.moved = false;
                 void this.playOpen();
@@ -452,19 +453,12 @@ export class App extends LitElement {
   private sheets() {
     const close = this.closeSheet;
     switch (this.sheet) {
-      case "civ": {
-        const taken = new Map(
-          this.play?.room?.members
-            .filter((m) => m.civ !== null && m.clientID !== this.play?.you)
-            .map((m) => [m.civ!, m.username]),
-        );
+      case "civ":
         return civPicker({
-          chosen: this.play?.civ ?? (this.play?.room ? null : this.civ),
-          taken,
+          chosen: this.play?.civ ?? this.civ,
           pick: (civ) => this.setCiv(civ),
           close,
         });
-      }
       case "solo": {
         const start = () => this.startSolo();
         return sheet({

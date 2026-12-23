@@ -3,6 +3,7 @@ import {
   type LandmarkId,
 } from "@openfront/engine-api/epoch/Landmarks";
 import { describeMods } from "@openfront/engine-api/epoch/Mods";
+import { pathDef } from "@openfront/engine-api/epoch/Paths";
 import {
   resourceDef,
   type ResourceId,
@@ -224,7 +225,7 @@ export class HoverCard extends HudElement {
                 ? "Tribe"
                 : html`<span class="font-bold" style="color:${ageOf(p).accent}"
                       >${ageOf(p).name}</span
-                    >, ${civ.trait}`
+                    >, ${pathDef(civ.path).name.toLowerCase()} path`
             }
           </div>
         </div>
@@ -334,7 +335,6 @@ export class HoverCard extends HudElement {
         ? []
         : [
             y.science > 0 ? `+${small(y.science)} science per second` : "",
-            y.culture > 0 ? `+${small(y.culture)} culture per second` : "",
             y.gold > 0 ? `+${renderNumber(y.gold)} gold per second` : "",
           ].filter((l) => l !== "");
     return html`${this.heading(

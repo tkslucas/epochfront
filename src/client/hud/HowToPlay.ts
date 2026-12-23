@@ -20,12 +20,12 @@ const PAGE: readonly (readonly [icon: string, title: string, text: string])[] =
     [
       "erlenmeyer",
       "Learn",
-      `Science researches technologies. Learn ${TECHS_TO_ADVANCE} of an age to enter the next. Do what a technology's eureka asks and part of it is free.`,
+      `Science researches technologies. The tree has three rows: attack, gold and science. Learn any ${TECHS_TO_ADVANCE} of an age to enter the next. Do what a technology's eureka asks and part of it is free.`,
     ],
     [
-      "drama-masks",
+      "laurels",
       "Lead",
-      "Culture earns doctrines, which last the whole game. Each new age also banks a golden age, to call when it counts.",
+      "Each new age brings a doctrine, which lasts the whole game, and a golden age, to call when it counts.",
     ],
     [
       "shaking-hands",

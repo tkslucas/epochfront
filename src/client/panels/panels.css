@@ -117,8 +117,12 @@
   min-height: 0;
   overscroll-behavior: contain;
 }
+/* No taller than its three rows. */
 .ef-tree {
-  inset: calc(var(--ef-top) + 8px) 14px calc(var(--ef-bottom) + 6px);
+  inset: calc(var(--ef-top) + 10px) 14px auto;
+  max-width: 2100px;
+  max-height: calc(100dvh - var(--ef-top) - 20px);
+  margin-inline: auto;
   background:
     radial-gradient(
       90% 70% at 30% 0%,
@@ -128,16 +132,13 @@
     rgb(15 20 24 / 0.93);
 }
 @media (max-height: 859px) {
-  .ef-tree {
-    bottom: 10px;
-  }
   .ef-window {
     max-height: calc(100dvh - var(--ef-top) - 20px);
   }
 }
 @media (max-width: 640px) {
   .ef-tree {
-    inset: calc(var(--ef-top) + 4px) 4px 6px;
+    inset: calc(var(--ef-top) + 4px) 4px auto;
   }
   .ef-window {
     top: calc(var(--ef-top) + 4px);
@@ -150,7 +151,8 @@
 
 .ef-tree-scroll {
   position: relative;
-  flex: 1;
+  flex: 0 1 auto;
+  height: 442px;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -194,6 +196,34 @@
 }
 .ef-age-head > .ef-icon {
   color: var(--c);
+}
+
+.ef-path-row {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px solid color-mix(in srgb, var(--c) 34%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c) 13%, transparent),
+    color-mix(in srgb, var(--c) 5%, transparent)
+  );
+}
+.ef-path-name {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 100%;
+  color: color-mix(in srgb, var(--c), #fff3d8 25%);
+  background: color-mix(in srgb, var(--c) 24%, #11181c);
+}
+.ef-path-name > b {
+  writing-mode: vertical-rl;
+  rotate: 180deg;
 }
 
 .ef-edge-case {
@@ -575,12 +605,12 @@
 /* ---- Golden ages ---- */
 
 .ef-edicts {
-  width: 1040px;
+  width: 660px;
   border-color: rgb(240 208 128 / 0.7);
 }
 .ef-edict-list {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   padding: 14px;
   overflow: auto;

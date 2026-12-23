@@ -4,6 +4,7 @@ import {
   TECHS_TO_ADVANCE,
 } from "@openfront/engine-api/epoch/Ages";
 import { describeMods } from "@openfront/engine-api/epoch/Mods";
+import { pathIndex } from "@openfront/engine-api/epoch/Paths";
 import { RESOURCES } from "@openfront/engine-api/epoch/Resources";
 import type { EpochPrivate } from "@openfront/engine-api/epoch/State";
 import {
@@ -221,7 +222,11 @@ export function suggestTechs(
     return { state, why, score };
   });
   return scored
-    .sort((a, b) => b.score - a.score || a.state.def.row - b.state.def.row)
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        pathIndex(a.state.def.path) - pathIndex(b.state.def.path),
+    )
     .slice(0, count);
 }
 

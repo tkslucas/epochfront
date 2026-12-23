@@ -1,4 +1,4 @@
-import { CIV_IDS } from "@openfront/engine-api/epoch/Civs";
+import { PLAYER_CIVS } from "@openfront/engine-api/epoch/Civs";
 import {
   CustomGameMap,
   Difficulty,
@@ -71,7 +71,7 @@ export function toGameConfig(s: RoomSettings, type: GameType): GameConfig {
 export const MemberSchema = z.object({
   clientID: ID,
   username: z.string(),
-  civ: z.enum(CIV_IDS).nullable(),
+  civ: z.enum(PLAYER_CIVS).nullable(),
   connected: z.boolean(),
 });
 export type Member = z.infer<typeof MemberSchema>;
@@ -99,7 +99,7 @@ export const ClientFrameSchema = zb.compile(
       type: z.literal("join"),
       token: z.uuid(),
       username: JoinUsernameSchema,
-      civ: z.enum(CIV_IDS).nullable(),
+      civ: z.enum(PLAYER_CIVS).nullable(),
       /** Turns already held, when reconnecting. */
       have: zb.uint(),
     }),
@@ -111,7 +111,7 @@ export const ClientFrameSchema = zb.compile(
     }),
     z.object({ type: z.literal("ping"), at: zb.uint() }),
     // Lobby only.
-    z.object({ type: z.literal("civ"), civ: z.enum(CIV_IDS).nullable() }),
+    z.object({ type: z.literal("civ"), civ: z.enum(PLAYER_CIVS).nullable() }),
     // Host only, lobby only.
     z.object({ type: z.literal("settings"), settings: RoomSettingsSchema }),
     z.object({ type: z.literal("begin") }),

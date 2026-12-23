@@ -1,4 +1,4 @@
-const TYPES = ["City", "Campus", "Monument", "Market", "Factory", "Defense Post", "Siege Workshop", "Airfield", "SAM Launcher", "Missile Silo", "Spaceport"];
+const TYPES = ["City", "Campus", "Market", "Factory", "Defense Post", "Siege Workshop", "Airfield", "SAM Launcher", "Missile Silo", "Spaceport"];
 
 const step = (seconds) => window.H.run(seconds);
 const split = () => {
@@ -52,7 +52,7 @@ export const SCENES = {
       const { H } = window;
       H.ages.set(1, 3).set(2, 3);
       H.run(0.5);
-      window.site = ["City", "Monument", "Wonder"].map((t, i) => H.add(t, 160 + i * 16, 170, 1, 1, { underConstruction: true, constructionStartTick: H.tick() + 1, buildTicks: 50, variant: t === "Wonder" ? 9 : null }));
+      window.site = ["City", "Market", "Wonder"].map((t, i) => H.add(t, 160 + i * 16, 170, 1, 1, { underConstruction: true, constructionStartTick: H.tick() + 1, buildTicks: 50, variant: t === "Wonder" ? 9 : null }));
       H.look(176, 170, 22);
     });
     const done = () => {

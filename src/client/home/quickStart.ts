@@ -1,4 +1,4 @@
-import { CIV_IDS } from "@openfront/engine-api/epoch/Civs";
+import { PLAYER_CIVS } from "@openfront/engine-api/epoch/Civs";
 import {
   defaultRoomSettings,
   RoomSettingsSchema,
@@ -23,7 +23,7 @@ export function quickStart(query: URLSearchParams): void {
       size: query.get("size") ?? base.world.size,
     },
   });
-  const civ = CIV_IDS.find((id) => id === query.get("civ")) ?? null;
+  const civ = PLAYER_CIVS.find((id) => id === query.get("civ")) ?? null;
   const session = openSession(soloSeat(settings, "Tester", civ), {
     onError: (message, detail) => console.error(message, detail),
     onExit: () => location.assign("/"),

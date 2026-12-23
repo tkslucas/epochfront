@@ -146,7 +146,6 @@ Object.freeze(EMPTY_EMOJIS);
 const SACKED: ReadonlySet<UnitType> = new Set([
   UnitType.City,
   UnitType.Campus,
-  UnitType.Monument,
   UnitType.Market,
   UnitType.Port,
   UnitType.Factory,
@@ -1710,7 +1709,6 @@ export class PlayerImpl implements Player {
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.Campus:
-      case UnitType.Monument:
       case UnitType.Market:
       case UnitType.SiegeWorkshop:
       case UnitType.Airfield:

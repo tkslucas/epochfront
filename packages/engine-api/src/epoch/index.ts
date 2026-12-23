@@ -3,6 +3,7 @@ export * from "./Civs";
 export * from "./Doctrines";
 export * from "./Landmarks";
 export * from "./Mods";
+export * from "./Paths";
 export * from "./Resources";
 export * from "./State";
 export * from "./Structures";

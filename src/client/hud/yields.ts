@@ -18,15 +18,10 @@ export interface YieldPart {
 export function districtParts(
   me: PlayerView,
   own: EpochPrivate,
-  what: "science" | "culture" | "gold",
+  what: "science" | "gold",
 ): YieldPart[] {
   const parts: YieldPart[] = [];
-  for (const type of [
-    UnitType.City,
-    UnitType.Campus,
-    UnitType.Monument,
-    UnitType.Market,
-  ]) {
+  for (const type of [UnitType.City, UnitType.Campus, UnitType.Market]) {
     let perSecond = 0;
     let levels = 0;
     for (const u of me.units(type)) {

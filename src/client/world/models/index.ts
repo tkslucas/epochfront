@@ -21,7 +21,6 @@ import { city } from "./structures/City";
 import { factory } from "./structures/Factory";
 import { fortification } from "./structures/Fortification";
 import { market } from "./structures/Market";
-import { monument } from "./structures/Monument";
 import { port } from "./structures/Port";
 import { siege } from "./structures/Siege";
 import { drone, jet, propBomber } from "./units/Aircraft";
@@ -49,7 +48,6 @@ type Maker = (m: Mesh, age: number, tier: number) => void;
 const STRUCTURES = {
   [UnitType.City]: [0, city],
   [UnitType.Campus]: [0, campus],
-  [UnitType.Monument]: [0, monument],
   [UnitType.Market]: [1, market],
   [UnitType.Port]: [1, port],
   [UnitType.Factory]: [4, factory],

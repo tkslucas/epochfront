@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "epochfront",
+  "name": "epochfront-three-paths",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-08",
   // Only /api and /ws run code; everything else is a file or index.html.
@@ -28,12 +28,12 @@
   "ratelimits": [
     {
       "name": "NEW_ROOMS",
-      "namespace_id": "7301",
+      "namespace_id": "7311",
       "simple": { "limit": 6, "period": 60 },
     },
     {
       "name": "ENTRIES",
-      "namespace_id": "7302",
+      "namespace_id": "7312",
       "simple": { "limit": 60, "period": 60 },
     },
   ],

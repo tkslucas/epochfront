@@ -49,23 +49,6 @@ export const BUILDINGS: readonly BuildingDef[] = [
     group: "district",
   },
   {
-    type: UnitType.Monument,
-    icon: "obelisk",
-    from: 0,
-    names: [
-      "Standing stones",
-      "Theater",
-      "Cathedral",
-      "Opera house",
-      "Museum",
-      "Broadcast hall",
-      "Arts center",
-      "Holo-theater",
-    ],
-    does: "Culture. Better near wonders and cities",
-    group: "district",
-  },
-  {
     type: UnitType.Market,
     icon: "scales",
     from: 1,
@@ -234,7 +217,7 @@ export const VOYAGE = [
   },
   {
     name: "Moon landing",
-    tech: "satellites",
+    tech: "rocketry",
     cost: 7_000_000,
     seconds: 45,
   },

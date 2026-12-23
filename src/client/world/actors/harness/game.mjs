@@ -211,7 +211,7 @@ try {
     await speed("normal");
     await page.waitForTimeout(2500);
     console.log("ticks", await page.evaluate(() => window.session.game.ticks()));
-    for (const [tag, types, scale] of [["town", ["City", "Campus", "Monument", "Market"], 20], ["towns", ["City", "Campus", "Monument", "Market"], 7], ["ships", ["Trade Ship", "Warship", "Transport"], 14], ["wonder", ["Wonder"], 14], ["port", ["Port"], 24], ["train", ["Train"], 20], ["wide", ["City"], 2.6]]) {
+    for (const [tag, types, scale] of [["town", ["City", "Campus", "Market"], 20], ["towns", ["City", "Campus", "Market"], 7], ["ships", ["Trade Ship", "Warship", "Transport"], 14], ["wonder", ["Wonder"], 14], ["port", ["Port"], 24], ["train", ["Train"], 20], ["wide", ["City"], 2.6]]) {
       if (only && !only.split(",").includes(tag)) continue;
       const at = await look(types, scale, false);
       if (at === null) continue;

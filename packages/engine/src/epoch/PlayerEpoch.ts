@@ -11,6 +11,7 @@ import {
   type ModKey,
   type Mods,
 } from "@openfront/engine-api/epoch/Mods";
+import { pathDef } from "@openfront/engine-api/epoch/Paths";
 import type { ResourceId } from "@openfront/engine-api/epoch/Resources";
 import {
   TECHS,
@@ -42,9 +43,7 @@ export class PlayerEpoch {
   /** Science earned with nothing to research. */
   banked = 0;
 
-  cultureStored = 0;
-  /** Doctrine points bought with culture so far; sets the next one's price. */
-  pointsBought = 0;
+  /** Doctrines waiting to be chosen: one for each age entered. */
   doctrinePoints = 0;
   doctrines = new Set<DoctrineId>();
 
@@ -69,7 +68,6 @@ export class PlayerEpoch {
   wonders: WonderId[] = [];
   adjacency = new Map<number, number>();
   science = 0;
-  culture = 0;
   /** From markets, resources and interest, per second. */
   goldFlat = 0;
   /** From ships, trains and piracy, per second over the last half minute. */
@@ -86,8 +84,7 @@ export class PlayerEpoch {
   private fixed: Mods | null = null;
 
   constructor(public readonly civ: CivId) {
-    const { tech } = civDef(civ);
-    if (tech !== undefined) this.known.add(tech);
+    this.known.add(pathDef(civDef(civ).path).tech as TechId);
   }
 
   save(id: number): PlayerEpochState {
@@ -100,8 +97,6 @@ export class PlayerEpoch {
       progress: [...this.progress],
       queue: [...this.queue],
       banked: this.banked,
-      cultureStored: this.cultureStored,
-      pointsBought: this.pointsBought,
       doctrinePoints: this.doctrinePoints,
       doctrines: [...this.doctrines],
       goldenAges: this.goldenAges,
@@ -114,7 +109,6 @@ export class PlayerEpoch {
       wonders: [...this.wonders],
       adjacency: [...this.adjacency],
       science: this.science,
-      culture: this.culture,
       goldFlat: this.goldFlat,
       tradeRate: this.tradeRate,
       tradeNow: this.tradeNow,
@@ -133,8 +127,6 @@ export class PlayerEpoch {
     e.progress = new Map(s.progress);
     e.queue = s.queue;
     e.banked = s.banked;
-    e.cultureStored = s.cultureStored;
-    e.pointsBought = s.pointsBought;
     e.doctrinePoints = s.doctrinePoints;
     e.doctrines = new Set(s.doctrines);
     e.goldenAges = s.goldenAges;
@@ -147,7 +139,6 @@ export class PlayerEpoch {
     e.wonders = s.wonders;
     e.adjacency = new Map(s.adjacency);
     e.science = s.science;
-    e.culture = s.culture;
     e.goldFlat = s.goldFlat;
     e.tradeRate = s.tradeRate;
     e.tradeNow = s.tradeNow;
@@ -168,7 +159,6 @@ export class PlayerEpoch {
     for (const p of this.progress.values()) sum += Math.floor(p * 16);
     return (
       sum +
-      Math.floor(this.cultureStored * 16) +
       this.doctrinePoints * 31 +
       this.doctrines.size * 1299709 +
       this.goldenAges * 611953
@@ -179,7 +169,7 @@ export class PlayerEpoch {
   fixedMods(): Mods {
     if (this.fixed === null) {
       this.fixed = {};
-      addMods(this.fixed, civDef(this.civ).mods ?? {});
+      addMods(this.fixed, pathDef(civDef(this.civ).path).mods);
       for (const id of this.known) addMods(this.fixed, techDef(id).mods ?? {});
       for (const id of this.doctrines) {
         addMods(this.fixed, doctrineDef(id).mods ?? {});

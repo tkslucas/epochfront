@@ -19,9 +19,10 @@ import "./Minimap";
 import { OwnerGrid } from "./OwnerGrid";
 import "./RadialMenu";
 import "./SpawnPrompt";
+import "./Standing";
 import type { Tooltip } from "./Tooltip";
 import "./Tooltip";
-import "./TopBar";
+import "./YieldRow";
 
 export { showLink } from "./LinkStatus";
 
@@ -64,27 +65,31 @@ export function mountHud(context: GameContext): {
   };
   const grid = new OwnerGrid(context.game, 224, 150);
 
-  const top = area("top");
-  add(top, "ef-top-bar");
-  add(top, "ef-link-status");
-  add(top, "ef-game-controls");
-
+  const box = (parent: Element, name: string): HTMLElement => {
+    const el = document.createElement("div");
+    el.className = `hud-${name}`;
+    parent.append(el);
+    return el;
+  };
   const left = area("left");
-  const cards = document.createElement("div");
-  cards.className = "hud-cards";
-  left.append(cards);
-  const feed = add<Feed>(left, "ef-feed");
-
-  const right = area("right");
-  add(right, "ef-leaderboard");
-  const corner = document.createElement("div");
-  corner.className = "hud-corner";
-  right.append(corner);
+  const cards = box(left, "cards");
+  const corner = box(left, "corner");
   add(corner, "ef-hover-card", { grid } as object);
   add(corner, "ef-minimap", { grid } as object);
 
+  const right = area("right");
+  const standing = box(right, "game");
+  const bar = box(standing, "bar");
+  bar.classList.add("panel");
+  add(bar, "ef-standing");
+  add(bar, "ef-link-status");
+  add(bar, "ef-game-controls");
+  add(standing, "ef-leaderboard");
+  const feed = add<Feed>(right, "ef-feed");
+
   const dock = area("dock");
   dock.classList.add("panel");
+  add(dock, "ef-yields");
   add(dock, "ef-attack-ratio");
   add(dock, "ef-build-bar");
 
@@ -98,7 +103,7 @@ export function mountHud(context: GameContext): {
   document.body.append(root, over, tooltip);
 
   const compact = matchMedia(COMPACT);
-  const panelCards = ["ef-research-card", "ef-culture-card"].map((tag) => {
+  const panelCards = ["ef-research-card", "ef-doctrine-card"].map((tag) => {
     const el = document.createElement(tag);
     Object.assign(el, { context });
     cards.append(el);
@@ -113,13 +118,17 @@ export function mountHud(context: GameContext): {
   // Whatever else is over the map keeps clear of the bars.
   const page = document.documentElement.style;
   const measure = new ResizeObserver(() => {
-    page.setProperty("--hud-top", `${top.offsetHeight}px`);
+    // Only a phone is so narrow that the middle meets the corner.
+    page.setProperty(
+      "--hud-top",
+      compact.matches ? `${bar.offsetTop + bar.offsetHeight}px` : "0px",
+    );
     page.setProperty(
       "--hud-bottom",
       `${dock.offsetHeight === 0 ? 0 : window.innerHeight - dock.offsetTop}px`,
     );
   });
-  measure.observe(top);
+  measure.observe(bar);
   measure.observe(dock);
 
   // On a phone the advisor stands above the dock: the corners make room.

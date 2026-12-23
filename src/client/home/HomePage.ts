@@ -11,6 +11,7 @@ import {
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { all, on, whileConnected } from "../Lifecycle";
+import { civChoice } from "./CivPicker";
 import { civById, civEffects, civSeal } from "./civs";
 import "./Countdown";
 import { SOURCE } from "./Credits";
@@ -124,53 +125,27 @@ export class HomePage extends LitElement {
 
   private who() {
     const civ = civById(this.civ);
-    return html`<div class="flex items-center gap-3">
-        <button
-          class="hm-seal-button"
-          aria-label=${
-            civ === null
-              ? "Choose your people"
-              : `${civ.name}. Choose another people`
-          }
-          @click=${() => this.tell("sheet", "civ")}
-        >
-          ${civSeal(civ, "size-14")}
-        </button>
-        <div class="min-w-0 flex-1">
-          <input
-            class="hm-name"
-            aria-label="Your name"
-            placeholder="Your name"
-            maxlength=${NAME_MAX}
-            autocomplete="nickname"
-            spellcheck="false"
-            .value=${live(this.name)}
-            @input=${(e: InputEvent) => {
-              const field = e.target as HTMLInputElement;
-              this.tell("name", field.value);
-            }}
-            @keydown=${(e: KeyboardEvent) => {
-              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-            }}
-          />
-          <button class="hm-people" @click=${() => this.tell("sheet", "civ")}>
-            <span class="truncate"
-              >${
-                civ === null
-                  ? "leads a people drawn by lot"
-                  : `leads ${civ.name}`
-              }</span
-            >
-            <span class="hm-change">Change</span>
-          </button>
-        </div>
-      </div>
+    return html`<input
+        class="hm-name"
+        aria-label="Your name"
+        placeholder="Your name"
+        maxlength=${NAME_MAX}
+        autocomplete="nickname"
+        spellcheck="false"
+        .value=${live(this.name)}
+        @input=${(e: InputEvent) => {
+          const field = e.target as HTMLInputElement;
+          this.tell("name", field.value);
+        }}
+        @keydown=${(e: KeyboardEvent) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        }}
+      />
+      ${civChoice(this.civ, (id) => this.tell("civ", id))}
       ${
         civ === null
           ? nothing
-          : html`<p class="hm-effects">
-              <i>${civ.trait}</i> ${civEffects(civ).join(", ")}
-            </p>`
+          : html`<p class="hm-effects">${civEffects(civ).join(" · ")}</p>`
       }`;
   }
 

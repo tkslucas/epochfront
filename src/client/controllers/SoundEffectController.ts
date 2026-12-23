@@ -183,7 +183,6 @@ export class SoundEffectController implements Controller {
         if (unit.owner() === myPlayer) this.emit("transport-ship");
         break;
       case UnitType.Campus:
-      case UnitType.Monument:
       case UnitType.Market:
       case UnitType.SiegeWorkshop:
       case UnitType.Airfield:

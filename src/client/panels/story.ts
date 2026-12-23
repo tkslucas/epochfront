@@ -2,6 +2,7 @@ import { AGES } from "@openfront/engine-api/epoch/Ages";
 import { doctrineDef, edictDef } from "@openfront/engine-api/epoch/Doctrines";
 import { landmarkDef } from "@openfront/engine-api/epoch/Landmarks";
 import { describeMods } from "@openfront/engine-api/epoch/Mods";
+import { pathDef } from "@openfront/engine-api/epoch/Paths";
 import type { Moment, VillageReward } from "@openfront/engine-api/epoch/State";
 import {
   HERITAGE_WONDERS,
@@ -51,7 +52,6 @@ export interface Ceremony {
 export type Story = Banner | Toast | Ceremony;
 
 const SCIENCE = "var(--color-science)";
-const CULTURE = "var(--color-culture)";
 const GOLD = "var(--color-gold)";
 
 function reward(kind: VillageReward, amount: number): string {
@@ -62,8 +62,6 @@ function reward(kind: VillageReward, amount: number): string {
       return `${renderTroops(amount)} troops`;
     case "science":
       return `${renderNumber(amount)} science`;
-    case "culture":
-      return `${renderNumber(amount)} culture`;
     case "eureka":
       return "A eureka";
     case "map":
@@ -160,7 +158,7 @@ export function tell(m: Moment, t: Teller): Story | null {
         kind: "toast",
         key: "doctrine",
         icon: doctrineDef(m.doctrine).icon,
-        color: CULTURE,
+        color: pathDef(doctrineDef(m.doctrine).path).color,
         title: doctrineDef(m.doctrine).name,
         line: "Doctrine adopted",
       };

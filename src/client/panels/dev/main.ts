@@ -83,7 +83,7 @@ const tick = () => {
   for (const c of mounted.controllers) c.tick?.();
 };
 const left = document.querySelector("#left")!;
-for (const tag of ["ef-research-card", "ef-culture-card"]) {
+for (const tag of ["ef-research-card", "ef-doctrine-card"]) {
   const el = document.createElement(tag) as any;
   el.context = context;
   el.compact = innerWidth < 640;
@@ -100,7 +100,7 @@ if (at !== "start") {
   world.points = Number(query.get("points") ?? 0);
 }
 if (at !== "start" && at !== "early") {
-  world.research("mass_media", "first");
+  world.research("mass_production", "first");
   world.begin(world.list[1], "eiffel_tower" as WonderId, 200);
 }
 Object.assign(window, { world, bus, context, mounted, tick });

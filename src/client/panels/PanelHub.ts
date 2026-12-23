@@ -135,7 +135,7 @@ export class PanelHub {
 
   // ---- The local player ----
 
-  /** Research, culture and stores, with orders just given already in. */
+  /** Research, doctrines and stores, with orders just given already in. */
   get own(): EpochPrivate | null {
     let own = this.context.game.epoch.own;
     if (own === null) return null;

@@ -24,7 +24,7 @@ export const LANDMARKS = [
     names: ["The Elder Tree", "Rootfather", "The Listening Oak"],
     icon: "deku-tree",
     ground: ["plains"],
-    mods: { cultureFlat: 1.5, troopGrowth: 0.06 },
+    mods: { scienceFlat: 1, troopGrowth: 0.06 },
   },
   {
     id: "geysers",
@@ -45,14 +45,14 @@ export const LANDMARKS = [
     names: ["The Glass Teeth", "Prism Hollow", "Singing Spires"],
     icon: "crystal-cluster",
     ground: ["hills", "mountain"],
-    mods: { cultureFlat: 1, goldFlat: 250 },
+    mods: { goldFlat: 350 },
   },
   {
     id: "painted_canyon",
     names: ["The Painted Steps", "Copperfold", "Seven Colored Hills"],
     icon: "mountain-road",
     ground: ["hills"],
-    mods: { cultureFlat: 1.5, wonderCost: 0.05 },
+    mods: { goldFlat: 200, wonderCost: 0.05 },
   },
   {
     id: "great_reef",
@@ -66,7 +66,7 @@ export const LANDMARKS = [
     names: ["Thunder Falls", "The Endless Curtain", "Mistgate"],
     icon: "waterfall",
     ground: ["hills", "shore"],
-    mods: { cultureFlat: 1, troopCap: 0.06 },
+    mods: { scienceFlat: 0.5, troopCap: 0.06 },
   },
 ] as const satisfies readonly LandmarkDef[];
 

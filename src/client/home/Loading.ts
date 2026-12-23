@@ -1,5 +1,6 @@
 import { AGES } from "@openfront/engine-api/epoch/Ages";
 import type { CivDef } from "@openfront/engine-api/epoch/Civs";
+import { pathDef } from "@openfront/engine-api/epoch/Paths";
 import { html, nothing, svg, type TemplateResult } from "lit";
 import { civEffects, civSeal } from "./civs";
 import { icon } from "./icon";
@@ -58,7 +59,9 @@ function people(civ: CivDef | null): TemplateResult {
       <p class="mt-2 text-lg">Drawn as the world is settled</p>`;
   }
   return html`${civSeal(civ, "size-28 hm-seal-big")} ${heading(civ.name)}
-    <p class="mt-2 font-title text-2xl italic">${civ.trait}</p>
+    <p class="mt-2 font-title text-2xl italic">
+      The ${pathDef(civ.path).name.toLowerCase()} path
+    </p>
     <p class="mt-1 text-lg leading-snug">
       ${civEffects(civ).map((line) => html`<span class="block">${line}</span>`)}
     </p>`;

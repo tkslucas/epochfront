@@ -1,5 +1,4 @@
 import type { CivId } from "@openfront/engine-api/epoch/Civs";
-import { doctrineCost } from "@openfront/engine-api/epoch/Doctrines";
 import type { Moment } from "@openfront/engine-api/epoch/State";
 import { TECHS, type TechId } from "@openfront/engine-api/epoch/Techs";
 import {
@@ -113,20 +112,20 @@ function nearly(w: World, p: Player, id: TechId) {
 describe("research", () => {
   test("a goal pulls in what it needs, in order", async () => {
     const w = await world();
-    w.epoch.research(w.a, "engineering", "first");
-    expect(w.epoch.of(w.a)!.queue).toEqual(["masonry", "engineering"]);
+    w.epoch.research(w.a, "philosophy", "first");
+    expect(w.epoch.of(w.a)!.queue).toEqual(["writing", "philosophy"]);
   });
 
   test("a tech leaves the queue with what needs it", async () => {
     const w = await world();
     const e = w.epoch.of(w.a)!;
-    w.epoch.research(w.a, "engineering", "first");
-    w.epoch.research(w.a, "writing", "last");
-    w.epoch.research(w.a, "masonry", "out");
-    expect(e.queue).toEqual(["writing"]);
-    w.epoch.research(w.a, "engineering", "last");
-    w.epoch.research(w.a, "engineering", "out");
-    expect(e.queue).toEqual(["writing", "masonry"]);
+    w.epoch.research(w.a, "philosophy", "first");
+    w.epoch.research(w.a, "sailing", "last");
+    w.epoch.research(w.a, "writing", "out");
+    expect(e.queue).toEqual(["sailing"]);
+    w.epoch.research(w.a, "philosophy", "last");
+    w.epoch.research(w.a, "philosophy", "out");
+    expect(e.queue).toEqual(["sailing", "writing"]);
   });
 
   test("science finishes techs, which unlock buildings", async () => {
@@ -145,16 +144,17 @@ describe("research", () => {
     );
   });
 
-  test("four techs of an age lead to the next, with a golden age", async () => {
+  test("two techs of an age lead to the next, with a golden age and a doctrine", async () => {
     const w = await world();
     const e = w.epoch.of(w.a)!;
-    for (const id of ["writing", "masonry", "mysticism", "sailing"] as const) {
-      w.epoch.research(w.a, id, "last");
-      nearly(w, w.a, id);
-    }
+    // Bronze working came with Rome.
+    expect([...e.known]).toEqual(["bronze_working"]);
+    w.epoch.research(w.a, "sailing", "last");
+    nearly(w, w.a, "sailing");
     w.run(100);
     expect(e.age).toBe(1);
     expect(e.goldenAges).toBe(1);
+    expect(e.doctrinePoints).toBe(1);
     w.epoch.callEdict(w.a, "invention");
     expect(e.goldenAges).toBe(0);
     expect(e.mod("science")).toBeGreaterThanOrEqual(0.75);
@@ -165,15 +165,14 @@ describe("research", () => {
   test("a tech is out of reach until its age", async () => {
     const w = await world();
     const e = w.epoch.of(w.a)!;
-    teach(w, w.a, "masonry");
-    const engineering = TECHS.find((t) => t.id === "engineering")!;
-    expect(e.canResearch(engineering)).toBe(false);
+    const iron = TECHS.find((t) => t.id === "iron_working")!;
+    expect(e.canResearch(iron)).toBe(false);
     e.age = 1;
-    expect(e.canResearch(engineering)).toBe(true);
+    expect(e.canResearch(iron)).toBe(true);
   });
 
   test("eurekas pay part of a tech", async () => {
-    const w = await world();
+    const w = await world(["mali", "greece"]);
     w.run(20);
     w.epoch.conquered(w.a, w.b);
     w.run(20);
@@ -183,18 +182,20 @@ describe("research", () => {
   });
 });
 
-describe("culture", () => {
-  test("fills into points, spent on doctrines in branch order", async () => {
+describe("doctrines", () => {
+  test("take a point each, in branch order", async () => {
     const w = await world();
     const e = w.epoch.of(w.a)!;
-    e.cultureStored = doctrineCost(0) - 0.1;
     w.run(12);
-    expect(e.doctrinePoints).toBe(1);
+    const before = w.a.mod("attack");
+    w.epoch.adopt(w.a, "warrior_code");
+    expect(e.doctrines.size).toBe(0);
+    e.doctrinePoints = 1;
     w.epoch.adopt(w.a, "veterans");
     expect(e.doctrines.size).toBe(0);
     w.epoch.adopt(w.a, "warrior_code");
     expect([...e.doctrines]).toEqual(["warrior_code"]);
-    expect(w.a.mod("attack")).toBeCloseTo(0.07);
+    expect(w.a.mod("attack") - before).toBeCloseTo(0.07);
   });
 });
 
@@ -225,13 +226,14 @@ describe("the map", () => {
   });
 
   test("strategic resources do nothing until their tech", async () => {
-    const w = await world(undefined, near);
+    const w = await world(["mali", "greece"], near);
     grant(w.game, w.a, 50, 45, 20);
     w.run(20);
-    expect(w.a.mod("attack")).toBe(0);
+    // The volcano gives its own bonus from the start.
+    const before = w.a.mod("attack");
     teach(w, w.a, "bronze_working");
     w.run(20);
-    expect(w.a.mod("attack")).toBeCloseTo(0.08 + 0.06);
+    expect(w.a.mod("attack") - before).toBeCloseTo(0.08 + 0.06);
   });
 });
 
@@ -241,7 +243,7 @@ describe("wonders", () => {
     grant(w.game, w.a, 40, 40, 30);
     grant(w.game, w.b, 130, 130, 30);
     for (const p of [w.a, w.b]) {
-      teach(w, p, "masonry");
+      teach(w, p, "bronze_working");
       p.addGold(500_000n);
     }
     w.game.addExecution(
@@ -258,7 +260,7 @@ describe("wonders", () => {
     expect(w.epoch.of(w.a)!.wonders).toEqual(["great_pyramid"]);
     expect(w.b.units(UnitType.Wonder)).toHaveLength(0);
     expect(w.b.gold() - before).toBeGreaterThanOrEqual(220_000n);
-    expect(w.a.mod("buildSpeed")).toBeCloseTo(0.5 + 0.15);
+    expect(w.a.mod("buildSpeed")).toBeCloseTo(0.5);
   });
 
   test("eight held for three minutes win the game", async () => {
@@ -293,7 +295,7 @@ describe("the star voyage", () => {
   test("three stages and a countdown win; losing the port stops it", async () => {
     const w = await world();
     grant(w.game, w.a, 40, 40, 40);
-    teach(w, w.a, "rocketry", "satellites", "starflight");
+    teach(w, w.a, "rocketry", "starflight");
     w.a.addGold(60_000_000n);
     w.game.addExecution(
       new ConstructionExecution(w.a, UnitType.Spaceport, w.game.ref(60, 60)),
@@ -324,13 +326,13 @@ describe("the star voyage", () => {
 
 describe("combat", () => {
   test("strength, speed and the age gap decide what an attack costs", async () => {
-    const w = await world(["aztecs", "japan"]);
+    const w = await world(["rome", "greece"]);
     w.run(15);
     const combat = () =>
       w.game.config().epochCombat(w.game, w.a, w.b, w.game.ref(100, 100))!;
     const even = combat().strength;
     // Bravo is at home, and small enough to fight for what is left.
-    expect(even).toBeCloseTo(1.07 / 1.14 / HOME_GROUND[0] / cornered(0), 2);
+    expect(even).toBeCloseTo(1.16 / HOME_GROUND[0] / cornered(0), 2);
     w.epoch.of(w.a)!.age = 2;
     expect(combat().strength).toBeGreaterThan(even * 1.15);
     w.epoch.of(w.a)!.age = 0;
@@ -361,7 +363,7 @@ describe("combat", () => {
   test("a siege workshop silences fortifications in reach", async () => {
     const w = await world();
     grant(w.game, w.a, 40, 40, 50);
-    teach(w, w.a, "engineering", "masonry");
+    teach(w, w.a, "iron_working");
     w.a.addGold(1_000_000n);
     const far = w.game.ref(180, 180);
     const close = w.game.ref(95, 60);

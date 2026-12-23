@@ -5,7 +5,7 @@ import type { GameContext } from "../Session";
 import "./Advisor";
 import "./chronicle/Chronicle";
 import { Recorder } from "./chronicle/Recorder";
-import "./CultureCard";
+import "./DoctrineCard";
 import "./Doctrines";
 import "./Edicts";
 import "./Moments";

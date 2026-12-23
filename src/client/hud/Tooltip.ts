@@ -143,7 +143,7 @@ export class Tooltip extends LitElement {
     const a = this.anchor.getBoundingClientRect();
     // Clear of the whole bar, not only of the button in it.
     const bar = (
-      this.anchor.closest(".hud-top, .hud-dock") ?? this.anchor
+      this.anchor.closest(".hud-bar, .hud-dock") ?? this.anchor
     ).getBoundingClientRect();
     const t = this.getBoundingClientRect();
     const gap = 8;

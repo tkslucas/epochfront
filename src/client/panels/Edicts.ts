@@ -10,7 +10,7 @@ import { closeButton } from "./bits";
 import { PanelElement } from "./PanelElement";
 import { clock } from "./research";
 
-/** The five golden ages, one of them to call now. */
+/** The three golden ages, one of them to call now. */
 @customElement("ef-edicts")
 export class Edicts extends PanelElement {
   private shown = false;

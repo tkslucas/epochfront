@@ -1,4 +1,5 @@
 import { civDef } from "@openfront/engine-api/epoch/Civs";
+import { PlayerType } from "@openfront/engine-api/game/GameTypes";
 import { html, nothing, type TemplateResult } from "lit";
 import { icon } from "../ui/Icon";
 import type { PlayerView } from "../view";
@@ -103,7 +104,10 @@ export function fullName(player: PlayerView): string {
 
 export const landOf = (player: PlayerView): string => {
   const civ = player.epoch()?.civ;
-  return civ === undefined ? player.displayName() : civDef(civ).name;
+  // Several people may lead the same country.
+  return civ === undefined || player.type() === PlayerType.Human
+    ? player.displayName()
+    : civDef(civ).name;
 };
 
 export const plural = (n: number, one: string, many = `${one}s`): string =>

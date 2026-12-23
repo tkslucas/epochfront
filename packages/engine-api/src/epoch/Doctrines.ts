@@ -1,26 +1,16 @@
 import type { Mods } from "./Mods";
-
-export const BRANCHES = [
-  { id: "honor", name: "Honor", icon: "crossed-swords", color: "#d0564a" },
-  { id: "homeland", name: "Homeland", icon: "huts-village", color: "#6aa765" },
-  { id: "commerce", name: "Commerce", icon: "coins", color: "#d9ab45" },
-  { id: "wisdom", name: "Wisdom", icon: "barn-owl", color: "#4f9ad0" },
-  { id: "legacy", name: "Legacy", icon: "laurels", color: "#a476d8" },
-] as const;
-export type BranchId = (typeof BRANCHES)[number]["id"];
+import type { PathId } from "./Paths";
 
 /** Capstones and others whose effect isn't a plain bonus. */
 export type DoctrineFlag =
   | "spoils" // conquering a civilization hands over a tech it knew
-  | "underdog" // +25% defense against anyone holding more land
   | "treasury" // 1% interest on banked gold every 10 s, up to 6K a second
-  | "enlightenment" // a free tech on entering an age
-  | "heritage"; // each wonder adds 4% to all yields
+  | "enlightenment"; // each new age's science tech comes half paid
 
 export interface DoctrineDef {
   id: string;
   name: string;
-  branch: BranchId;
+  path: PathId;
   /** Tier 0-3; tier 1 has two, the rest one. */
   tier: number;
   icon: string;
@@ -35,7 +25,7 @@ export const DOCTRINES = [
   {
     id: "warrior_code",
     name: "Warrior Code",
-    branch: "honor",
+    path: "attack",
     tier: 0,
     icon: "spears",
     requires: [],
@@ -44,7 +34,7 @@ export const DOCTRINES = [
   {
     id: "conscription",
     name: "Conscription",
-    branch: "honor",
+    path: "attack",
     tier: 1,
     icon: "trumpet-flag",
     requires: ["warrior_code"],
@@ -53,7 +43,7 @@ export const DOCTRINES = [
   {
     id: "shock_tactics",
     name: "Shock Tactics",
-    branch: "honor",
+    path: "attack",
     tier: 1,
     icon: "charging-bull",
     requires: ["warrior_code"],
@@ -62,7 +52,7 @@ export const DOCTRINES = [
   {
     id: "veterans",
     name: "Veterans",
-    branch: "honor",
+    path: "attack",
     tier: 2,
     icon: "medal",
     requires: ["conscription", "shock_tactics"],
@@ -71,7 +61,7 @@ export const DOCTRINES = [
   {
     id: "spoils_of_war",
     name: "Spoils of War",
-    branch: "honor",
+    path: "attack",
     tier: 3,
     icon: "open-treasure-chest",
     requires: ["veterans"],
@@ -79,55 +69,9 @@ export const DOCTRINES = [
     effect: "Conquering a civilization gives you a technology it knew",
   },
   {
-    id: "pioneers",
-    name: "Pioneers",
-    branch: "homeland",
-    tier: 0,
-    icon: "footprint",
-    requires: [],
-    mods: { expand: 0.3 },
-  },
-  {
-    id: "granaries",
-    name: "Granaries",
-    branch: "homeland",
-    tier: 1,
-    icon: "granary",
-    requires: ["pioneers"],
-    mods: { troopCap: 0.1 },
-  },
-  {
-    id: "bulwark",
-    name: "Bulwark",
-    branch: "homeland",
-    tier: 1,
-    icon: "checked-shield",
-    requires: ["pioneers"],
-    mods: { defense: 0.1 },
-  },
-  {
-    id: "stone_by_stone",
-    name: "Stone by Stone",
-    branch: "homeland",
-    tier: 2,
-    icon: "brick-wall",
-    requires: ["granaries", "bulwark"],
-    mods: { postRange: 8, buildSpeed: 0.2, cityTroops: 0.1 },
-  },
-  {
-    id: "last_stand",
-    name: "Last Stand",
-    branch: "homeland",
-    tier: 3,
-    icon: "guarded-tower",
-    requires: ["stone_by_stone"],
-    flag: "underdog",
-    effect: "+25% defense against anyone who holds more land than you",
-  },
-  {
     id: "caravans",
     name: "Caravans",
-    branch: "commerce",
+    path: "gold",
     tier: 0,
     icon: "old-wagon",
     requires: [],
@@ -136,7 +80,7 @@ export const DOCTRINES = [
   {
     id: "merchant_fleets",
     name: "Merchant Fleets",
-    branch: "commerce",
+    path: "gold",
     tier: 1,
     icon: "cargo-ship",
     requires: ["caravans"],
@@ -145,7 +89,7 @@ export const DOCTRINES = [
   {
     id: "craftsmen",
     name: "Craftsmen",
-    branch: "commerce",
+    path: "gold",
     tier: 1,
     icon: "hammer-nails",
     requires: ["caravans"],
@@ -154,7 +98,7 @@ export const DOCTRINES = [
   {
     id: "exchange",
     name: "Exchange",
-    branch: "commerce",
+    path: "gold",
     tier: 2,
     icon: "scales",
     requires: ["merchant_fleets", "craftsmen"],
@@ -163,7 +107,7 @@ export const DOCTRINES = [
   {
     id: "grand_treasury",
     name: "Grand Treasury",
-    branch: "commerce",
+    path: "gold",
     tier: 3,
     icon: "locked-chest",
     requires: ["exchange"],
@@ -173,7 +117,7 @@ export const DOCTRINES = [
   {
     id: "scribes",
     name: "Scribes",
-    branch: "wisdom",
+    path: "science",
     tier: 0,
     icon: "scroll-quill",
     requires: [],
@@ -182,7 +126,7 @@ export const DOCTRINES = [
   {
     id: "academies",
     name: "Academies",
-    branch: "wisdom",
+    path: "science",
     tier: 1,
     icon: "ionic-column",
     requires: ["scribes"],
@@ -191,7 +135,7 @@ export const DOCTRINES = [
   {
     id: "curiosity",
     name: "Curiosity",
-    branch: "wisdom",
+    path: "science",
     tier: 1,
     icon: "magnifying-glass",
     requires: ["scribes"],
@@ -200,7 +144,7 @@ export const DOCTRINES = [
   {
     id: "rationalism",
     name: "Rationalism",
-    branch: "wisdom",
+    path: "science",
     tier: 2,
     icon: "brain",
     requires: ["academies", "curiosity"],
@@ -209,58 +153,12 @@ export const DOCTRINES = [
   {
     id: "enlightenment",
     name: "Enlightenment",
-    branch: "wisdom",
+    path: "science",
     tier: 3,
     icon: "sun-radiations",
     requires: ["rationalism"],
     flag: "enlightenment",
-    effect: "A free technology on entering each new age",
-  },
-  {
-    id: "traditions",
-    name: "Traditions",
-    branch: "legacy",
-    tier: 0,
-    icon: "campfire",
-    requires: [],
-    mods: { culture: 0.2 },
-  },
-  {
-    id: "artisans",
-    name: "Artisans",
-    branch: "legacy",
-    tier: 1,
-    icon: "stone-crafting",
-    requires: ["traditions"],
-    mods: { wonderCost: 0.15, wonderSpeed: 0.25 },
-  },
-  {
-    id: "festivals",
-    name: "Festivals",
-    branch: "legacy",
-    tier: 1,
-    icon: "drama-masks",
-    requires: ["traditions"],
-    mods: { golden: 0.4 },
-  },
-  {
-    id: "national_pride",
-    name: "National Pride",
-    branch: "legacy",
-    tier: 2,
-    icon: "flying-flag",
-    requires: ["artisans", "festivals"],
-    mods: { cultureFlat: 3, troopCap: 0.06 },
-  },
-  {
-    id: "world_heritage",
-    name: "World Heritage",
-    branch: "legacy",
-    tier: 3,
-    icon: "laurels-trophy",
-    requires: ["national_pride"],
-    flag: "heritage",
-    effect: "Each wonder you hold adds 4% to gold, science and culture",
+    effect: "The science technology of each new age comes half paid",
   },
 ] as const satisfies readonly DoctrineDef[];
 
@@ -280,14 +178,6 @@ export function canAdopt(
   );
 }
 
-/** Culture the nth doctrine costs (0-based). */
-export function doctrineCost(n: number): number {
-  // 1.3^n by multiplication: exact on every client.
-  let cost = 90;
-  for (let i = 0; i < n; i++) cost *= 1.3;
-  return Math.round(cost);
-}
-
 /**
  * Golden ages. Entering an age gives one, kept until the player calls it:
  * holding it for the right war is the point.
@@ -298,28 +188,7 @@ export const EDICTS = [
     name: "Conquest",
     icon: "sword-brandish",
     color: "#d0564a",
-    mods: { attack: 0.18, attackSpeed: 0.25 },
-  },
-  {
-    id: "plenty",
-    name: "Plenty",
-    icon: "wheat",
-    color: "#6aa765",
-    mods: { troopGrowth: 0.6, troopCap: 0.1 },
-  },
-  {
-    id: "invention",
-    name: "Invention",
-    icon: "light-bulb",
-    color: "#4f9ad0",
-    mods: { science: 0.75 },
-  },
-  {
-    id: "splendor",
-    name: "Splendor",
-    icon: "jewel-crown",
-    color: "#a476d8",
-    mods: { culture: 0.75, wonderCost: 0.2, wonderSpeed: 0.5 },
+    mods: { attack: 0.18, attackSpeed: 0.25, troopGrowth: 0.3 },
   },
   {
     id: "fortune",
@@ -327,6 +196,13 @@ export const EDICTS = [
     icon: "coins-pile",
     color: "#d9ab45",
     mods: { gold: 0.75, trade: 0.3 },
+  },
+  {
+    id: "invention",
+    name: "Invention",
+    icon: "light-bulb",
+    color: "#4f9ad0",
+    mods: { science: 0.75 },
   },
 ] as const satisfies readonly {
   id: string;

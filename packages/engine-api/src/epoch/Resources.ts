@@ -16,7 +16,7 @@ export interface ResourceDef {
   mods: Mods;
 }
 
-const LUXURY: Mods = { goldFlat: 80, troopCap: 0.03, cultureFlat: 0.25 };
+const LUXURY: Mods = { goldFlat: 100, troopCap: 0.03 };
 
 /** Holding the tile is enough: no improvement to build. */
 export const RESOURCES = [
@@ -117,7 +117,7 @@ export const RESOURCES = [
     icon: "horse-head",
     color: "#c79a6b",
     ground: ["plains"],
-    revealedBy: "animal_husbandry",
+    revealedBy: "iron_working",
     mods: { attackSpeed: 0.06 },
   },
   {
@@ -157,7 +157,7 @@ export const RESOURCES = [
     icon: "oil-drum",
     color: "#39404d",
     ground: ["plains", "shore"],
-    revealedBy: "combustion",
+    revealedBy: "flight",
     mods: { attackSpeed: 0.06, strikeCost: 0.08 },
   },
   {

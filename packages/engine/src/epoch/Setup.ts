@@ -1,4 +1,9 @@
-import { CIV_IDS, type CivId, civDef } from "@openfront/engine-api/epoch/Civs";
+import {
+  type CivId,
+  civDef,
+  PLAYER_CIVS,
+  RIVAL_CIVS,
+} from "@openfront/engine-api/epoch/Civs";
 import {
   Cell,
   Nation,
@@ -12,9 +17,7 @@ import type { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 
 /** Modern countries on the real maps, and who they are here. */
 const COUNTRY_CIVS: Record<string, CivId> = {
-  Italy: "rome",
   Egypt: "egypt",
-  Greece: "greece",
   Iraq: "babylon",
   Iran: "persia",
   India: "india",
@@ -35,7 +38,6 @@ const COUNTRY_CIVS: Record<string, CivId> = {
   Turkey: "ottomans",
   Türkiye: "ottomans",
   Russia: "russia",
-  Mali: "mali",
   Ethiopia: "ethiopia",
   Mexico: "aztecs",
   Peru: "inca",
@@ -44,7 +46,10 @@ const COUNTRY_CIVS: Record<string, CivId> = {
   USA: "america",
 };
 
-/** Gives every human and nation a civilization, humans' choices first. */
+/**
+ * Gives every human one of the three peoples to play, shared if they like, and
+ * every nation a rival of its own.
+ */
 export function assignCivs(
   gameStart: GameStartInfo,
   humans: readonly PlayerInfo[],
@@ -52,25 +57,25 @@ export function assignCivs(
   random: PseudoRandom,
 ): Map<PlayerID, CivId> {
   const civs = new Map<PlayerID, CivId>();
-  const free = new Set<CivId>(CIV_IDS);
+  humans.forEach((h, i) => {
+    const wanted = gameStart.players[i]?.civ;
+    civs.set(h.id, wanted ?? random.randElement([...PLAYER_CIVS]));
+  });
+  const free = new Set<CivId>(RIVAL_CIVS);
   const take = (id: PlayerID, civ: CivId): void => {
     civs.set(id, civ);
     free.delete(civ);
   };
-  const draw = (): CivId =>
-    random.randElement(free.size > 0 ? [...free] : [...CIV_IDS]);
-
-  humans.forEach((h, i) => {
-    const wanted = gameStart.players[i]?.civ;
-    if (wanted !== undefined && free.has(wanted)) take(h.id, wanted);
-  });
-  for (const h of humans) if (!civs.has(h.id)) take(h.id, draw());
   for (const n of nations) {
     const match = COUNTRY_CIVS[n.playerInfo.name];
     if (match !== undefined && free.has(match)) take(n.playerInfo.id, match);
   }
   for (const n of nations) {
-    if (!civs.has(n.playerInfo.id)) take(n.playerInfo.id, draw());
+    if (civs.has(n.playerInfo.id)) continue;
+    take(
+      n.playerInfo.id,
+      random.randElement(free.size > 0 ? [...free] : [...RIVAL_CIVS]),
+    );
   }
   return civs;
 }

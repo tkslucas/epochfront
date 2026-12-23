@@ -249,7 +249,6 @@ export class Config {
         };
         break;
       case UnitType.Campus:
-      case UnitType.Monument:
       case UnitType.Market:
         info = {
           constructionDuration: this.instantBuild() ? 0 : 4 * 10,

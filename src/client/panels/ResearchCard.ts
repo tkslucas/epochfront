@@ -1,3 +1,9 @@
+import {
+  AGES,
+  LAST_AGE,
+  TECHS_TO_ADVANCE,
+} from "@openfront/engine-api/epoch/Ages";
+import type { TechId } from "@openfront/engine-api/epoch/Techs";
 import { html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { icon } from "../ui/Icon";
@@ -10,6 +16,7 @@ import {
   suggestTechs,
   type TechState,
   techStates,
+  techsToAdvance,
 } from "./research";
 
 const perSecond = (x: number): string =>
@@ -28,12 +35,46 @@ export class ResearchCard extends PanelElement {
     const now = own.queue.length > 0 ? states.get(own.queue[0]) : undefined;
     if (this.compact) return this.pill(now, own.science);
     return html`<section class="panel overflow-hidden" aria-label="Research">
+      ${this.age(own.known)}
       ${
         now === undefined
-          ? this.choose(own.science, states)
-          : this.learning(now, own.science, own.queue.length - 1)
+          ? this.choose(states)
+          : this.learning(now, own.queue.length - 1)
       }
     </section>`;
+  }
+
+  /** The age, and how far the next one is. */
+  private age(known: readonly TechId[]): TemplateResult {
+    const { age } = this.hub!;
+    const have = TECHS_TO_ADVANCE - techsToAdvance(known, age);
+    return html`<div
+      class="flex items-center gap-2 border-b border-brass/20 px-3 py-1.5"
+    >
+      <span class="text-age">${icon(AGES[age].icon, "size-5")}</span>
+      <span class="flex-1 truncate font-title text-lg leading-6"
+        >${AGES[age].name}</span
+      >
+      ${
+        age < LAST_AGE
+          ? html`<span
+              class="flex gap-1"
+              role="img"
+              title="${have} of ${TECHS_TO_ADVANCE} to the ${AGES[age + 1].name}"
+              aria-label="${have} of ${TECHS_TO_ADVANCE} to the ${AGES[age + 1].name}"
+              >${Array.from(
+                { length: TECHS_TO_ADVANCE },
+                (_, i) =>
+                  html`<i
+                    class="size-2.5 rotate-45 rounded-[2px] border border-age ${
+                      i < have ? "bg-age" : ""
+                    }"
+                  ></i>`,
+              )}</span
+            >`
+          : nothing
+      }
+    </div>`;
   }
 
   private openTree = () => this.hub?.toggle("research");
@@ -69,11 +110,7 @@ export class ResearchCard extends PanelElement {
     </button>`;
   }
 
-  private learning(
-    now: TechState,
-    science: number,
-    waiting: number,
-  ): TemplateResult {
+  private learning(now: TechState, waiting: number): TemplateResult {
     const { def } = now;
     const count = eurekaCount(now);
     return html`<button
@@ -114,9 +151,6 @@ export class ResearchCard extends PanelElement {
             >${def.eureka.text}${count === "" ? "" : ` ${count}`}</span
           >
         </span>
-        <span class="flex flex-none items-center gap-1 text-science">
-          ${icon("erlenmeyer", "size-3.5")}${perSecond(science)}
-        </span>
       </span>
       ${
         waiting > 0
@@ -128,17 +162,11 @@ export class ResearchCard extends PanelElement {
     </button>`;
   }
 
-  private choose(
-    science: number,
-    states: ReturnType<typeof techStates>,
-  ): TemplateResult {
+  private choose(states: ReturnType<typeof techStates>): TemplateResult {
     const age = this.hub!.age;
     return html`<div class="p-3">
       <div class="flex items-center justify-between gap-2">
         <h2 class="panel-title text-lg">Choose what to learn</h2>
-        <span class="flex items-center gap-1 text-sm text-science"
-          >${icon("erlenmeyer", "size-3.5")}${perSecond(science)}</span
-        >
       </div>
       <div class="mt-2 flex flex-col gap-1.5">
         ${suggestTechs(states, age).map(

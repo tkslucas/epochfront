@@ -372,9 +372,7 @@ export class Room {
 
   private enterLobby(seat: Seat, frame: Frame<"join">, isNew: boolean): void {
     const s = this.state;
-    if (frame.civ !== null && this.isFree(frame.civ, seat)) {
-      seat.civ = frame.civ;
-    }
+    if (frame.civ !== null) seat.civ = frame.civ;
     s.host ??= seat.clientID;
     if (s.open) {
       const now = this.io.now();
@@ -423,9 +421,7 @@ export class Room {
     const s = this.state;
     if (frame.type === "civ") {
       const seat = this.seat(id);
-      if (!seat || (frame.civ !== null && !this.isFree(frame.civ, seat))) {
-        return false;
-      }
+      if (!seat) return false;
       seat.civ = frame.civ;
     } else {
       if (id !== s.host) return false;
@@ -552,12 +548,6 @@ export class Room {
 
   private present(seat: Seat): boolean {
     return seat.playing || this.links.has(seat.clientID);
-  }
-
-  private isFree(civ: NonNullable<Seat["civ"]>, seat: Seat): boolean {
-    return this.state.seats.every(
-      (other) => other === seat || other.civ !== civ,
-    );
   }
 
   private meter(link: Link): Meter {

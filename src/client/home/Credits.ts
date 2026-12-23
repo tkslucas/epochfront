@@ -1,7 +1,8 @@
 import { html, type TemplateResult } from "lit";
 import { sheet } from "./modal";
 
-export const SOURCE = "https://github.com/tkslucas/epochfront";
+export const SOURCE =
+  "https://github.com/tkslucas/epochfront/tree/three-paths";
 
 const link = (href: string, text: string) =>
   html`<a class="hm-link" href=${href} target="_blank" rel="noopener"

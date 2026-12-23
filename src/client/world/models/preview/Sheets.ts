@@ -63,7 +63,6 @@ const units = (kinds: UnitModelKind[], span: number, from = 0): Sheet => ({
 export const SHEETS: Record<string, () => Sheet> = {
   city: () => byAge(UnitType.City, 0, [0, 1, 2, 3]),
   campus: () => byAge(UnitType.Campus, 0, [1, 3]),
-  monument: () => byAge(UnitType.Monument, 0, [1, 3]),
   market: () => byAge(UnitType.Market, 1, [1, 3]),
   port: () => byAge(UnitType.Port, 1, [1, 3]),
   factory: () => byAge(UnitType.Factory, 4, [1, 3]),

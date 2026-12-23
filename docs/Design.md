@@ -9,12 +9,17 @@ A real-time territory game built on OpenFront's engine, with Civilization's arc:
 1. You pick a start on a parchment map: only coastlines are drawn.
 2. The ground around your land turns from paper into a 3D world as you grow. Villages, resources and natural wonders appear.
 3. Every technology adds one or two things to the build bar, which starts nearly empty. Strategic resources show up when you learn to use them, sometimes on someone else's land.
-4. Four technologies carry you into the next age. Your cities, ships and armies change with it, and you bank a golden age to call when it hurts most.
+4. Two of an age's three technologies carry you into the next. Your cities, ships and armies change with it, and it brings a doctrine to choose and a golden age to call when it hurts most.
 5. You win by land (65%), by the star voyage (spaceport, three stages, a countdown everyone sees), or by heritage (hold 8 wonders for 3 minutes).
+
+## Three paths
+
+Attack, gold and science (`Paths.ts`) run through everything: the three countries to choose from (Rome, Mali, Greece), the three rows of the tech tree and the three branches of doctrines. The other countries lead rivals, each on one of the paths. There are two currencies, gold and science, and no culture.
 
 ## Data
 
-All content is data in `packages/engine-api/src/epoch/`: ages, techs, doctrines, wonders, civs, resources, landmarks, buildings. `State.ts` is what the engine tells the client (`GameUpdateType.Epoch`). Rules both sides compute live in `packages/engine-lib/src/epoch/`.
+
+All content is data in `packages/engine-api/src/epoch/`: paths, ages, techs, doctrines, wonders, civs, resources, landmarks, buildings. `State.ts` is what the engine tells the client (`GameUpdateType.Epoch`). Rules both sides compute live in `packages/engine-lib/src/epoch/`.
 
 ## Layout
 
@@ -26,7 +31,7 @@ All content is data in `packages/engine-api/src/epoch/`: ages, techs, doctrines,
 | `src/worker` | Cloudflare Worker and Durable Objects: rooms relay turns, they don't simulate |
 | `src/client/world` | 3D renderer (three.js) |
 | `src/client/world/models` | Procedural geometry |
-| `src/client/hud` | In-game interface (Lit) |
+| `src/client/hud` | In-game interface (Lit): map bottom left, news bottom right, gold, troops and science over the build bar |
 | `src/client/home` | Home page and lobby |
 | `src/client/audio` | Generated music and cues |
 | `src/client/render` | OpenFront's 2D renderer, the "strategic view" |

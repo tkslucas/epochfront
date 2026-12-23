@@ -264,7 +264,6 @@ const REWARD: Record<Extract<TimedMoment, { kind: "village" }>["reward"], (n: nu
   gold: (n) => [`+${formatGold(n)} gold`, 1, 0.76, 0.28],
   troops: (n) => [`+${formatGold(n / 10)} troops`, 0.95, 0.45, 0.3],
   science: (n) => [`+${formatGold(n)} science`, 0.4, 0.8, 1],
-  culture: (n) => [`+${formatGold(n)} culture`, 0.85, 0.5, 1],
   eureka: () => ["Eureka!", 0.45, 0.9, 1],
   map: () => ["Maps of the land", 0.95, 0.85, 0.6],
 };

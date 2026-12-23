@@ -182,12 +182,9 @@ export class GhostCard extends HudElement {
     const [amount, unit] =
       y.science > 0
         ? [`+${small(y.science)}`, "science"]
-        : y.culture > 0
-          ? [`+${small(y.culture)}`, "culture"]
-          : [`+${renderNumber(y.gold)}`, "gold"];
+        : [`+${renderNumber(y.gold)}`, "gold"];
     const color = {
       science: "text-science",
-      culture: "text-culture",
       gold: "text-gold",
     }[unit];
     return html`

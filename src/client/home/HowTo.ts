@@ -1,3 +1,4 @@
+import { TECHS_TO_ADVANCE } from "@openfront/engine-api/epoch/Ages";
 import { HERITAGE_WONDERS } from "@openfront/engine-api/epoch/Structures";
 import { html, svg, type SVGTemplateResult, type TemplateResult } from "lit";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
@@ -58,7 +59,7 @@ const STEPS: readonly {
   },
   {
     title: "Learn, and build what you learn",
-    text: "Each technology adds something to build. Four of them carry you into the next age.",
+    text: `The tree has three rows: attack, gold and science. Any ${TECHS_TO_ADVANCE} technologies of an age carry you into the next.`,
     art: svg`<path d="M14 80h172" stroke=${INK} stroke-width="1.4" stroke-dasharray="1 4" stroke-linecap="round"/>
       ${[0, 1, 2, 4, 7].map((era, i) => town(era, 28 + i * 36, 79, 22 + i * 3.6, RED))}`,
   },
