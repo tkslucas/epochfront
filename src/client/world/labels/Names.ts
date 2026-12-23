@@ -23,8 +23,9 @@ const MARK_COLORS: Record<Mark, Rgb> = {
   strike: [1.0, 0.38, 0.28],
 };
 
-/** Letter heights on screen, in pixels: hidden below, never above. */
+/** Letter heights in pixels: gone below the first, drawn between the others. */
 const SMALLEST = 7;
+const LEGIBLE = 13;
 const LARGEST = 50;
 
 interface Name {
@@ -149,7 +150,7 @@ export class Names {
     const { glyphs } = this.lettering;
     label.clear();
     label.line(glyphs, text, "roman", 0.02, 1, own ? GOLD : CREAM);
-    label.line(glyphs, troops, "roman", -0.68, 0.66, TROOPS);
+    label.line(glyphs, troops, "roman", -0.76, 0.78, TROOPS);
     let x = (-(marks.length - 1) * 0.72) / 2;
     for (const m of marks) {
       label.put(glyphs.mark(m), x, 1.06, 0.6, MARK_COLORS[m]);
@@ -262,8 +263,11 @@ export class Names {
     this.hidden = on;
   }
 
-  frame(dt: number, scale: number, angle: number): void {
+  /** `scale` is pixels a tile, `ratio` real pixels in each of them. */
+  frame(dt: number, scale: number, angle: number, ratio: number): void {
     const { view } = this;
+    const least = LEGIBLE / Math.min(1, ratio) / scale;
+    const most = LARGEST / scale;
     const move = 1 - Math.exp(-dt / 0.22);
     const fade = 1 - Math.exp(-dt / 0.12);
     for (const n of this.names.values()) {
@@ -271,14 +275,13 @@ export class Names {
       l.x += (n.goalX - l.x) * move;
       l.z += (n.goalZ - l.z) * move;
       const world = l.size;
-      const most = LARGEST / scale;
       const next = world + (n.goalSize - world) * move;
       l.size = next;
       const pixels = next * scale;
       let goal = 0;
       if (n.shown && !this.hidden && pixels > SMALLEST) {
         goal = Math.min(1, (pixels - SMALLEST) / 3) * view.seenAt(l.x, l.z);
-        const reach = Math.min(next, most);
+        const reach = Math.max(least, Math.min(next, most));
         if (Math.abs(this.mouseX - l.x) < l.half * reach && Math.abs(this.mouseZ - l.z) < reach) {
           goal *= 0.4;
         }
@@ -286,7 +289,8 @@ export class Names {
       l.alpha += (goal - l.alpha) * fade;
       if (l.alpha < 0.004) l.alpha = 0;
       else l.y = view.heightAt(l.x, l.z) + 0.4;
-      l.cap = most;
+      l.least = least;
+      l.most = most;
     }
     for (const l of this.attacks) {
       if (l.alpha === 0) continue;

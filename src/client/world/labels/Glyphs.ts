@@ -6,6 +6,8 @@ export type Face = "roman" | "italic";
 /** Pixels an em takes in the atlas, and the field's reach around a glyph. */
 const EM = 56;
 const PAD = 9;
+/** Pixels between the field's two ends. */
+export const FIELD = PAD * 2;
 const SIZE = 1024;
 const EMOJI = 128;
 const FAR = 1e20;
@@ -199,7 +201,7 @@ export class Glyphs {
         const i = y * bw + x;
         const d = Math.sqrt(outer[i]) - Math.sqrt(inner[i]);
         const at = (this.y + y) * SIZE + this.x + x;
-        this.data[at] = Math.max(0, Math.min(255, 255 * (0.5 - d / (PAD * 2))));
+        this.data[at] = Math.max(0, Math.min(255, 255 * (0.5 - d / FIELD)));
       }
     }
     this.texture.needsUpdate = true;

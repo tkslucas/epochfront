@@ -10,7 +10,7 @@ import {
   RGBAFormat,
   ShaderMaterial,
 } from "three";
-import type { Face, Glyph, Glyphs } from "./Glyphs";
+import { type Face, FIELD, type Glyph, type Glyphs } from "./Glyphs";
 
 const FLOATS = 12;
 const COLUMNS = 2;
@@ -26,8 +26,9 @@ export class Label {
   z = 0;
   /** World units an em takes. */
   size = 1;
-  /** The most `size` may be drawn at. */
-  cap = Infinity;
+  /** The least and the most `size` may be drawn at. */
+  least = 0;
+  most = Infinity;
   alpha = 0;
   /** 0 lies flat, 1 faces the camera. */
   lean = 0.6;
@@ -150,14 +151,17 @@ export class Lettering {
               gl_FragColor = linearToOutputTexel(vec4(e.rgb / max(e.a, 0.001), e.a * vLook.x));
               return;
             }
-            float d = texture2D(uGlyphs, vCell).r - 0.5;
-            float soft = max(fwidth(d) * 0.75, 0.004);
-            float fill = smoothstep(-soft, soft, d);
+            // A finer level than asked for: thin strokes average out of the coarse ones.
+            float d = texture2D(uGlyphs, vCell, -1.0).r - 0.5;
+            vec2 texels = fwidth(vCell) * vec2(textureSize(uGlyphs, 0));
+            // Half a pixel, in the field's units.
+            float soft = clamp(0.6 * max(texels.x, texels.y) / ${FIELD.toFixed(1)}, 0.004, 0.24);
+            // Bolder when small, for the same reason.
+            float fill = smoothstep(-soft, soft, d + soft * 0.5);
             if (vLook.y > 0.5) {
               gl_FragColor = vec4(vPaint.rgb, fill * vLook.x);
               return;
             }
-            // Small letters get a wider edge, or they drown in the ground.
             float edge = clamp(0.15 + soft * 1.1, 0.15, 0.42);
             float line = smoothstep(-edge - soft, -edge + soft, d);
             float halo = smoothstep(-0.5, 0.0, d);
@@ -255,7 +259,7 @@ export class Lettering {
       p[i] = l.x;
       p[i + 1] = l.y;
       p[i + 2] = l.z;
-      p[i + 3] = Math.min(l.size, l.cap);
+      p[i + 3] = Math.max(l.least, Math.min(l.size, l.most));
       p[i + 4] = l.alpha;
       p[i + 5] = l.lean;
       p[i + 6] = l.ink ? 1 : 0;

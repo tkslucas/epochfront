@@ -366,7 +366,7 @@ export class WorldRenderer implements MapView, WorldContext {
     this.actors.frame(dt, now);
     this.flags.frame(dt);
     this.names.hide(this.altGoal === 1);
-    this.names.frame(dt, scale, transform.leaning());
+    this.names.frame(dt, scale, transform.leaning(), quality.pixelRatio);
     this.ornaments.mesh.visible = !this.exploration.complete;
     renderer.info.reset();
     renderer.render(this.scene, this.camera);
