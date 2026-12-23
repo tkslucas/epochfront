@@ -1,4 +1,3 @@
-import { renderTroops } from "@openfront/engine-lib/Format";
 import type { AttackTroopLabel } from "../../render/gl/passes/WorldTextPass";
 import type { NameEntry, PlayerState, PlayerStatusData } from "../../render/types";
 import type { GameView } from "../../view";
@@ -6,6 +5,7 @@ import type { Field } from "../terrain/Field";
 import { type AgeFace, ageFace } from "./ageFaces";
 import { Label, type Lettering, type Rgb } from "./Lettering";
 import type { Mark } from "./Marks";
+import { Tally, TALLY_SECONDS } from "./tally";
 
 const CREAM: Rgb = [0.985, 0.945, 0.855];
 const GOLD: Rgb = [1.0, 0.865, 0.545];
@@ -28,12 +28,20 @@ const MARK_COLORS: Record<Mark, Rgb> = {
 const SMALLEST = 7;
 const LEGIBLE = 13;
 const LARGEST = 50;
+/** Troops fade in between these, so the wide view has few of them. */
+const COUNTED = 21;
+const COUNTED_FULLY = 26;
 
 interface Name {
   label: Label;
+  /** The troops, under the name. */
+  count: Label;
+  counted: string;
+  tally: Tally;
+  /** Ours, or at war with us: its troops show at any size. */
+  near: boolean;
   id: number;
   text: string;
-  troops: string;
   marks: string;
   emoji: string;
   face: AgeFace | null;
@@ -62,6 +70,7 @@ export class Names {
   private mouseX = -1e6;
   private mouseZ = -1e6;
   private hidden = false;
+  private clock = 0;
 
   constructor(
     private readonly lettering: Lettering,
@@ -78,6 +87,12 @@ export class Names {
     status?: ReadonlyMap<number, PlayerStatusData>,
   ): void {
     const spawning = this.game.inSpawnPhase();
+    const beat = Math.floor(this.clock / TALLY_SECONDS);
+    const me = this.view.localPlayer();
+    const near = new Set([me]);
+    const mine = players.get(me);
+    for (const a of mine?.outgoingAttacks ?? []) near.add(a.targetID);
+    for (const a of mine?.incomingAttacks ?? []) near.add(a.attackerID);
     for (const [id, entry] of entries) {
       let name = this.names.get(id);
       if (name === undefined) {
@@ -85,9 +100,12 @@ export class Names {
         if (p === undefined) continue;
         name = {
           label: this.lettering.add(new Label()),
+          count: this.lettering.add(new Label()),
+          counted: "",
+          tally: new Tally(),
+          near: false,
           id: p.smallID(),
           text: p.displayName(),
-          troops: "",
           marks: "?",
           emoji: "",
           face: null,
@@ -103,6 +121,8 @@ export class Names {
       const alive = state?.isAlive === true && entry.size > 0;
       name.shown = alive && !spawning;
       if (!alive) continue;
+      name.near = near.has(name.id);
+      name.tally.update(state.troops, beat);
       const first = name.goalSize === 0 || name.label.size === 1;
       name.goalX = entry.x + 0.5;
       name.goalZ = entry.y + 0.5;
@@ -122,7 +142,6 @@ export class Names {
 
   private write(name: Name, text: string, state: PlayerState, status?: PlayerStatusData): void {
     const own = name.id === this.view.localPlayer();
-    const troops = renderTroops(state.troops);
     const marks: Mark[] = [];
     if (status?.crown) marks.push("crown");
     if (status?.nukeTargetsMe) marks.push("strike");
@@ -144,7 +163,6 @@ export class Names {
     const face = ageFace(this.view.ageOf(name.id)) ?? name.face;
     if (
       name.face === face &&
-      name.troops === troops &&
       name.marks === row &&
       name.emoji === emoji &&
       name.own === own &&
@@ -152,12 +170,11 @@ export class Names {
     ) {
       return;
     }
-    Object.assign(name, { text, troops, marks: row, emoji, own, face });
+    Object.assign(name, { text, marks: row, emoji, own, face });
     const { label } = name;
     const { glyphs } = this.lettering;
     label.clear();
     label.line(glyphs, text, face ?? "roman", 0.02, face?.scale ?? 1, own ? GOLD : CREAM);
-    label.line(glyphs, troops, "roman", -0.76, 0.78, TROOPS);
     let x = (-(marks.length - 1) * 0.72) / 2;
     for (const m of marks) {
       label.put(glyphs.mark(m), x, 1.06, 0.6, MARK_COLORS[m]);
@@ -167,6 +184,26 @@ export class Names {
       label.put(glyphs.emoji(emoji), 0, marks.length > 0 ? 2.05 : 1.5, 1.35, CREAM);
     }
     this.lettering.touch();
+  }
+
+  /** A new count takes the place of the old one while neither can be seen. */
+  private recount(n: Name, goal: number, dt: number): void {
+    const { label: l, count: c } = n;
+    const stale = n.counted !== n.tally.text;
+    c.alpha += ((stale ? 0 : goal) - c.alpha) * (1 - Math.exp(-dt / 0.1));
+    if (c.alpha < 0.02) c.alpha = 0;
+    if (stale && c.alpha < 0.05) {
+      n.counted = n.tally.text;
+      c.clear();
+      c.line(this.lettering.glyphs, n.counted, "roman", -0.76, 0.78, TROOPS);
+      this.lettering.touch();
+    }
+    c.x = l.x;
+    c.y = l.y;
+    c.z = l.z;
+    c.size = l.size;
+    c.least = l.least;
+    c.most = l.most;
   }
 
   // ---- Attacks ----
@@ -273,6 +310,7 @@ export class Names {
   /** `scale` is pixels a tile, `ratio` real pixels in each of them. */
   frame(dt: number, scale: number, angle: number, ratio: number): void {
     const { view } = this;
+    this.clock += dt;
     const least = LEGIBLE / Math.min(1, ratio) / scale;
     const most = LARGEST / scale;
     const move = 1 - Math.exp(-dt / 0.22);
@@ -298,6 +336,9 @@ export class Names {
       else l.y = view.heightAt(l.x, l.z) + 0.4;
       l.least = least;
       l.most = most;
+      const drawn = Math.max(least, Math.min(next, most)) * scale;
+      const room = (drawn - COUNTED) / (COUNTED_FULLY - COUNTED);
+      this.recount(n, goal * (n.near ? 1 : Math.min(1, Math.max(0, room))), dt);
     }
     for (const l of this.attacks) {
       if (l.alpha === 0) continue;
