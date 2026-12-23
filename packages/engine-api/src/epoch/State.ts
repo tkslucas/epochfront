@@ -20,6 +20,8 @@ export interface EpochPublic {
   /** Sum of every bonus, so shared rules give the same answer on the client. */
   mods: Mods;
   edict: { id: EdictId; until: Tick } | null;
+  /** Per second, to the nearest whole. */
+  science: number;
   /** Voyage stages finished. */
   voyage: number;
 }

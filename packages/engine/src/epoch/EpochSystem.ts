@@ -602,7 +602,9 @@ export class EpochSystem {
       science += y.science;
       gold += y.gold;
     }
+    const before = Math.round(e.science);
     e.science = science * (1 + (mods.science ?? 0));
+    if (Math.round(e.science) !== before) e.changed = true;
     e.goldFlat = Math.round(gold * (1 + (mods.gold ?? 0)));
     mods.goldFlat = e.goldFlat;
 
@@ -624,7 +626,10 @@ export class EpochSystem {
       .allies()
       .filter((ally) => ally.isAlive() && this.of(ally) !== undefined)
       .map((ally) => this.foundBy(ally));
-    return { allies: alliesTeach(found, e.wonders), trade: tradeTeaches(e.abroadRate) };
+    return {
+      allies: alliesTeach(found, e.wonders),
+      trade: tradeTeaches(e.abroadRate),
+    };
   }
 
   /** The science a civilization finds by itself, before bonuses. */
@@ -1042,6 +1047,7 @@ export class EpochSystem {
       wonders: [...e.wonders],
       mods: { ...e.mods },
       edict: e.edict === null ? null : { ...e.edict },
+      science: Math.round(e.science),
       voyage: e.voyage,
     };
   }

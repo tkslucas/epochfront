@@ -8,6 +8,7 @@ import type { PlayerView } from "../view";
 import { landShare, modsAbout, small } from "./format";
 import { HudElement } from "./HudElement";
 import { type Said, tip, tipCard, tipRow } from "./Tooltip";
+import { armyBar, armyOf } from "./troops";
 import { districtParts, resourcesFor } from "./yields";
 
 const list = (names: string): Said =>
@@ -64,13 +65,13 @@ export class Yields extends HudElement {
 
   private troops(me: PlayerView): TemplateResult {
     const config = this.game.config();
-    const max = config.maxTroops(me);
-    const full = me.troops() / Math.max(1, max);
+    const army = armyOf(this.game, me);
+    const { away, max } = army;
+    const full = army.home / max;
     const growth = config.troopIncreaseRate(me) * 10;
     const tone =
       full > 0.92 ? "text-bad" : full > 0.75 ? "text-warn" : "text-good";
     const mods = me.epoch()?.mods ?? {};
-    const away = me.outgoingAttacks().reduce((sum, a) => sum + a.troops, 0);
     const own = this.game.epoch.own;
     return this.figure({
       name: "Troops",
@@ -82,11 +83,11 @@ export class Yields extends HudElement {
           / ${renderTroops(max)}</span
         >`,
       rate: html`<span class=${tone}>+${renderTroops(growth)}</span>`,
-      meter: { full, tone },
+      meter: { bar: armyBar(army), tone },
       about: () =>
         tipCard("Troops", [
           tipRow("At home", renderTroops(me.troops())),
-          away > 0 ? tipRow("Attacking", renderTroops(away)) : nothing,
+          away > 0 ? tipRow("Away, attacking", renderTroops(away)) : nothing,
           tipRow("Maximum", renderTroops(max)),
           tipRow(
             "From cities",
@@ -153,7 +154,7 @@ export class Yields extends HudElement {
     color: string;
     value: string | TemplateResult;
     rate?: string | TemplateResult;
-    meter?: { full: number; tone: string };
+    meter?: { bar: TemplateResult; tone: string };
     about: () => TemplateResult;
   }): TemplateResult {
     return html`<button
@@ -171,9 +172,7 @@ export class Yields extends HudElement {
       ${
         f.meter === undefined
           ? nothing
-          : html`<span class="hud-cap ${f.meter.tone}"
-              ><i style="transform:scaleX(${f.meter.full.toFixed(3)})"></i
-            ></span>`
+          : html`<span class="hud-cap ${f.meter.tone}">${f.meter.bar}</span>`
       }
     </button>`;
   }

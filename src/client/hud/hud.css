@@ -103,7 +103,8 @@ ef-game-controls {
 .hud-cap {
   position: absolute;
   inset: auto 0 0;
-  height: 3px;
+  display: flex;
+  height: 4px;
   border-radius: 2px;
   background: linear-gradient(
     90deg,
@@ -114,11 +115,18 @@ ef-game-controls {
   overflow: hidden;
 }
 .hud-cap > i {
-  display: block;
   height: 100%;
   background: currentColor;
-  transform-origin: left;
-  transition: transform 0.2s linear;
+  transition: width 0.2s linear;
+}
+/* Out on an attack: they count, but aren't home. */
+.hud-cap > .hud-away {
+  margin-left: 1px;
+  background: repeating-linear-gradient(
+    115deg,
+    var(--color-troops) 0 3px,
+    transparent 3px 5px
+  );
 }
 
 /* ---- Side columns ---- */
@@ -270,6 +278,14 @@ ef-feed {
   padding: 0.6rem 0.8rem;
   /* It follows the cursor: it must never take it. */
   pointer-events: none !important;
+}
+.hud-hover .hud-cap {
+  position: static;
+  /* Where troops grow fastest is only news about our own. */
+  background: rgb(255 240 210 / 0.13);
+  height: 7px;
+  margin-top: 0.3rem;
+  border-radius: 3.5px;
 }
 
 .hud-minimap {

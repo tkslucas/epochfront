@@ -3,7 +3,7 @@ import type { GameView } from "../view";
 
 const EVERY_MS = 1000;
 
-/** The map at minimap size: who owns each cell, and who borders whom. */
+/** The map at minimap size: who owns each cell. */
 export class OwnerGrid {
   readonly width: number;
   readonly height: number;
@@ -12,7 +12,6 @@ export class OwnerGrid {
   readonly owners: Uint16Array;
   readonly land: Uint8Array;
   private readonly refs: Uint32Array;
-  private neighbors = new Map<number, Set<number>>();
   private at = -Infinity;
   private terrain = -1;
   /** Goes up with every refresh. */
@@ -46,7 +45,7 @@ export class OwnerGrid {
     if (now - this.at < EVERY_MS) return;
     this.at = now;
     this.version++;
-    const { game, refs, owners, land, width } = this;
+    const { game, refs, owners, land } = this;
     if (this.terrain !== game.terrainVersion()) {
       this.terrain = game.terrainVersion();
       for (let i = 0; i < refs.length; i++) land[i] = +game.isLand(refs[i]);
@@ -54,29 +53,5 @@ export class OwnerGrid {
     const state = game.tileStateBuffer();
     for (let i = 0; i < refs.length; i++)
       owners[i] = state[refs[i]] & OWNER_MASK;
-
-    this.neighbors = new Map();
-    const touch = (a: number, b: number) => {
-      if (a === b || a === 0 || b === 0) return;
-      this.of(a).add(b);
-      this.of(b).add(a);
-    };
-    for (let i = 0; i < owners.length; i++) {
-      if ((i + 1) % width !== 0) touch(owners[i], owners[i + 1]);
-      if (i + width < owners.length) touch(owners[i], owners[i + width]);
-    }
-  }
-
-  /** smallIDs of everyone whose land touches this player's. */
-  neighborsOf(smallID: number): ReadonlySet<number> {
-    return this.neighbors.get(smallID) ?? NONE;
-  }
-
-  private of(id: number): Set<number> {
-    let set = this.neighbors.get(id);
-    if (set === undefined) this.neighbors.set(id, (set = new Set()));
-    return set;
   }
 }
-
-const NONE: ReadonlySet<number> = new Set();

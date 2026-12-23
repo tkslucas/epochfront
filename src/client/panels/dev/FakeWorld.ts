@@ -143,6 +143,7 @@ export class FakePlayer {
       wonders: [...this.wonders],
       mods: this.mods(),
       edict: this.edict,
+      science: 12,
       voyage: this.voyage,
     };
   }

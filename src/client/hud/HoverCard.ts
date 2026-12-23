@@ -21,7 +21,7 @@ import {
 } from "@openfront/engine-api/game/GameTypes";
 import { renderNumber, renderTroops } from "@openfront/engine-lib/Format";
 import { html, nothing, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, state } from "lit/decorators.js";
 import { on } from "../Lifecycle";
 import { ageTitle } from "../ui/ageTitle";
 import { icon } from "../ui/Icon";
@@ -29,7 +29,7 @@ import type { PlayerView, UnitView } from "../view";
 import { beside } from "./beside";
 import { civOf, emblem, isTribe, small, wait } from "./format";
 import { HudElement } from "./HudElement";
-import type { OwnerGrid } from "./OwnerGrid";
+import { armyBar, armyOf } from "./troops";
 import { income, upgradeGains } from "./upgrades";
 
 /** How close the cursor must be to a thing on the map: in screen pixels, or in
@@ -82,7 +82,6 @@ export function relation(
 /** What is under the cursor, beside it. */
 @customElement("ef-hover-card")
 export class HoverCard extends HudElement {
-  @property({ attribute: false }) grid: OwnerGrid;
   @state() private under: Under | null = null;
   private pointer: { x: number; y: number } | null = null;
   private rest = { x: 0, y: 0, at: 0 };
@@ -272,10 +271,8 @@ export class HoverCard extends HudElement {
       p,
       this.moods.get(p.smallID())?.mood ?? null,
     );
-    const borders = [...this.grid.neighborsOf(p.smallID())]
-      .map((id) => this.game.playerBySmallID(id))
-      .filter((o): o is PlayerView => o.isPlayer() && !isTribe(o as PlayerView))
-      .sort((a, b) => +b.isMe() - +a.isMe());
+    const army = armyOf(this.game, p);
+    const science = p.epoch()?.science;
     return html`
       <div class="flex items-center gap-2.5">
         ${emblem(p, "md")}
@@ -293,17 +290,40 @@ export class HoverCard extends HudElement {
           </div>
         </div>
       </div>
-      <div class="mt-2 flex items-center gap-4">
-        <span class="flex items-center gap-1.5"
-          >${icon("person", "size-4 text-troops")}<b
-            >${renderTroops(p.troops())}</b
+      <div class="mt-2 flex items-center gap-1.5">
+        ${icon("person", "size-4 text-troops")}
+        <span
+          ><b>${renderTroops(army.home)}</b
+          ><span class="text-sm text-paper-dim">
+            / ${renderTroops(army.max)}</span
           ></span
         >
+        ${
+          army.away > 0
+            ? html`<span class="ml-auto flex items-center gap-1 pl-3 text-sm"
+                >${icon("crossed-swords", "size-3.5 text-troops")}${renderTroops(
+                  army.away,
+                )}</span
+              >`
+            : nothing
+        }
+      </div>
+      <div class="hud-cap text-troops">${armyBar(army)}</div>
+      <div class="mt-2 flex items-center gap-4">
         <span class="flex items-center gap-1.5"
           >${icon("two-coins", "size-4 text-gold")}<b
             >${renderNumber(p.gold())}</b
           ></span
         >
+        ${
+          science === undefined
+            ? nothing
+            : html`<span class="flex items-center gap-1.5"
+                >${icon("erlenmeyer", "size-4 text-science")}<b
+                  >+${science}</b
+                ></span
+              >`
+        }
         ${
           words === ""
             ? nothing
@@ -312,23 +332,6 @@ export class HoverCard extends HudElement {
               >`
         }
       </div>
-      ${
-        borders.length === 0 || tribe
-          ? nothing
-          : html`<div
-              class="mt-2 flex items-center gap-1.5 text-[0.8rem] text-paper-dim"
-            >
-              Borders
-              ${borders
-                .slice(0, 6)
-                .map((o) =>
-                  o.isMe()
-                    ? html`<b class="text-paper">you</b>`
-                    : emblem(o, "xs"),
-                )}
-              ${borders.length > 6 ? `+${borders.length - 6}` : nothing}
-            </div>`
-      }
     `;
   }
 

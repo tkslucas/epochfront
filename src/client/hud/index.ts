@@ -92,7 +92,7 @@ export function mountHud(context: GameContext): {
   add(dock, "ef-build-bar");
 
   add(root, "ef-spawn-prompt");
-  add(over, "ef-hover-card", { grid } as object);
+  add(over, "ef-hover-card");
   add(over, "ef-ghost-card");
   add(over, "ef-scout-aim");
   add(over, "ef-radial-menu", { backdrop } as object);
