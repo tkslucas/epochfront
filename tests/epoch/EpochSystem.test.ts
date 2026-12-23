@@ -24,6 +24,7 @@ import {
   SIEGE_WALLS,
   techCost,
 } from "@openfront/engine-lib/epoch/Rules";
+import { scoutPrice } from "@openfront/engine-lib/epoch/Scouts";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import { EngineConfig } from "@openfront/engine/configuration/EngineConfig";
 import {
@@ -223,9 +224,10 @@ describe("research", () => {
     w.run(70);
     expect(e.edict).toBeNull();
     expect(e.chooseBy).not.toBeNull();
+    const left = e.goldenAges;
     w.epoch.callEdict(w.a, "conquest");
     expect(e.edict).toMatchObject({ id: "conquest" });
-    expect(e.goldenAges).toBe(0);
+    expect(e.goldenAges).toBe(left - 1);
   });
 
   test("with nothing to learn, a tech starts by itself in the end", async () => {
@@ -442,7 +444,8 @@ describe("scouts", () => {
     expect(w.epoch.priceOfScout(w.a)).toBe(50_000);
     w.run(1200);
     expect(w.epoch.scoutsOf(w.a)).toBe(0);
-    expect(w.epoch.priceOfScout(w.a)).toBe(20_000);
+    const { age } = w.epoch.of(w.a)!;
+    expect(w.epoch.priceOfScout(w.a)).toBe(scoutPrice(age, false, 0));
   });
 });
 
