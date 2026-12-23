@@ -193,10 +193,13 @@ ef-feed {
   transform-origin: left;
   transition: transform 0.25s linear;
 }
+/* What the cards above leave. The minimap keeps its place at the bottom. */
 .hud-corner {
   display: flex;
-  flex: none;
+  flex: 1 1 0;
+  min-height: 0;
   flex-direction: column;
+  justify-content: flex-end;
   align-items: flex-start;
   gap: 0.5rem;
   max-width: 100%;
