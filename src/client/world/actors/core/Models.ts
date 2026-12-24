@@ -239,7 +239,7 @@ ${PLACE}
   rim *= rim;
   float sun = max(dot(n, uBeam), 0.0) * 0.95;
 #ifndef MARCH
-  if (bed > 0.0 && (lawn || (bed > 1.0 && kind != ${Grain.Water} && aFace.w <= 0.0))) {
+  if (bed > 0.0 && (lawn || (bed > 1.0 && kind != ${Grain.Water} && aFace.w <= 0.51))) {
     // Lawns and the foot of wild rocks are the land's own color, under the land's own light.
     vec4 climate = textureLod(uClimate, world.xz * uClimateScale, 0.0);
     float cold = 1.0 - climate.g;
@@ -270,8 +270,12 @@ ${PLACE}
   // Some of that light comes back from the walls and the ground around.
   if (bed > 0.0 && bed < 1.5) vRest += base * vec3(1.0, 0.60, 0.27) * lamp * vGain * 0.42 * open * exp(-max(spot.y, 0.0) * 0.55) * (1.0 - vChar);
 #endif
-  // Lamps and fires; what is only pale has less than a third of their glow.
-  if (glow > 0.0) vRest += base * glow * vGain * mix(1.0, 3.0, lamp * smoothstep(0.25, 0.5, glow)) * (1.0 - vChar) * (0.94 + 0.06 * sin(uClock * 7.0 + floor(world.x * 2.0) * 3.0 + floor(world.z * 2.0)));
+  // Above a half burns by day too: fires, neon. Up to it are lamps and what they shine on, lit
+  // after dark only. A half itself is stored as 0.504.
+  if (glow > 0.0) {
+    vec3 burns = glow > 0.51 ? vec3(glow * mix(1.0, 3.0, lamp)) : vec3(1.0, 0.70, 0.36) * glow * 4.0 * lamp;
+    vRest += base * burns * vGain * (1.0 - vChar) * (0.94 + 0.06 * sin(uClock * 7.0 + floor(world.x * 2.0) * 3.0 + floor(world.z * 2.0)));
+  }
   float gloss = max(-aFace.w, 0.0) * (1.0 - vChar);
   // Glass mirrors most at a slant, metal from everywhere.
   vGloss = vec4(reflect(-eye, n), gloss > 0.5 ? (gloss * 2.0 - 1.0) * (0.22 + 0.78 * rim * sqrt(rim)) : gloss * -2.0);
