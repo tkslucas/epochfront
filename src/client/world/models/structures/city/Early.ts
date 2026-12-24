@@ -1,4 +1,5 @@
 import { flock, follow, wagon } from "../../kit/Life";
+import { brazier, postLantern, torch } from "../../kit/Lights";
 import type { Mesh, V2, V3 } from "../../kit/Mesh";
 import { SKIRT } from "../../kit/Mesh";
 import { Beat, cloth, Run, spin, swing } from "../../kit/Motion";
@@ -352,10 +353,15 @@ function hall(m: Mesh, y: number, z: number, s: number, ry: number): void {
         m.box(q * 0.36, 0, 1.28, 0.12, 0.66, 0.12, P.timberDark, {
           top: false,
         });
+      for (const q of [-1, 1]) torch(m, q * 0.62, 0, 1.4, 0.5);
     },
     s,
   );
 }
+
+/** A dark doorway, or one that shows the fire inside. */
+const hearthlit = (m: Mesh): Paint =>
+  m.phase() > 2.2 ? P.lampPane : P.timberDark;
 
 /** A round house of clay under thatch: `cap` lies over its top, or it is all one tall cone. */
 function roundhouse(
@@ -412,7 +418,10 @@ function roundhouse(
       ];
       m.lathe(0, eave, 0, cone, m.pick([STRAW, OLD_STRAW]), { sides });
     }
-    doorway(m, 0, 0, r * 0.78, 0, r * 0.44, h * 0.8, { frame: P.timber });
+    doorway(m, 0, 0, r * 0.78, 0, r * 0.44, h * 0.8, {
+      door: hearthlit(m),
+      frame: P.timber,
+    });
   });
 }
 
@@ -432,7 +441,7 @@ function lodge(m: Mesh, x: number, z: number, w: number, ry: number): void {
       );
     m.source("hearth", 0, h * 1.12, -d * 0.2);
     doorway(m, 0, 0.02, d / 2 + 0.01, 0, w * 0.34, h * 0.42, {
-      door: P.timberDark,
+      door: hearthlit(m),
     });
   });
 }
@@ -799,6 +808,7 @@ function gateway(m: Mesh, z: number, w: number): void {
       taper: 0.8,
     });
   m.box(0, 1.2, z, w + 0.6, 0.16, 0.18, P.timber);
+  for (const q of [-1, 1]) torch(m, q * (w / 2 + 0.2), 0, z + 0.16, 0.62, 1.1);
   m.move(cloth([0, 1.24, z + 0.1], [0, -1, 0], [0, 0, 1], 0.3, 4, 2.2), () =>
     m.sheet(
       [-w * 0.3, 0.84, z + 0.1],
@@ -1012,6 +1022,7 @@ function booth(m: Mesh, x: number, z: number, ry: number): void {
     for (const q of [-1, 1])
       m.box(q * w * 0.45, 0, 0.26, 0.05, 0.46, 0.05, P.wood, { top: false });
     awning(m, 0, 0.66, -0.22, 0, w, 0.52, 0.2, 5);
+    m.shine(0, 0.5, 0.3, 0.5);
   });
 }
 
@@ -1083,6 +1094,7 @@ function turret(
     P.stoneDark,
     { sides },
   );
+  brazier(m, x, y + h, z, r * 0.42, 0.14);
   around(sides, r, (a, b, ry) =>
     tooth(m, x + a, y + h, z + b, ry, r * 0.62, p),
   );
@@ -1158,6 +1170,7 @@ function gatehouse(m: Mesh, z: number): void {
   for (const q of [-0.13, 0, 0.13])
     panel(m, q, 0.2, z + 0.3, 0.04, 0.34, P.wood);
   banner(m, 0, 1.08, z + 0.25, 0, 0.28, 0.36);
+  for (const q of [-1, 1]) torch(m, q * 0.3, 0.42, z + 0.32, 0, 1.1);
 }
 
 /** The castle: a great keep among turrets of every height, with a hall and a gate of its own. */
@@ -1223,6 +1236,7 @@ function castle(m: Mesh, z: number, s: number, tier: number): void {
         frame: P.stoneDark,
         arched: true,
       });
+      for (const q of [-0.4, 0.2]) torch(m, q, y + 0.2, 0.93, 0);
       m.pose({ x: -0.1, y: 0.19, z: 1.2, rx: 0.42 }, () =>
         m.box(0, 0, 0, 0.44, 0.05, 0.66, P.wood),
       );
@@ -1610,6 +1624,7 @@ function walledTown(m: Mesh, tier: number): void {
     plots.block(x, z + 0.4, 0.55).block(x, z - 0.6, 0.65);
     spot(m, 0, mz, 0.7 + tier * 0.12, 0.5 + tier * 0.08, P.paving, 0.088);
     wellhead(m, 0, 0.088, mz);
+    m.shine(0, 0.6, mz + 0.3, 0.8);
     plots.block(0, mz, 0.6);
     const [bx, bz] = [
       [0, 0],
@@ -1859,8 +1874,8 @@ function duomo(m: Mesh, x: number, z: number, s: number): void {
         drum,
         [
           [0.3, 0],
-          [0.24, 0.06],
-          [0.2, 0.44],
+          [0.24, 0.06, P.lampPane],
+          [0.2, 0.44, P.marble],
           [0.28, 0.48],
           [0, 0.86],
         ],
@@ -1892,6 +1907,7 @@ function campanile(m: Mesh, x: number, z: number, h: number, w: number): void {
     m.box(0, h, 0, w * 0.86, 0.5, w * 0.86, windowed(P.marble, w * 0.45, 0.5), {
       top: false,
     });
+    m.shine(0, h + 0.2, w * 0.7, 0.6);
     band(m, 0, h + 0.48, 0, w * 0.86, 0.08, w * 0.86, P.marble, 0.08);
     m.roof(0, h + 0.56, 0, w * 0.9, w * 1.5, w * 0.9, P.ownerTiles, {
       hip: 1,
@@ -1926,6 +1942,13 @@ function renaissance(m: Mesh, tier: number): void {
     P.pavingDark,
   );
   plots.blockLine(0, fz + 0.3, 0, R, 0.26);
+  for (const [q, z] of [
+    [-1, dz + 2.2 * s + 0.1],
+    [1, dz + 2.2 * s + 0.1],
+    [-1, R * 0.86],
+    [1, R * 0.86],
+  ])
+    postLantern(m, q * (z > fz ? 0.36 : 0.55), 0.05, z, 0.42);
   m.aside(() => {
     for (const [phase, load] of [
       [0.12, P.terracotta],

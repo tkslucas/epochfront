@@ -1,3 +1,4 @@
+import { streetLamp } from "../kit/Lights";
 import type { Mesh, ProfilePoint, V2, V3 } from "../kit/Mesh";
 import { glow, spin } from "../kit/Motion";
 import { broadleaf } from "../kit/Nature";
@@ -158,6 +159,7 @@ function portal(m: Mesh): void {
     w: 0.86,
     h: 1,
   });
+  m.shine(0, 0.6, 0.7, 0.9);
   flag(m, 0, h, 0, 1, { w: 0.8, d: 0.42, pole: P.gold, t: 0.05 });
 }
 
@@ -300,6 +302,8 @@ function assembly(m: Mesh, tier: number): void {
   if (tier >= 1) planter(m, 0.08 * S, 0.52 * S, 0.42, 0.42, 0.9);
   if (tier < 2) broadleaf(m, 0.2 * S, 0.05, -0.12 * S, 0.9);
   plots.block(0.08 * S, 0.52 * S, 0.4);
+  streetLamp(m, -0.86 * S, 0.05, 0.12 * S, 1.2, 0.85, 0.24);
+  streetLamp(m, 0.38 * S, 0.05, -0.02 * S, -0.8, 0.85, 0.24);
   for (const u of [-0.84, 0.52]) lampPost(m, u * S, 0.05, 0.57 * S, 0.7);
   crowd(m, plots, S, 4 + tier, 0.56);
 }
@@ -528,6 +532,13 @@ function powerStation(m: Mesh, tier: number): void {
     .blockLine(-0.8 * S, 0.4 * S, 0.8 * S, 0.4 * S, 0.36);
   for (const u of [-0.66, 0.1, 0.36, -0.36].slice(0, 2 + tier))
     broadleaf(m, u * S, 0.05, 0.55 * S, m.range(0.6, 0.8));
+  for (const [u, v, ry] of [
+    [-0.18, 0.56, 0],
+    [0.86, 0.56, 0],
+    [-0.86, 0.32, 1.4],
+    [0.3, -0.12, -0.5],
+  ])
+    streetLamp(m, u * S, 0.05, v * S, ry, 0.8, 0.22);
   drive(m, S, -0.4, true, () => truck(m, 0, 0, 0, 0, P.owner, P.white, 0.8));
   drive(m, S, 0.3, true, () => car(m, 0, 0, 0, 0, P.white));
   if (tier >= 1)

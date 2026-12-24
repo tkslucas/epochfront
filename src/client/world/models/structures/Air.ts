@@ -1,4 +1,5 @@
 import { beacon, follow } from "../kit/Life";
+import { headlights, streetLamp } from "../kit/Lights";
 import type { Mesh, V2, V3 } from "../kit/Mesh";
 import { SKIRT } from "../kit/Mesh";
 import { Beat, bob, cloth, glow, slide, spin, swing } from "../kit/Motion";
@@ -99,6 +100,10 @@ function curvedRoof(
 /** How high a runway lies: above `BED`, or the land would grow over its edges. */
 const RUNWAY = 0.187;
 const PAINT = RUNWAY + 0.013;
+const EDGE = RUNWAY + 0.02;
+/** Lamps in the ground: dull glass by day. */
+const NEAR_END: Paint = { ...P.radium, glow: 0.5 };
+const FAR_END: Paint = { ...P.ember, glow: 0.5 };
 
 /** A runway along x with bars at its ends and a broken line down the middle. */
 function runway(
@@ -127,6 +132,28 @@ function runway(
         mark(m, s * (len / 2 - 0.36), q * w, 0.46, w * 0.12, PAINT, P.white);
     for (const s of [-1, 1])
       mark(m, 0, s * (w / 2 - 0.06), len - 0.2, 0.05, PAINT, P.white);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < n; i++)
+        mark(
+          m,
+          ((i + 0.5) / n - 0.5) * len,
+          s * w * 0.46,
+          0.11,
+          0.11,
+          EDGE,
+          P.lamp,
+        );
+      for (const q of [-0.3, -0.1, 0.1, 0.3])
+        mark(
+          m,
+          s * (len / 2 - 0.09),
+          q * w,
+          0.1,
+          0.13,
+          EDGE,
+          s > 0 ? FAR_END : NEAR_END,
+        );
+    }
   });
 }
 
@@ -583,12 +610,13 @@ function hangar(
       { top: P.steel },
     );
     const [open, high] = [w * 0.33, wall + rise * 0.55];
+    for (const q of [-0.5, 0.5]) m.shine(q * open, high * 0.6, front + 0.45, 1);
     m.quad(
       [-open, 0, front + 0.02],
       [open, 0, front + 0.02],
       [open, high, front + 0.02],
       [-open, high, front + 0.02],
-      P.black,
+      P.inside,
     );
     m.quad(
       [-open, high + 0.02, front + 0.03],
@@ -1070,12 +1098,13 @@ function jetHall(
         );
     });
     const high = wall + rise * 0.42;
+    for (const q of [-0.3, 0, 0.3]) m.shine(q * w, high * 0.6, front + 0.5, 1);
     m.quad(
       [-w * 0.42, 0, front + 0.14],
       [w * 0.42, 0, front + 0.14],
       [w * 0.42, high, front + 0.14],
       [-w * 0.42, high, front + 0.14],
-      P.black,
+      P.inside,
     );
     for (const [a, b] of [
       [-0.42, -0.16],
@@ -1123,9 +1152,10 @@ function shelter(
         [0.7, 0, 0.72],
         [0.46, 0.62, 0.72],
         [-0.46, 0.62, 0.72],
-        P.black,
+        P.inside,
       );
       m.box(0, 0.88, 0.7, 0.5, 0.12, 0.22, P.owner);
+      m.shine(0, 0.4, 1.1, 0.7);
     },
     s,
   );
@@ -1551,6 +1581,13 @@ function flakBattery(m: Mesh, tier: number): void {
     [0.62, 0.65, 0.68, 0.72][tier],
   );
   shellRow(m, -1.2 * k, 0.062, 0.25 * k, 1.5, 3, 0.5);
+  for (const [x, z, ry] of [
+    [-0.75, 1.5, 0.9],
+    [-1.4, -1.6, 0.6],
+    [1.55, 2.65, -2.4],
+  ])
+    streetLamp(m, x * k, 0.05, z * k, ry, 0.85, 0.24);
+  m.shine(-2.2 * k, 0.4, 2.45 * k, 0.7);
   emplacement(m, -2.45 * k, -1.2 * k, 0.9, 0.38, 0.6, 6);
   quadFlak(m, -2.45 * k, 0.09, -1.2 * k, -0.7, 0.75);
   searchlight(m, -3.35 * k, 0.062, 0.75 * k, 0.7);
@@ -1718,7 +1755,7 @@ function screenRadar(
       [0.56 * s, 0.26 * s, 0.556 * s],
       [0.56 * s, 0.44 * s, 0.548 * s],
       [0.08 * s, 0.44 * s, 0.548 * s],
-      P.window,
+      P.cabin,
     );
     m.lathe(
       0,
@@ -1807,6 +1844,7 @@ function carrier(
         [-0.19, 0.66, 0.9],
         P.window,
       );
+      headlights(m, 0.36, 0.975, 0.17, 0.08);
       for (const q of [-0.16, 0.16])
         m.pose({ x: q, y: 0.46, z: -1.05, rx: Math.PI / 2 }, () =>
           m.lathe(
@@ -1923,6 +1961,12 @@ function missileBattery(m: Mesh, tier: number): void {
   ];
   for (const [a, b] of walls.slice(0, 1 + tier))
     blastWall(m, on([a])[0], on([b])[0], 0.56);
+  for (const [x, z, ry] of [
+    [-1.15, -1.3, 0.4],
+    [1.75, 1.75, -2.3],
+    [-2.75, 0.75, 0.7],
+  ])
+    streetLamp(m, x * k, 0.05, z * k, ry, 0.95, 0.26);
   for (const q of [-1, 1])
     lampPost(m, (-0.55 + q * 0.6) * k, 0.05, 3.45 * k, 0.8);
   for (const [x, z, h] of [
@@ -2099,7 +2143,7 @@ function blockhouse(
         0,
         [
           [1.0, -0.06],
-          [0.92, 0.32, P.black],
+          [0.92, 0.32, P.inside],
           [0.9, 0.44, P.concrete],
           [0.98, 0.46, P.concrete],
           [0.84, 0.68, P.owner],
@@ -2147,6 +2191,7 @@ function floodlight(
     m.move(glow(0.6, 0.25, m.phase()), () => {
       for (const q of [-0.15, 0.15])
         m.box(q, h + 0.03, 0.05, 0.2, 0.15, 0.1, P.lamp);
+      m.shine(0, h * 0.62, 0.55, 1);
     });
   });
 }
@@ -2362,6 +2407,8 @@ function assemblyHall(
     m.box(0.35, h + 0.1, -0.2, 0.7, 0.2, 0.6, P.steel);
     m.box(-0.5, h + 0.1, 0.3, 0.3, 0.14, 0.3, P.steelDark);
     // The gate is open halfway up.
+    m.shine(0, 0.6, 1.3, 1);
+    for (const k of [0.62, 0.9]) m.shine(0, h * k, 1.25, 0.7);
     m.quad(
       [-0.4, 0, 0.862],
       [0.4, 0, 0.862],
@@ -2374,7 +2421,7 @@ function assemblyHall(
       [0.34, 0, 0.875],
       [0.34, h * 0.42, 0.875],
       [-0.34, h * 0.42, 0.875],
-      P.black,
+      P.inside,
     );
     for (const [q, p] of [
       [-0.68, P.owner],
@@ -2586,6 +2633,13 @@ function cape(m: Mesh, tier: number): void {
       m.source("steam", 1.4, 0.4, 1.1);
       beacon(m, -0.12, 0.27 + h * 0.9 + 0.34, -0.1, 0.12);
       launchTower(m, -0.12, 0.27, -0.1, h * 0.9, [1.1, 0.7], 0.55);
+      for (const q of [0.14, 0.36, 0.58, 0.8])
+        m.shine(0.62, 0.3 + h * q, 0.95, 0.9);
+      for (const a of [0.4, 2.5, 4.6]) {
+        const [lx, lz] = [1.1 + Math.sin(a) * 1.75, 0.7 + Math.cos(a) * 1.75];
+        m.box(lx, 0.25, lz, 0.2, 0.14, 0.2, P.lamp, { taper: 0.7 });
+        m.shine(1.1 + Math.sin(a) * 1.2, 0.7, 0.7 + Math.cos(a) * 1.2, 0.8);
+      }
       m.at(
         -2.3,
         0,

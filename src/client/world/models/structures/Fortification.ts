@@ -1,4 +1,12 @@
 import { squad, stroller } from "../kit/Life";
+import {
+  brazier,
+  headlights,
+  lantern,
+  postLantern,
+  streetLamp,
+  torch,
+} from "../kit/Lights";
 import type { Mesh, ProfilePoint, V2, V3 } from "../kit/Mesh";
 import { SKIRT } from "../kit/Mesh";
 import { Beat, cloth, glow, Run, slide, spin, swing } from "../kit/Motion";
@@ -218,7 +226,12 @@ function shield(m: Mesh, x: number, y: number, z: number, ry: number): void {
 const LOGS = [P.timber, plain(P.wood), P.hide, plain(P.wood)];
 
 /** Sharpened logs side by side along a path. */
-function stakes(m: Mesh, path: readonly V2[], y: number, h: number): void {
+export function stakes(
+  m: Mesh,
+  path: readonly V2[],
+  y: number,
+  h: number,
+): void {
   for (let i = 0; i + 1 < path.length; i++) {
     const [a, b] = [path[i], path[i + 1]];
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -676,6 +689,7 @@ function roundTower(
   h: number,
   roof: number,
   stone: Paint = P.stone,
+  flagged = true,
 ): void {
   const sides = 7;
   const k = r * 1.2;
@@ -720,14 +734,15 @@ function roundTower(
       P.ownerTiles,
       { sides },
     );
-    m.aside(() =>
-      flag(m, x, y + h + roof * 0.86, z, 0.5, {
-        w: 0.46,
-        d: 0.24,
-        t: 0.028,
-        pole: P.gold,
-      }),
-    );
+    if (flagged)
+      m.aside(() =>
+        flag(m, x, y + h + roof * 0.86, z, 0.5, {
+          w: 0.46,
+          d: 0.24,
+          t: 0.028,
+          pole: P.gold,
+        }),
+      );
   } else
     around(sides, k * 0.86, (a, b, ry) =>
       m.box(x + a, y + h, z + b, r * 0.46, r * 0.4, 0.13, stone, { ry }),
@@ -933,6 +948,10 @@ function castleGate(
       m.box(q * s, 1.3 * s, 0.2, 0.2 * s, 0.18 * s, 0.14, P.stoneLight);
   });
   banner(m, 0, y + 1.26 * s, z + 0.26, 0, 0.34 * s, 0.42 * s);
+  for (const q of [-1, 1]) {
+    torch(m, q * 0.42 * s, y + 0.66 * s, z + 0.34, 0, 1.3);
+    torch(m, q * 0.5 * s, 0.05, far - 0.1, 0.5, 1.2);
+  }
   // The bridge comes down from the sill to the far bank.
   const [a, b] = [z + 0.3, far];
   const t = 0.34 * s;
@@ -1088,8 +1107,11 @@ function castle(m: Mesh, tier: number): void {
       h + heights[i] * k,
       i === 0 ? 0 : (0.95 + (i % 2) * 0.2) * k,
       i % 2 ? P.stone : P.stoneLight,
+      i % 3 === 1,
     ),
   );
+  const [bx, bz] = circuit[0];
+  brazier(m, bx, y + h + heights[0] * k, bz, 0.2, 0.22);
   castleGate(m, y, front, gs, R - 0.2);
   // The watch marches out over the bridge.
   squad(
@@ -1138,6 +1160,7 @@ function castle(m: Mesh, tier: number): void {
     y + 0.014,
     P.pavingDark,
   );
+  brazier(m, -0.55 * k, y, front - 1.2 * k, 0.15, 0.24);
   leanTo(m, 2.4 * k, y, 0.75 * k, 1.25, -1.2, P.ownerTiles);
   if (tier >= 1) leanTo(m, -2.35 * k, y, 0.9 * k, 1.35, 1.2, P.terracotta);
   if (tier >= 2) well(m, 1.75 * k, y, -0.55 * k, 0.24, P.thatchDark);
@@ -1265,7 +1288,11 @@ function moatGate(m: Mesh, z: number, far: number): void {
     lip: 0.06,
   });
   doorway(m, 0, 0.2, z + 0.1, 0, 0.36, 0.48, { arched: true, frame: P.marble });
-  for (const q of [-1, 1]) banner(m, q * 0.37, 1.02, z + 0.1, 0, 0.22, 0.62);
+  for (const q of [-1, 1]) {
+    banner(m, q * 0.37, 1.02, z + 0.1, 0, 0.22, 0.62);
+    lantern(m, q * 0.24, 0.72, z + 0.16, 0.09);
+    postLantern(m, q * 0.42, 0.05, far + 0.05, 0.5, 0.11);
+  }
   m.box(0, 0.12, (z + far) / 2, 0.52, 0.1, far - z, P.woodLight, {
     bottom: true,
   });
@@ -1333,6 +1360,7 @@ function starFort(m: Mesh, tier: number): void {
     street(m, [at(a, 1.8), at(a, 3.2)], 0.42, top + 0.028, P.pavingDark);
     const [x, z] = at(a, 3.94);
     guerite(m, x, brim + 0.3, z);
+    m.shine(x * 0.94, brim + 0.75, z * 0.94, 0.4);
     if (i === 0) return;
     // Each gun looks over the southern face of its bastion.
     const side = i < 3 ? 1 : -1;
@@ -1496,8 +1524,9 @@ function casemate(m: Mesh, x: number, z: number, s: number): void {
         [1, 0.1, 0.04],
         [1, 1.02, 0.04],
         [-1, 1.02, 0.04],
-        P.black,
+        P.inside,
       );
+      m.shine(0, 0.85, 0.6, 0.8);
       m.pose({ y: 0.6, z: 0.05, ry: 0.36 }, () => {
         m.move(swing([0, 0, 0], [0, 1, 0], 0.3, 0.3, Beat.Rest), () => {
           m.box(0, -0.36, 0, 0.96, 0.66, 0.3, P.owner, {
@@ -1524,7 +1553,7 @@ function command(m: Mesh, x: number, z: number, h: number, s: number): void {
       for (const [i, y] of [0.36, 0.58, 0.8].entries())
         profile.push(
           [0.88, h * y, P.black],
-          [0.74, h * y, P.black],
+          [0.74, h * y, P.inside],
           [0.74, h * y + 0.18, i === 2 ? P.owner : P.concrete],
           [0.95, h * y + 0.18, i === 2 ? P.owner : P.concrete],
         );
@@ -1863,6 +1892,12 @@ function bunkers(m: Mesh, tier: number): void {
   tank(m, 0.1 * k + 0.08, 1.05 * k, -0.35, 0.95);
   net(m, -1.6 * k, 0.55 * k, 1.3 + 0.6 * k, 0.9 + 0.5 * k, 0.8);
   crates(m, -1.8 * k, 0.05, 0.85 * k, 0.3, 0.3);
+  m.shine(-1.6 * k, 0.6, 0.6 * k, 0.8);
+  for (const [x, z, ry] of [
+    [-0.75, 1.7, 0.8],
+    [2.05, 0.5, -0.8],
+  ])
+    streetLamp(m, x * k, 0.05, z * k, ry, 0.8, 0.2);
   if (tier >= 2) cloche(m, 2.4 * k, 0.72 * k, 0.4);
   for (const [x, z, h] of [
     [-3.45, -1.95, 1.35],
@@ -1943,7 +1978,7 @@ function radome(m: Mesh, x: number, z: number, s: number): void {
           [2.0, 0],
           [1.74, 0.58, P.owner],
           [1.62, 0.84, P.owner],
-          [1.3, 0.84, P.glassDark],
+          [1.3, 0.84, P.glass],
           [1.24, 1.12, P.concrete],
           [1.36, 1.14, P.concrete],
           [1.36, 1.26, P.concreteDark],
@@ -2152,6 +2187,9 @@ function helipad(m: Mesh, x: number, z: number, r: number): void {
     [0, 0.28, 0.12],
   ])
     m.box(x + a * r, 0.09, z, w * r, 0.025, d * r, P.white);
+  around(6, r * 0.9, (a, b) =>
+    m.box(x + a, 0.1, z + b, 0.07, 0.04, 0.07, P.lamp),
+  );
 }
 
 /** An army truck under a tilt. */
@@ -2185,6 +2223,7 @@ export function truck(
         P.window,
       );
       m.box(0, 0.2, -0.2, 0.44, 0.38, 0.74, load, { taper: [0.86, 1] });
+      headlights(m, 0.24, 0.575, 0.14, 0.07);
     },
     s,
   );
@@ -2263,7 +2302,8 @@ export function blastWall(m: Mesh, a: V2, b: V2, h = 0.72): void {
 /** The way in: a hut with a window all around and a striped barrier. */
 function checkpoint(m: Mesh, z: number): void {
   m.box(-0.75, 0.05, z, 0.42, 0.24, 0.42, P.concrete, { top: false });
-  m.box(-0.75, 0.29, z, 0.4, 0.2, 0.4, P.windowBlue, { top: false });
+  m.box(-0.75, 0.29, z, 0.4, 0.2, 0.4, P.cabin, { top: false });
+  m.shine(-0.4, 0.5, z + 0.3, 0.6);
   m.box(-0.75, 0.49, z, 0.56, 0.08, 0.56, P.owner, { bottom: true });
   m.box(-0.42, 0.05, z + 0.05, 0.1, 0.34, 0.1, P.steelDark);
   m.move(swing([-0.42, 0.36, z + 0.05], [0, 0, 1], 1.2, 0.5, Beat.Lift), () => {
@@ -2346,6 +2386,13 @@ function hardened(m: Mesh, tier: number): void {
   truck(m, -1.1 * k, 0.09, 1.3 * k, 1.5, 0.95);
   if (tier >= 2) tank(m, -1.25 * k, 2.35 * k, -0.4, 0.95);
   checkpoint(m, 4.3 * k - 0.78);
+  for (const [x, z, ry] of [
+    [-3.35, 2.1, 1.9],
+    [0.55, 0.75, -0.6],
+    [3.35, -2.1, -1.2],
+    [0.62, 3.6, -0.9],
+  ].slice(0, 2 + Math.min(2, tier)))
+    streetLamp(m, x * k, 0.062, z * k, ry, 0.95, 0.24);
   if (tier >= 3)
     for (const [x, z] of [
       [-3.3, -0.75],

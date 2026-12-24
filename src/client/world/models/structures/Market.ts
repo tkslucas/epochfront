@@ -1,4 +1,5 @@
 import { figure, flock, follow, traffic, wagon, worker } from "../kit/Life";
+import { lantern, postLantern, streetLamp, torch } from "../kit/Lights";
 import type { Mesh, V2, V3 } from "../kit/Mesh";
 import { SKIRT } from "../kit/Mesh";
 import { glow, Run, spin, swell, swing } from "../kit/Motion";
@@ -68,6 +69,7 @@ function booth(
     m.box(0, 0, 0.04, w * 0.84, 0.22, d * 0.56, P.woodLight, {
       top: m.pick(GOODS),
     });
+    m.shine(0, h, 0.12, 0.55);
     const n = a === b ? 1 : 5;
     const [f, top] = [d / 2 + 0.08, h + 0.22];
     for (let i = 0; i < n; i++) {
@@ -210,7 +212,7 @@ function gableHouse(
         [s * w * 0.24 + 0.09, low + up * 0.36, d / 2 + 0.01],
         [s * w * 0.24 + 0.09, low + up * 0.8, d / 2 + 0.01],
         [s * w * 0.24 - 0.09, low + up * 0.8, d / 2 + 0.01],
-        m.chance(0.4) ? P.lamp : P.window,
+        m.chance(0.6) ? P.lampPane : P.window,
       );
     doorway(m, w * 0.16, 0, d * 0.46, 0, 0.2, 0.34);
     if (m.chance(0.6))
@@ -245,6 +247,8 @@ function guildhouse(m: Mesh, x: number, z: number, s: number): void {
         );
       }
       arches.push([w / 2, 0], [w / 2, low], [-w / 2, low]);
+      for (const q of [-0.4, 0, 0.4]) m.shine(q * w, 0.6, d / 2 - 0.15, 0.7);
+      for (const q of [-0.3, 0.3]) lantern(m, q * w, 0.62, d / 2 + 0.06, 0.1);
       m.at(0, 0.1, d / 2 - 0.1, 0, () =>
         m.slab(arches, 0.2, P.stoneLight, { back: false }),
       );
@@ -266,7 +270,7 @@ function guildhouse(m: Mesh, x: number, z: number, s: number): void {
           [q + 0.12, y + 0.24, bd / 2 + 0.01],
           [q + 0.12, y + 0.64, bd / 2 + 0.01],
           [q - 0.12, y + 0.64, bd / 2 + 0.01],
-          m.chance(0.5) ? P.lamp : P.window,
+          m.chance(0.7) ? P.lampPane : P.window,
         );
       m.roof(0, y + up, 0, bw, high, bd, P.ownerTiles, {
         gable: P.plaster,
@@ -399,7 +403,10 @@ function stoa(m: Mesh, x: number, z: number, ry: number, len: number): void {
     const n = Math.round(len / 0.42);
     colonnade(m, 0, 0.14, 0.36, len - 0.2, 0, n, 1, 0.065, 0.78, P.marble, 5);
     m.box(0, 0.92, 0, len + 0.04, 0.1, 0.96, P.marble, { bottom: true });
-    m.roof(0, 1.02, 0, len, 0.34, 0.92, P.owner, { gable: P.marble });
+    m.roof(0, 1.02, 0, len, 0.34, 0.92, P.ownerTiles, {
+      gable: P.marble,
+      edge: P.goldDark,
+    });
   });
 }
 
@@ -507,6 +514,11 @@ function agora(m: Mesh, tier: number): void {
   if (tier >= 1) cart(m, 0.66 * S, 0.05, 0.84 * S, -0.5, P.thatch);
   plots.block(0.66 * S, 0.84 * S, 0.45);
   m.aside(() => agoraLife(m, S, tier));
+  for (const q of [-1, 1]) {
+    m.shine(q * 0.3 * S, 0.7, -0.62 * S + 0.3, 0.9);
+    torch(m, q * 0.42 * S, 0.05, 0.93 * S, 0.5, 1.3);
+    torch(m, q * 0.14 * S, 0.05, 0.3 * S, 0.45, 1.2);
+  }
   passing(m, S);
   crowd(m, plots, S, 5 + tier);
 }
@@ -556,6 +568,7 @@ function guildhall(m: Mesh, tier: number): void {
     plots.block(x * S, z * S, 0.52);
   }
   scales(m, 0, S * 0.36, -0.1);
+  for (const q of [-1, 1]) torch(m, q * 0.3 * S, 0.05, 0.93 * S, 0.5, 1.3);
   m.aside(() => {
     for (const q of [-1, 1])
       flag(m, q * 0.36 * S, 0.05, 0.02 * S, 1.3 + tier * 0.1, {
@@ -896,6 +909,13 @@ function exchange(m: Mesh, tier: number): void {
   }
   coinColumn(m, 0, 0.22 * S, [1, 1.15, 1.3, 1.45][tier]);
   plots.block(0, 0.22 * S, 0.45);
+  for (const [x, z] of [
+    [-0.16, 0.36],
+    [0.16, 0.36],
+    [-0.62, 0.9],
+    [0.42, 0.92],
+  ])
+    postLantern(m, x * S, 0.05, z * S, 0.5, 0.12);
   for (const q of [-1, 1])
     flag(m, q * 0.3 * S, 0.05, -0.26 * S, 1.6 + tier * 0.12, {
       w: 0.62,
@@ -1152,6 +1172,7 @@ function exchangeFront(m: Mesh, z: number): void {
     over: 0.08,
   });
   coin(m, 0, 0.84 + h, z + 0.44, 0.21);
+  for (const q of [-0.3, 0.3]) m.shine(q * w, h * 0.7, z + 0.1, 0.9);
 }
 
 /** Running prices on a dark band that faces +z. */
@@ -1451,6 +1472,7 @@ function atrium(m: Mesh, z: number): void {
     }
     m.box(0, 0, 0.1, 1.24, 0.62, 0.68, P.glassPale, { top: false });
     coin(m, 0, 0.92, 0.56, 0.4);
+    m.shine(0, 0.5, 0.9, 1);
   });
 }
 
@@ -1524,6 +1546,8 @@ function tradeTower(m: Mesh, tier: number): void {
   }
   basin(m, 0.12 * S, 0.42 * S, 0.38);
   plots.block(0.12 * S, 0.42 * S, 0.45);
+  for (const u of [-0.62, 0, 0.62])
+    streetLamp(m, u * S, 0.05, 0.58 * S, 0, 0.72, 0.2);
   for (const [u, v] of [
     [-0.84, 0.1],
     [0.84, 0.08],

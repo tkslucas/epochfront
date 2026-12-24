@@ -1,4 +1,5 @@
 import { traffic, worker } from "../kit/Life";
+import { headlights, lantern, postLantern, streetLamp } from "../kit/Lights";
 import type { Mesh, V2, V3 } from "../kit/Mesh";
 import { Beat, bob, cloth, slide, spin, swell, swing } from "../kit/Motion";
 import { broadleaf, cypress } from "../kit/Nature";
@@ -55,6 +56,9 @@ function quay(m: Mesh, p: Paint, edge: Paint, bollard: Paint = P.timber): void {
   m.box(0, -0.8, 0.55, a * 2 + 0.04, 0.8 + DECK, 0.5, edge);
   for (const x of [-4, -0.2, 4])
     m.box(x, DECK, 0.67, 0.1, 0.14, 0.1, bollard, { taper: 1.3 });
+  if (bollard !== P.timber) return;
+  for (const x of [-3.7, -1.2, 1, 3.3])
+    postLantern(m, x, DECK, 0.42, 0.5, 0.12);
 }
 
 /** A jetty of planks on posts that runs out from the quay. */
@@ -73,6 +77,7 @@ function jetty(m: Mesh, x: number, w: number, len: number): void {
         0.15,
         P.timber,
       );
+  postLantern(m, x + w * 0.38, DECK, z0 + len - 0.16, 0.45, 0.13);
 }
 
 interface HullOptions {
@@ -526,6 +531,7 @@ function cog(m: Mesh): void {
     { sides: 5 },
   );
   sail(m, 1.72, 0.06, 1.3, 1);
+  lantern(m, 0, 0.84, -1.04, 0.11, P.gold);
   flag(m, 0, 2.1, 0.06, 0.36, { w: 0.44, d: 0.2, t: 0.03 });
 }
 
@@ -888,9 +894,9 @@ function steamer(m: Mesh, cargo: boolean): void {
   );
   const z = cargo ? -0.62 : -0.08;
   m.box(0, 0.3, z, 0.56, 0.36, 0.86, P.white, { top: P.woodLight });
-  band(m, 0, 0.44, z, 0.56, 0.12, 0.86, P.window, 0.015);
+  band(m, 0, 0.44, z, 0.56, 0.12, 0.86, P.cabin, 0.015);
   m.box(0, 0.66, z + 0.24, 0.44, 0.26, 0.32, P.white, { top: P.owner });
-  band(m, 0, 0.74, z + 0.24, 0.44, 0.11, 0.32, P.window, 0.015);
+  band(m, 0, 0.74, z + 0.24, 0.44, 0.11, 0.32, P.cabin, 0.015);
   m.lathe(
     0,
     0.62,
@@ -949,7 +955,8 @@ function portalCrane(
             m.box(0, 0.48, -0.2, 0.68, 0.1, 0.94, P.owner, {
               top: P.ownerSeams,
             });
-            m.box(0.12, 0.06, 0.34, 0.32, 0.36, 0.26, P.windowBlue, {
+            m.shine(0, 0.2, 1, 0.6);
+            m.box(0.12, 0.06, 0.34, 0.32, 0.36, 0.26, P.cabin, {
               top: P.white,
             });
             m.box(0, 0.12, -0.7, 0.52, 0.3, 0.2, P.concreteDark);
@@ -1063,7 +1070,7 @@ function harborOffice(m: Mesh, x: number, z: number, h: number): void {
         [0.24, 0.22, P.owner],
         [0, 0.4],
       ],
-      P.glassPale,
+      P.cabin,
       { sides: 6 },
     );
     flag(m, 0, y + 0.3, 0, 0.85, { w: 0.62, d: 0.32, t: 0.05, pole: P.white });
@@ -1133,6 +1140,7 @@ export function truck(
       lit: 0,
     });
     m.box(0, 0.12, -0.16, 0.36, 0.32, len, load);
+    headlights(m, 0.13, len / 2 + 0.155, 0.1, 0.06);
   });
 }
 
@@ -1290,10 +1298,14 @@ function boomCrane(m: Mesh, x: number, s: number, reach: number): void {
         P.white,
         { sides: 5 },
       );
+      for (const z of [0.7, tip - 0.3]) {
+        m.box(0, top - 0.02, z, 0.3, 0.09, 0.12, P.lamp, { bottom: true });
+        m.shine(0, top - 0.6, z, 0.9);
+      }
       const trolley = reach * 0.62;
       const phase = m.phase();
       m.move(slide([0, 0, 0.8], 0.36, Beat.Rest, phase), () => {
-        m.box(0.36, top - 0.3, trolley - 0.36, 0.26, 0.32, 0.3, P.windowBlue, {
+        m.box(0.36, top - 0.3, trolley - 0.36, 0.26, 0.32, 0.3, P.cabin, {
           bottom: true,
           top: P.white,
         });
@@ -1342,7 +1354,7 @@ function containerShip(m: Mesh, x: number, z: number, half: number): void {
         { rail: 0.08 },
       );
       m.box(0, 0.4, -half * 0.8, 0.86, 0.82, 0.34, P.white, { top: P.owner });
-      m.box(0, 1.22, -half * 0.8 + 0.02, 1, 0.2, 0.36, P.windowBlue, {
+      m.box(0, 1.22, -half * 0.8 + 0.02, 1, 0.2, 0.36, P.cabin, {
         top: P.white,
       });
       m.box(0, 0.4, -half * 0.94, 0.3, 0.8, 0.22, P.owner, { top: P.black });
@@ -1365,7 +1377,7 @@ function controlTower(m: Mesh, x: number, z: number, h: number): void {
       [
         [0.32, 0],
         [0.24, h - 1.15],
-        [0.5, h - 0.95, P.windowBlue],
+        [0.5, h - 0.95, P.cabin],
         [0.6, h - 0.66, P.owner],
         [0.64, h - 0.56],
         [0.3, h - 0.44],
@@ -1420,6 +1432,8 @@ function containerPort(m: Mesh, tier: number): void {
     2 + Math.min(1, tier),
     0.8,
   );
+  for (const x of tier >= 1 ? [-3.6, -0.4, 2.2] : [-3.4, 1.4])
+    streetLamp(m, x, DECK, 0.4, Math.PI, 1.1, 0.3);
   if (tier >= 2) yardGantry(m, -2.5, -1.6, 1.5);
   if (tier >= 3) yardGantry(m, 0.75, -1.65, 1.5);
   controlTower(m, 3.2, -1.45, [2.3, 2.6, 2.9, 3.2][tier]);

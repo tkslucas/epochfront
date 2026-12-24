@@ -1,4 +1,5 @@
 import { beacon, follow, traffic } from "../../kit/Life";
+import { headlights, streetLamp } from "../../kit/Lights";
 import { type Mesh, SKIRT, type V2, type V3 } from "../../kit/Mesh";
 import { Beat, cheer, cloth, glow, spin, swing } from "../../kit/Motion";
 import { broadleaf, bush } from "../../kit/Nature";
@@ -583,7 +584,7 @@ function terminal(m: Mesh, w: number, d: number, h: number): void {
   );
   doorway(m, 0, 0, d / 2, 0, t * 0.44, h * 0.62, {
     arched: true,
-    door: lit(P.lamp, 0.3),
+    door: P.lampPane,
     frame: P.marble,
   });
   for (const q of [-0.42, -0.31, 0.31, 0.42])
@@ -674,6 +675,8 @@ function plaza(m: Mesh, w: number, d: number): void {
   steps(m, 0, 0, -b * 0.1, 0.34, 0.34, 0.12, 2, P.marble, 0.09);
   m.box(0, 0.12, -b * 0.1, 0.24, 0.42, 0.24, P.limestone, { taper: 0.8 });
   statue(m, 0, 0.54, -b * 0.1, 0.62, P.gold, 0.3);
+  // The figure is lit from its foot.
+  m.shine(0, 0.45, b * 0.25, 0.6);
 }
 
 /** A car, its nose toward `ry`. */
@@ -684,6 +687,7 @@ function car(m: Mesh, x: number, z: number, ry: number, p: Paint): void {
       taper: [0.8, 0.72],
       top: p,
     });
+    headlights(m, 0.055, 0.215, 0.06);
   });
 }
 
@@ -735,6 +739,7 @@ function bus(m: Mesh, x: number, z: number, ry: number): void {
       top: false,
     });
     m.box(0, 0.26, 0, 0.22, 0.09, 0.62, P.owner, { top: P.wood });
+    headlights(m, 0.07, 0.315, 0.07);
   });
 }
 
@@ -746,7 +751,7 @@ function lane(
   corners: readonly number[],
   busy: number,
   cars: readonly Paint[],
-  tour = false,
+  { tour = false, lamps = false } = {},
 ): void {
   const going: { up: Paint[]; down: Paint[] } = { up: [], down: [] };
   for (let z = from + 0.24; z < to - 0.2; z += 0.46) {
@@ -773,6 +778,14 @@ function lane(
         Array.from({ length: n }, (_, i) => ((i + start) / n) % 1),
         (i) => (i < list.length ? car(m, 0, 0, 0, list[i]) : bus(m, 0, 0, 0)),
       );
+    }
+  });
+  // Lamps at the curb, now on one side and now on the other.
+  m.aside(() => {
+    for (let z = from + 0.5, i = 0; z < to - 0.2; z += 1.15, i++) {
+      const s = i % 2 ? 1 : -1;
+      if (lamps && !corners.some((q) => Math.abs(q - z) < 0.22))
+        streetLamp(m, s * 0.2, 0.08, z, (-s * Math.PI) / 2);
     }
   });
   const last = Math.max(...corners);
@@ -927,7 +940,7 @@ function metropolis(m: Mesh, tier: number): void {
         streets.map((q) => q[0]),
         [0.4, 0.36, 0.3, 0.2][tier],
         CABS,
-        x === avenues[avenues.length - 1][0],
+        { tour: x === avenues[avenues.length - 1][0], lamps: true },
       ),
     );
   for (const [z, from, to] of streets)
@@ -1333,6 +1346,9 @@ function stadium(m: Mesh, w: number, d: number, h: number): void {
     [0, -0.32, 0.37, 0.018],
   ])
     flat(m, (x * w) / 2, 0.064, (z * d) / 2, (a * w) / 2, (b * d) / 2, P.white);
+  // Floodlights under the roof.
+  for (const q of [-1, 1])
+    for (const t of [-1, 1]) m.shine(q * w * 0.18, h * 0.95, t * d * 0.16, 0.7);
   // A crowd in the owner's colors, on its feet in a wave.
   m.aside(() =>
     m.move(cheer([0, 0, 0], 0.1, 1.1), () => {
@@ -1373,6 +1389,12 @@ function commons(m: Mesh, w: number, d: number): void {
   );
   patch(m, shore, 0.045, P.water);
   waterJet(m, cx, 0.045, cz, 0.05, 0.34, 5);
+  for (const [x, z] of [
+    [-0.3, 0.3],
+    [-0.32, -0.12],
+    [0.3, -0.34],
+  ])
+    m.aside(() => streetLamp(m, x * w, 0.02, z * d, x * 3, 0.36, 0.06));
   street(
     m,
     [
@@ -1420,6 +1442,7 @@ function museum(m: Mesh, w: number, d: number): void {
   m.cone(0, 0, 0, r * 0.9, r * 0.82, glazed(P.glassPale, 0.14, 0.14), {
     sides: 4,
   });
+  m.shine(0, r * 0.5, r * 0.8, 0.7);
   for (const q of [-1, 1])
     m.at(q * w * 0.43, 0, 0, 0, () => grove(m, 0.2, d * 0.9));
   person(m, r * 0.7, 0, d * 0.5);
@@ -1704,7 +1727,7 @@ function megacity(m: Mesh, tier: number): void {
   for (const [build, x, z, w, d, h, ry] of sites)
     m.at(x, 0.09, z, ry ?? 0, () => build(m, w, d, h));
   for (const [x, from, to] of avenues)
-    m.at(x, 0, 0, 0, () => lane(m, from, to, [to], 0.2, CARS));
+    m.at(x, 0, 0, 0, () => lane(m, from, to, [to], 0.2, CARS, { lamps: true }));
   for (const [z, from, to] of streets)
     m.at(0, 0, z, Math.PI / 2, () =>
       lane(

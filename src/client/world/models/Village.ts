@@ -7,6 +7,7 @@ import {
   rounds,
   worker,
 } from "./kit/Life";
+import { lantern, torch } from "./kit/Lights";
 import type { Mesh, V2, V3 } from "./kit/Mesh";
 import { Beat, Run, bob, cloth, swing } from "./kit/Motion";
 import { broadleaf } from "./kit/Nature";
@@ -299,6 +300,8 @@ function farm(m: Mesh): void {
   garden(m, 1.28, 0.035, 0.6, 1.3, 0.62, -0.12, P.field);
   garden(m, 1.08, 0.035, 1.32, 1.2, 0.6, -0.12, P.leafLight);
   well(m, 0.3, 0.05, 0.2, 0.22, REED);
+  torch(m, 0.72, 0.05, 1.75, 0.5, 1.4);
+  lantern(m, 0.3, 0.42, 0.42, 0.1);
   fence(
     m,
     [
@@ -511,6 +514,14 @@ function lake(m: Mesh): void {
   ])
     m.at(x, 0, z, 0, () => patch(m, blotch(m, 6, r, 0.15), 0.085, P.leaf));
   drying(m, 1.05, 1.6, -0.2);
+  torch(m, -0.42, 0.36, 1.3, 0.42, 1.4);
+  torch(m, 0.36, 0.05, 1.42, 0.55, 1.4);
+  for (const [x, y, z] of [
+    [-0.32, 0.95, -0.38],
+    [1.05, 0.75, -0.02],
+    [-1.18, 0.65, 0.72],
+  ])
+    lantern(m, x, y, z, 0.11);
   person(m, 0.02, 0.34, 0.3, P.ochre, 0.42);
   person(m, 0.45, 0.05, 1.65, P.terracottaDark, 0.42);
   for (const [x, z, r] of [
