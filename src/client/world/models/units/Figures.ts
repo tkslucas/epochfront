@@ -622,24 +622,72 @@ function gunCrew(m: Mesh, barrel: Paint, hat: Paint): void {
   });
 }
 
-/** All but the turret. */
+/** Hull, tracks and gun of a tank; the turret is each one's own. */
 function tank(m: Mesh, hull: Paint): void {
+  const dark = shade(hull, 0.7);
   for (const s of [-1, 1]) {
-    m.box(s * 0.41, 0, 0, 0.25, 0.34, 1.64, P.ironDark, { taper: [1, 0.8] });
-    m.quad(
-      [s * 0.55, 0.09, s * 0.62],
-      [s * 0.55, 0.09, -s * 0.62],
-      [s * 0.55, 0.21, -s * 0.58],
-      [s * 0.55, 0.21, s * 0.58],
-      hull,
+    // Tracks run up to their wheels at both ends.
+    m.at(s * 0.42, 0, 0, -Math.PI / 2, () =>
+      m.slab(
+        [
+          [-0.66, 0],
+          [0.6, 0],
+          [0.86, 0.2],
+          [0.78, 0.33],
+          [-0.78, 0.33],
+          [-0.86, 0.18],
+        ],
+        0.25,
+        P.ironDark,
+      ),
     );
-    m.box(s * 0.42, 0.34, -0.02, 0.27, 0.05, 1.4, hull);
+    for (const z of [-0.54, -0.18, 0.18, 0.54])
+      m.pose({ x: s * 0.545, y: 0.14, z, rz: (-s * Math.PI) / 2 }, () =>
+        m.cone(0, 0, 0, 0.13, 0.04, dark, { sides: 6 }),
+      );
+    m.box(s * 0.43, 0.33, -0.04, 0.29, 0.06, 1.5, hull);
+    m.box(s * 0.44, 0.39, -0.5, 0.2, 0.12, 0.42, P.owner);
+    m.box(s * 0.4, 0.39, 0.62, 0.11, 0.1, 0.08, P.ironDark);
+    m.quad(
+      [s * 0.4 - 0.045, 0.4, 0.665],
+      [s * 0.4 + 0.045, 0.4, 0.665],
+      [s * 0.4 + 0.045, 0.48, 0.665],
+      [s * 0.4 - 0.045, 0.48, 0.665],
+      P.lamp,
+    );
   }
-  m.box(0, 0.16, 0, 0.6, 0.3, 1.56, hull, {
-    taper: [1, 0.84],
-    lean: [0, -0.04],
-  });
-  m.beam([0, 0.58, 0.16], [0, 0.63, 1.22], 0.13, P.steelDark, 0.09, true);
+  m.at(0, 0, 0, -Math.PI / 2, () =>
+    m.slab(
+      [
+        [-0.72, 0.14],
+        [0.72, 0.14],
+        [0.86, 0.27],
+        [0.42, 0.47],
+        [-0.76, 0.47],
+        [-0.82, 0.3],
+      ],
+      0.6,
+      hull,
+    ),
+  );
+  m.box(0, 0.47, -0.66, 0.42, 0.05, 0.22, dark);
+  m.pose({ y: 0.6, z: 0.2, rx: Math.PI / 2 - 0.05 }, () =>
+    m.lathe(
+      0,
+      0,
+      0,
+      [
+        [0.1, 0],
+        [0.055, 0.12],
+        [0.05, 0.86, P.ironDark],
+        [0.085, 0.88, P.ironDark],
+        [0.085, 1.06, P.black],
+        [0, 1.03],
+      ],
+      P.steelDark,
+      { sides: 6 },
+    ),
+  );
   m.beam([-0.22, 0.6, -0.4], [-0.24, 1.3, -0.46], 0.04, P.black, 0.02);
 }
 
@@ -748,15 +796,16 @@ const HEAVIES: ((m: Mesh) => void)[] = [
       0.45,
       -0.1,
       [
-        [0.34, 0],
-        [0.33, 0.14],
-        [0.2, 0.26],
+        [0.36, 0],
+        [0.38, 0.1],
+        [0.24, 0.25],
         [0, 0.28],
       ],
       P.owner,
-      { sides: 7 },
+      { sides: 9 },
     );
-    m.box(0.1, 0.7, -0.16, 0.18, 0.09, 0.18, P.olive);
+    m.cylinder(0.12, 0.68, -0.16, 0.11, 0.08, P.olive, { sides: 6 });
+    m.box(0, 0.5, -0.5, 0.42, 0.16, 0.2, P.oliveDark);
   },
   // One with a flat, wedge-shaped turret.
   (m) => {
@@ -776,6 +825,8 @@ const HEAVIES: ((m: Mesh) => void)[] = [
       { taper: 0.8 },
     );
     m.box(0.13, 0.69, -0.12, 0.2, 0.1, 0.24, P.sand);
+    m.box(-0.14, 0.69, 0, 0.12, 0.07, 0.14, P.cabin);
+    m.box(0, 0.49, -0.74, 0.56, 0.16, 0.14, shade(P.sand, 0.7));
   },
 ];
 

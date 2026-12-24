@@ -1,8 +1,10 @@
-import type { Mesh, V3 } from "../kit/Mesh";
+import { brazier, postLantern, streetLamp, torch } from "../kit/Lights";
+import type { Mesh, V2, V3 } from "../kit/Mesh";
 import { Beat, swing } from "../kit/Motion";
-import { P, type Paint, plain } from "../kit/Paint";
-import { folds, pad } from "../kit/Parts";
-import { wheel } from "../kit/Props";
+import { Grain, P, type Paint, grained, plain, shade } from "../kit/Paint";
+import { flag, folds, pad, patch } from "../kit/Parts";
+import { barrel, crates, logs, tent, wheel } from "../kit/Props";
+import { BAGS, approach, stakes, sweep } from "./Fortification";
 
 /** The arm of a trebuchet, wound down slowly and let go; what hangs from it turns back by as much. */
 const hurl = (at: V3, way = 1) =>
@@ -137,7 +139,7 @@ function spokedWheel(
         [r * 0.8, t / 2],
       ],
       plain(p),
-      { sides: 10 },
+      { sides: 9 },
     );
     m.lathe(
       0,
@@ -206,9 +208,8 @@ function bombard(
             0,
             0,
             [
-              [0, -1.74],
-              [0.14, -1.66],
-              [0.12, -1.54],
+              [0, -1.72],
+              [0.16, -1.6],
               [0.43, -1.4],
               [0.46, -1.1, P.goldDark],
               [0.53, -1.08, P.goldDark],
@@ -223,7 +224,7 @@ function bombard(
               [0, 1.2],
             ],
             P.bronze,
-            { sides: 11 },
+            { sides: 9 },
           );
           for (const q of [-1, 1])
             m.beam(
@@ -463,67 +464,227 @@ export function container(
   m.box(x, y, z, 0.62, 0.55, 1.4, P.ownerSeams, { ry });
 }
 
+/** A round tent: a cloth wall, a roof that sags from its pole to the brim, a pennant. */
+function pavilion(m: Mesh, x: number, z: number, ry: number, s: number): void {
+  m.at(
+    x,
+    0.05,
+    z,
+    ry,
+    () => {
+      m.lathe(
+        0,
+        0,
+        0,
+        [
+          [0.72, 0],
+          [0.66, 0.46],
+          [0.82, 0.42, P.owner],
+          [0.4, 0.74, folds(P.owner)],
+          [0.07, 1.24, P.goldDark],
+          [0, 1.34],
+        ],
+        P.cloth,
+        { sides: 8 },
+      );
+      m.quad(
+        [-0.17, 0, 0.7],
+        [0.17, 0, 0.7],
+        [0.05, 0.42, 0.66],
+        [-0.05, 0.42, 0.66],
+        P.inside,
+      );
+      m.shine(0, 0.3, 0.95, 0.6);
+      m.aside(() =>
+        flag(m, 0, 1.2, 0, 0.62, { w: 0.5, d: 0.24, t: 0.03, pole: P.timber }),
+      );
+    },
+    s,
+  );
+}
+
+/** Baskets of earth side by side, for gunners to stand behind. */
+function gabions(m: Mesh, x: number, z: number, ry: number, n: number): void {
+  m.at(x, 0.05, z, ry, () => {
+    for (let i = 0; i < n; i++)
+      m.lathe(
+        (i - (n - 1) / 2) * 0.4,
+        0,
+        0,
+        [
+          [0.18, 0],
+          [0.21, 0.42 + (i % 2) * 0.05, P.dirtDark],
+          [0, 0.5 + (i % 2) * 0.05],
+        ],
+        WICKER,
+        { sides: 5 },
+      );
+  });
+}
+
+/** A slanted screen of planks against arrows. */
+function mantlet(m: Mesh, x: number, z: number, ry: number): void {
+  m.at(x, 0.05, z, ry, () => {
+    m.box(0, 0, 0, 0.82, 0.74, 0.07, P.ownerBoards, { lean: [0, -0.24] });
+    m.box(0, 0.3, 0.01, 0.88, 0.09, 0.07, P.timber, { lean: [0, -0.03] });
+    m.beam([0, 0.6, -0.2], [0, 0, -0.58], 0.09, P.timberDark);
+  });
+}
+
+/** What the engines throw: three below and one on top. */
+function heap(m: Mesh, x: number, z: number, stones: boolean): void {
+  const b = stones ? 0.24 : 0.16;
+  for (const [dx, dy, dz] of [
+    [-1, 0, -0.6],
+    [1, 0, -0.6],
+    [0, 0, 1],
+    [0, 1.5, 0],
+  ])
+    m.blob(
+      x + dx * b,
+      0.06 + b + dy * b,
+      z + dz * b,
+      [b, b, b],
+      stones ? P.stone : P.iron,
+      { rough: stones ? 0.16 : 0, detail: 0 },
+    );
+}
+
+const WICKER: Paint = {
+  ...grained(P.thatch, Grain.Blocks),
+  cell: [0.16, 0.08],
+};
+const SACKS: Paint = shade(BAGS, 0.82);
 const ENGINES = [trebuchet, bombard, howitzer];
-/** Where they stand, by how many there are: x, z and which way they turn. */
-const STANDS: readonly (readonly [number, number, number][])[] = [
-  [[0, 0.2, 0]],
+/** A battery stands aslant, so that its engines show their length. */
+const AIM = 0.62;
+/** Where they stand, by how many there are. */
+const STANDS: readonly (readonly V2[])[] = [
+  [[0.1, 0.1]],
   [
-    [-1.35, 0.3, 0.12],
-    [1.35, 0.3, -0.12],
+    [-1.2, 0.5],
+    [1.3, -0.1],
   ],
   [
-    [0, 1.3, 0],
-    [-1.75, -0.7, 0.2],
-    [1.75, -0.7, -0.2],
+    [0.1, 1.35],
+    [-1.75, -0.2],
+    [1.75, -0.55],
   ],
   [
-    [-1.4, 1.3, 0.1],
-    [1.4, 1.3, -0.1],
-    [-2.1, -1.1, 0.2],
-    [2.1, -1.1, -0.2],
+    [-1.45, 1.5],
+    [1.35, 1.2],
+    [-2.15, -0.95],
+    [1.9, -1.35],
   ],
 ];
 const YARD = [2.5, 3.1, 3.6, 4.1];
 
+/** What shelters the crew of one engine, before it and to its side. */
+function cover(
+  m: Mesh,
+  kind: 0 | 1 | 2,
+  tier: number,
+  x: number,
+  z: number,
+  s: number,
+): void {
+  const at = (side: number, ahead: number): V2 => [
+    x + (Math.cos(AIM) * side + Math.sin(AIM) * ahead) * s,
+    z + (Math.cos(AIM) * ahead - Math.sin(AIM) * side) * s,
+  ];
+  if (kind === 0) mantlet(m, ...at(-1.75, 1.2), AIM - 0.25);
+  else if (kind === 1) {
+    gabions(m, ...at(-1.5, 1.35), AIM - 0.3, 3);
+    if (tier < 2) gabions(m, ...at(1.45, 1.35), AIM + 0.3, 2);
+  } else
+    sweep(
+      m,
+      [at(1.5, -0.5), at(1.5, 0.6), at(0.9, 1.4), at(-0.2, 1.7)],
+      [
+        [0.34, 0],
+        [0.1, 0.26, SACKS],
+        [-0.12, 0.26, SACKS],
+        [-0.16, 0.05],
+      ],
+      SACKS,
+    );
+}
+
 /** A yard of catapults, cannons or howitzers, with what they throw beside them. */
 export function siegeYard(m: Mesh, kind: 0 | 1 | 2, tier: number): void {
   const r = YARD[tier];
-  pad(m, r, P.dirt, { sides: 14 });
-  const size = [0.8, 0.86, 0.8][kind] * (tier === 0 ? 1.15 : 1 - tier * 0.07);
-  for (const [x, z, ry] of STANDS[tier]) {
-    m.at(x, 0.05, z, ry, () => ENGINES[kind](m, 0, 0, 0, 0, 1), size);
-  }
-  const heap = (x: number, z: number) => {
-    const ball = kind === 0 ? P.stone : P.ironDark;
-    const b = kind === 0 ? 0.24 : 0.17;
-    // Three below and one on top.
-    for (const [dx, dy, dz] of [
-      [-1, 0, -0.6],
-      [1, 0, -0.6],
-      [0, 0, 1],
-      [0, 1.5, 0],
-    ])
-      m.blob(x + dx * b, 0.06 + b + dy * b, z + dz * b, [b, b, b], ball, {
-        rough: kind === 0 ? 0.16 : 0,
-        detail: 0,
-      });
-  };
-  heap(-r * 0.62, r * 0.5);
-  if (tier > 0) heap(r * 0.66, r * 0.42);
-  // Their people's tent, and a banner over it.
-  const back = -r * 0.62;
-  m.lathe(
-    tier === 0 ? r * 0.45 : 0,
-    0.04,
-    back,
-    [
-      [0.62, 0],
-      [0.6, 0.36],
-      [0.7, 0.4, P.owner],
-      [0.08, 1.02, P.owner],
-      [0, 1.06],
-    ],
-    P.cloth,
-    { sides: 9 },
+  pad(m, r, P.grass, { sides: 16, rough: 0.07 });
+  patch(
+    m,
+    Array.from({ length: 13 }, (_, i): V2 => {
+      const a = (i / 13) * Math.PI * 2;
+      const k = r * (i % 2 ? 0.86 : 0.78);
+      return [Math.sin(a) * k, Math.cos(a) * k];
+    }),
+    0.062,
+    P.dirt,
   );
+  const size = [0.8, 0.86, 0.8][kind] * (tier === 0 ? 1.12 : 1 - tier * 0.07);
+  const stands = STANDS[tier];
+  // Ruts from the way in to where each one stands.
+  approach(
+    m,
+    [
+      [-r * 0.3, r * 0.93],
+      [-r * 0.24, r * 0.5],
+      [-r * 0.1, -r * 0.1],
+      [-r * 0.12, -r * 0.5],
+    ],
+    r * 0.2,
+    0.074,
+    P.dirtDark,
+  );
+  for (const [x, z] of stands) {
+    m.at(x, 0.05, z, AIM, () => ENGINES[kind](m, 0, 0, 0, 0, 1), size);
+    cover(m, kind, tier, x, z, size);
+  }
+  const back = -r * 0.62;
+  if (kind === 2) {
+    tent(m, -r * 0.12, 0.05, back, 1.15, 0.86, 1.25, 0.3);
+    if (tier > 1) tent(m, r * 0.26, 0.05, back - 0.25, 1, 0.76, 1.1, -0.1);
+    m.shine(-r * 0.05, 0.4, back + 0.95, 0.7);
+    shellRow(m, -r * 0.58, 0.062, r * 0.42, 1.2, 3, 0.56);
+    if (tier > 0) shellRow(m, r * 0.6, 0.062, r * 0.42, 0.5, 3, 0.56);
+    crates(m, -r * 0.52, 0.062, -r * 0.5, 0.6, 0.4);
+    streetLamp(m, -r * 0.42, 0.05, r * 0.12, 0.5, 0.95, 0.26);
+    if (tier > 1) streetLamp(m, r * 0.42, 0.05, -r * 0.5, -0.4, 0.95, 0.26);
+    return;
+  }
+  pavilion(m, tier === 0 ? -r * 0.34 : -r * 0.08, back, 0.3, 1 + tier * 0.06);
+  heap(m, -r * 0.6, r * 0.4, kind === 0);
+  if (tier > 0) heap(m, r * 0.62, r * 0.4, kind === 0);
+  if (kind === 0) {
+    const ring = (from: number, to: number, n: number): V2[] =>
+      Array.from({ length: n + 1 }, (_, i): V2 => {
+        const a = from + ((to - from) * i) / n;
+        return [Math.sin(a) * r * 0.9, Math.cos(a) * r * 0.9];
+      });
+    stakes(m, ring(1.95, 2.6, 2), 0, 0.62);
+    stakes(m, ring(3.68, 4.33, 2), 0, 0.62);
+    logs(m, -r * 0.5, 0.06, -r * 0.4, 0.9, 0.5);
+    for (const [x, z] of [
+      [-0.46, 0.8],
+      [-0.12, 0.84],
+    ])
+      torch(m, x * r, 0.05, z * r, 0.55, 1.4);
+    brazier(m, -r * 0.3, 0.06, -r * 0.2, 0.15, 0.24);
+    return;
+  }
+  for (const [x, z, b] of [
+    [-0.62, -0.32, 0.17],
+    [-0.52, -0.4, 0.17],
+    [-0.6, -0.46, 0.15],
+  ])
+    barrel(m, x * r, 0.06, z * r, b);
+  for (const [x, z] of [
+    [-0.47, 0.76],
+    [-0.12, 0.8],
+    [-0.38, -0.2],
+  ])
+    postLantern(m, x * r, 0.05, z * r, 0.6, 0.13);
 }
