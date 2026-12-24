@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry } from "three";
 import { type Joint, enlist } from "./Joints";
 import { DUSK, Lamplight } from "./Lamplight";
 import { Grain } from "./Paint";
+import { twinOf } from "./Twins";
 
 /** What a packed coordinate of 1 stands for, in units. */
 export const SPAN = 16;
@@ -119,6 +120,10 @@ class Relief {
     const px = x + nx * this.off;
     const py = y + ny * 0.05;
     const pz = z + nz * this.off;
+    const { top, scale, ground } = this;
+    // In cells from here on.
+    const cx = px * scale + CELLS / 2;
+    const cz = pz * scale + CELLS / 2;
     let sum = 0;
     let all = 0;
     for (let d = 0; d < LOOKS; d++) {
@@ -129,7 +134,13 @@ class Relief {
       let rise = 0;
       for (let i = 0; i < STEPS.length; i++) {
         const r = STEPS[i];
-        const up = (this.at(px + dx * r, pz + dz * r) - py) / r;
+        const u = Math.floor(cx + dx * r * scale);
+        const v = Math.floor(cz + dz * r * scale);
+        const high =
+          u < 0 || v < 0 || u >= CELLS || v >= CELLS
+            ? ground
+            : top[v * CELLS + u];
+        const up = (high - py) / r;
         if (up > rise) rise = up;
       }
       sum += w / (1 + rise * rise);
@@ -190,6 +201,9 @@ class Edges {
 }
 const edges = new Edges();
 
+/** Shorter edges are not cut for lamplight alone. */
+const LAMP_CUT = 0.8;
+
 /** Corners in work, three to a face and WIDTH numbers each. */
 class Soup {
   data: Float32Array;
@@ -237,12 +251,12 @@ class Soup {
     const b = (c % 3 === 2 ? c - 2 : c + 1) * WIDTH;
     want[c] = 0;
     if (this.about(data[a + JOINT])) return;
-    const long = Math.hypot(
-      data[a] - data[b],
-      data[a + 1] - data[b + 1],
-      data[a + 2] - data[b + 2],
-    );
-    if (long < 0.3) return;
+    const dx = data[a] - data[b];
+    const dy = data[a + 1] - data[b + 1];
+    const dz = data[a + 2] - data[b + 2];
+    const square = dx * dx + dy * dy + dz * dz;
+    if (square < 0.09) return;
+    const long = Math.sqrt(square);
     const mid = this.relief.open(
       (data[a] + data[b]) / 2,
       (data[a + 1] + data[b + 1]) / 2,
@@ -253,7 +267,7 @@ class Soup {
     );
     const off =
       Math.abs(mid - (data[a + OPEN] + data[b + OPEN]) / 2) +
-      Math.abs(this.lit(data, a, b));
+      (long < LAMP_CUT ? 0 : Math.abs(this.lit(data, a, b)));
     // Long edges of a square are cut anyway: what stands in its middle shows at none of its corners.
     const bare = long > 1.6 && data[a + NX + 1] > 0.9;
     if (off >= 0.05 || bare) want[c] = (off + (bare ? 0.05 : 0)) * long;
@@ -549,16 +563,19 @@ export function* baking(g: BufferGeometry, fine: boolean): Baking {
     const shine = gloss.array[i];
     data[o + FINISH] =
       bright > 0 ? bright : shine > 0 ? -0.5 - shine / 2 : shine / 2;
-    data[o + OPEN] = about(data[o + JOINT])
-      ? ABOUT
-      : relief.open(
-          data[o],
-          data[o + 1],
-          data[o + 2],
-          data[o + NX],
-          data[o + NX + 1],
-          data[o + NX + 2],
-        );
+    const twin = twinOf(p, normal.array, i) * WIDTH;
+    if (about(data[o + JOINT])) data[o + OPEN] = ABOUT;
+    else if (twin >= 0 && data[twin + JOINT] === data[o + JOINT])
+      data[o + OPEN] = data[twin + OPEN];
+    else
+      data[o + OPEN] = relief.open(
+        data[o],
+        data[o + 1],
+        data[o + 2],
+        data[o + NX],
+        data[o + NX + 1],
+        data[o + NX + 2],
+      );
   }
   if (fine) {
     yield;

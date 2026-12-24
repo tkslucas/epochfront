@@ -3,6 +3,7 @@ import type { Joint } from "./Joints";
 import { Lamplight, Lamps, shines } from "./Lamplight";
 import { type Motion, Move, phaseAt } from "./Motion";
 import { CELLS, Grain, type Paint, fitted } from "./Paint";
+import { twinOf } from "./Twins";
 
 export type V2 = readonly [number, number];
 export type V3 = readonly [number, number, number];
@@ -128,6 +129,13 @@ export interface Source {
   readonly at: V3;
 }
 
+/** Scratch for `pose`. */
+const LOCAL = new THREE.Matrix4();
+const PLACE = new THREE.Vector3();
+const TURN = new THREE.Quaternion();
+const ANGLES = new THREE.Euler();
+const SIZE = new THREE.Vector3();
+
 /** Collects painted triangles in a local frame, then bakes one geometry. */
 export class Mesh {
   random: () => number;
@@ -250,9 +258,13 @@ export class Mesh {
     const half = side / 2 - 0.5;
     for (let c = 0; c < this.corners; c += 3) {
       if (joint[c] > 0 && joints[joint[c] - 1].loose) continue;
-      const [ax, az, bx, bz, cx, cz] = [0, 2, 3, 5, 6, 8].map(
-        (k) => q[c * 3 + k] / size + half,
-      );
+      const i = c * 3;
+      const ax = q[i] / size + half;
+      const az = q[i + 2] / size + half;
+      const bx = q[i + 3] / size + half;
+      const bz = q[i + 5] / size + half;
+      const cx = q[i + 6] / size + half;
+      const cz = q[i + 8] / size + half;
       const high = Math.max(q[c * 3 + 1], q[c * 3 + 4], q[c * 3 + 7]);
       const wet = grain[c] === Grain.Water;
       const z1 = Math.min(side - 1, Math.floor(Math.max(az, bz, cz) + 0.5));
@@ -349,14 +361,12 @@ export class Mesh {
     const wasMirrored = this.mirrored;
     const s: V3 =
       typeof o.s === "object" ? o.s : [o.s ?? 1, o.s ?? 1, o.s ?? 1];
-    const local = new THREE.Matrix4().compose(
-      new THREE.Vector3(o.x ?? 0, o.y ?? 0, o.z ?? 0),
-      new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0, "YXZ"),
-      ),
-      new THREE.Vector3(...s),
+    LOCAL.compose(
+      PLACE.set(o.x ?? 0, o.y ?? 0, o.z ?? 0),
+      TURN.setFromEuler(ANGLES.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0, "YXZ")),
+      SIZE.set(s[0], s[1], s[2]),
     );
-    this.matrix = before.clone().multiply(local);
+    this.matrix = new THREE.Matrix4().multiplyMatrices(before, LOCAL);
     this.mirrored = wasMirrored !== s[0] * s[1] * s[2] < 0;
     draw();
     this.matrix = before;
@@ -405,7 +415,7 @@ export class Mesh {
         (q[n - 9] + q[n - 6] + q[n - 3]) / 3,
         (q[n - 8] + q[n - 5] + q[n - 2]) / 3,
         (q[n - 7] + q[n - 4] + q[n - 1]) / 3,
-        Math.hypot(nx, ny, nz) / 2,
+        Math.sqrt(nx * nx + ny * ny + nz * nz) / 2,
       );
     const grain = p.grain ?? Grain.Plain;
     // Windows don't fit into a corner; the wall goes on without.
@@ -420,9 +430,9 @@ export class Mesh {
   private lay(size: V2, nx: number, ny: number, nz: number): void {
     const { position: q, cell } = this;
     const [across, up] = size;
-    const flat = Math.hypot(nx, nz);
+    const flat = Math.sqrt(nx * nx + nz * nz);
     const lies = flat < 0.4 * Math.abs(ny);
-    const len = Math.hypot(flat, ny);
+    const len = Math.sqrt(flat * flat + ny * ny);
     const ax = nz / flat;
     const az = -nx / flat;
     for (let i = this.corners - 3; i < this.corners; i++) {
@@ -440,12 +450,15 @@ export class Mesh {
   }
 
   private vertex(a: V3, p: Paint, k: number): void {
-    const { v, color } = this;
+    const { color, position } = this;
+    const e = this.matrix.elements;
     const i = this.corners++;
-    v.set(a[0], a[1], a[2]).applyMatrix4(this.matrix);
-    this.position[i * 3] = v.x;
-    this.position[i * 3 + 1] = v.y;
-    this.position[i * 3 + 2] = v.z;
+    const x = a[0];
+    const y = a[1];
+    const z = a[2];
+    position[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12];
+    position[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+    position[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
     color[i * 3] = p.r * k;
     color[i * 3 + 1] = p.g * k;
     color[i * 3 + 2] = p.b * k;
@@ -907,6 +920,7 @@ export class Mesh {
     const lamps = this.lamps.list();
     const { position: q, joint, joints, glow, gloss, grain } = this;
     const light = new Lamplight(lamps);
+    const given = new Uint8Array(this.corners);
     for (let i = 0; lamps.length > 0 && i < this.corners; i++) {
       if (glow[i] > 0 || gloss[i] < 0 || gloss[i] > 0.15) continue;
       if (
@@ -915,14 +929,18 @@ export class Mesh {
       )
         continue;
       const o = i * 3;
-      glow[i] = light.at(
-        q[o],
-        q[o + 1],
-        q[o + 2],
-        normal[o],
-        normal[o + 1],
-        normal[o + 2],
-      );
+      const twin = twinOf(q, normal, i);
+      if (twin >= 0 && given[twin] === 1) glow[i] = glow[twin];
+      else
+        glow[i] = light.at(
+          q[o],
+          q[o + 1],
+          q[o + 2],
+          normal[o],
+          normal[o + 1],
+          normal[o + 2],
+        );
+      given[i] = 1;
     }
     return lamps;
   }
