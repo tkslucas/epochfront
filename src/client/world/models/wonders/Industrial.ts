@@ -704,8 +704,8 @@ export function bigBen(m: Mesh): void {
   });
 }
 
-const IRON: Paint = { ...paint("#a27a5c"), gloss: -0.2 };
-const IRON_LIGHT: Paint = { ...paint("#c29a74"), gloss: -0.2 };
+const IRON = paint("#a27a5c");
+const IRON_LIGHT = paint("#c29a74");
 const IRON_INSIDE = paint("#573d2e");
 const IRON_FLOOR = grained(paint("#b99b78"), Grain.Flags);
 
@@ -1234,6 +1234,12 @@ export function eiffelTower(m: Mesh): void {
       platform(m, SECOND, flare(SECOND) + 0.2, 0.22, 0.3);
       ironSpire(m);
       ironLifts(m);
+      for (const s of [-1, 1]) {
+        m.flood(s * 1.7, 0.5, 3.2, 3.6);
+        m.flood(s * 0.6, SECOND + 0.6, 1.2, 3.4);
+      }
+      m.flood(0, 1.2, 0.6, 3.4);
+      m.flood(-3.2, 0.5, -0.4, 3.4);
       flag(m, 0, TOP + 1.3, 0, 0.9, { w: 0.8, d: 0.5, t: 0.03, pole: P.gold });
       for (const [x, z] of [
         [-1.2, 2.6],
@@ -1345,8 +1351,8 @@ export function eiffelTower(m: Mesh): void {
   });
 }
 
-const SOAPSTONE = lit(paint("#f4f0e6"), 0.09);
-const SOAPSTONE_SHADE = lit(paint("#e2dbcb"), 0.09);
+const SOAPSTONE = paint("#fffbf1");
+const SOAPSTONE_SHADE = paint("#eae3d3");
 
 /** The head: a narrow bearded face between long hair that falls to the shoulders. */
 function bearded(m: Mesh): void {
@@ -2007,6 +2013,11 @@ export function cristoRedentor(m: Mesh): void {
           pole: P.white,
         });
       m.at(0, 1.1, 0, 0, () => redeemer(m));
+      for (const s of [-1, 1]) {
+        m.flood(s * 1.5, 1.3, 1.7, 3.6);
+        m.flood(s * 1.5, 3.2, 1.9, 3.2);
+      }
+      m.flood(0, 3.8, 2.2, 3.4);
     });
   });
   sugarloaf(m, 5.3, 1.55);
@@ -2150,6 +2161,7 @@ function gateTower(m: Mesh, x: number): void {
           0.1,
           ORANGE,
         );
+    for (const s of [-1, 1]) m.flood(-0.9, 2.3, s * 0.9, 3.4);
     for (const s of [-1, 1])
       m.move(glow(1.5, 0.9, s + x), () =>
         m.box(0, 6.05, s * 0.62, 0.1, 0.16, 0.1, lit(P.red, 0.7)),
@@ -2374,7 +2386,7 @@ function fog(m: Mesh, x: number, y: number, z: number, r: number): void {
       y,
       z + m.range(-0.1, 0.1),
       [q * 1.25, q * 0.72, q * 0.85],
-      lit(P.white, 0.3),
+      lit(P.white, 0.04),
       {
         detail: k > 0.4 ? 1 : 0,
         rough: 0.03,

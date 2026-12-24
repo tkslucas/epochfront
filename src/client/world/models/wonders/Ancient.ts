@@ -1,4 +1,5 @@
 import { figure, flock, follow, ringPath, worker } from "../kit/Life";
+import { brazier } from "../kit/Lights";
 import type { Mesh, V2, V3 } from "../kit/Mesh";
 import { SKIRT } from "../kit/Mesh";
 import {
@@ -990,6 +991,18 @@ export function greatPyramid(m: Mesh): void {
     [0.55, 0.42],
     [0.42, 0.42],
   ]);
+  for (const [u, v] of [
+    [-2.9, 4.7],
+    [0, 4.6],
+    [2.9, 4.7],
+    [-4.9, 1.6],
+    [-4.9, -2],
+  ])
+    m.flood(x + u, Y + 0.5, z + v, 4.4);
+  for (const q of [-1.35, 1.35]) {
+    brazier(m, x + q, Y, 3.55, 0.15, 0.3);
+    brazier(m, x + q * 0.62, 0.05, 5.1, 0.13, 0.3);
+  }
   queensPyramid(m, 5.4, Y, 0.95, 1.6, 1.4, 3);
   queensPyramid(m, 5.5, Y, -0.95, 1.5, 1.3, 7);
   queensPyramid(m, 5.2, Y, -2.75, 1.4, 1.2, 0);
@@ -1643,6 +1656,12 @@ export function greatLibrary(m: Mesh): void {
       { sides: 6 },
     );
     fire(m, s * 1.05, Y + 0.42, 3.62, 0.1, 0.28, P.fire, 4);
+    // Lamps between the scrolls, under the walks and at the foot of the dome.
+    for (const q of [2.4, 3.55, 4.7]) m.shine(s * q, Y + 0.8, -2.05, 1);
+    for (const z of [-0.9, 0.5, 1.8]) m.shine(s * 4.62, Y + 0.7, z, 0.8);
+    m.shine(s * 0.95, Y + 1.1, 0.1, 1);
+    m.flood(s * 1.9, Y + 2.1, -0.5, 3.2);
+    m.shine(s * 4.72, Y + 0.5, 4, 0.7);
   }
 
   // The founder in his pool; readers in the shade; a globe of the heavens.
@@ -2571,7 +2590,8 @@ export function colossus(m: Mesh): void {
 }
 
 const TRAVERTINE = grained(paint("#e3d0a6"), Grain.Blocks);
-const PASSAGE = paint("#4d3a2b");
+/** The dark behind the arches; at night there are torches in it. */
+const PASSAGE = paint("#5a402b", 0, 0.5);
 const RUIN = mix(P.brick, plain(P.limestoneDark), 0.42);
 const BAYS = 44;
 

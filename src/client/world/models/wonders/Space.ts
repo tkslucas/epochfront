@@ -53,8 +53,9 @@ import {
 const TAU = Math.PI * 2;
 
 const LAWN = asLand(P.grass);
-const TILE: Paint = lit({ ...paint("#fbf7ec"), gloss: 0.25 }, 0.05);
-const TILE_SHADE: Paint = lit({ ...paint("#e6dcc7"), gloss: 0.25 }, 0.05);
+const TILE: Paint = { ...paint("#fffcf2"), gloss: 0.12 };
+const TILE_SHADE: Paint = { ...paint("#ebe1cc"), gloss: 0.12 };
+const HALL_GLASS = lit(P.glass, 0.3);
 const GRANITE = paint("#dcb497");
 const GRANITE_TOP = grained(paint("#e8c4a6"), Grain.Flags);
 
@@ -135,13 +136,7 @@ function sail(
           point(u, 1 - u * 0.2, thick),
           point(t, 1 - t * 0.2, thick),
         ];
-        m.quad(
-          base(p[2]),
-          base(q[2]),
-          q,
-          p,
-          i % 2 ? lit(P.glass, 0.12) : lit(P.glassDark, 0.12),
-        );
+        m.quad(base(p[2]), base(q[2]), q, p, i % 2 ? HALL_GLASS : P.glassDark);
       }
     });
 }
@@ -273,6 +268,9 @@ export function sydneyOpera(m: Mesh): void {
       );
     m.at(-0.45, 0.95, -1.35, 0.05, () => hall(m));
     m.at(0.15, 0.95, 1.35, -0.07, () => hall(m), 0.8);
+    for (const x of [-2.6, 0, 2.4]) m.flood(x, 1.1, 3.3, 3.8);
+    for (const z of [-2, 1]) m.flood(-4.4, 1.4, z, 3.2);
+    m.flood(5, 1, 0.6, 3.2);
     m.at(-3.35, 0.95, 2.05, 0.15, () => {
       sail(m, [0, 0.42], [-0.45, 0.45], [0.75, 1.15], 0.25, 4);
       m.pose({ x: -0.55, s: [-1, 1, 1] }, () =>
@@ -679,7 +677,8 @@ function hut(
     m.box(0, 0, len / 2, 0.4, 0.5, 0.08, P.white, { top: false });
     m.box(0, 0, len / 2 + 0.02, 0.28, 0.44, 0.08, P.timberDark);
     for (const s of [-1, 1])
-      m.box(s * 0.4, 0.2, len / 2, 0.18, 0.18, 0.05, P.lamp);
+      m.box(s * 0.4, 0.2, len / 2, 0.18, 0.18, 0.05, P.lampPane);
+    m.shine(0, 0.4, len / 2 + 0.4, 0.6);
     m.lathe(
       0.12,
       0.74,
@@ -985,6 +984,14 @@ export function manhattanProject(m: Mesh): void {
   tracks.forEach((path, i) => street(m, path, 0.95, 0.062 + i * 0.012, DUST));
   m.at(-2.5, 0.05, -2, 0.24, () => reactorHall(m));
   m.at(2.7, 0.05, -0.9, 0.42, () => testTower(m));
+  for (const [x, z] of [
+    [2.2, 0.9],
+    [3.9, 0.3],
+    [-2.2, 0.2],
+    [-3.7, -0.1],
+  ])
+    m.flood(x, 0.9, z, 3);
+  m.flood(0, 1.4, 4.4, 2.6);
   waterTower(m, -5.75, -0.6);
   bunker(m, 4.5, 2.7, -0.42);
   jumbo(m, 0.55, 0.35, 1.05);
@@ -1334,7 +1341,7 @@ function vapor(m: Mesh, r: number): void {
           m.random(),
         ),
         () =>
-          m.blob(...at, m.range(0.07, 0.15), lit(P.white, 0.15), {
+          m.blob(...at, m.range(0.07, 0.15), lit(P.white, 0.03), {
             detail: 0,
             rough: 0.1,
           }),
@@ -1415,6 +1422,14 @@ function launchPad(m: Mesh): void {
   m.box(0, 1.38, 0, 3.1, 0.4, 2.5, windowed(P.steel, 0.3, 0.4), { top: false });
   m.box(0, 1.74, 0, 3.2, 0.07, 2.6, GANTRY, { top: P.concreteDark });
   m.box(-0.5, 1.81, 0, 1.45, 0.02, 1.45, P.black);
+  for (const [x, z] of [
+    [-2.3, 1.9],
+    [0.6, 2.3],
+    [-2.4, -0.8],
+  ]) {
+    m.flood(x, 2.3, z, 4.2);
+    m.flood(x * 0.7, 5.2, z * 0.7, 3.4);
+  }
   m.at(-0.5, 2.1, 0, 0, () => {
     saturn(m, 0.56);
     vapor(m, 0.56);

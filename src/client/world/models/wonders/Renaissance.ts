@@ -1,4 +1,5 @@
 import { figure, flock, follow, petals, pony, ringPath } from "../kit/Life";
+import { lantern, postLantern } from "../kit/Lights";
 import type { Mesh, V2, V3 } from "../kit/Mesh";
 import { Run } from "../kit/Motion";
 import { broadleaf, bush, pine } from "../kit/Nature";
@@ -111,7 +112,7 @@ function keep(
   let y = 0;
   storeys.forEach(([w, d, h], i) => {
     m.box(0, y, 0, w, h, d, PLASTER, { top: false });
-    const look = { w: 0.44, h: 0.52, lit: 0.12, off: 0.015 };
+    const look = { w: 0.44, h: 0.52, lit: 0.4, off: 0.015 };
     const count = (len: number) => Math.max(2, Math.round(len / 0.36));
     panes(
       m,
@@ -186,7 +187,7 @@ function passage(
       {
         w: 0.4,
         h: 0.6,
-        lit: 0.1,
+        lit: 0.35,
         off: 0.015,
       },
     );
@@ -438,6 +439,13 @@ export function himejiCastle(m: Mesh): void {
     P.paving,
   );
 
+  for (const s of [-1, 1]) {
+    lantern(m, s * 0.56, T + 0.42, 3.5, 0.12, P.owner);
+    for (const z of [5.22, 6.5]) lantern(m, s * 0.42, 0.46, z, 0.1);
+    postLantern(m, s * 0.75, 0.05, 4.75, 0.4, 0.12);
+    m.flood(s * 1.7, T + 0.4, 1.9, 3.2);
+    m.flood(s * 1.5 - 0.6, K + 0.6, 0.9, 3);
+  }
   // Cherry trees in bloom, and what the wind took from them.
   const trees: readonly [number, number, number, number][] = [
     [-3.3, 2.3, T, 1.15],

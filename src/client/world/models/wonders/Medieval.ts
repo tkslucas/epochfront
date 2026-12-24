@@ -1,4 +1,5 @@
 import { figure, flock, follow, rapids, spray } from "../kit/Life";
+import { brazier, lantern, torch } from "../kit/Lights";
 import type { Mesh, ProfilePoint, V2, V3 } from "../kit/Mesh";
 import { SKIRT } from "../kit/Mesh";
 import { Beat, Run, bob, slide, swell, swing } from "../kit/Motion";
@@ -557,6 +558,11 @@ export function greatWall(m: Mesh): void {
         t: 0.045,
       });
   }
+  for (const i of [1, 3, 5, 6, 8, 9, 11]) {
+    const [x, y, z] = marks[i];
+    brazier(m, x, y + 0.42, z, 0.13, 0.2);
+    m.shine(x, y + 0.2, z + 0.6, 0.8);
+  }
   // Patrols go up and down the wall, one half of it each.
   m.aside(() => {
     for (const [from, to, start] of [
@@ -739,7 +745,8 @@ const VAULT = {
   ...grained(paint("#a0957f"), Grain.Tiles),
   cell: [0.12, 0.6] as const,
 };
-const SHADOW = paint("#4a3f33");
+/** Behind doors and pillars, where oil lamps burn at night. */
+const SHADOW = paint("#554330", 0, 0.5);
 
 /** A tower like a lotus bud: tiers that swell and close along a curve, each with a crown of stone leaves. */
 function prasat(
@@ -1326,6 +1333,11 @@ export function angkorWat(m: Mesh): void {
   );
   for (const s of [-1, 1]) {
     m.box(s * 0.45, 0.28, 3.82, 0.09, 0.14, 2.6, SANDSTONE);
+    lantern(m, s * 0.45, 0.42, 2.8, 0.11);
+    m.shine(s * 0.5, 0.6, 4.4, 0.6);
+    m.flood(s * 1.5, 1.5, 1.4, 3);
+    m.flood(s * 2.3, 0.8, 2.4, 2.4);
+    m.flood(s * 0.6, 2.6, 0.75, 2.8);
     naga(m, s * 0.45, 0.28, 5.16, 1);
     for (const z of [2.9, 4.3])
       parasol(m, s * 0.68, z > 3.3 ? 0.06 : Y, z, z > 3.3 ? 1.02 : 0.84);
@@ -1576,7 +1588,7 @@ function stoneHouse(
       lip: 0.07,
       door: true,
       gable: wall,
-      window: P.black,
+      window: P.inside,
     });
   m.at(x, y, z, ry, () => {
     const gable: V2[] = [
@@ -1711,6 +1723,11 @@ export function machuPicchu(m: Mesh): void {
     });
   };
   descent(-0.2, 0.4, 0.03, STAIRS);
+  for (const i of [1, 3, 5, 7])
+    for (const s of [-0.07, 0.07]) {
+      const a = -0.2 + s;
+      torch(m, ...polar(a, edge(a, i) - 0.1, Y + rise * i), 0.36, 1.1);
+    }
   descent(-0.86, 0.34, 0.12, P.water);
   // The springs of the town run down the ravine from terrace to terrace.
   const spring = Array.from({ length: count + 1 }, (_, i): V3 => {
@@ -2089,6 +2106,8 @@ const IMPERIAL = {
 };
 const RIDGE = paint("#c98d2b", 0, 0, 0.1);
 const LACQUER = paint("#b8452f");
+/** Paper behind gilded lattice. */
+const SCREEN = paint("#a87a35", 0, 0.5);
 const VERMILION = paint("#cf5a3c");
 const BRACKETS = [paint("#2f7d84"), paint("#4b9c78")];
 const BLOSSOM = paint("#eba6b4");
@@ -2211,7 +2230,7 @@ function palace(
         [r - 0.05, 0.1, front],
         [r - 0.05, h * 0.74, front],
         [l + 0.05, h * 0.74, front],
-        i === (bays - 1) / 2 ? P.timberDark : P.goldDark,
+        i === (bays - 1) / 2 ? P.timberDark : SCREEN,
         0.8,
         1,
       );
@@ -2527,6 +2546,15 @@ export function forbiddenCity(m: Mesh): void {
       }
   });
   const T = 0.1 + lift * 3;
+  for (const s of [-1, 1]) {
+    m.flood(s * 1.4, T + 0.3, Z + 1.7, 2.8);
+    m.shine(s * 1.7, 0.6, 1.2, 0.8);
+    for (const z of [2.6, 0.75]) brazier(m, s * 0.62, 0.113, z, 0.12, 0.3);
+    for (const x of [0.62, 1.32]) {
+      lantern(m, s * x, 0.52, G + 0.66, 0.12, P.owner);
+      m.shine(s * x, 0.35, G + 1, 0.6);
+    }
+  }
   palace(m, 0, T, Z - 0.05, 4, 1.8, 1.12, {
     bays: 11,
     two: true,
@@ -3230,6 +3258,14 @@ export function tajMahal(m: Mesh): void {
     }
   });
   onionDome(m, 0, top + H + 0.08, C, 1.12, 0.6, 1.95, P.owner);
+  for (const s of [-1, 1]) {
+    m.flood(s * 1.5, top + 0.2, C + 2.9, 3.4);
+    m.flood(s * 1.5, top + H + 0.2, C + 1.9, 2.6);
+    m.flood(s * 2.9, top + 0.4, C + 2.1, 2.2);
+    m.flood(s * 4.2, 1.1, C + 1.7, 2.4);
+    for (const z of [1.2, 3.4, 4.6]) lantern(m, s * 0.72, 0.063, z, 0.11);
+  }
+  m.shine(0, top + 0.7, C + 1.45, 0.9);
   for (const [x, z] of [
     [-1, -1],
     [1, -1],
