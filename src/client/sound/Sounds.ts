@@ -22,6 +22,8 @@ export type SoundEffect =
   | "build-city"
   | "build-defense-post"
   | "build-warship"
+  | "warship-shot"
+  | "warship-lost"
   | "sam-built"
   | "silo-built"
   | "message"
@@ -61,6 +63,8 @@ export const soundEffectUrls: ReadonlyMap<SoundEffect, string> = new Map([
   ["build-city", assetUrl("sounds/effects/build-city.mp3")],
   ["build-defense-post", assetUrl("sounds/effects/build-defense-post.mp3")],
   ["build-warship", assetUrl("sounds/effects/build-warship.mp3")],
+  ["warship-shot", assetUrl("sounds/effects/warship-shot.mp3")],
+  ["warship-lost", assetUrl("sounds/effects/warship-lost.mp3")],
   ["sam-built", assetUrl("sounds/effects/sam-built.mp3")],
   ["silo-built", assetUrl("sounds/effects/silo-built.mp3")],
   // Same morse-code cue as the alliance request, per the designer's notes.
@@ -150,6 +154,8 @@ const CUE_CATEGORY: Record<SoundEffect, Exclude<CueCategory, "ambience">> = {
   "build-city": "effects",
   "build-defense-post": "effects",
   "build-warship": "effects",
+  "warship-shot": "effects",
+  "warship-lost": "effects",
   "build-factory": "effects",
   "build-train-station": "effects",
   "sam-built": "effects",

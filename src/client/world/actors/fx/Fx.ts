@@ -184,12 +184,12 @@ export class Fx {
     }
   }
 
-  splash(x: number, z: number, size: number): void {
+  splash(x: number, z: number, size: number, delay = 0): void {
     for (let i = 0; i < 6 * this.many + 1; i++) {
       const a = rand(0, TAU);
-      this.puffs.puff(x, 0, z, Math.cos(a) * size, size * rand(1.5, 3.4), Math.sin(a) * size, rand(0.5, 0.9), size * 0.12, size * 0.26, 0, STEAM, 2.6);
+      this.puffs.puff(x, 0, z, Math.cos(a) * size, size * rand(1.5, 3.4), Math.sin(a) * size, rand(0.5, 0.9), size * 0.12, size * 0.26, 0, STEAM, 2.6, delay);
     }
-    this.rings.wave(x, z, size * 0.2, size * 1.9, size * 0.35, 1, 0.9, 0.97, 0.95, 0.6, 0);
+    this.rings.wave(x, z, size * 0.2, size * 1.9, size * 0.35, 1, 0.9, 0.97, 0.95, 0.6, 0, delay);
   }
 
   dispose(): void {

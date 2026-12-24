@@ -46,6 +46,11 @@ const NUKE_INBOUND_MESSAGES = new Set<MessageType>([
   MessageType.MIRV_INBOUND,
 ]);
 
+// A fleet fires all at once; a few guns say it.
+const SEA_FIGHT_SOUND_INTERVAL_TICKS = 6;
+/** The first age whose ships carry guns, not archers. */
+const GUNS_AGE = 2;
+
 /** By weapon: stones, balls, planes. */
 const SHOT_LAUNCHES = [
   "catapult-launch",
@@ -58,6 +63,7 @@ export class SoundEffectController implements Controller {
   private lastMirvHitSoundTick = -Infinity;
   private lastNukeWarningSoundTick = -Infinity;
   private lastTrainStationSoundTick = -Infinity;
+  private lastSeaFightSoundTick = -Infinity;
   // A train station is a flag on an existing structure, not a unit — play the
   // build sound on the false→true edge only, so structures that already have
   // one when first seen (e.g. joining mid-game) stay silent.
@@ -136,6 +142,11 @@ export class SoundEffectController implements Controller {
           this.onNukeDetonation(unit, SHOT_HITS[unit.variant() ?? 0]);
         }
         break;
+      case UnitType.Warship:
+        if (!unit.isActive() && unit.owner() === this.game.myPlayer()) {
+          this.emit("warship-lost");
+        }
+        break;
       case UnitType.MIRVWarhead:
         this.onMirvWarheadDetonation(unit);
         break;
@@ -155,6 +166,32 @@ export class SoundEffectController implements Controller {
     );
   }
 
+  /** Ships that shoot are heard when they are ours or shoot at ours. */
+  private onShell(shell: UnitView): void {
+    const me = this.game.myPlayer();
+    const tick = this.game.ticks();
+    if (me === null) return;
+    if (tick - this.lastSeaFightSoundTick < SEA_FIGHT_SOUND_INTERVAL_TICKS) {
+      return;
+    }
+    const atUs = () =>
+      this.game
+        .nearbyUnits(shell.tile(), 6, [UnitType.Warship])
+        .some(({ unit }) => {
+          const target = unit.targetUnitId();
+          return (
+            unit.owner() === shell.owner() &&
+            target !== undefined &&
+            this.game.unit(target)?.owner() === me
+          );
+        });
+    if (shell.owner() !== me && !atUs()) return;
+    this.lastSeaFightSoundTick = tick;
+    this.emit(
+      shell.owner().age() < GUNS_AGE ? "catapult-launch" : "warship-shot",
+    );
+  }
+
   private onMirvWarheadDetonation(unit: UnitView): void {
     if (unit.isActive()) return;
     if (!unit.reachedTarget()) return;
@@ -171,6 +208,9 @@ export class SoundEffectController implements Controller {
     switch (unit.type()) {
       case UnitType.AtomBomb:
         if (this.concerns(unit)) this.emit(SHOT_LAUNCHES[unit.variant() ?? 0]);
+        break;
+      case UnitType.Shell:
+        this.onShell(unit);
         break;
       case UnitType.HydrogenBomb:
         this.emit("hydrogen-launch");

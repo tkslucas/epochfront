@@ -13,6 +13,7 @@ import { Disc } from "../overlay/Rings";
 import { Progress, Shape } from "../overlay/Badges";
 import { flightHeight, planeHeight, PLANES, shotHeight } from "./Flight";
 import { Helm } from "./Helm";
+import { Broadsides, type Hull } from "./Broadsides";
 import { type Kit, shapeOf } from "./Kit";
 
 const enum Way {
@@ -57,6 +58,11 @@ interface Track {
   over: number;
   /** After its end: sinking, tying up, or flying on. */
   ending: number;
+  /** Shells only: the ship it was fired at, once the volley has been drawn. */
+  prey: Track | null;
+  /** When it last fired, and to which side. */
+  fired: number;
+  side: number;
   /** Ships only. */
   helm: Helm | null;
   /** Out of sight, so nobody is at the helm. */
@@ -93,8 +99,10 @@ export class Units {
   private selected: readonly number[] = [];
   private readonly warshipHealth: number;
   private readonly rankBonus: number;
+  private readonly broadsides: Broadsides;
 
   constructor(private readonly kit: Kit) {
+    this.broadsides = new Broadsides(kit);
     const { config } = kit.env.context;
     this.warshipHealth = config.unitInfo(UnitType.Warship).maxHealth ?? 1000;
     this.rankBonus = config.warshipVeterancyHealthBonus();
@@ -141,6 +149,7 @@ export class Units {
         t.fz = way === Way.Air ? t.tz : fz;
         t.tx = x;
         t.tz = z;
+        if (t.type === UnitType.Shell && t.prey === null) this.fire(t);
       } else {
         t.fx = x;
         t.fz = z;
@@ -166,7 +175,7 @@ export class Units {
     const y = way === Way.Sea ? 0 : env.heightAt(fx, fz);
     const t: Track = {
       id: u.id, type, way, state: u, owner: u.ownerID, x: fx, y, z: fz, vx: 0, vz: 0, yaw, bend: 0, pitch: 0, tx: x, tz: z, fx, fz,
-      movedAt: env.time, gap: 0.15, travelled: Math.hypot(x - fx, z - fz), startY: y, fromX: fx, fromZ: fz, born: env.time, hit: -10, health: u.health ?? 0, trail: 0, nextSmoke: env.time + rand(0, 0.5), tick: 0, over: 0, ending: 0,
+      movedAt: env.time, gap: 0.15, travelled: Math.hypot(x - fx, z - fz), startY: y, fromX: fx, fromZ: fz, born: env.time, hit: -10, health: u.health ?? 0, trail: 0, nextSmoke: env.time + rand(0, 0.5), tick: 0, over: 0, ending: 0, prey: null, fired: -10, side: 1,
       helm: way === Way.Sea ? new Helm(width, this.wet, env.tick - 1, fx, fz, yaw) : null, adrift: true,
     };
     if (type === UnitType.MIRVWarhead) t.startY = flightHeight(300) * 0.9;
@@ -174,15 +183,48 @@ export class Units {
     return t;
   }
 
+  /** A shell is one shot of a whole volley, from the ship it set out from. */
+  private fire(t: Track): void {
+    const { env } = this.kit;
+    const from = this.nearest(t.fromX, t.fromZ, (s) => s.type === UnitType.Warship && s.owner === t.owner, 6);
+    if (from === null) return;
+    const [dx, dz] = [t.tx - t.fromX, t.tz - t.fromZ];
+    // The ship forgets a target that one shell will sink: then it is whoever lies that way.
+    const to =
+      this.tracks.get(from.state.targetUnitId ?? -1) ??
+      this.nearest(from.tx, from.tz, (s) => s.way === Way.Sea && s.owner !== t.owner && Math.abs(turn(Math.atan2(dx, dz), Math.atan2(s.tx - from.tx, s.tz - from.tz))) < 0.5, 150);
+    if (to === null) return;
+    t.prey = to;
+    from.fired = env.time;
+    from.side = Math.sin(turn(from.yaw, Math.atan2(to.x - from.x, to.z - from.z))) > 0 ? 1 : -1;
+    const seconds = Math.max(0.2, (Math.hypot(to.tx - from.tx, to.tz - from.tz) / 3) * env.tickLength);
+    this.broadsides.fire(this.hull(from), this.hull(to), env.context.ageOf(t.owner), seconds);
+  }
+
+  private nearest(x: number, z: number, is: (t: Track) => boolean, within: number): Track | null {
+    let best: Track | null = null;
+    for (const t of this.tracks.values()) {
+      const d = Math.hypot(t.tx - x, t.tz - z);
+      if (d >= within || !is(t)) continue;
+      within = d;
+      best = t;
+    }
+    return best;
+  }
+
+  private hull(t: Track): Hull {
+    const { env } = this.kit;
+    const age = env.context.ageOf(t.owner);
+    const shape = shapeOf(unitModel(this.kindOf(t), age));
+    const size = this.shipSize(t, age, shape.radius * 2, env.pixelsAt(t.x, 0, t.z));
+    return { id: t.id, x: t.x, z: t.z, yaw: t.yaw, long: shape.radius * 2 * size, beam: shape.radius * 0.3 * size, deck: shape.height * 0.24 * size };
+  }
+
   private launch(t: Track): void {
     const { fx, env } = this.kit;
     const dx = Math.sin(t.yaw);
     const dz = Math.cos(t.yaw);
-    if (t.type === UnitType.Shell) {
-      fx.sparks.spark(Spark.Flash, t.x + dx, 0.9, t.z + dz, 0, 0, 0, 0.22, 1.5, 1.7, 1, 0.45, 0, 0, 7);
-      if (fx.detail(t.x, t.z) > 0)
-        for (let i = 0; i < 3; i++) fx.puffs.puff(t.x + dx, 0.8, t.z + dz, dx * rand(1, 3), rand(0.2, 0.7), dz * rand(1, 3), rand(0.7, 1.2), 0.12, 0.4, 0.5, SMOKE, 2.4);
-    } else if (isPlane(t)) fx.dust(t.x + dx * 2, t.z + dz * 2, 2.6, 16, 0.6);
+    if (isPlane(t)) fx.dust(t.x + dx * 2, t.z + dz * 2, 2.6, 16, 0.6);
     else if (t.type === UnitType.AtomBomb) {
       if (t.state.variant === 0) fx.dust(t.x, t.z, 1.6, 7, 0.4);
       else {
@@ -285,7 +327,9 @@ export class Units {
         fx.midair(t.x, t.y, t.z, 3);
         break;
       case UnitType.Shell:
-        if (near && reachedTarget) fx.blast(x, z, 1.1, 0.4);
+        if (!near || !reachedTarget) break;
+        if (t.prey === null) fx.blast(x, z, 1.1, 0.4);
+        else this.broadsides.hit(this.hull(t.prey), env.context.ageOf(t.owner));
         break;
       case UnitType.TransportShip:
       case UnitType.TradeShip:
@@ -498,7 +542,9 @@ export class Units {
       // A long swell, slower for longer ships.
       const slow = now * (2.2 / Math.sqrt(long));
       const d = models.at(t.x, Math.sin(slow + seed * 6.3) * 0.03 * size, t.z, t.yaw, size, color);
-      d.roll = Math.sin(slow * 0.83 + seed * 9) * 0.022 - t.bend * 0.075;
+      // Its own guns push it over.
+      const kick = now - t.fired < 1.5 ? t.side * 0.09 * Math.exp((t.fired - now) * 2.6) * Math.sin((now - t.fired) * 7) : 0;
+      d.roll = Math.sin(slow * 0.83 + seed * 9) * 0.022 - t.bend * 0.075 + kick;
       d.pitch = Math.sin(slow * 1.13 + seed * 4) * 0.014 - Math.min(0.03, speed * 0.003);
       d.flash = Math.max(0, 1 - (now - t.hit) / 0.25) * 0.8;
       models.push(geometry, px);
@@ -512,6 +558,7 @@ export class Units {
         const health = t.health / most;
         const hurt = health < 0.995;
         if ((hurt || t.state.veterancy > 0) && px > 1.1) bars.bar(t.x, shape.height * size, t.z, 9, hurt ? health : -1, Math.min(56, Math.max(18, long * size * px * 0.5)), t.state.veterancy, smooth(1.1, 1.8, px));
+        if (hurt && health < 0.5 && px > 3) this.broadsides.burn(this.hull(t), health, env.dt);
         if (hurt && health < 0.5 && now > t.nextSmoke && px > 4) {
           t.nextSmoke = now + 0.11;
           fx.puffs.puff(t.x, shape.height * 0.4 * size, t.z, t.vx * 0.5, rand(1, 1.7), t.vz * 0.5, 1.7, 0.12 * size, rand(0.3, 0.48) * size, health < 0.25 ? 0.9 : 0.15, SOOT, 0.7);
@@ -535,6 +582,7 @@ export class Units {
       if (kind === "train_engine" && t.state.trainType === TrainType.Engine) this.stack(t, shape.smoke.length > 0 ? shape.smoke : STACK, size, px, age);
       return;
     }
+    if (t.prey !== null) return;
     const least = t.type === UnitType.Shell ? 3.5 : isPlane(t) ? 36 : t.type === UnitType.AtomBomb ? 9 : t.type === UnitType.SAMMissile ? 12 : t.type === UnitType.MIRVWarhead ? 9 : 22;
     const long = shape.radius * 2;
     const base = t.type === UnitType.HydrogenBomb || t.type === UnitType.MIRV ? 2.7 : isPlane(t) ? PLANE : t.type === UnitType.AtomBomb ? 1.7 : 1;

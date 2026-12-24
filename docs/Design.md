@@ -24,6 +24,10 @@ Each age is a slab of its own material (stone, oak, paper, steel, sky: `panels/t
 
 Build a launcher near the front, then pick a target in its reach (`WEAPONS` in `Structures.ts`, `ShotExecution.ts`). Catapults hit forts and troops. Cannons reach farther and take a level off any building. Airfields send planes that drop a line of fire: nobody crosses it until it is out, and missile batteries can shoot the planes down. Silos, with the hydrogen bomb and MIRV, reach the whole map and keep the planes. There is no atom bomb.
 
+## Fights at sea
+
+The engine fires one shell at a time; the client shows it as a volley from the side that faces the target (`things/Broadsides.ts`): fire arrows, then cannons in powder smoke, turrets and beams, by age. The first shot lands when the engine's does, the others hit or raise a splash. Our own sea fights are also heard.
+
 ## Scouts against scouts
 
 From the Modern age scouts can also steal from anyone but allies: gold from commerce and harbors, science from towns, a wonder's effect for two minutes; they can switch a fort or launcher off for 20 seconds, and missile batteries from the Space age. A thief is in plain sight for the ten seconds it takes, with a bar that fills, and a rival's scout on your land makes a soft sound and a mark at the edge of the screen. Forts stop armies, scouts stop scouts: one sent to your own building stands guard and catches every thief who comes close (`Spies.ts`). Guards last two minutes like any scout, so you watch for thieves instead of paying once.
