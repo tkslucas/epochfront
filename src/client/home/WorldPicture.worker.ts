@@ -1,11 +1,12 @@
 import type { WorldConfig } from "@openfront/engine-api/Schemas";
 import { thumbnailPixels } from "@openfront/engine-lib/mapgen/Thumbnail";
 import { generateWorld } from "@openfront/engine-lib/worldgen/index";
+import { type Ground, landFor } from "../panels/tree/unknownLand";
 import { drawSheet, type Land, type Paper, type Sheet } from "./chart/sheet";
 
 export interface Order {
-  /** The map, or the world to make it from. */
-  of: Land | WorldConfig;
+  /** The map, or what to make it from. */
+  of: Land | WorldConfig | Ground;
   paper: Paper;
 }
 export interface Drawn {
@@ -14,7 +15,7 @@ export interface Drawn {
 }
 
 self.onmessage = ({ data: { of, paper } }: MessageEvent<Order>) => {
-  const land = "rgba" in of ? of : fromAbove(of);
+  const land = "rgba" in of ? of : "places" in of ? landFor(of) : fromAbove(of);
   const drawn: Drawn = { land, sheet: drawSheet(land, paper) };
   self.postMessage(drawn, {
     transfer: [land.rgba.buffer, drawn.sheet.pixels.buffer],

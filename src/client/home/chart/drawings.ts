@@ -1,31 +1,38 @@
-import { CELL, engraving, ENGRAVINGS } from "../../world/fog/Engravings";
+import { CELL, engraving, ENGRAVINGS, INK } from "../../world/fog/Engravings";
 import { type Mark, marginOf, type Paper, penOf, type Sheet } from "./sheet";
 
 type Ctx = CanvasRenderingContext2D;
 const FONT = '"IM Fell English", serif';
 const DAY = {
-  ink: "#4a3423",
+  ink: INK,
   land: "#e6d5ae",
   dark: [74, 52, 35],
   light: [226, 210, 172],
+  ground: [230, 213, 174],
 };
 const NIGHT = {
   ink: "#a3885a",
   land: "#37342f",
   dark: [163, 136, 90],
   light: [20, 29, 41],
+  ground: [55, 52, 47],
 };
 
-/** Puts the sheet on a canvas, and on it what an engraver draws by hand. */
+/** Puts the sheet on a canvas, and on it what an engraver draws by hand, over what `under` draws. */
 export function drawChart(
   canvas: HTMLCanvasElement,
   sheet: Sheet,
   paper: Paper,
+  under?: (c: Ctx) => void,
 ): void {
   canvas.width = sheet.width;
   canvas.height = sheet.height;
   const c = canvas.getContext("2d")!;
   c.putImageData(new ImageData(sheet.pixels, sheet.width), 0, 0);
+  c.save();
+  c.scale(paper.dpr, paper.dpr);
+  under?.(c);
+  c.restore();
   const pens = paper.night ? NIGHT : DAY;
   // Which beasts, and where they look, goes by the place.
   const first =
@@ -34,28 +41,33 @@ export function drawChart(
       : Math.floor(sheet.seas[0][0] + sheet.seas[0][1]);
   sheet.seas.forEach((at, i) => {
     const kind = i === 0 ? 0 : 1 + ((first + i) % (ENGRAVINGS.length - 1));
-    creature(c, at, kind, (first + i) % 2 === 1 && i > 0, paper.dpr, pens);
+    const flip = (first + i) % 2 === 1 && i > 0;
+    drawInk(c, at, paper, (d) => engraving(d, kind, FONT), { flip });
   });
   c.scale(paper.dpr, paper.dpr);
   for (const peak of sheet.peaks) mountain(c, peak, pens);
   frame(c, paper, pens.ink);
 }
 
-function creature(
+/** Puts one engraving on a chart in its inks, on the color of land or sea. */
+export function drawInk(
   c: Ctx,
   [x, y, half]: Mark,
-  kind: number,
-  flip: boolean,
-  dpr: number,
-  pens: typeof DAY,
+  { dpr, night }: Paper,
+  draw: (d: Ctx) => void,
+  { flip = false, ashore = false } = {},
 ): void {
+  const pens = night ? NIGHT : DAY;
+  const light = ashore ? pens.ground : pens.light;
   const size = Math.ceil(half * 2.3 * dpr);
   const cell = document.createElement("canvas");
   cell.width = cell.height = size;
   const d = cell.getContext("2d", { willReadFrequently: true })!;
   d.translate(flip ? size : 0, 0);
   d.scale(((flip ? -1 : 1) * size) / CELL, size / CELL);
-  engraving(d, kind, FONT);
+  d.strokeStyle = INK;
+  d.lineCap = d.lineJoin = "round";
+  draw(d);
   // The engravings are in day's ink on day's paper: their shades choose ours.
   const image = d.getImageData(0, 0, size, size);
   for (let i = 0; i < image.data.length; i += 4) {
@@ -64,7 +76,7 @@ function creature(
       Math.max(0, (image.data[i] - DAY.dark[0]) / (DAY.light[0] - DAY.dark[0])),
     );
     for (let k = 0; k < 3; k++)
-      image.data[i + k] = pens.dark[k] + (pens.light[k] - pens.dark[k]) * t;
+      image.data[i + k] = pens.dark[k] + (light[k] - pens.dark[k]) * t;
   }
   d.putImageData(image, 0, 0);
   c.globalAlpha = 0.86;

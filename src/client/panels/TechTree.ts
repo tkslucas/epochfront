@@ -11,7 +11,6 @@ import {
   techDef,
   type TechId,
 } from "@openfront/engine-api/epoch/Techs";
-import { WONDERS } from "@openfront/engine-api/epoch/Wonders";
 import { eurekaShare } from "@openfront/engine-lib/epoch/Rules";
 import { SPY_AGE } from "@openfront/engine-lib/epoch/Spies";
 import { renderNumber } from "@openfront/engine-lib/Format";
@@ -42,8 +41,9 @@ import {
 } from "./research";
 import { paintAges } from "./tree/materials";
 import { edgeOf, pathOf, sealPath } from "./tree/shapes";
-import { TORN } from "./tree/UnknownChart";
+import type { Unknown } from "./tree/UnknownChart";
 import "./tree/tree.css";
+import "./tree/UnknownChart";
 
 /** Every age is as wide as fits. */
 const AGE_MIN = 172;
@@ -58,6 +58,10 @@ const SEAL_R = 27;
 const SEAL_Y = 36;
 /** How much of the last age in sight the chart lies over: all of its edge. */
 const LAP = 26;
+/** The first age that is unknown when a game begins, where the chart begins. */
+const CHARTED = 2;
+/** The middle of a drawing on the chart is lower than a seal's: it has no name. */
+const DRAWN_Y = 46;
 const DRAG_PX = 6;
 
 const rowOf = (def: TechDef): number => pathIndex(def.path);
@@ -66,12 +70,6 @@ const EDGES = ALL_TECHS.flatMap((def) =>
   def.requires.map((r) => ({ from: techDef(r as TechId), to: def })),
 );
 const SEALS = AGES.map((_, age) => sealPath(age, SEAL_R));
-/** Around a seal, for the wonders a technology brings. */
-const AROUND = [
-  [23, 17],
-  [-23, 17],
-  [25, -13],
-] as const;
 /** The painted ages, kept for the next time. */
 const painted = { canvas: document.createElement("canvas"), key: "" };
 
@@ -120,12 +118,9 @@ export class TechTree extends PanelElement {
             this.heading(age, own.known),
           )}
           ${this.unknown()}
-          ${ALL_TECHS.map((def) => {
-            const s = states.get(def.id)!;
-            return def.age > this.seen && s.order === 0
-              ? this.ghost(def)
-              : this.tech(s, path);
-          })}
+          ${ALL_TECHS.filter((def) => def.age <= this.seen).map((def) =>
+            this.tech(states.get(def.id)!, path),
+          )}
           ${this.spine()}
         </div>
       </div>
@@ -168,23 +163,43 @@ export class TechTree extends PanelElement {
     return painted.canvas;
   }
 
-  /** Paper over all that is still to be found; it slides off as ages pass. */
+  /** Paper over all that is still to be found, torn off as ages pass. */
   private unknown(): TemplateResult {
-    const over = LAP + TORN;
-    const from = this.left(this.seen + 1) - over;
+    const left = this.left(CHARTED) - LAP * 2;
+    const gone = this.seen === LAST_AGE;
+    const width = this.left(AGES.length) - left;
     return html`<ef-unknown-chart
-      class=${this.seen === LAST_AGE ? "ef-unknown-gone" : ""}
-      style="transform:translateX(${from}px)"
-      .width=${(LAST_AGE - 1) * this.wide + over}
+      class=${gone ? "ef-unknown-gone" : ""}
+      style="left:${left}px"
+      .width=${width}
       .height=${HEIGHT}
+      .from=${gone ? width + LAP : this.left(this.seen + 1) - LAP - left}
+      .unknown=${this.charted(left)}
     ></ef-unknown-chart>`;
   }
 
-  private ghost(def: TechDef): TemplateResult {
-    const [x, y] = this.middle(def);
-    return html`<span class="ef-ghost" style="left:${x}px;top:${y}px"
-      >${icon(def.icon, "size-9")}</span
-    >`;
+  private charted(left: number): Unknown {
+    const at = (def: TechDef) => {
+      const [x, y] = this.middle(def);
+      const lower = def.age < CHARTED ? 0 : DRAWN_Y - SEAL_Y;
+      return { id: def.id as TechId, x: x - left, y: y + lower };
+    };
+    return {
+      places: ALL_TECHS.filter((def) => def.age >= CHARTED).map(at),
+      trails: EDGES.filter(({ to }) => to.age >= CHARTED).map(
+        ({ from, to }) => {
+          const [a, b] = [at(from), at(to)];
+          const clear = Math.min(66, this.wide * 0.3);
+          const start = a.x + (from.age < CHARTED ? SEAL_R + 8 : clear);
+          const end = b.x - clear;
+          // It wanders a little, each its own way.
+          const bend =
+            16 * Math.sin(from.age * 5 + rowOf(from) * 2 + rowOf(to));
+          const m = (start + end) / 2;
+          return `M${start},${a.y}C${m - 10},${a.y - bend} ${m + 10},${b.y + bend} ${end},${b.y}`;
+        },
+      ),
+    };
   }
 
   private spine(): TemplateResult {
@@ -201,27 +216,7 @@ export class TechTree extends PanelElement {
 
   private heading(age: number, known: readonly TechId[]): TemplateResult {
     const now = this.hub!.age;
-    const have = known.filter((id) => techDef(id).age === age).length;
-    const all = ALL_TECHS.filter((t) => t.age === age).length;
     const need = techsToAdvance(known, age);
-    const news =
-      age > now
-        ? "Within sight"
-        : age === LAST_AGE
-          ? "The last age"
-          : age < now
-            ? have === all
-              ? "All known"
-              : `${have} of ${all} known`
-            : html`${Array.from(
-                { length: TECHS_TO_ADVANCE },
-                (_, i) =>
-                  html`<i
-                    class=${i < TECHS_TO_ADVANCE - need ? "on" : ""}
-                  ></i>`,
-              )}
-              ${need} more ${need === 1 ? "opens" : "open"} the
-              ${AGES[age + 1].name}`;
     return html`<div
       class="ef-age ${age === now ? "ef-age-now" : ""}"
       data-age=${age}
@@ -237,7 +232,21 @@ export class TechTree extends PanelElement {
             : nothing
         }
       </h3>
-      <p>${news}</p>
+      ${
+        age === now && age < LAST_AGE
+          ? html`<p>
+              ${Array.from(
+                { length: TECHS_TO_ADVANCE },
+                (_, i) =>
+                  html`<i
+                    class=${i < TECHS_TO_ADVANCE - need ? "on" : ""}
+                  ></i>`,
+              )}
+              ${need} more ${need === 1 ? "opens" : "open"} the
+              ${AGES[age + 1].name}
+            </p>`
+          : nothing
+      }
     </div>`;
   }
 
@@ -306,7 +315,6 @@ export class TechTree extends PanelElement {
 
   private tech(s: TechState, path: ReadonlySet<TechId> | null): TemplateResult {
     const { def, status } = s;
-    const wonders = WONDERS.filter((w) => w.tech === def.id);
     const learning = status === "researching";
     const share = status === "known" ? 0 : s.have / Math.max(1, s.cost);
     return html`<button
@@ -345,12 +353,6 @@ export class TechTree extends PanelElement {
           }
         </svg>
         ${icon(def.icon, "size-7")}
-        ${wonders.map((w, i) => {
-          const [x, y] = AROUND[i % AROUND.length];
-          return html`<i class="ef-seal-wonder" style="translate:${x}px ${y}px"
-            >${icon(w.icon, "size-4")}</i
-          >`;
-        })}
         ${s.order > 1 ? html`<b class="ef-seal-order">${s.order}</b>` : nothing}
       </span>
       <span class="ef-tech-name age-title" data-age=${def.age}

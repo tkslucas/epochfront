@@ -3,11 +3,11 @@ export const CELL = 1024;
 
 type Ctx = CanvasRenderingContext2D;
 
-const INK = "#4a3423";
+export const INK = "#4a3423";
 const WASH = "rgba(226, 210, 172, .9)";
 
 /** Draws a shape as an engraver would: pale inside, hatched, then outlined. */
-function engrave(c: Ctx, shape: Path2D, width: number, hatch?: { gap: number; angle: number; from?: number; to?: number }): void {
+export function engrave(c: Ctx, shape: Path2D, width: number, hatch?: { gap: number; angle: number; from?: number; to?: number }): void {
   c.fillStyle = WASH;
   c.fill(shape);
   if (hatch !== undefined) {
@@ -28,7 +28,7 @@ function engrave(c: Ctx, shape: Path2D, width: number, hatch?: { gap: number; an
   c.stroke(shape);
 }
 
-function line(c: Ctx, width: number, draw: (p: Path2D) => void): void {
+export function line(c: Ctx, width: number, draw: (p: Path2D) => void): void {
   const p = new Path2D();
   draw(p);
   c.lineWidth = width;
@@ -36,7 +36,7 @@ function line(c: Ctx, width: number, draw: (p: Path2D) => void): void {
 }
 
 /** Rows of small swells, thinning out toward the ends. */
-function swells(c: Ctx, x0: number, x1: number, y: number, rows: number): void {
+export function swells(c: Ctx, x0: number, x1: number, y: number, rows: number): void {
   for (let r = 0; r < rows; r++) {
     const inset = r * 46;
     for (let x = x0 + inset + (r % 2) * 38; x < x1 - inset - 40; x += 92) {

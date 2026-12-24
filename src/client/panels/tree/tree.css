@@ -98,10 +98,6 @@
   margin-top: 0.15rem;
   font-size: 0.875rem;
   line-height: 1.1;
-  color: var(--dim);
-}
-.ef-age-now > p {
-  color: var(--ink);
 }
 .ef-age > p > i {
   flex: none;
@@ -268,20 +264,12 @@
   opacity: 0.86;
 }
 
-.ef-seal-wonder,
 .ef-seal-order {
   display: grid;
   place-items: center;
   width: 23px;
   height: 23px;
   border-radius: 999px;
-}
-.ef-seal-wonder {
-  color: #f0c469;
-  background: #1b1712;
-  border: 1.5px solid #b08d57;
-}
-.ef-seal-order {
   translate: -24px -17px;
   color: #0b1a24;
   background: #63b4e6;
@@ -315,41 +303,34 @@
 ef-unknown-chart {
   position: absolute;
   top: 0;
-  left: 0;
+  pointer-events: none;
   filter: drop-shadow(-4px 0 8px rgb(0 0 0 / 0.55));
-  transition:
-    transform 1.1s cubic-bezier(0.5, 0, 0.2, 1),
-    visibility 0s;
 }
-ef-unknown-chart > canvas {
+.ef-unknown-sheet {
+  background: #e2d3ac;
+  transition: clip-path 1.4s cubic-bezier(0.5, 0, 0.2, 1);
+}
+.ef-unknown-sheet > canvas {
   display: block;
   width: 100%;
   height: 100%;
 }
-/* Until it is drawn, and if it can't be. */
-ef-unknown-chart:not([data-ready]) {
-  border-left: 30px solid transparent;
-  background: #e2d3ac content-box;
+.ef-unknown-sheet > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  fill: #f7efdc;
+  transition: translate 1.4s cubic-bezier(0.5, 0, 0.2, 1);
 }
-.dark ef-unknown-chart:not([data-ready]) {
-  background-color: #1d2935;
+.dark .ef-unknown-sheet {
+  background: #1d2935;
+}
+.dark .ef-unknown-sheet > svg {
+  fill: #4b4a48;
 }
 .ef-unknown-gone {
   visibility: hidden;
-  transition:
-    transform 1.1s cubic-bezier(0.5, 0, 0.2, 1),
-    visibility 0s 1.1s;
-}
-.ef-ghost {
-  position: absolute;
-  translate: -50% -50%;
-  color: #4a3423;
-  opacity: 0.62;
-  filter: drop-shadow(0 0 5px #e6d5ae) drop-shadow(0 0 9px #e6d5ae);
-}
-.dark .ef-ghost {
-  color: #c8ad78;
-  filter: drop-shadow(0 0 5px #1c2632) drop-shadow(0 0 9px #1c2632);
+  transition: visibility 0s 1.4s;
 }
 
 .ef-spine {

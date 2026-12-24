@@ -18,7 +18,7 @@ A building keeps its slot on the build bar and one technology changes what it is
 
 ## The tree is a map
 
-Each age is a slab of its own material (stone, oak, paper, steel, sky: `panels/tree/materials.ts`), cut to its own edge. You see up to the next age; the rest lies under the torn chart unexplored land is drawn on, with only the shapes of what is there. The chart slides off as ages pass. A technology shows its icon, its name and its wonders; hovering tells the rest.
+Each age is a slab of its own material (stone, oak, paper, steel, sky: `panels/tree/materials.ts`), cut to its own edge. You see up to the next age; the rest lies under the torn chart unexplored land is drawn on. Each technology still unknown is a place there, engraved like the sea monsters, without a name, on land made for it (`unknownLand.ts`, `vignettes.ts`), with dotted trails for what leads where. Another strip is torn off as each age passes. A technology shows only its icon and name; hovering tells the rest, wonders too.
 
 ## Weapons you aim
 
