@@ -189,7 +189,8 @@ export class Fx {
       const a = rand(0, TAU);
       this.puffs.puff(x, 0, z, Math.cos(a) * size, size * rand(1.5, 3.4), Math.sin(a) * size, rand(0.5, 0.9), size * 0.12, size * 0.26, 0, STEAM, 2.6, delay);
     }
-    this.rings.wave(x, z, size * 0.2, size * 1.9, size * 0.35, 1, 0.9, 0.97, 0.95, 0.6, 0, delay);
+    const night = this.env.uniforms.uNight.value;
+    this.rings.wave(x, z, size * 0.2, size * 1.9, size * 0.35, 1, 0.9 - 0.56 * night, 0.97 - 0.52 * night, 0.95 - 0.33 * night, 0.6, 0, delay);
   }
 
   dispose(): void {

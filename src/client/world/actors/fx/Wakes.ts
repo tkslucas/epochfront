@@ -34,6 +34,7 @@ const FRAGMENT = /* glsl */ `
 varying vec2 vAt;
 varying vec2 vWater;
 varying vec4 vShip;
+uniform float uNight;
 ${NOISE}
 void main() {
   float back = vAt.y;
@@ -47,7 +48,7 @@ void main() {
   float churn = (1.0 - smoothstep(vShip.y * 0.25, vShip.y * (0.95 + back), side)) * smoothstep(0.26 + 0.5 * back, 0.46 + 0.5 * back, n);
   float a = min(1.0, arms * 0.9 + churn) * pow(max(0.0, 1.0 - back), 1.2) * smoothstep(0.0, 0.05, back) * vShip.z;
   if (a < 0.01) discard;
-  gl_FragColor = vec4(vec3(0.90, 0.97, 0.95) * a, a);
+  gl_FragColor = vec4(mix(vec3(0.90, 0.97, 0.95), vec3(0.34, 0.45, 0.62), uNight) * a, a);
   ${GLASS}
 }`;
 

@@ -268,7 +268,7 @@ ${PLACE}
   float turn = bed > 0.0 ? fract(dot(floor(iA.xz), vec2(0.754877, 0.56984))) * 0.75 : 0.35;
   lamp = smoothstep(turn, turn + 0.25, uLamps);
   // Some of that light comes back from the walls and the ground around.
-  if (bed > 0.0 && bed < 1.5) vRest += base * vec3(1.0, 0.60, 0.27) * lamp * vGain * 0.42 * open * exp(-max(spot.y, 0.0) * 0.55) * (1.0 - vChar);
+  if (bed > 0.0 && bed < 1.5) vRest += base * vec3(1.0, 0.60, 0.27) * lamp * vGain * 0.18 * open * exp(-max(spot.y, 0.0) * 0.55) * (1.0 - vChar);
 #endif
   // Above a half burns by day too: fires, neon. Up to it are lamps and what they shine on, lit
   // after dark only. A half itself is stored as 0.504.
