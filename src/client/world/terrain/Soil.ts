@@ -243,7 +243,8 @@ export class Soil {
         const v = dx * s + dz * c;
         const o = (j * width + i) * 4;
         const most = (k: number, value: number) => {
-          if (value * 255 > data[o + k]) data[o + k] = value * 255;
+          // Past 255 a byte starts over.
+          data[o + k] = Math.max(data[o + k], Math.min(255, value * 255));
         };
         most(3, printAt(foot, foot.shade, u, v));
         if (wild) continue;

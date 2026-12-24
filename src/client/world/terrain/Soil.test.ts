@@ -110,6 +110,14 @@ describe("soil", () => {
     expect(at(60, 45, 3)).toBeGreaterThan(200);
   });
 
+  it("shows the most trodden earth as bare, not as grass", () => {
+    const soil = world();
+    const [none, all] = [0, 1].map((v) => new Float32Array(32 * 32).fill(v));
+    soil.imprint(7, 60, 45, 0, 2, { side: 32, laid: none, worn: all, shade: none }, false);
+    soil.update();
+    expect((soil.texture.image.data as Uint8Array)[tile(60, 45) * 4]).toBe(255);
+  });
+
   it("plows whole plots around a city", () => {
     const soil = world();
     soil.settle(tile(60, 45), 3, 1, 9);
