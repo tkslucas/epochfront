@@ -1,8 +1,9 @@
 import { assetUrl } from "@openfront/shared/AssetUrls";
 import { GameEvent } from "@openfront/shared/EventBus";
-import type { CueName } from "../audio";
+import { CUE_NAMES, type CueName } from "./Cues";
 
 export type SoundEffect =
+  | CueName
   | "ka-ching"
   | "conquered"
   | "catapult-launch"
@@ -39,11 +40,12 @@ export type SoundEffect =
   | "transport-ship"
   | "nuke-warning"
   | "spawn"
-  | "game-start"
-  | "victory"
-  | "defeat";
+  | "game-start";
 
-export const soundEffectUrls: ReadonlyMap<SoundEffect, string> = new Map([
+export const soundEffectUrls: ReadonlyMap<SoundEffect, string> = new Map<
+  SoundEffect,
+  string
+>([
   ["ka-ching", assetUrl("sounds/effects/ka-ching.mp3")],
   ["conquered", assetUrl("sounds/effects/conquered.mp3")],
   ["catapult-launch", assetUrl("sounds/effects/catapult-launch.mp3")],
@@ -83,8 +85,9 @@ export const soundEffectUrls: ReadonlyMap<SoundEffect, string> = new Map([
   ["nuke-warning", assetUrl("sounds/effects/nuke-warning.mp3")],
   ["spawn", assetUrl("sounds/effects/spawn.mp3")],
   ["game-start", assetUrl("sounds/effects/game-start.mp3")],
-  ["victory", assetUrl("sounds/effects/victory.mp3")],
-  ["defeat", assetUrl("sounds/effects/defeat.mp3")],
+  ...CUE_NAMES.map(
+    (name) => [name, assetUrl(`sounds/cues/${name}.mp3`)] as const,
+  ),
 ]);
 
 export type AmbienceTrack = "city" | "factory" | "missile-silo" | "sam-silo";
@@ -96,7 +99,7 @@ export const ambienceUrls: ReadonlyMap<AmbienceTrack, string> = new Map([
   ["sam-silo", assetUrl("sounds/ambience/sam-silo.mp3")],
 ]);
 
-/** Plays one of the soundtrack's own cues. */
+/** Plays one of the soundtrack's own cues, for which the music steps back. */
 export class PlayCueEvent implements GameEvent {
   constructor(public readonly cue: CueName) {}
 }
@@ -105,17 +108,15 @@ export class PlaySoundEffectEvent implements GameEvent {
   constructor(public readonly effect: SoundEffect) {}
 }
 
-/**
- * Mixer channel a cue plays on. "master" is the global trim and "music" is
- * owned by the two looping tracks, so neither is ever a cue's channel.
- */
 /** The kinds of sound there are. */
 export type PlayableCategory =
   | "music"
   | "effects"
   | "alerts"
+  | "moments"
   | "ambience"
   | "interface";
+/** Music is streamed by itself, so it is never a cue's channel. */
 export type CueCategory = Exclude<PlayableCategory, "music">;
 
 // Exhaustive by type: adding a SoundEffect without a channel fails to compile.
@@ -126,6 +127,10 @@ const CUE_CATEGORY: Record<SoundEffect, Exclude<CueCategory, "ambience">> = {
   "click-2": "interface",
   "click-3": "interface",
   slider: "interface",
+  open: "interface",
+  close: "interface",
+  deny: "interface",
+  place: "interface",
 
   // Alerts — things the player needs to know, which is why they stay audible
   // when the window is unfocused unless that is turned off.
@@ -135,6 +140,29 @@ const CUE_CATEGORY: Record<SoundEffect, Exclude<CueCategory, "ambience">> = {
   "alliance-declined": "alerts",
   "alliance-broken": "alerts",
   message: "alerts",
+  alarm: "alerts",
+  intruder: "alerts",
+
+  // Moments — the soundtrack's cues, which no burst of effects may cut short.
+  "age-medieval": "moments",
+  "age-renaissance": "moments",
+  "age-modern": "moments",
+  "age-space": "moments",
+  conquest: "moments",
+  countdown: "moments",
+  defeat: "moments",
+  eureka: "moments",
+  golden_age: "moments",
+  landmark: "moments",
+  resource: "moments",
+  tech: "moments",
+  victory: "moments",
+  village: "moments",
+  voyage: "moments",
+  wonder_built: "moments",
+  wonder_lost: "moments",
+  wonder_started: "moments",
+  wonder_taken: "moments",
 
   // Effects — the world and the player's own actions.
   "atom-launch": "effects",
@@ -163,8 +191,6 @@ const CUE_CATEGORY: Record<SoundEffect, Exclude<CueCategory, "ambience">> = {
   "transport-ship": "effects",
   spawn: "effects",
   "game-start": "effects",
-  victory: "effects",
-  defeat: "effects",
 };
 
 /** Channel of a cue. A pure function of the name — call sites never choose. */

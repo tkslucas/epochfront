@@ -3,12 +3,12 @@
   "name": "epochfront-three-paths",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-08",
-  // Only /api and /ws run code; everything else is a file or index.html.
+  // Only /api, /ws and music run code; everything else is a file or index.html.
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/ws/*"],
+    "run_worker_first": ["/api/*", "/ws/*", "/assets/*.m4a"],
   },
   // Must match the client in dist: wrangler deploy --var BUILD:<id>
   "vars": { "BUILD": "dev" },

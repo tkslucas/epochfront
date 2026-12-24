@@ -1,4 +1,5 @@
 import { html, type TemplateResult } from "lit";
+import { LICENSES, PIECES } from "../sound/music/pieces";
 import { sheet } from "./modal";
 
 export const SOURCE = "https://github.com/tkslucas/epochfront/tree/three-paths";
@@ -11,6 +12,19 @@ const link = (href: string, text: string) =>
 const row = (what: string, who: unknown) =>
   html`<dt class="hm-label pt-0.5">${what}</dt>
     <dd>${who}</dd>`;
+
+/** A line for each source, with its pieces. */
+function music(): TemplateResult[] {
+  const sources = [...new Set(PIECES.map((p) => p.by))];
+  return sources.map((by) => {
+    const pieces = PIECES.filter((p) => p.by === by);
+    const { license } = pieces[0];
+    return html`<p class="mb-1">
+      ${pieces.map((p, i) => [i > 0 ? ", " : "", link(p.page, p.title)])}:
+      ${by}, ${link(LICENSES[license], license)}
+    </p>`;
+  });
+}
 
 export function credits(close: () => void): TemplateResult {
   return sheet({
@@ -32,6 +46,13 @@ export function credits(close: () => void): TemplateResult {
         "Maps, sounds",
         html`Real places and some sounds by OpenFront,
         ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}`,
+      )}
+      ${row("Music", music())}
+      ${row(
+        "Cues",
+        html`Made with
+        ${link("https://github.com/sgossner/VSCO-2-CE", "VSCO 2 Community Edition")}
+        by Versilian Studios`,
       )}
       ${row(
         "Icons",

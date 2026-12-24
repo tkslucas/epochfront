@@ -17,9 +17,10 @@ import {
 
 /** How loud each kind of sound is beside the others. */
 const LEVELS: Record<PlayableCategory, number> = {
-  music: 0.5,
+  music: 0.58,
   effects: 0.6,
   alerts: 0.7,
+  moments: 0.65,
   ambience: 0.35,
   interface: 0.4,
 };
@@ -28,6 +29,7 @@ const PLAYABLE: readonly PlayableCategory[] = [
   "music",
   "effects",
   "alerts",
+  "moments",
   "ambience",
   "interface",
 ];
@@ -41,24 +43,6 @@ export function perceptualGain(position: number): number {
   const clamped = Math.max(0, Math.min(1, position));
   return clamped * clamped;
 }
-
-/**
- * Fixed per-channel trim, applied under the player's slider.
- *
- * The sound designer re-bounced the delivery 2 dB down, so effects need no
- * further attenuation — the -5 dB that used to sit here was written for the
- * older masters and stacked with the re-bounce. Music is the only material
- * whose inter-sample peaks still exceed 0 dBFS (+0.11 and +0.19 dBTP), so it
- * is the one channel that takes a trim. Ambience is attenuated by the zoom
- * envelope in AmbienceController, not here.
- */
-const CATEGORY_TRIM: Record<PlayableCategory, number> = {
-  music: 0.89, // -1 dB
-  effects: 1,
-  alerts: 1,
-  ambience: 1,
-  interface: 1,
-};
 
 /**
  * Limiter, not compressor: a hard knee leaves everything below the threshold
@@ -79,6 +63,7 @@ const LIMITER_RELEASE_S = 0.25;
 const BUDGET: Record<CueCategory, number> = {
   effects: 6,
   alerts: 3,
+  moments: 2,
   interface: 4,
   ambience: 2,
 };
@@ -121,7 +106,7 @@ export class AudioMixer {
   private volume: number;
   private focused = true;
   private ambienceEnvelope = 1;
-  /** Loops (music, ambience) whose volume must follow their channel. */
+  /** Loops (ambience) whose volume must follow their channel. */
   private registered = new Map<Howl, PlayableCategory>();
   private cache = new Map<SoundEffect, Howl>();
   private active: ActiveSound[] = [];
@@ -143,25 +128,9 @@ export class AudioMixer {
    * Splices a limiter between Howler's master gain and the speakers, so a
    * burst of concurrent cues cannot clip.
    *
-   * It covers the cue channels and ambience, and -- everywhere streamsMusic()
-   * is true -- NOT the music. Howler has no createMediaElementSource anywhere
-   * in it, so the only connection into the graph is the Web Audio path and a
-   * streamed music Howl plays straight out of its media element past all of
-   * this.
-   *
-   * That gap is acceptable and worth being explicit about rather than letting
-   * the name imply otherwise. The music is a mastered stereo bounce already
-   * carrying a -1 dB trim and only ever one track plays at a time; the summing
-   * risk was always the cue layer, where the per-channel budgets allow up to
-   * 16 voices at once with nothing holding the sum down.
-   *
-   * On a volume-locked browser the music IS routed through here, because it has
-   * to be Web Audio to have a working volume at all. This is deliberate: at the
-   * default music slider the track peaks around -13 dBFS, far below the -3 dB
-   * threshold, so the limiter is transparent. It only engages with the slider
-   * near the top, where this bounce's inter-sample peaks (+0.11 and +0.19
-   * dBTP) clear the threshold -- and a couple of dB of reduction shared with
-   * the cues is the better failure than letting the sum clip.
+   * It covers the cue channels and ambience, not the music, which plays in a
+   * context of its own: the summing risk is the cue layer, where the budgets
+   * allow many voices at once.
    *
    * This is not a level control. No make-up gain, and no reduction: headroom
    * is the -2 dB re-bounce's job, this is only for concurrency.
@@ -215,11 +184,11 @@ export class AudioMixer {
 
   // ---------------------------------------------------------------- volumes
 
-  /** Final gain for a channel: level, trim, and silence in the background. */
+  /** Final gain for a channel: level, and silence in the background. */
   volumeFor(category: PlayableCategory): number {
     const level = this.focused ? perceptualGain(LEVELS[category]) : 0;
     const envelope = category === "ambience" ? this.ambienceEnvelope : 1;
-    return level * CATEGORY_TRIM[category] * envelope;
+    return level * envelope;
   }
 
   /** A channel's gain with the master in, for sound made outside Howler. */
@@ -383,6 +352,11 @@ export class AudioMixer {
     // is permanently a voice poorer. Howler emits playerror with the sound's
     // own id, so it matches an id-bound listener like the other two.
     howl.once("playerror", release, id);
+  }
+
+  /** Loads sounds that must answer at once, before they are first needed. */
+  prepare(names: readonly SoundEffect[]): void {
+    for (const name of names) this.load(name);
   }
 
   private load(name: SoundEffect): Howl | null {

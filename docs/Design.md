@@ -42,23 +42,22 @@ The usual rules are one card on the first screen; the other two carry twists suc
 
 ## Data
 
-
 All content is data in `packages/engine-api/src/epoch/`: paths, ages, techs, golden ages, wonders, civs, resources, landmarks, buildings. `State.ts` is what the engine tells the client (`GameUpdateType.Epoch`). Rules both sides compute live in `packages/engine-lib/src/epoch/`.
 
 ## Layout
 
-| Path | What |
-| --- | --- |
-| `packages/engine*` | Simulation. Deterministic: seeded PRNG, `DetMath`, no DOM, no dates |
-| `packages/engine-lib/src/worldgen` | Generated worlds from a seed |
-| `packages/shared/src/Protocol.ts` | Client and room messages, room settings |
-| `src/worker` | Cloudflare Worker and Durable Objects: rooms relay turns, they don't simulate |
-| `src/client/world` | 3D renderer (three.js) |
-| `src/client/world/models` | Procedural geometry |
-| `src/client/hud` | In-game interface (Lit): map bottom left, news bottom right, gold, troops and science over the build bar |
-| `src/client/home` | Home page and lobby |
-| `src/client/audio` | Generated music and cues |
-| `src/client/render` | OpenFront's 2D renderer, for machines without a graphics card |
+| Path                               | What                                                                                                     |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `packages/engine*`                 | Simulation. Deterministic: seeded PRNG, `DetMath`, no DOM, no dates                                      |
+| `packages/engine-lib/src/worldgen` | Generated worlds from a seed                                                                             |
+| `packages/shared/src/Protocol.ts`  | Client and room messages, room settings                                                                  |
+| `src/worker`                       | Cloudflare Worker and Durable Objects: rooms relay turns, they don't simulate                            |
+| `src/client/world`                 | 3D renderer (three.js)                                                                                   |
+| `src/client/world/models`          | Procedural geometry                                                                                      |
+| `src/client/hud`                   | In-game interface (Lit): map bottom left, news bottom right, gold, troops and science over the build bar |
+| `src/client/home`                  | Home page and lobby                                                                                      |
+| `src/client/sound`                 | Mixer, effects and cues; `music` picks and streams the soundtrack                                        |
+| `src/client/render`                | OpenFront's 2D renderer, for machines without a graphics card                                            |
 
 ## Look
 
@@ -77,29 +76,38 @@ A cartographer's map that comes alive: a warm, sunlit tabletop diorama, never gr
 - **Type:** IM Fell English for titles and map names, Alegreya Sans for everything else, tabular numbers.
 - Icons are from game-icons.net (CC BY 3.0) by the names in the data files.
 
+## Sound
+
+Recordings of real players, one soundtrack that grows with the ages: lyre, flute and frame drum, then lute, whistle and choir, a baroque orchestra, a symphony orchestra, and that orchestra with something wide around it.
+
+- **An age** has its own playlist (`sound/music/pieces.ts`). It opens with the first piece, then goes on at random, with some quiet between pieces.
+- **Learning an age** fades the old piece out, plays the age's cue, then starts the new one.
+- **War** has bolder playlists, one of blades and one of guns. It takes a few seconds of heavy fighting to start and a long calm to end (`WarWatch.ts`).
+- **Pieces** are streamed, one at a time, and set to -18 LUFS. Cues step in front of them.
+
 ## How the world is drawn
 
 Everything is drawn straight to the screen, without passes over the finished picture. No models or textures are loaded: all are made by code, at the start or shortly before they are needed.
 
-| Where, in `src/client/world` | What |
-| --- | --- |
-| `light.glsl`, `Grade.ts` | Light by day and night, haze and the film curve that ground, trees and models share |
-| `terrain/ground.frag.glsl` | Land, water and borders, all in one shader over a height map |
-| `land.glsl` | The colors of land by climate, which the ground and the lawns of models share |
-| `terrain/Field.ts` | Heights, level places for buildings, and shores filled in where one overhangs the sea. Only drawn: to the game it is still sea |
-| `terrain/Soil.ts`, `Trail.ts` | Ways, fields, and the prints of models. The plots must match `tilled` in the ground shader |
-| `models/kit/Footprint.ts` | What a model is from above: paving and water, worn earth, shade. Its floor lies just under the ground, which is drawn after it and lets paving and water through. Paint a lawn or a hill with `asLand` for it to take the land's color |
-| `terrain/Trees.ts`, `Forest.ts` | Tree shapes, and where they stand |
-| `models/kit` | What models are built from: `Mesh`, `Parts`, `Props`, `Nature`, and `Paint` for color, grain, gloss and glow |
-| `models/kit/Bake.ts` | Packs a model for the GPU and bakes in the shade its parts throw on each other |
-| `models/kit/Motion.ts`, `Life.ts` | What moves by itself: sails, flags and cranes, and the people, carts, boats and birds about. `m.move(motion, draw)` hangs what `draw` adds on a joint; draw additions in `m.aside` so that the rest keeps its dice |
-| `models/index.ts` | Every model by name, and `padOf`: the ground each building covers, kept level and free of trees |
-| `models/structures` | Buildings, one drawing for each of the five ages, `Siege.ts` for forts that have turned |
-| `actors/core/Models.ts` | Draws all models of one shape at once |
-| `actors/core/Stir.ts` | Moves the parts that hang on joints, in the vertex shader. Only near models draw them with it, as it costs a lot; from below 9 pixels a unit all is still and people are gone |
-| `actors/core/Lod.ts` | Simpler versions of models for afar. What buildings may turn into next is made ahead, a little a frame |
-| `actors/core/Sunlight.ts` | The shadow map, drawn for every other frame |
-| `actors/things/Helm.ts` | Turns the engine's tile paths into the smooth courses boats are seen on |
+| Where, in `src/client/world`      | What                                                                                                                                                                                                                                   |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `light.glsl`, `Grade.ts`          | Light by day and night, haze and the film curve that ground, trees and models share                                                                                                                                                    |
+| `terrain/ground.frag.glsl`        | Land, water and borders, all in one shader over a height map                                                                                                                                                                           |
+| `land.glsl`                       | The colors of land by climate, which the ground and the lawns of models share                                                                                                                                                          |
+| `terrain/Field.ts`                | Heights, level places for buildings, and shores filled in where one overhangs the sea. Only drawn: to the game it is still sea                                                                                                         |
+| `terrain/Soil.ts`, `Trail.ts`     | Ways, fields, and the prints of models. The plots must match `tilled` in the ground shader                                                                                                                                             |
+| `models/kit/Footprint.ts`         | What a model is from above: paving and water, worn earth, shade. Its floor lies just under the ground, which is drawn after it and lets paving and water through. Paint a lawn or a hill with `asLand` for it to take the land's color |
+| `terrain/Trees.ts`, `Forest.ts`   | Tree shapes, and where they stand                                                                                                                                                                                                      |
+| `models/kit`                      | What models are built from: `Mesh`, `Parts`, `Props`, `Nature`, and `Paint` for color, grain, gloss and glow                                                                                                                           |
+| `models/kit/Bake.ts`              | Packs a model for the GPU and bakes in the shade its parts throw on each other                                                                                                                                                         |
+| `models/kit/Motion.ts`, `Life.ts` | What moves by itself: sails, flags and cranes, and the people, carts, boats and birds about. `m.move(motion, draw)` hangs what `draw` adds on a joint; draw additions in `m.aside` so that the rest keeps its dice                     |
+| `models/index.ts`                 | Every model by name, and `padOf`: the ground each building covers, kept level and free of trees                                                                                                                                        |
+| `models/structures`               | Buildings, one drawing for each of the five ages, `Siege.ts` for forts that have turned                                                                                                                                                |
+| `actors/core/Models.ts`           | Draws all models of one shape at once                                                                                                                                                                                                  |
+| `actors/core/Stir.ts`             | Moves the parts that hang on joints, in the vertex shader. Only near models draw them with it, as it costs a lot; from below 9 pixels a unit all is still and people are gone                                                          |
+| `actors/core/Lod.ts`              | Simpler versions of models for afar. What buildings may turn into next is made ahead, a little a frame                                                                                                                                 |
+| `actors/core/Sunlight.ts`         | The shadow map, drawn for every other frame                                                                                                                                                                                            |
+| `actors/things/Helm.ts`           | Turns the engine's tile paths into the smooth courses boats are seen on                                                                                                                                                                |
 
 See the models side by side with `npx vite -c src/client/world/models/preview/vite.config.ts`. `models.test.ts` has the limits on their size and triangles. To see one move: `node src/client/world/actors/harness/shoot.mjs alive:City-1-12:60`, or `turns:City-1:36` for how it is built, taken and lost.
 

@@ -1,18 +1,25 @@
 import type { Moment } from "@openfront/engine-api/epoch/State";
 import { PlayerType } from "@openfront/engine-api/game/GameTypes";
 import type { EventBus } from "@openfront/shared/EventBus";
-import { type CueName, type Mood, Score } from "../audio";
 import type { Controller } from "../Controller";
 import { all, type Cleanup, on } from "../Lifecycle";
 import type { AudioMixer } from "../sound/AudioMixer";
-import { PlayCueEvent } from "../sound/Sounds";
+import { type CueName, duckFor } from "../sound/Cues";
+import type { Turn } from "../sound/music/Jukebox";
+import { Music } from "../sound/music/Music";
+import { playlistFor } from "../sound/music/pieces";
+import { WarWatch } from "../sound/music/WarWatch";
+import { PlayCueEvent, type SoundEffect } from "../sound/Sounds";
 import type { GameView, PlayerView } from "../view";
 
 /** Loudest news first: one tick plays one cue. */
 const NEWS: readonly CueName[] = [
   "victory",
   "defeat",
-  "age",
+  "age-space",
+  "age-modern",
+  "age-renaissance",
+  "age-medieval",
   "wonder_built",
   "golden_age",
   "countdown",
@@ -29,17 +36,34 @@ const NEWS: readonly CueName[] = [
   "resource",
 ];
 
-const HEAT: Record<Mood, number> = { calm: 0, golden: 1, tense: 2, war: 3 };
-/** Ticks a mood lasts before a quieter one may follow. */
-const SETTLE = 150;
-/** Fighting real rivals with this share of our troops is a war. */
-const WAR = 0.12;
+/** What learning each age sounds like. Nobody learns the first. */
+const AGE_CUES: readonly (CueName | null)[] = [
+  null,
+  "age-medieval",
+  "age-renaissance",
+  "age-modern",
+  "age-space",
+];
+
+/** Answers to the player's own hand, which must not wait for a download. */
+const PROMPT: readonly SoundEffect[] = [
+  "click",
+  "open",
+  "close",
+  "deny",
+  "place",
+];
+
+/** Leaves room for the age's cue to be heard on its own. */
+const NEW_AGE: Turn = { fade: 2.5, pause: 6.5 };
+const TO_WAR: Turn = { fade: 3, pause: 1.5 };
+const TO_PEACE: Turn = { fade: 6, pause: 10 };
 
 /** Plays the soundtrack to the game: its age, how it is going, its news. */
 export class ScoreController implements Controller {
-  private readonly score = new Score();
-  private mood: Mood = "calm";
-  private moodSince = 0;
+  private readonly music = new Music();
+  private readonly watch = new WarWatch();
+  private war = false;
   private age = 0;
   /** Whoever is counting down to a victory by star or by wonder. */
   private readonly closing = new Set<number>();
@@ -54,24 +78,23 @@ export class ScoreController implements Controller {
   ) {}
 
   init(): Cleanup {
-    const levels = () => {
-      // The score applies the loudness curve itself.
-      this.score.setVolume("music", Math.sqrt(this.mixer.level("music")));
-      this.score.setVolume("cues", Math.sqrt(this.mixer.level("effects")));
+    const level = () => this.music.setLevel(this.mixer.level("music"));
+    const wake = () => {
+      this.music.wake();
+      this.mixer.prepare(PROMPT);
     };
-    levels();
-    this.score.start(this.age);
-    const wake = () => void this.score.resume().catch(() => {});
+    level();
+    this.music.turnTo(playlistFor(this.age, this.war), NEW_AGE);
     if (navigator.userActivation?.hasBeenActive === true) wake();
     return all(
-      () => this.score.dispose(),
-      this.mixer.onChange(levels),
-      this.bus.on(PlayCueEvent, (e) => this.score.cue(e.cue)),
+      () => this.music.dispose(),
+      this.mixer.onChange(level),
+      this.bus.on(PlayCueEvent, (e) => this.cue(e.cue)),
       on(document, "pointerdown", wake, { capture: true }),
       on(document, "keydown", wake, { capture: true }),
       on(document, "click", (e) => {
         const button = (e.target as Element | null)?.closest?.("button, a");
-        if (button) this.score.cue("click");
+        if (button) this.mixer.play("click");
       }),
     );
   }
@@ -92,12 +115,25 @@ export class ScoreController implements Controller {
     }
     const end = this.ending(me);
     if (end !== null) news.add(end);
-    const cue = NEWS.find((name) => news.has(name));
-    if (cue !== undefined && this.live()) this.score.cue(cue);
-
     const age = me?.age() ?? 0;
-    if (age !== this.age) this.score.setAge((this.age = age));
-    this.settle(this.feel(me));
+    const learned = age > this.age ? AGE_CUES[age] : null;
+    if (learned) news.add(learned);
+    const cue = NEWS.find((name) => news.has(name));
+    if (cue !== undefined && this.live()) this.cue(cue);
+
+    const war = this.watch.watch(this.heat(me), performance.now() / 1000);
+    const turn = age !== this.age ? NEW_AGE : war ? TO_WAR : TO_PEACE;
+    if (age === this.age && war === this.war) return;
+    this.age = age;
+    this.war = war;
+    this.music.turnTo(playlistFor(age, war), turn);
+  }
+
+  private cue(name: CueName): void {
+    // Before a gesture nothing sounds, and it would be stale after one.
+    if (navigator.userActivation?.hasBeenActive === false) return;
+    this.mixer.play(name);
+    this.music.duck(duckFor(name));
   }
 
   private hear(m: Moment, me: number): CueName | null {
@@ -129,6 +165,7 @@ export class ScoreController implements Controller {
       case "spy_caught":
       case "takeover":
       case "abandoned":
+      case "age": // Heard from the age itself.
         return null;
       default:
         return m.kind;
@@ -143,8 +180,10 @@ export class ScoreController implements Controller {
     return victory?.player === me.smallID() ? "victory" : "defeat";
   }
 
-  private feel(me: PlayerView | null): Mood {
-    if (me === null || !me.isAlive() || this.game.gameOver()) return "calm";
+  /** Troops fighting real rivals over our own; a countdown is war as well. */
+  private heat(me: PlayerView | null): number {
+    if (me === null || !me.isAlive() || this.game.gameOver()) return 0;
+    if (this.closing.size > 0) return 1;
     const rival = (smallID: number) => {
       const p = this.game.playerBySmallID(smallID);
       return p.isPlayer() && (p as PlayerView).type() !== PlayerType.Bot;
@@ -156,21 +195,6 @@ export class ScoreController implements Controller {
     for (const a of me.outgoingAttacks()) {
       if (rival(a.targetID)) clash += a.troops;
     }
-    if (clash > me.troops() * WAR) return "war";
-    if ((me.epoch()?.edict ?? null) !== null) return "golden";
-    return clash > 0 || this.closing.size > 0 ? "tense" : "calm";
-  }
-
-  private settle(mood: Mood): void {
-    const now = this.game.ticks();
-    if (mood === this.mood) {
-      this.moodSince = now;
-      return;
-    }
-    const quieter = HEAT[mood] < HEAT[this.mood];
-    if (quieter && now - this.moodSince < SETTLE) return;
-    this.mood = mood;
-    this.moodSince = now;
-    this.score.setMood(mood);
+    return clash / Math.max(1, me.troops());
   }
 }

@@ -6,6 +6,7 @@ import {
 import { z } from "zod";
 import { directory } from "./DirectoryObject";
 import { newID, newSeed } from "./Ids";
+import { music, MUSIC_PATH } from "./Music";
 import { readable } from "./RoomList";
 import { type RoomObject, WORKER_BUILD } from "./RoomObject";
 
@@ -26,6 +27,7 @@ export default {
   async fetch(request, env): Promise<Response> {
     const { pathname } = new URL(request.url);
     try {
+      if (MUSIC_PATH.test(pathname)) return await music(request, env.ASSETS);
       if (pathname === "/api/rooms") {
         if (request.method === "GET") {
           return json((await directory(env).rooms()).filter(readable));
