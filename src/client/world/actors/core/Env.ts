@@ -13,6 +13,7 @@ import {
 import { onReducedMotionChange, prefersReducedMotion } from "../../../utilities/ReducedMotion";
 import type { WorldContext } from "../../context";
 import { joints } from "../../models/kit/Joints";
+import { skyOf, type SkyUniforms } from "../../sky/Daylight";
 
 /** What the ground may offer beyond the contract. */
 interface Extras {
@@ -28,16 +29,12 @@ export class Env {
   tick = 0;
   /** Seconds a tick takes at the current speed. */
   tickLength = 0.1;
-  readonly uniforms: {
+  readonly uniforms: SkyUniforms & {
     uTime: { value: number };
     uClock: { value: number };
     /** Runs on while life goes on: it stops where less motion is asked for. */
     uAlive: { value: number };
     uJoints: { value: Texture };
-    uSun: WorldContext["uniforms"]["uSun"];
-    uSunColor: WorldContext["uniforms"]["uSunColor"];
-    uSkyColor: WorldContext["uniforms"]["uSkyColor"];
-    uNight: { value: number };
     uFogMap: { value: unknown };
     uMapSize: WorldContext["uniforms"]["uMapSize"];
     uHeightMap: { value: Texture };
@@ -83,7 +80,6 @@ export class Env {
     const u = context.uniforms as WorldContext["uniforms"] & {
       uHeightMap?: { value: Texture };
       uFogSize?: { value: { x: number; y: number } };
-      uNight?: { value: number };
       uComplete?: { value: boolean };
       uShadowMap?: { value: Texture | null };
       uShadowMatrix?: { value: Matrix4 };
@@ -94,14 +90,11 @@ export class Env {
     this.shadowed = u.uShadowMap !== undefined;
     this.version = this.extras.terrainVersion?.() ?? -1;
     this.uniforms = {
+      ...skyOf(u),
       uTime: u.uTime,
       uClock: { value: 0 },
       uAlive: { value: 0 },
       uJoints: { value: joints },
-      uSun: u.uSun,
-      uSunColor: u.uSunColor,
-      uSkyColor: u.uSkyColor,
-      uNight: u.uNight ?? { value: 0 },
       uFogMap: u.uFogMap,
       uMapSize: u.uMapSize,
       uHeightMap: u.uHeightMap ?? { value: this.bake() },
@@ -204,14 +197,21 @@ export class Env {
       p[i * 4 + 2] = c * k;
       p[i * 4 + 3] = d * k;
     }
+    const { uSun, uShadowOn } = this.uniforms;
+    const sun = uSun.value;
+    const long = uShadowOn.value > 0 ? 0.8 / sun.y : 0;
+    for (let i = 0; i < 5; i++) this.reach[i] = 1 + Math.max(0, -(p[i * 4] * sun.x + p[i * 4 + 2] * sun.z) * long);
   }
 
+  /** Whether a thing or the shadow it throws is in view. */
   visible(x: number, y: number, z: number, r: number): boolean {
     const p = this.planes;
     for (let i = 0; i < 20; i += 4)
-      if (p[i] * x + p[i + 1] * y + p[i + 2] * z + p[i + 3] < -r) return false;
+      if (p[i] * x + p[i + 1] * y + p[i + 2] * z + p[i + 3] < -r * this.reach[i >> 2]) return false;
     return true;
   }
+  /** By how much shadows widen what lies outside each side of the view. */
+  private readonly reach = new Float32Array(5).fill(1);
 
   /** CSS pixels one unit covers at a place. */
   pixelsAt(x: number, y: number, z: number): number {

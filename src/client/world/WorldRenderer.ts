@@ -15,7 +15,6 @@ import {
   Texture,
   UnsignedByteType,
   Vector2,
-  Vector3,
   Vector4,
   WebGLRenderer,
 } from "three";
@@ -57,6 +56,8 @@ import { Names } from "./labels/Names";
 import { padOf } from "./models";
 import { footprintOf } from "./models/kit/Footprint";
 import { Quality } from "./Quality";
+import { Daylight } from "./sky/Daylight";
+import { type Lamp, Lamps } from "./sky/Lamps";
 import { Climate } from "./terrain/Climate";
 import { Field, type Rect } from "./terrain/Field";
 import { Forest } from "./terrain/Forest";
@@ -68,9 +69,14 @@ import { MAX_PLAYERS, STAMPS, Territory } from "./territory/Territory";
 import type { WorldTransform } from "./WorldTransform";
 
 const OWNER = 0xfff;
-/** Light from above and all around: the sun's, and the moon's. */
-const DAY = [new Color(1.62, 1.36, 0.98), new Color(0.5, 0.62, 0.76)];
-const NIGHT = [new Color(0.54, 0.62, 0.8), new Color(0.26, 0.33, 0.46)];
+/** How brightly what is built lights the ground at night. */
+const LAMPS: Partial<Record<string, number>> = {
+  [UnitType.City]: 0.9,
+  [UnitType.Wonder]: 1,
+  [UnitType.Port]: 0.8,
+  [UnitType.Factory]: 0.8,
+  [UnitType.Spaceport]: 1,
+};
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -99,7 +105,8 @@ export class WorldRenderer implements MapView, WorldContext {
   readonly camera;
   readonly width: number;
   readonly height: number;
-  readonly sun = new Vector3(-0.56, 0.62, -0.55).normalize();
+  readonly daylight = new Daylight();
+  readonly sun = this.daylight.uniforms.uSun.value;
   readonly quality: Quality;
   readonly uniforms;
 
@@ -107,6 +114,7 @@ export class WorldRenderer implements MapView, WorldContext {
   private readonly climate: Climate;
   private readonly soil: Soil;
   private readonly relight: Relight;
+  private readonly lamps: Lamps;
   private readonly territory: Territory;
   private readonly ground: Ground;
   private readonly fogTexture: DataTexture;
@@ -128,8 +136,8 @@ export class WorldRenderer implements MapView, WorldContext {
   private altGoal = 0;
   private grid = 0;
   private gridGoal = 0;
-  /** 0 by day, 1 by night; null before the first frame. */
-  private night: number | null = null;
+  /** 1 under a dark interface, for the paper; null before the first frame. */
+  private dark: number | null = null;
   private fogVersion = 0;
   private groundVersion = 0;
   private time = 0;
@@ -196,15 +204,18 @@ export class WorldRenderer implements MapView, WorldContext {
       this.field.texture,
       this.width,
       this.height,
-      this.sun,
     );
+    this.lamps = new Lamps(this.renderer, this.width, this.height, (x, z) =>
+      this.seenAt(x, z),
+    );
+    const { uniforms: sky } = this.daylight;
+    sky.uHorizon.value = this.relight.horizon;
+    sky.uGlow.value = this.lamps.texture;
 
     this.uniforms = {
+      ...sky,
       uTime: { value: 0 },
-      uSun: { value: this.sun },
-      uSunColor: { value: DAY[0].clone() },
-      uSkyColor: { value: DAY[1].clone() },
-      uNight: { value: 0 },
+      uDark: { value: 0 },
       uFogMap: { value: this.fogTexture as Texture },
       uMapSize: { value: new Vector2(this.width, this.height) },
       uHeightMap: { value: this.field.texture as Texture },
@@ -290,6 +301,7 @@ export class WorldRenderer implements MapView, WorldContext {
       this.fogVersion = 0;
       this.fogTexture.needsUpdate = true;
       this.relight.draw();
+      this.lamps.forget();
       this.onContextRestored?.();
     };
     canvas.addEventListener("webglcontextlost", lost);
@@ -386,6 +398,11 @@ export class WorldRenderer implements MapView, WorldContext {
 
   // ---- Frames ----
 
+  /** Holds an hour, for pictures: `session.stage.view.hour = 0.6`. See Daylight. */
+  set hour(hour: number | null) {
+    this.daylight.held = hour;
+  }
+
   private resize(): void {
     const { width, height } = this.transform.boundingRect();
     this.renderer.setSize(width, height, false);
@@ -412,6 +429,7 @@ export class WorldRenderer implements MapView, WorldContext {
     if (this.fogVersion !== this.exploration.version) {
       this.fogVersion = this.exploration.version;
       this.fogTexture.needsUpdate = true;
+      this.revealed = true;
     }
     const { scale } = transform;
     u.uTime.value = this.time;
@@ -435,7 +453,9 @@ export class WorldRenderer implements MapView, WorldContext {
     g.uGrid.value = this.grid +=
       (Math.max(this.gridGoal, this.altGoal) - this.grid) * k;
     this.glowOwner(k);
-    this.light(dt);
+    this.inkPaper(dt);
+    this.daylight.frame(dt, this.game.ticksSinceStart(), g.uPolitical.value);
+    this.lightLamps();
 
     this.territory.flush();
     if (this.shaking > 0.01) this.quake(dt);
@@ -450,7 +470,7 @@ export class WorldRenderer implements MapView, WorldContext {
       scale,
       transform.leaning(),
       quality.pixelRatio,
-      u.uNight.value,
+      u.uDark.value,
     );
     this.ornaments.mesh.visible = !this.exploration.complete;
     renderer.info.reset();
@@ -458,18 +478,26 @@ export class WorldRenderer implements MapView, WorldContext {
   }
   private readonly size = new Vector2();
 
-  /** Turns day into night, or back, over half a second. */
-  private light(dt: number): void {
+  /** The chart goes dark with the interface, over half a second. */
+  private inkPaper(dt: number): void {
     const goal = isDark() ? 1 : 0;
-    if (this.night === goal) return;
-    const from = this.night ?? goal;
+    if (this.dark === goal) return;
+    const from = this.dark ?? goal;
     const step = prefersReducedMotion() ? 1 : dt / 0.5;
-    this.night = from + Math.max(-step, Math.min(step, goal - from));
-    const { uniforms: u } = this;
-    u.uNight.value = this.night;
-    u.uSunColor.value.lerpColors(DAY[0], NIGHT[0], this.night);
-    u.uSkyColor.value.lerpColors(DAY[1], NIGHT[1], this.night);
+    this.dark = from + Math.max(-step, Math.min(step, goal - from));
+    this.uniforms.uDark.value = this.dark;
   }
+
+  private lightLamps(): void {
+    if (this.revealed && this.time - this.revealedAt > 0.5) {
+      this.revealed = false;
+      this.revealedAt = this.time;
+      this.lamps.forget();
+    }
+    this.lamps.frame(this.uniforms.uLamps.value);
+  }
+  private revealed = false;
+  private revealedAt = 0;
 
   private quake(dt: number): void {
     const { camera, shaking } = this;
@@ -530,7 +558,7 @@ export class WorldRenderer implements MapView, WorldContext {
       }
     }
     if (area.x1 <= area.x0) return;
-    this.relight.draw(field.rebuild(area));
+    this.relight.draw([field.rebuild(area)]);
     this.territory.load(this.tileState);
     this.groundVersion++;
     this.forest.replant();
@@ -624,9 +652,17 @@ export class WorldRenderer implements MapView, WorldContext {
       const pad = f.kind === "landmark" ? 7.8 : 2.8;
       if (f.gone) {
         this.forest.release(f.tile);
+        this.camps.delete(f.id);
         if (!this.built.has(f.tile)) this.moved(this.field.release(f.tile));
       } else {
         this.forest.clear(f.tile, pad);
+        if (f.kind === "village")
+          this.camps.set(f.id, {
+            ...this.middleOf(f.tile),
+            reach: 11,
+            strength: 0.6,
+            age: 0,
+          });
         if (!this.built.has(f.tile))
           this.moved(this.field.level(f.tile, pad, true));
       }
@@ -640,6 +676,7 @@ export class WorldRenderer implements MapView, WorldContext {
       }
     }
     this.dug();
+    this.placeLamps();
     this.actors.updateEpoch(epoch, game);
   }
 
@@ -688,6 +725,7 @@ export class WorldRenderer implements MapView, WorldContext {
     const { built } = this;
     const before = new Set(built);
     built.clear();
+    this.sites.length = 0;
     for (const u of units.values()) {
       if (!u.isActive || !STRUCTURE_TYPES.has(u.unitType)) continue;
       built.add(u.pos);
@@ -696,6 +734,13 @@ export class WorldRenderer implements MapView, WorldContext {
       this.forest.clear(u.pos, pad + 1.2);
       if (u.unitType !== UnitType.Port)
         this.moved(this.field.level(u.pos, pad, true));
+      if (!u.underConstruction)
+        this.sites.push({
+          ...this.middleOf(u.pos),
+          reach: pad * 2.2 + 7,
+          strength: LAMPS[u.unitType] ?? 0.55,
+          age: this.ageOf(u.ownerID),
+        });
       this.soil.settle(
         u.pos,
         pad - 1.5,
@@ -711,6 +756,24 @@ export class WorldRenderer implements MapView, WorldContext {
     this.dug();
   }
   private readonly built = new Set<number>();
+  private readonly sites: Lamp[] = [];
+  private readonly camps = new Map<number, Lamp>();
+  private lit = 0;
+
+  private middleOf(tile: number): { x: number; z: number } {
+    const x = tile % this.width;
+    return { x: x + 0.5, z: (tile - x) / this.width + 0.5 };
+  }
+
+  private placeLamps(): void {
+    const lamps = [...this.sites, ...this.camps.values()];
+    let sum = lamps.length;
+    for (const l of lamps)
+      sum = (sum * 31 + l.x * 7 + l.z * 4099 + l.age * 17 + l.reach * 8) % 1e9;
+    if (sum === this.lit) return;
+    this.lit = sum;
+    this.lamps.set(lamps);
+  }
   private readonly fresh: Rect[] = [];
 
   private moved(area: Rect | null): void {
@@ -721,8 +784,7 @@ export class WorldRenderer implements MapView, WorldContext {
   private dug(): void {
     const { fresh } = this;
     if (fresh.length === 0) return;
-    if (fresh.length > 12) this.relight.draw();
-    else for (const area of fresh) this.relight.draw(area);
+    this.relight.draw(fresh.length > 40 ? undefined : fresh);
     fresh.length = 0;
     this.groundVersion++;
   }
@@ -799,6 +861,7 @@ export class WorldRenderer implements MapView, WorldContext {
     this.lettering.dispose();
     this.territory.dispose();
     this.relight.dispose();
+    this.lamps.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }

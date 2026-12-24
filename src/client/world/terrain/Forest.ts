@@ -41,7 +41,6 @@ const AHEAD = 1;
 
 const STAND = /* glsl */ `
 ${common}
-uniform float uNight;
 ${light}
 attribute vec4 tree; // x, z, size, spin
 uniform sampler2D uBorders;
@@ -101,18 +100,19 @@ void main() {
   vec3 leaf = hue.rgb * hue.rgb * mix(vec3(0.44, 0.54, 0.68), vec3(1.34, 1.20, 0.94), paint.x);
   vec3 color = mix(vec3(0.082, 0.050, 0.030), leaf, paint.y);
   color = mix(color, vec3(0.86, 0.90, 0.95), hue.a * smoothstep(0.1, 0.6, vOut.y) * paint.y);
-  vec2 ground = texture2D(uLight, at / uMapSize).ba;
+  color = byMoon(color);
+  vec2 ground = vec2(texture2D(uLight, at / uMapSize).b, overHills(texture2D(uHorizon, at / uMapSize).rg));
   // Taken a little toward the sun, clear of the tree's own shadow.
-  float open = ground.y * sunOn(world + (uSun * 0.75 + vOut * 0.2) * size);
+  float open = ground.y * sunOn(world + (uBeam * 0.75 + vOut * 0.2) * size);
   vSunlit = color * uSunColor * open;
   vRest = color * ambient(vOut) * ground.x * mix(0.72, 1.12, paint.x);
+  if (uLamps > 0.0) vRest += underLamps(color, texture2D(uGlow, at / uMapSize).rgb) * mix(0.9, 0.35, paint.x);
   vAt = vec4(world, hazeAt(world));
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }`;
 
 const FRAGMENT = /* glsl */ `
 ${common}
-uniform float uNight;
 ${light}
 varying vec3 vSunlit;
 varying vec3 vRest;
@@ -123,7 +123,7 @@ void main() {
   vec3 facet = normalize(cross(dFdx(vAt.xyz), dFdy(vAt.xyz)));
   vec3 n = normalize(mix(normalize(vOut), facet, 0.55));
   // Leaves let some sun through.
-  float sun = max(0.0, dot(n, uSun) + 0.22) / 1.22;
+  float sun = max(0.0, dot(n, uBeam) + 0.22) / 1.22;
   vec3 color = mix(vSunlit * sun + vRest, hazeColor(), vAt.w);
   gl_FragColor = linearToOutputTexel(vec4(toneMapping(color), 1.0));
 }`;

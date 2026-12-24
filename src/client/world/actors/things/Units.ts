@@ -549,6 +549,7 @@ export class Units {
       d.flash = Math.max(0, 1 - (now - t.hit) / 0.25) * 0.8;
       models.push(geometry, px);
       if (px > 7 && context.quality.high) models.mirror(geometry, px);
+      this.lantern(t.x, t.z, long * size * 0.72, seed, px);
       if (this.selected.length > 0 && this.selected.includes(t.id)) models.outline(geometry, 1, 0.92, 0.6, Math.max(0.07, 1.6 / px / size));
       const strength = clamp01(speed / 3);
       if (strength > 0.05 && t.helm !== null) this.foam(t.helm, long * size, shape.radius * 0.36 * size, strength, seed);
@@ -578,6 +579,7 @@ export class Units {
       d.pitch = wet ? 0 : -Math.atan2(ahead - behind, 1.6);
       d.flash = t.state.loaded === true ? 0.06 : 0;
       models.push(geometry, px);
+      if (t.state.trainType !== TrainType.Carriage) this.lantern(t.x + Math.sin(t.yaw) * size, t.z + Math.cos(t.yaw) * size, 2.2 * size, seed, px);
       if (px > 4) shadows.cast(t.x, t.z, 0.75 * size, 0.6 * size, 0.32);
       if (kind === "train_engine" && t.state.trainType === TrainType.Engine) this.stack(t, shape.smoke.length > 0 ? shape.smoke : STACK, size, px, age);
       return;
@@ -595,6 +597,13 @@ export class Units {
     const lift = t.y - Math.max(0, env.heightAt(t.x, t.z));
     shadows.cast(t.x, t.z, shape.radius * size * (isPlane(t) ? 0.8 : 0.4), 0.2, 0.34 * (1 - smooth(20, 60, lift)), lift);
     this.exhaust(t, px0, py0, pz0, px);
+  }
+
+  /** The light a ship or a train carries about after dark. */
+  private lantern(x: number, z: number, radius: number, seed: number, px: number): void {
+    const { env, fx } = this.kit;
+    const on = smooth(seed * 0.6, seed * 0.6 + 0.3, env.uniforms.uLamps.value) * smooth(4, 7, px);
+    if (on > 0) fx.rings.disc(Disc.Light, x, z, radius, 1, 0.42, 0.09, 0.42 * on);
   }
 
   private foam(helm: Helm, long: number, hull: number, strength: number, seed: number): void {

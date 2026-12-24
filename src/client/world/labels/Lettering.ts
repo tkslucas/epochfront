@@ -113,7 +113,7 @@ export class Lettering {
           uPlaces: { value: this.placeTexture },
           uAngle: { value: 0 },
           uPixel: { value: 1 },
-          uNight: { value: 0 },
+          uDark: { value: 0 },
         },
         vertexShader: `
           attribute vec4 box;
@@ -143,7 +143,7 @@ export class Lettering {
         fragmentShader: `
           uniform sampler2D uGlyphs;
           uniform sampler2D uEmoji;
-          uniform float uNight;
+          uniform float uDark;
           varying vec2 vCell;
           varying vec4 vPaint;
           varying vec2 vLook;
@@ -161,7 +161,7 @@ export class Lettering {
             // Bolder when small, for the same reason.
             float fill = smoothstep(-soft, soft, d + soft * 0.5);
             if (vLook.y > 0.5) {
-              gl_FragColor = vec4(mix(vPaint.rgb, vec3(0.64, 0.535, 0.355), uNight), fill * vLook.x);
+              gl_FragColor = vec4(mix(vPaint.rgb, vec3(0.64, 0.535, 0.355), uDark), fill * vLook.x);
               return;
             }
             float edge = clamp(0.15 + soft * 1.1, 0.15, 0.42);
@@ -252,7 +252,7 @@ export class Lettering {
   }
 
   /** `angle` is the camera's tilt in radians, `pixel` world units a pixel covers. */
-  frame(angle: number, pixel: number, night: number): void {
+  frame(angle: number, pixel: number, dark: number): void {
     if (this.stale) this.collect();
     let i = 0;
     for (const l of this.labels) {
@@ -272,7 +272,7 @@ export class Lettering {
     const u = this.mesh.material.uniforms;
     u.uAngle.value = angle;
     u.uPixel.value = pixel;
-    u.uNight.value = night;
+    u.uDark.value = dark;
   }
 
   dispose(): void {

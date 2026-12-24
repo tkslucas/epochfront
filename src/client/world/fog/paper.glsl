@@ -1,10 +1,10 @@
 uniform vec4 uCompass; // x, z, radius, second hub's x
 uniform vec2 uHub;
 
-uniform float uNight; // 0 by day, 1 by night
+uniform float uDark; // 1 under a dark interface
 
-/** What the chart is drawn with: brown ink, or by night pale gold. */
-vec3 inkColor() { return mix(vec3(0.290, 0.204, 0.137), vec3(0.640, 0.535, 0.355), uNight); }
+/** What the chart is drawn with: brown ink, or on dark paper pale gold. */
+vec3 inkColor() { return mix(vec3(0.290, 0.204, 0.137), vec3(0.640, 0.535, 0.355), uDark); }
 
 vec4 paperGrain(vec2 p) {
   // The grain keeps its size on screen, so paper is paper at every zoom.
@@ -55,9 +55,9 @@ vec3 paper(vec2 p, float coast, float px) {
   vec2 worn = exp(-abs(panel) / max(0.5, 0.9 * px)) * (0.3 + 0.9 * vec2(middle.g));
   sheet *= 1.0 + 0.075 * max(worn.x, worn.y);
 
-  // By night land is warm gray and the sea dark blue, stains and folds as faint shades.
+  // Dark paper: land is warm gray and the sea dark blue, stains and folds as faint shades.
   float shade = dot(sheet, vec3(0.30, 0.59, 0.11)) / 0.80;
-  sheet = mix(sheet, mix(vec3(0.062, 0.092, 0.138), vec3(0.182, 0.174, 0.160), land) * shade * shade, uNight);
+  sheet = mix(sheet, mix(vec3(0.062, 0.092, 0.138), vec3(0.182, 0.174, 0.160), land) * shade * shade, uDark);
 
   vec3 ink = inkColor();
   // The hand wavers and the nib bears down unevenly.

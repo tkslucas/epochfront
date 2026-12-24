@@ -34,7 +34,6 @@ export const LIGHT = /* glsl */ `
 uniform vec3 uSun;
 uniform vec3 uSunColor;
 uniform vec3 uSkyColor;
-uniform float uNight;
 uniform highp sampler2DShadow uShadowMap;
 uniform mat4 uShadowMatrix;
 uniform float uShadowOn;
@@ -47,7 +46,7 @@ float sunIn(vec3 q) {
   if (uShadowOn < 0.01) return 1.0;
   vec2 e = min(q.xy, 1.0 - q.xy);
   if (min(e.x, e.y) < 0.0 || q.z > 1.0) return 1.0;
-  q.z -= 0.00012;
+  q.z -= 0.0008;
   float s = 1.0 / 2048.0;
   float l = 0.5 * (texture(uShadowMap, q + vec3(s, s, 0.0)) + texture(uShadowMap, q + vec3(-s, -s, 0.0)));
   // Only the edge of a shadow is worth two more looks.
@@ -56,7 +55,7 @@ float sunIn(vec3 q) {
 }
 float sunAt(vec3 p, vec3 n) { return sunIn(shadeAt(p, n)); }
 vec3 lightOn(vec3 n, float open) {
-  float sun = max(dot(n, uSun), 0.0) * open;
+  float sun = max(dot(n, uBeam), 0.0) * open;
   return uSunColor * sun * 0.95 + ambient(n);
 }
 `;

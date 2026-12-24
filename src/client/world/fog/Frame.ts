@@ -34,7 +34,7 @@ void main() {
   float torn = (texture2D(uNoise, vAt / (unit * 40.0)).r - 0.5) * unit * 3.2 + (grain - 0.5) * unit * 0.9;
   float left = uMargin * 0.72 + torn - out_;
   sheet *= 1.0 - 0.38 * exp(-max(left, 0.0) / (unit * 1.4));
-  sheet = mix(sheet, mix(vec3(0.96, 0.91, 0.80), vec3(0.24, 0.28, 0.34), uNight), 1.0 - smoothstep(0.0, unit * 0.22, left));
+  sheet = mix(sheet, mix(vec3(0.96, 0.91, 0.80), vec3(0.24, 0.28, 0.34), uDark), 1.0 - smoothstep(0.0, unit * 0.22, left));
 
   vec2 wood = vAt / vec2(unit * 160.0, unit * 11.0);
   float plank = texture2D(uNoise, wood).r * 0.6 + texture2D(uNoise, wood * 3.1).g * 0.4;

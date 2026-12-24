@@ -66,11 +66,12 @@ The more something matters, the bigger its symbol on the map: resources, buildin
 A cartographer's map that comes alive: a warm, sunlit tabletop diorama, never grey or gritty.
 
 - **Unexplored:** parchment `#e6d5ae`, ink `#4a3423`, engraved coastlines.
-- **World:** stylised low-poly, flat-shaded, sun from the north-west, soft long shadows. Grass `#86a857`, dry grass `#c2ad66`, forest `#4b7747`, rock `#8e8579`, snow `#f4f1e8`, sand `#e7d3a1`, shallows `#55b5b4`, deep water `#1c4a66`.
+- **World:** stylised low-poly, flat-shaded, sun from beyond the map that travels east to west, soft shadows that swing and lengthen. Grass `#86a857`, dry grass `#c2ad66`, forest `#4b7747`, rock `#8e8579`, snow `#f4f1e8`, sand `#e7d3a1`, shallows `#55b5b4`, deep water `#1c4a66`.
 - **Settled land:** fields around cities, and a way from each building to the nearest city of the same people: dirt at first, then gravel, then asphalt.
 - **Things grow out of the land**, with no disc under them: grass, sand or snow comes up to the walls, paving crumbles into it, trees close in unevenly, and what reaches over the sea gets a beach with rocks.
 - **Turned buildings** show it: a market gives way to a factory, an airfield to a missile silo, and a fort gets a siege engine of its age before its walls. Caravans walk the dirt roads until railways replace them.
-- **Dark mode** is night on the same map: light, haze and sky turn blue and dim, and more windows are lit. Unexplored land is warm gray and the sea dark blue, so neither passes for the other.
+- **Day and night** pass over the world in five minutes, by the game's own ticks: the same hour for everyone, and a pause holds it. A game starts in the morning. Most of a day is daylight, with mist at dawn, a golden dusk when lamps and windows come on one after another, and a short night of blue moonlight, warm pools of lamplight and stars in the water. Night is a mood, not darkness: owners, borders, names and units are as easy to tell as at noon, and zoomed out the light changes least. With reduced motion it stays mid-afternoon.
+- **Dark mode** is the interface's alone, and the unexplored chart's: there land is warm gray and the sea dark blue, so neither passes for the other. It doesn't change the hour.
 - **Ownership** reads at a glance: roofs, sails and banners in the owner's color, a bright ribbon on borders, territory tinted.
 - **Interface:** dark ink panels `rgba(17,23,27,.88)`, brass hairlines `#b08d57`, text `#f1e8d6`, muted `#b5a990`, good `#8fc27a`, bad `#e2705a`. The accent is the current age's (`AGES[].accent`).
 - **Type:** IM Fell English for titles and map names, Alegreya Sans for everything else, tabular numbers.
@@ -89,25 +90,29 @@ Recordings of real players, one soundtrack that grows with the ages: lyre, flute
 
 Everything is drawn straight to the screen, without passes over the finished picture. No models or textures are loaded: all are made by code, at the start or shortly before they are needed.
 
-| Where, in `src/client/world`      | What                                                                                                                                                                                                                                   |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `light.glsl`, `Grade.ts`          | Light by day and night, haze and the film curve that ground, trees and models share                                                                                                                                                    |
-| `terrain/ground.frag.glsl`        | Land, water and borders, all in one shader over a height map                                                                                                                                                                           |
-| `land.glsl`                       | The colors of land by climate, which the ground and the lawns of models share                                                                                                                                                          |
-| `terrain/Field.ts`                | Heights, level places for buildings, and shores filled in where one overhangs the sea. Only drawn: to the game it is still sea                                                                                                         |
-| `terrain/Soil.ts`, `Trail.ts`     | Ways, fields, and the prints of models. The plots must match `tilled` in the ground shader                                                                                                                                             |
-| `models/kit/Footprint.ts`         | What a model is from above: paving and water, worn earth, shade. Its floor lies just under the ground, which is drawn after it and lets paving and water through. Paint a lawn or a hill with `asLand` for it to take the land's color |
-| `terrain/Trees.ts`, `Forest.ts`   | Tree shapes, and where they stand                                                                                                                                                                                                      |
-| `models/kit`                      | What models are built from: `Mesh`, `Parts`, `Props`, `Nature`, and `Paint` for color, grain, gloss and glow                                                                                                                           |
-| `models/kit/Bake.ts`              | Packs a model for the GPU and bakes in the shade its parts throw on each other                                                                                                                                                         |
-| `models/kit/Motion.ts`, `Life.ts` | What moves by itself: sails, flags and cranes, and the people, carts, boats and birds about. `m.move(motion, draw)` hangs what `draw` adds on a joint; draw additions in `m.aside` so that the rest keeps its dice                     |
-| `models/index.ts`                 | Every model by name, and `padOf`: the ground each building covers, kept level and free of trees                                                                                                                                        |
-| `models/structures`               | Buildings, one drawing for each of the five ages, `Siege.ts` for forts that have turned                                                                                                                                                |
-| `actors/core/Models.ts`           | Draws all models of one shape at once                                                                                                                                                                                                  |
-| `actors/core/Stir.ts`             | Moves the parts that hang on joints, in the vertex shader. Only near models draw them with it, as it costs a lot; from below 9 pixels a unit all is still and people are gone                                                          |
-| `actors/core/Lod.ts`              | Simpler versions of models for afar. What buildings may turn into next is made ahead, a little a frame                                                                                                                                 |
-| `actors/core/Sunlight.ts`         | The shadow map, drawn for every other frame                                                                                                                                                                                            |
-| `actors/things/Helm.ts`           | Turns the engine's tile paths into the smooth courses boats are seen on                                                                                                                                                                |
+| Where, in `src/client/world` | What |
+| --- | --- |
+| `light.glsl`, `Grade.ts` | Light, haze and the film curve that ground, trees and models share |
+| `sky/Clock.ts`, `Path.ts`, `Palette.ts` | The hour from the game's ticks, where sun and moon stand, and the colors of each hour. They change places while neither gives light, so no shadow jumps |
+| `sky/Daylight.ts` | All that as uniforms. To hold an hour, in a development build: `session.stage.view.hour = 0.8` (0 sunrise, 0.3 noon, 0.6 sunset, 0.8 midnight, null lets go) |
+| `sky/Lamps.ts` | A map of the lamplight on the ground, redrawn only as lamps come on or places are built |
+| `terrain/Relight.ts` | When each place comes out of the hills' shade and goes back, so the sun moves without a new bake |
+| `actors/core/Sunlight.ts` | The live shadow map, drawn for every other frame and laid flat on the ground so that edges don't shimmer as the sun moves |
+| `terrain/ground.frag.glsl` | Land, water and borders, all in one shader over a height map |
+| `land.glsl` | The colors of land by climate, which the ground and the lawns of models share |
+| `terrain/Field.ts` | Heights, level places for buildings, and shores filled in where one overhangs the sea. Only drawn: to the game it is still sea |
+| `terrain/Soil.ts`, `Trail.ts` | Ways, fields, and the prints of models. The plots must match `tilled` in the ground shader |
+| `models/kit/Footprint.ts` | What a model is from above: paving and water, worn earth, shade. Its floor lies just under the ground, which is drawn after it and lets paving and water through. Paint a lawn or a hill with `asLand` for it to take the land's color |
+| `terrain/Trees.ts`, `Forest.ts` | Tree shapes, and where they stand |
+| `models/kit` | What models are built from: `Mesh`, `Parts`, `Props`, `Nature`, and `Paint` for color, grain, gloss and glow |
+| `models/kit/Bake.ts` | Packs a model for the GPU and bakes in the shade its parts throw on each other |
+| `models/kit/Motion.ts`, `Life.ts` | What moves by itself: sails, flags and cranes, and the people, carts, boats and birds about. `m.move(motion, draw)` hangs what `draw` adds on a joint; draw additions in `m.aside` so that the rest keeps its dice |
+| `models/index.ts` | Every model by name, and `padOf`: the ground each building covers, kept level and free of trees |
+| `models/structures` | Buildings, one drawing for each of the five ages, `Siege.ts` for forts that have turned |
+| `actors/core/Models.ts` | Draws all models of one shape at once |
+| `actors/core/Stir.ts` | Moves the parts that hang on joints, in the vertex shader. Only near models draw them with it, as it costs a lot; from below 9 pixels a unit all is still and people are gone |
+| `actors/core/Lod.ts` | Simpler versions of models for afar. What buildings may turn into next is made ahead, a little a frame |
+| `actors/things/Helm.ts` | Turns the engine's tile paths into the smooth courses boats are seen on |
 
 See the models side by side with `npx vite -c src/client/world/models/preview/vite.config.ts`. `models.test.ts` has the limits on their size and triangles. To see one move: `node src/client/world/actors/harness/shoot.mjs alive:City-1-12:60`, or `turns:City-1:36` for how it is built, taken and lost.
 

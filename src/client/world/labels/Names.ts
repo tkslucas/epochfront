@@ -308,7 +308,7 @@ export class Names {
   }
 
   /** `scale` is pixels a tile, `ratio` real pixels in each of them. */
-  frame(dt: number, scale: number, angle: number, ratio: number, night: number): void {
+  frame(dt: number, scale: number, angle: number, ratio: number, dark: number): void {
     const { view } = this;
     this.clock += dt;
     const least = LEGIBLE / Math.min(1, ratio) / scale;
@@ -363,6 +363,6 @@ export class Names {
       l.alpha += (0.5 * (1 - seen) * big - l.alpha) * fade;
       if (l.alpha < 0.004) l.alpha = 0;
     }
-    this.lettering.frame(angle, 1 / scale, night);
+    this.lettering.frame(angle, 1 / scale, dark);
   }
 }

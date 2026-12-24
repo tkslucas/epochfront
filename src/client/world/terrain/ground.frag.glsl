@@ -138,7 +138,7 @@ Rock faceOf(vec2 id, vec3 a, vec3 b, vec3 c, float stony, float snowline, float 
   r.snow = smoothstep(-0.25, 0.25, mid.y - snowline - 0.4 - (0.80 - r.n.y) * 5.0 + (tone - 0.5) * 1.6);
   float strata = 0.5 + 0.5 * sin(mid.y * 3.7 + broad * 9.0);
   r.c = mix(ROCK, SCREE, clamp(tone * 0.55 + strata * 0.28 + (r.n.y - 0.72) * 0.9, 0.0, 1.0));
-  r.shade = textureLod(uLight, mid.xz / uMapSize, 0.0).ba;
+  r.shade = vec2(textureLod(uLight, mid.xz / uMapSize, 0.0).b, overHills(textureLod(uHorizon, mid.xz / uMapSize, 0.0).rg));
   return r;
 }
 
@@ -209,6 +209,9 @@ vec3 trodden(float age, float worn, float paved, Grain g) {
   return mix(c, vec3(0.088, 0.088, 0.092) * (0.8 + 0.4 * g.fine.g), paved);
 }
 
+/** How much of its light a slope gets, against level ground. */
+float slopeLight(vec3 n) { return max(dot(n, uBeam), 0.0) / uBeam.y; }
+
 /** `cover` tells what lies on the ground: trees, and rock, snow or sand. */
 vec3 landColor(vec2 p, float px, float h, float coast, inout vec3 n, inout vec2 shade, Grain g, out vec2 cover) {
   // From afar the ground has fewer corners than the climate has cells.
@@ -272,7 +275,7 @@ vec3 landColor(vec2 p, float px, float h, float coast, inout vec3 n, inout vec2 
   }
   cover = vec2(trees, max(stony, max(snow * 0.6, beach)));
 
-  vec4 small = texture2D(uDetail, p / 21.0);
+  vec4 small = detail > 0.0 ? texture2D(uDetail, p / 21.0) : vec4(0.5);
   // Tufts stand in the drifts, not everywhere alike.
   float tufts = (0.25 + 0.75 * smoothstep(0.38, 0.62, near.g * 0.5 + broad.r * 0.5)) * (1.0 - 0.8 * trees) * smoothstep(0.12, 0.30, wet);
   float relief = mix((small.r - 0.5) * tufts, (small.g - 0.5) * 0.36, stony) * detail * (1.0 - 0.8 * max(beach, snow));
@@ -283,7 +286,7 @@ vec3 landColor(vec2 p, float px, float h, float coast, inout vec3 n, inout vec2 
 const vec3 ABYSS = vec3(0.010, 0.062, 0.125);
 const vec3 DEEP = vec3(0.016, 0.170, 0.225);
 
-vec3 seaColor(vec2 p, float coast, vec3 eye, float px, out vec3 shine) {
+vec3 seaColor(vec2 p, float coast, vec3 eye, float px, out vec3 shine, out vec3 lamp) {
   float depth = -coast;
   float near = smoothstep(1.4, 5.0, uTilePixels);
   vec2 wind = vec2(0.77, 0.64) * uTime;
@@ -332,13 +335,34 @@ vec3 seaColor(vec2 p, float coast, vec3 eye, float px, out vec3 shine) {
   vec3 half_ = normalize(uSun + eye);
   float spec = max(dot(n, half_), 0.0);
   // Glitter keeps to the sun's path: far off it, a lone glint looks like litter.
-  float glint = pow(spec, mix(520.0, 900.0, close)) * mix(2.6, 1.5, close) * near * smoothstep(0.915, 0.968, half_.y) + pow(spec, 60.0) * 0.10;
+  float glint = pow(spec, mix(700.0, 1200.0, close)) * mix(1.7, 1.4, close) * near * smoothstep(0.915, 0.985, half_.y) * smoothstep(1.5, 9.0, uTilePixels) + pow(spec, 60.0) * 0.07;
   shine = uSunColor * glint;
+  // While the sun is low, every ripple that faces it catches gold.
+  float gold = 1.0 - smoothstep(0.25, 0.55, uSun.y);
+  if (gold > 0.0) shine += uSunColor * vec3(1.0, 0.84, 0.55) * smoothstep(0.09, 0.30, dot(n.xz, uSun.xz)) * gold * (1.0 - 0.45 * close) * (0.34 - 0.22 * dot(eye.xz, uSun.xz)) * (0.35 + 0.65 * near) * (1.0 - uNight);
+  lamp = vec3(0.0);
+  if (uLamps > 0.0) {
+    // Lamps ashore run down toward the eye, broken up by the swell.
+    vec2 back = normalize(cameraPosition.xz - p);
+    vec2 sway = lean * 7.0 * calm;
+    lamp = texture2D(uGlow, (p - back * 3.0 + sway * 1.4) / uMapSize).rgb;
+  }
   // The side of a ripple that leans to the light is the brighter.
   c *= 1.0 + dot(n.xz, uSun.xz) * 0.70;
   // Clouds in two sizes, or their pattern would be seen to repeat.
-  vec3 sky = mix(skyToward(r), vec3(1.0, 0.97, 0.92) * (1.0 - 0.72 * uNight), smoothstep(0.50, 0.71, mix(floor_.b, swell.b, 0.55) + r.x * 0.3) * mix(0.6, 0.15, close) * near);
+  vec3 sky = mix(skyToward(r), uCloud, smoothstep(0.50, 0.71, mix(floor_.b, swell.b, 0.55) + r.x * 0.3) * mix(0.6, 0.15, close) * near);
+  if (uNight > 0.0 && uTilePixels > 4.0 && depth > 2.0) {
+    // Stars lie deep in the water, so they go along with the eye.
+    vec2 at = (p - cameraPosition.xz) / cameraPosition.y * 46.0 + lean * 1.6;
+    vec2 cell = floor(at);
+    vec2 own = dice(cell);
+    float dot_ = length(at - cell - 0.2 - 0.6 * own) * uTilePixels * cameraPosition.y / 46.0;
+    float twinkle = 0.55 + 0.45 * sin(uTime * (1.0 + 2.0 * own.y) + own.x * 40.0);
+    shine += vec3(0.75, 0.85, 1.0) * step(0.93, own.x) * (1.0 - smoothstep(0.5, 1.8, dot_)) * twinkle * (0.15 + 1.4 * own.y * own.y) * uNight * smoothstep(4.0, 8.0, uTilePixels) * smoothstep(2.0, 6.0, depth);
+  }
   c = mix(c, sky * 0.62, fresnel);
+
+  if (near <= 0.0) return c;
 
   // Waves roll in toward the shore, one behind the other.
   float broken = smoothstep(0.38, 0.62, ripple.r * 0.55 + swell.g * 0.45);
@@ -367,8 +391,11 @@ vec3 world(vec2 p, vec2 field, float px, vec3 eye, vec4 soil, vec4 fine, float b
   vec3 color = vec3(0.0);
   vec3 shine = vec3(0.0);
   if (land < 1.0) {
-    vec3 c = seaColor(p, min(coast, 0.0), eye, px, shine);
-    color = c * (uSunColor * 0.62 * sunlit + uSkyColor * 0.60) + shine * sunlit;
+    vec3 lamp;
+    vec3 c = seaColor(p, min(coast, 0.0), eye, px, shine, lamp);
+    // Water swallows red light, so evenings leave it blue.
+    vec3 sun = mix(uSunColor, vec3(dot(uSunColor, vec3(0.3, 0.5, 0.2))), 0.55 * (1.0 - smoothstep(0.25, 0.6, uSun.y)));
+    color = c * ((sun * 0.62 * sunlit + uSkyColor * 0.60) * (1.0 - 0.3 * uNight) + lamp * 1.6) + shine * sunlit + lamp * 0.22;
   }
   if (land > 0.0) {
     g.broad = vBroad;
@@ -377,7 +404,7 @@ vec3 world(vec2 p, vec2 field, float px, vec3 eye, vec4 soil, vec4 fine, float b
     vec3 n = vec3(light.r * 2.0 - 1.0, 0.0, light.g * 2.0 - 1.0);
     n.y = sqrt(max(0.05, 1.0 - dot(n.xz, n.xz)));
     vec2 cover;
-    vec2 shade = light.ba;
+    vec2 shade = vec2(light.b, overHills(texture2D(uHorizon, p / uMapSize).rg));
     vec3 c = landColor(p, px, h, max(coast, 0.0), n, shade, g, cover);
 
     vec2 bent = p + (g.near.rg - 0.5) * 1.2 + (g.fine.rg - 0.5) * 0.4;
@@ -394,14 +421,19 @@ vec3 world(vec2 p, vec2 field, float px, vec3 eye, vec4 soil, vec4 fine, float b
     }
     if (o.burnt > 0.0) c = mix(c, vec3(0.034, 0.028, 0.026) * (0.6 + g.fine.g), smoothstep(0.1, 0.6, o.burnt) * 0.94);
 
+    c = byMoon(c);
     float flatness = uPolitical * 0.72;
-    float sun = max(dot(n, uSun), 0.0) / uSun.y;
+    float sun = slopeLight(n);
     sun = mix(sun, 1.0, flatness) * mix(shade.y, 1.0, flatness * 0.8) * sunlit;
     float ao = mix(shade.x, 1.0, flatness * 0.5) * (1.0 - 0.6 * soil.a);
     c *= 1.0 - 0.38 * brink;
     vec3 lit = uSunColor * sun * 0.92 + ambient(n) * ao;
 
     vec3 glow = vec3(0.0);
+    if (uLamps > 0.0) {
+      vec3 lamp = texture2D(uGlow, p / uMapSize).rgb;
+      glow += underLamps(c, lamp) * mix(ao, 1.0, 0.5) + lamp * mix(0.40, 0.02, smoothstep(3.0, 9.0, uTilePixels));
+    }
     if (o.id > 0.5) {
       ivec2 slot = ivec2(int(o.id), 0);
       vec3 fill = texelFetch(uPalette, slot, 0).rgb;
@@ -415,6 +447,8 @@ vec3 world(vec2 p, vec2 field, float px, vec3 eye, vec4 soil, vec4 fine, float b
       float value = dot(c, vec3(0.3, 0.6, 0.1));
       vec3 tinted = mix(owned(c, fill), fill * (0.90 + 0.35 * value), uStain);
       c = mix(c, tinted, clamp(tint, 0.0, 0.96) * (1.0 - 0.85 * o.burnt));
+      // By moonlight an owner's color must still be that color: yellow would pass for green.
+      lit = mix(lit, vec3(dot(lit, vec3(0.3, 0.6, 0.1))) * vec3(1.32, 1.18, 1.16), 0.92 * uNight * smoothstep(0.0, 0.6, uStain));
 
       float wide = min(max(mine ? 0.55 : 0.44, (mine ? 4.2 : 3.4) * px), mine ? 2.0 : 1.4);
       float shore = max(coast - 0.12, 0.0);
@@ -432,9 +466,10 @@ vec3 world(vec2 p, vec2 field, float px, vec3 eye, vec4 soil, vec4 fine, float b
         c = mix(c, fill * mix(1.0, 0.72, uPolitical), inner * inner * 0.72);
         c = mix(c, bright, line * (edge < o.away - 0.01 ? 0.72 : 1.0));
         c = mix(c, fill * 0.12, seam * 0.82);
-        glow += bright * line * (mine ? 0.10 : 0.05);
+        // Borders keep a light of their own after dark.
+        glow += bright * line * (mine ? 0.10 : 0.05) * (1.0 + 1.6 * uNight);
       }
-      glow += fill * mark.g * 0.05;
+      glow += fill * (mark.g * 0.05 + uNight * uStain * 0.07);
     }
     // Just taken: a quick bright breath.
     float stamp = float(texelFetch(uTiles, clamp(ivec2(bent), ivec2(0), ivec2(uMapSize) - 1), 0).g);
@@ -533,7 +568,7 @@ void main() {
     sheet = mix(sheet, sheet * wash * 1.12, soak * soak * 0.78);
     float w = max(0.5, 1.6 * px);
     float rim = smoothstep(-w * 3.6, -w * 1.2, edge);
-    sheet = mix(sheet, mix(vec3(0.965, 0.925, 0.83), field.y > 0.0 ? vec3(0.32, 0.305, 0.28) : vec3(0.20, 0.25, 0.32), uNight), rim * 0.7);
+    sheet = mix(sheet, mix(vec3(0.965, 0.925, 0.83), field.y > 0.0 ? vec3(0.32, 0.305, 0.28) : vec3(0.20, 0.25, 0.32), uDark), rim * 0.7);
     float scorch = smoothstep(-w * 7.0, 0.0, edge) * heat;
     sheet = mix(sheet, vec3(0.30, 0.17, 0.08), scorch * 0.75);
     float ink = 1.0 - smoothstep(w * 0.25, w * 0.62, abs(edge));

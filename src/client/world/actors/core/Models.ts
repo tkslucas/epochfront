@@ -237,7 +237,7 @@ ${PLACE}
   if (vChar > 0.0) base = mix(base, vec3(0.05, 0.045, 0.04), vChar * (0.55 + 0.45 * hash21(floor(world.xz * 2.0))));
   float rim = 1.0 - abs(dot(n, eye));
   rim *= rim;
-  float sun = max(dot(n, uSun), 0.0) * 0.95;
+  float sun = max(dot(n, uBeam), 0.0) * 0.95;
 #ifndef MARCH
   if (bed > 0.0 && (lawn || (bed > 1.0 && kind != ${Grain.Water} && aFace.w <= 0.0))) {
     // Lawns and the foot of wild rocks are the land's own color, under the land's own light.
@@ -250,17 +250,28 @@ ${PLACE}
     // Sand and earth only lean toward it, and rocks where they come out of the ground.
     float foot = lawn && green ? 1.0 : lawn ? 0.7 : (1.0 - smoothstep(0.05, 0.6, spot.y)) * smoothstep(4.0, 6.0, length(spot.xz));
     base = mix(base, land, foot * (1.0 - aHue.a) * (1.0 - vChar));
-    sun *= mix(1.0, 0.97 / uSun.y, foot);
+    sun *= mix(1.0, 0.97 / uBeam.y, foot);
   }
 #endif
   float open = floor(code - float(kind) * 128.0) / 127.0;
   vCell = cell;
   vLook = LOOK[kind];
+  // Hills throw their shade on what stands behind them too.
+  if (abs(uArc - 0.5) > 0.2) sun *= overHills(textureLod(uHorizon, origin.xz / uMapSize, 0.0).rg);
   vSun = base * uSunColor * sun * mix(0.62, 1.0, open);
   // Corners go warm as they darken: light in them has bounced around.
   vRest = base * ambient(n) * mix(vec3(0.30, 0.235, 0.225), vec3(1.0), open) + vFlash * vec3(1.0, 0.86, 0.55) * (0.35 + 0.65 * rim);
   float glow = max(aFace.w, 0.0);
-  if (glow > 0.0) vRest += base * glow * vGain * (1.0 + 1.4 * uNight) * (1.0 - vChar) * (0.94 + 0.06 * sin(uClock * 7.0 + floor(world.x * 2.0) * 3.0 + floor(world.z * 2.0)));
+  float lamp = uLamps;
+#ifndef MARCH
+  // Each site lights its lamps in its own time.
+  float turn = bed > 0.0 ? fract(dot(floor(iA.xz), vec2(0.754877, 0.56984))) * 0.75 : 0.35;
+  lamp = smoothstep(turn, turn + 0.25, uLamps);
+  // Some of that light comes back from the walls and the ground around.
+  if (bed > 0.0 && bed < 1.5) vRest += base * vec3(1.0, 0.60, 0.27) * lamp * vGain * 0.42 * open * exp(-max(spot.y, 0.0) * 0.55) * (1.0 - vChar);
+#endif
+  // Lamps and fires; what is only pale has less than a third of their glow.
+  if (glow > 0.0) vRest += base * glow * vGain * mix(1.0, 3.0, lamp * smoothstep(0.25, 0.5, glow)) * (1.0 - vChar) * (0.94 + 0.06 * sin(uClock * 7.0 + floor(world.x * 2.0) * 3.0 + floor(world.z * 2.0)));
   float gloss = max(-aFace.w, 0.0) * (1.0 - vChar);
   // Glass mirrors most at a slant, metal from everywhere.
   vGloss = vec4(reflect(-eye, n), gloss > 0.5 ? (gloss * 2.0 - 1.0) * (0.22 + 0.78 * rim * sqrt(rim)) : gloss * -2.0);
@@ -288,6 +299,7 @@ ${PLACE}
 const FRAGMENT = /* glsl */ `
 uniform float uClock;
 uniform float uAlive;
+uniform float uWindows;
 uniform vec4 uGhost;
 ${LIGHT}
 #ifndef DEPTH
@@ -365,13 +377,13 @@ void main() {
     vec2 d = abs(f - 0.5) - vLook.yz;
     float gone = smoothstep(0.35, 0.8, max(px.x, px.y));
     float pane = mix(clamp(0.5 - max(d.x / px.x, d.y / px.y), 0.0, 1.0), 4.0 * vLook.y * vLook.z, gone);
-    // More people have a light on at night.
-    float lamps = 0.13 + 0.42 * uNight;
+    // How many have a light on goes by the hour.
+    float lamps = uWindows;
     // Each is lit for its share of two minutes or so, in its own time.
     float turn = fract(lot(at + 0.5) + uAlive * 0.008);
     float on = mix(smoothstep(0.0, 0.006, turn) * (1.0 - smoothstep(lamps, lamps + 0.006, turn)), lamps, gone);
     if (vLook.x < -3.5) {
-      lit += vec3(0.75, 0.46, 0.16) * on * 0.7;
+      lit = mix(lit, vec3(0.95, 0.56, 0.18) * (0.75 + 0.75 * uNight), on * 0.8);
       lit = mix(bars * 1.15 + 0.06, lit, pane);
     } else {
       if (vLook.x < -2.5) {
@@ -383,7 +395,7 @@ void main() {
       // The reveal throws its shade on the glass; below it a sill catches light.
       float high = (f.y - 0.5) / vLook.z;
       vec3 glass = lit * vec3(0.17, 0.20, 0.26) + skyToward(normalize(vGloss.xyz)) * 0.10;
-      glass = mix(glass * (1.0 - 0.45 * smoothstep(0.2, 1.0, high) * (1.0 - gone)), vec3(0.95, 0.62, 0.24), on);
+      glass = mix(glass * (1.0 - 0.45 * smoothstep(0.2, 1.0, high) * (1.0 - gone)), vec3(0.95, 0.62, 0.24) * (1.0 + 0.7 * uNight), on);
       float rim = (1.0 - smoothstep(0.03, 0.05 + px.x, max(d.x, d.y))) * (1.0 - gone);
       lit = mix(lit * (1.0 + 0.22 * rim * (1.0 - smoothstep(-1.1, 0.0, high))), glass, pane);
     }
@@ -550,7 +562,10 @@ export class Models {
   cast(on: number): void {
     // One pass for all, so what moves brings its own material for shadows.
     for (const list of [this.movers, this.opened]) for (const s of list.values()) s.mesh.material = this.livelyDepth;
-    this.sunlight.frame(this.env.context.quality.high && this.sunlight.casters.some(shows) ? on : 0, this.rushed);
+    const { r, g, b } = this.env.uniforms.uSunColor.value;
+    // Between sun and moon nothing throws one.
+    const bright = r + g + b > 0.02;
+    this.sunlight.frame(bright && this.env.context.quality.high && this.sunlight.casters.some(shows) ? on : 0, this.rushed);
     for (const s of this.movers.values()) s.mesh.material = this.lively;
     for (const s of this.opened.values()) s.mesh.material = this.open;
     this.rushed = false;

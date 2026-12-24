@@ -146,7 +146,7 @@ export class Ornaments {
           }`,
         fragmentShader: `${common}
           uniform sampler2D uDrawings;
-          uniform float uNight;
+          uniform float uDark;
           varying vec2 vPlace;
           varying vec2 vCell;
           void main() {
@@ -156,7 +156,7 @@ export class Ornaments {
             float worn = 0.74 + 0.4 * texture2D(uNoise, vPlace / 40.0).g;
             float a = ink.a * 0.86 * worn * (1.0 - smoothstep(0.10, 0.34, seen));
             if (a < 0.004) discard;
-            gl_FragColor = vec4(mix(ink.rgb, vec3(0.64, 0.535, 0.355), uNight), min(a, 1.0));
+            gl_FragColor = vec4(mix(ink.rgb, vec3(0.64, 0.535, 0.355), uDark), min(a, 1.0));
           }`,
         transparent: true,
         depthWrite: false,
