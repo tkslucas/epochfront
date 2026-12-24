@@ -104,7 +104,7 @@ Everything is drawn straight to the screen, without passes over the finished pic
 | `terrain/Soil.ts`, `Trail.ts` | Ways, fields, and the prints of models. The plots must match `tilled` in the ground shader |
 | `models/kit/Footprint.ts` | What a model is from above: paving and water, worn earth, shade. Its floor lies just under the ground, which is drawn after it and lets paving and water through. Paint a lawn or a hill with `asLand` for it to take the land's color |
 | `terrain/Trees.ts`, `Forest.ts` | Tree shapes, and where they stand |
-| `models/kit` | What models are built from: `Mesh`, `Parts`, `Props`, `Nature`, and `Paint` for color, grain, gloss and glow |
+| `models/kit` | What models are built from: `Mesh`, `Parts`, `Props`, `Nature`, and `Paint` for color, grain, gloss and glow. Glow up to 0.5 is a lamp, dark by day and lit at night; above that it burns all day, as fire and neon do |
 | `models/kit/Bake.ts` | Packs a model for the GPU and bakes in the shade its parts throw on each other |
 | `models/kit/Motion.ts`, `Life.ts` | What moves by itself: sails, flags and cranes, and the people, carts, boats and birds about. `m.move(motion, draw)` hangs what `draw` adds on a joint; draw additions in `m.aside` so that the rest keeps its dice |
 | `models/index.ts` | Every model by name, and `padOf`: the ground each building covers, kept level and free of trees |
