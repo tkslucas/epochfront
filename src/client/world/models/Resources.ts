@@ -732,7 +732,7 @@ function cattle(m: Mesh): void {
     tuft(m, x, 0.03, z, 0.2);
 }
 
-const SPRAY = paint("#f4fbfb", 0, 0.45);
+const SPRAY = paint("#f4fbfb");
 
 /** A fish that leaps in a bow from (x, z) toward `dir`. */
 function leap(

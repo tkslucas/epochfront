@@ -66,6 +66,8 @@ function stage(renderer: THREE.WebGLRenderer, sun = SUN, night = false) {
       uSunColor: { value: sunColor },
       uSkyColor: { value: skyColor },
       uNight: { value: night ? 1 : 0 },
+      uLamps: { value: night ? 1 : 0 },
+      uWindows: { value: night ? 0.46 : 0.1 },
       uFogMap: { value: white },
       uClimate: { value: climate },
       uClimateScale: { value: new THREE.Vector2(1, 1) },

@@ -797,8 +797,8 @@ function jet(
   h: number,
   r: number,
 ): void {
-  const white = paint("#f8fcfb", 0, 0.22);
-  const blue = paint("#c8ebee", 0, 0.14);
+  const white = paint("#f8fcfb");
+  const blue = paint("#c8ebee");
   m.lathe(
     x,
     y,
@@ -2220,13 +2220,13 @@ function thunderFalls(m: Mesh): void {
   // The water: a calm lake above, then three curtains in many threads.
   const lake = paint("#4fb7c4", 0, 0, 0.5, Grain.Water);
   const threads = [
-    paint("#dff4f6", 0, 0.16),
-    paint("#f7fdfd", 0, 0.24),
-    paint("#a9dde6", 0, 0.1),
-    paint("#f2fbfb", 0, 0.2),
-    paint("#c4e9ee", 0, 0.12),
+    paint("#dff4f6"),
+    paint("#f7fdfd"),
+    paint("#a9dde6"),
+    paint("#f2fbfb"),
+    paint("#c4e9ee"),
   ];
-  const white = paint("#ffffff", 0, 0.32);
+  const white = paint("#ffffff");
   const fall: readonly (readonly [number, number])[] = [
     [1.7, 0.99],
     [0.42, 0.985],
@@ -2254,17 +2254,14 @@ function thunderFalls(m: Mesh): void {
   for (let i = 0; i + 1 < edges.length; i++) {
     if (!wet[i >> 1] || !wet[(i >> 1) + 1]) continue;
     const [right, left] = [edges[i], edges[i + 1]];
-    // Bright water runs down through each thread.
-    m.move(glow(4.2, 1.3, i * 1.3, [0, -1, 0], 2.1), () => {
-      for (let k = 0; k + 1 < fall.length; k++)
-        m.quad(
-          right[k],
-          left[k],
-          left[k + 1],
-          right[k + 1],
-          k ? threads[i % 5] : lake,
-        );
-    });
+    for (let k = 0; k + 1 < fall.length; k++)
+      m.quad(
+        right[k],
+        left[k],
+        left[k + 1],
+        right[k + 1],
+        k ? threads[i % 5] : lake,
+      );
   }
   // White water that drops with it.
   m.aside(() => {
@@ -2295,7 +2292,7 @@ function thunderFalls(m: Mesh): void {
     });
   });
   // Where it all comes down.
-  const foam = paint("#f4fbfb", 0, 0.16);
+  const foam = paint("#f4fbfb");
   bands(m, 0, 0.15, 0.95, blotch(m, 18, 2.85, 0.07, 0.92), [
     [1.14, 0.005, paint("#93876f")],
     [1, 0.02, SPRING],
