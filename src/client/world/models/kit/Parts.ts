@@ -122,7 +122,7 @@ export function panes(
       for (let j = 0; j < rows; j++) {
         const cx = -w / 2 + cw * (i + 0.5);
         const cy = ch * (j + 0.5);
-        const on = m.random() < (o.lit ?? 0.15) ? P.lamp : m.vary(p, 0.08);
+        const on = m.random() < (o.lit ?? 0.35) ? P.lampPane : m.vary(p, 0.08);
         if (o.frame) {
           const q = pw + 0.035;
           const lo = cy - ph - 0.05;
@@ -330,6 +330,8 @@ export function doorway(
     m.quad([-a, 0, 0.04], [a, 0, 0.04], [a, h, 0.04], [-a, h, 0.04], door);
     if (o.arched)
       m.tri([-a, h, 0.04], [a, h, 0.04], [0, h + a * 1.1, 0.04], door);
+    // A lamp hangs over it; not every house has one.
+    if (w > 0.25 || m.phase() > 3.3) m.shine(0, h, 0.2, Math.min(0.5, w));
   });
 }
 
@@ -388,20 +390,13 @@ export function house(
       edge: o.edge,
     });
     const gap = o.door ? Math.min(0.34, w * 0.3) : 0;
-    if (o.door)
-      doorway(
-        m,
-        -w / 2 + gap * 0.72,
-        0,
-        d / 2,
-        0,
-        gap * 0.62,
-        Math.min(0.44, h * 0.62),
-        {
-          door: o.door === true ? undefined : o.door,
-          frame: o.frame,
-        },
-      );
+    if (o.door) {
+      const [at, up] = [-w / 2 + gap * 0.72, Math.min(0.44, h * 0.62)];
+      doorway(m, at, 0, d / 2, 0, gap * 0.62, up, {
+        door: o.door === true ? undefined : o.door,
+        frame: o.frame,
+      });
+    }
     const look = { w: 0.42, h: 0.5, frame: o.frame };
     if (o.cols !== 0) {
       const wide = (w - gap) * 0.92;
@@ -661,6 +656,7 @@ export function stall(
       gable: P.cloth,
       lip: 0.07,
     });
+    m.shine(0, h * 0.85, d * 0.45, 0.5);
   });
 }
 

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Joint } from "./Joints";
+import { Lamplight, Lamps, shines } from "./Lamplight";
 import { type Motion, Move, phaseAt } from "./Motion";
 import { CELLS, Grain, type Paint, fitted } from "./Paint";
 
@@ -157,6 +158,7 @@ export class Mesh {
     this.spare = mulberry(seed * 104729 + 7);
   }
 
+  private readonly lamps = new Lamps();
   private readonly smoke: [number, number, number][] = [];
   private readonly sources: Source[] = [];
 
@@ -279,6 +281,18 @@ export class Mesh {
     return top;
   }
 
+  /** A light with nothing to see of the lamp itself: an open door, a lit stall. */
+  shine(x: number, y: number, z: number, size = 0.5): void {
+    this.v.set(x, y, z).applyMatrix4(this.matrix);
+    this.lamps.add(this.v.x, this.v.y, this.v.z, size * size * 0.5);
+  }
+
+  /** A floodlight out of sight, for walls and statues that are lit from below. */
+  flood(x: number, y: number, z: number, reach: number): void {
+    this.v.set(x, y, z).applyMatrix4(this.matrix);
+    this.lamps.flood(this.v.x, this.v.y, this.v.z, reach);
+  }
+
   /** Marks where something rises or flies off; the renderer reads `geometry.userData.sources`. */
   source(what: Source["what"], x: number, y: number, z: number): void {
     this.v.set(x, y, z).applyMatrix4(this.matrix);
@@ -386,6 +400,13 @@ export class Mesh {
       this.corners -= 3;
       return;
     }
+    if (shines(p) && !(this.on > 0 && this.joints[this.on - 1].loose))
+      this.lamps.add(
+        (q[n - 9] + q[n - 6] + q[n - 3]) / 3,
+        (q[n - 8] + q[n - 5] + q[n - 2]) / 3,
+        (q[n - 7] + q[n - 4] + q[n - 1]) / 3,
+        Math.hypot(nx, ny, nz) / 2,
+      );
     const grain = p.grain ?? Grain.Plain;
     // Windows don't fit into a corner; the wall goes on without.
     if (fitted(grain) && grain !== Grain.Panes) {
@@ -881,6 +902,31 @@ export class Mesh {
     });
   }
 
+  /** Lets the lamps shine on all that is matte and stays in place. */
+  private light(normal: ArrayLike<number>): Float32Array {
+    const lamps = this.lamps.list();
+    const { position: q, joint, joints, glow, gloss, grain } = this;
+    const light = new Lamplight(lamps);
+    for (let i = 0; lamps.length > 0 && i < this.corners; i++) {
+      if (glow[i] > 0 || gloss[i] < 0 || gloss[i] > 0.15) continue;
+      if (
+        grain[i] === Grain.Water ||
+        (joint[i] > 0 && joints[joint[i] - 1].loose)
+      )
+        continue;
+      const o = i * 3;
+      glow[i] = light.at(
+        q[o],
+        q[o + 1],
+        q[o + 2],
+        normal[o],
+        normal[o + 1],
+        normal[o + 2],
+      );
+    }
+    return lamps;
+  }
+
   build(): THREE.BufferGeometry {
     const geometry = new THREE.BufferGeometry();
     const n = this.corners;
@@ -892,11 +938,13 @@ export class Mesh {
     give("position", new Float32Array(this.position.subarray(0, n * 3)), 3);
     give("color", this.color.slice(0, n * 3), 3);
     give("tint", this.tint.slice(0, n), 1);
-    give("glow", this.glow.slice(0, n), 1);
     give("gloss", this.gloss.slice(0, n), 1);
     give("grain", this.grain.slice(0, n), 1);
     give("cell", this.cell.slice(0, n * 2), 2);
     geometry.computeVertexNormals();
+    const lamps = this.light(geometry.attributes.normal.array);
+    if (lamps.length > 0) geometry.userData.lamps = lamps;
+    give("glow", this.glow.slice(0, n), 1);
     // Its size is that of what stays in place.
     const box = (geometry.boundingBox = new THREE.Box3());
     for (let i = 0; i < n; i++) {

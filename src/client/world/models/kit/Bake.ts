@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry } from "three";
 import { type Joint, enlist } from "./Joints";
+import { DUSK, Lamplight } from "./Lamplight";
 import { Grain } from "./Paint";
 
 /** What a packed coordinate of 1 stands for, in units. */
@@ -206,6 +207,7 @@ class Soup {
     private readonly relief: Relief,
     most: number,
     private readonly about: (joint: number) => boolean,
+    private readonly lamps: Lamplight | null,
   ) {
     this.data = new Float32Array(most * WIDTH);
     this.id = new Int32Array(most);
@@ -249,10 +251,29 @@ class Soup {
       data[a + NX + 1],
       data[a + NX + 2],
     );
-    const off = Math.abs(mid - (data[a + OPEN] + data[b + OPEN]) / 2);
+    const off =
+      Math.abs(mid - (data[a + OPEN] + data[b + OPEN]) / 2) +
+      Math.abs(this.lit(data, a, b));
     // Long edges of a square are cut anyway: what stands in its middle shows at none of its corners.
     const bare = long > 1.6 && data[a + NX + 1] > 0.9;
     if (off >= 0.05 || bare) want[c] = (off + (bare ? 0.05 : 0)) * long;
+  }
+
+  /** How much more lamps throw on the middle between two corners than on its ends; 0 on what glows or mirrors. */
+  private lit(d: Float32Array, a: number, b: number): number {
+    const [p, q] = [d[a + FINISH], d[b + FINISH]];
+    if (this.lamps === null || p < 0 || q < 0 || p >= DUSK || q >= DUSK)
+      return 0;
+    const light = this.lamps.at(
+      (d[a] + d[b]) / 2,
+      (d[a + 1] + d[b + 1]) / 2,
+      (d[a + 2] + d[b + 2]) / 2,
+      d[a + NX],
+      d[a + NX + 1],
+      d[a + NX + 2],
+    );
+    // What was painted to glow a little keeps doing so.
+    return Math.max(light, Math.min(p, q)) - (p + q) / 2;
   }
 
   /** Splits faces where shade falls between their corners, edges shared by both sides. */
@@ -336,6 +357,9 @@ class Soup {
       work[o + NX + 1],
       work[o + NX + 2],
     );
+    if (work[p + FINISH] >= 0 && work[q + FINISH] >= 0)
+      work[o + FINISH] =
+        (work[p + FINISH] + work[q + FINISH]) / 2 + this.lit(work, p, q);
     this.workId[to] = id;
   }
 
@@ -499,7 +523,13 @@ export function* baking(g: BufferGeometry, fine: boolean): Baking {
   );
   // Faces that may be added so that shade has corners to fall on.
   const most = fine ? Math.floor(Math.min(700, 60 + (n / 3) * 0.55)) : 0;
-  const soup = new Soup(relief, n + most * 3 + 12, about);
+  const lamps = g.userData.lamps as Float32Array | undefined;
+  const soup = new Soup(
+    relief,
+    n + most * 3 + 12,
+    about,
+    lamps === undefined || !fine ? null : new Lamplight(lamps),
+  );
   const { data } = soup;
   soup.count = n;
   for (let i = 0, o = 0; i < n; i++, o += WIDTH) {

@@ -1,4 +1,5 @@
-// node shoot.mjs [owner=name | name:cell[:pitch[:yaw[:only[:columns]]]]]...  Saves contact sheets to /tmp/epoch-models.
+// node shoot.mjs [owner=name | name:cell[:pitch[:yaw[:only[:columns[:tag]]]]]]...  Saves contact sheets to /tmp/epoch-models.
+// NIGHT=1 shows them after dark; OUT and PORT are where to save and which port to use.
 import fs from "fs";
 import path from "path";
 import { chromium } from "playwright-core";
@@ -6,13 +7,14 @@ import { fileURLToPath } from "url";
 import { createServer } from "vite";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const out = "/tmp/epoch-models";
+const out = process.env.OUT ?? "/tmp/epoch-models";
+const night = process.env.NIGHT === "1";
 fs.mkdirSync(out, { recursive: true });
 const server = await createServer({
   configFile: path.join(here, "vite.config.ts"),
   root: here,
   logLevel: "error",
-  server: { port: 5391, hmr: false },
+  server: { port: +(process.env.PORT ?? 5391), hmr: false },
 });
 await server.listen();
 const browser = await chromium.launch({
@@ -50,10 +52,11 @@ try {
           yaw: n(yaw),
           only: only || undefined,
           columns: n(columns),
+          night,
         },
       ],
     );
-    const file = path.join(out, `${tag ?? name}-${cell}.png`);
+    const file = path.join(out, `${tag || name}-${cell}${night ? "-night" : ""}.png`);
     await page.locator("#sheet").screenshot({ path: file });
     console.log(file, Date.now() - t0);
   }

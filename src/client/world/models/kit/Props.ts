@@ -1,4 +1,5 @@
 import { spray } from "./Life";
+import { headlights } from "./Lights";
 import type { Mesh, V2, V3 } from "./Mesh";
 import { Beat, flame, spin, swell, swing } from "./Motion";
 import { Grain, P, type Paint, grained, plain, shade } from "./Paint";
@@ -700,6 +701,7 @@ export function car(
         taper: [0.82, 0.68],
         top: p,
       });
+      headlights(m, 0.09, 0.313, 0.09, 0.05);
     },
     s,
   );

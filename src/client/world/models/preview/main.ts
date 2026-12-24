@@ -25,12 +25,20 @@ interface Options {
   only?: string;
   columns?: number;
   span?: number;
+  night?: boolean;
 }
 
 const SUN = new THREE.Vector3(-0.56, 0.62, -0.55).normalize();
 
+/** Sun and sky, as in the game. */
+const LIGHTS = {
+  day: [new THREE.Color(1.62, 1.36, 0.98), new THREE.Color(0.5, 0.62, 0.76)],
+  night: [new THREE.Color(0.54, 0.62, 0.8), new THREE.Color(0.26, 0.33, 0.46)],
+};
+
 /** Level ground under the game's own light, shadows and colors. */
-function stage(renderer: THREE.WebGLRenderer, sun = SUN) {
+function stage(renderer: THREE.WebGLRenderer, sun = SUN, night = false) {
+  const [sunColor, skyColor] = LIGHTS[night ? "night" : "day"];
   grade(renderer);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(24, 1, 1, 2000);
@@ -55,8 +63,9 @@ function stage(renderer: THREE.WebGLRenderer, sun = SUN) {
     uniforms: {
       uTime: { value: 0 },
       uSun: { value: sun },
-      uSunColor: { value: new THREE.Color(1.62, 1.36, 0.98) },
-      uSkyColor: { value: new THREE.Color(0.5, 0.62, 0.76) },
+      uSunColor: { value: sunColor },
+      uSkyColor: { value: skyColor },
+      uNight: { value: night ? 1 : 0 },
       uFogMap: { value: white },
       uClimate: { value: climate },
       uClimateScale: { value: new THREE.Vector2(1, 1) },
@@ -108,7 +117,7 @@ function render(name: string, o: Options): number {
   renderer.setScissorTest(true);
   host.append(renderer.domElement);
 
-  const { scene, camera, models } = stage(renderer);
+  const { scene, camera, models } = stage(renderer, SUN, o.night);
   const span = o.span ?? sheet.span;
   const pitch = ((o.pitch ?? 38) * Math.PI) / 180;
   const yaw = ((o.yaw ?? 0) * Math.PI) / 180;

@@ -57,7 +57,7 @@ export interface Paint {
   readonly b: number;
   /** 0-1: how much the owner's color replaces this one. */
   readonly tint: number;
-  /** 0-1: emissive. */
+  /** 0-1: emissive. Up to 0.5 it is lit after dark only, above that it burns by day as well. */
   readonly glow: number;
   /** Up to 1 for glass and water, down to -1 for metal; 0 is matte. */
   readonly gloss?: number;
@@ -208,7 +208,13 @@ export const P = {
   windowBlue: clear("#5b8fa3", 0.7),
   door: paint("#5a3a24"),
 
-  lamp: paint("#ffc65c", 0, 0.75),
+  lamp: paint("#ffc65c", 0, 0.5),
+  /** A window with a light on behind it. */
+  lampPane: paint("#94784c", 0, 0.5),
+  /** The glass of a cabin or a control room, lit after dark. */
+  cabin: paint("#8ea9a4", 0, 0.42),
+  /** A slit or a deep doorway: dark by day, a light far inside by night. */
+  inside: paint("#4b3a28", 0, 0.5),
   fire: paint("#ff9a3c", 0, 1),
   ember: paint("#ff5a24", 0, 0.9),
   lava: paint("#ff6420", 0, 1),
