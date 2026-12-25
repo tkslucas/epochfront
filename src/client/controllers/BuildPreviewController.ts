@@ -1177,6 +1177,8 @@ export class BuildPreviewController implements Controller {
         const level = this.resolveGhostRangeLevel(u) ?? 1;
         return this.game.config().samRange(level);
       }
+      case UnitType.MissileSilo:
+        return weaponInUse(this.game).reach;
       case UnitType.AtomBomb: {
         const { line, radius } = weaponInUse(this.game);
         return line / 2 + radius;
